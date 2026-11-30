@@ -350,7 +350,11 @@ class test_FrmAkismetFeedback extends FrmUnitTest {
 		$this->assertStringContainsString( 'id="frm-mark-spam-akismet"', $modal );
 
 		$this->run_mark_spam( $entry_id, false );
-		$this->assertStringNotContainsString( 'frm_not_spam_akismet', $this->get_spam_notice( $entry_id ), 'A manually marked entry that was not reported has nothing to correct.' );
+		$this->assertStringNotContainsString(
+			'frm_not_spam_akismet',
+			$this->get_spam_notice( $entry_id ),
+			'A manually marked entry that was not reported has nothing to correct.'
+		);
 
 		$this->run_not_spam( $entry_id, false );
 		$this->run_mark_spam( $entry_id, true );
@@ -500,7 +504,6 @@ class test_FrmAkismetFeedback extends FrmUnitTest {
 	 */
 	private function get_akismet_requests() {
 		$requests = Akismet::$requests;
-
 		return is_array( $requests ) ? $requests : array();
 	}
 
