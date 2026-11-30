@@ -92,30 +92,41 @@ export function initBuilderSections( canvas ) {
 	let frame;
 
 	function getName( section ) {
-		const id = section.dataset.fid;
-		return document.getElementById( `frm_name_${ id }` )?.value ||
-			section.querySelector( '.frm_builder_field_name' )?.textContent.trim() ||
+		// Prefer the name shown in the preview, so the label follows a rename as soon as the preview updates.
+		return section.querySelector( ':scope > .divider_section_only .frm_builder_field_name' )?.textContent.trim() ||
+			document.getElementById( `frm_name_${ section.dataset.fid }` )?.value ||
 			__( 'Untitled section', 'formidable' );
+	}
+
+	function getControlLabel( section, isCollapsed ) {
+		return isCollapsed ? sprintf(
+			/* translators: %s: Section name. */
+			__( 'Expand %s in builder', 'formidable' ),
+			getName( section )
+		) : sprintf(
+			/* translators: %s: Section name. */
+			__( 'Collapse %s in builder', 'formidable' ),
+			getName( section )
+		);
+	}
+
+	function syncControl( section, isCollapsed ) {
+		const children = section.querySelector( ':scope > ul.start_divider' );
+		const control = section.querySelector( '.js-frm-builder-collapse' );
+		if ( ! children || ! control ) {
+			return;
+		}
+		children.hidden = isCollapsed;
+		control.setAttribute( 'aria-expanded', String( ! isCollapsed ) );
+		const label = getControlLabel( section, isCollapsed );
+		if ( control.getAttribute( 'aria-label' ) !== label ) {
+			control.setAttribute( 'aria-label', label );
+		}
 	}
 
 	function setCollapsed( section, shouldCollapse ) {
 		section.classList.toggle( 'frm-section-collapsed', shouldCollapse );
-		const children = section.querySelector( ':scope > ul.start_divider' );
-		const control = section.querySelector( '.js-frm-builder-collapse' );
-		if ( children && control ) {
-			children.hidden = shouldCollapse;
-			control.setAttribute( 'aria-expanded', String( ! shouldCollapse ) );
-			const label = shouldCollapse ? sprintf(
-				/* translators: %s: Section name. */
-				__( 'Expand %s in builder', 'formidable' ),
-				getName( section )
-			) : sprintf(
-				/* translators: %s: Section name. */
-				__( 'Collapse %s in builder', 'formidable' ),
-				getName( section )
-			);
-			control.setAttribute( 'aria-label', label );
-		}
+		syncControl( section, shouldCollapse );
 		if ( shouldCollapse ) {
 			collapsed.add( section.dataset.fid );
 		} else {
@@ -154,6 +165,9 @@ export function initBuilderSections( canvas ) {
 		const isCollapsed = section.classList.contains( 'frm-section-collapsed' );
 		if ( children.hidden !== isCollapsed || collapsed.has( section.dataset.fid ) !== isCollapsed ) {
 			setCollapsed( section, isCollapsed );
+		} else {
+			// A rename changes the name text only, so refresh the label that includes it.
+			syncControl( section, isCollapsed );
 		}
 
 		const count = countSectionFields( children.querySelectorAll( FIELD_SELECTOR ) );
@@ -174,7 +188,7 @@ export function initBuilderSections( canvas ) {
 		frame = null;
 		observer.disconnect();
 		canvas.querySelectorAll( SECTION_SELECTOR ).forEach( prepareSection );
-		observer.observe( canvas, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'class' ] } );
+		observer.observe( canvas, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: [ 'class' ] } );
 	}
 
 	function scheduleRefresh() {

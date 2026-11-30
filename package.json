@@ -98,6 +98,7 @@
 		"eslint-plugin-unicorn": "^63.0.0",
 		"globals": "^15.14.0",
 		"html-validate": "^8.20.0",
+		"jsdom": "^26.1.0",
 		"mini-css-extract-plugin": "^2.9.2",
 		"oxlint": "^1.59.0",
 		"prompts": "^2.4.2",
