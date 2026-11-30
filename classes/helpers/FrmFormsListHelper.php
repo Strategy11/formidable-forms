@@ -371,18 +371,17 @@ class FrmFormsListHelper extends FrmListHelper {
 	 * @return string
 	 */
 	private function get_row_checkbox( $item ) {
-		// Set up the checkbox (because the user is editable, otherwise it's empty).
-		$checkbox            = '<input type="checkbox" name="item-action[]" id="cb-item-action-' . absint( $item->id ) . '" value="' . esc_attr( $item->id ) . '" />';
 		$checkbox_label_text = sprintf(
 			// translators: Form title
 			__( 'Select %s', 'formidable' ),
 			! empty( $item->name ) ? $item->name : FrmFormsHelper::get_no_title_text()
 		);
 
-		$label  = '<label for="cb-item-action-' . absint( $item->id ) . '" aria-label="' . esc_attr( $checkbox_label_text ) . '">';
-		$label .= '<span class="screen-reader-text">' . esc_html( $checkbox_label_text ) . '</span></label>';
-
-		return $checkbox . $label;
+		return sprintf(
+			'<input type="checkbox" name="item-action[]" id="cb-item-action-%1$d" value="%1$d" aria-label="%2$s" />',
+			absint( $item->id ),
+			esc_attr( $checkbox_label_text )
+		);
 	}
 
 	/**
