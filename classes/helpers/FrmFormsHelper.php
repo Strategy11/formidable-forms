@@ -2570,4 +2570,46 @@ BEFORE_HTML;
 
 		return FrmAppHelper::truncate( $form_name, $length );
 	}
+
+	/**
+	 * Get the field names and options the builder uses for field badges and the selected field breadcrumb.
+	 *
+	 * The option key list is included so builderContext.js reads the same keys from the field settings.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $fields The form fields, as field objects.
+	 *
+	 * @return array
+	 */
+	public static function get_builder_context( $fields ) {
+		$keys    = array(
+			'hide_field',
+			'hide_field_cond',
+			'hide_opt',
+			'hide_group',
+			'hide_compare_field',
+			'hide_compare_measure',
+			'enable_conditional_logic',
+			'show_hide',
+			'any_all',
+			'calc',
+			'calc_type',
+			'admin_only',
+		);
+		$context = array(
+			'keys'   => $keys,
+			'fields' => array(),
+		);
+
+		foreach ( $fields as $field ) {
+			$context['fields'][ $field->id ] = array(
+				'has_rules' => ! empty( $field->field_options['adv_logic_rules'] ),
+				'name'      => wp_strip_all_tags( $field->name ),
+				'options'   => array_intersect_key( (array) $field->field_options, array_flip( $keys ) ),
+			);
+		}
+
+		return $context;
+	}
 }

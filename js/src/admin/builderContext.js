@@ -10,7 +10,6 @@ const FIELD_SELECTOR = 'li.form-field[data-fid]';
 const SECTION_SELECTOR = 'li.edit_field_type_divider';
 const SKIPPED_TYPES = new Set( [ 'end_divider', 'submit' ] );
 const ARRAY_OPTIONS = new Set( [ 'hide_field', 'hide_field_cond', 'hide_opt', 'hide_group', 'hide_compare_field', 'hide_compare_measure' ] );
-const OPTION_KEYS = [ 'hide_field', 'hide_field_cond', 'hide_opt', 'hide_group', 'hide_compare_field', 'hide_compare_measure', 'enable_conditional_logic', 'show_hide', 'any_all', 'calc', 'calc_type', 'admin_only' ];
 
 /**
  * Initialize builder feedback without changing saved form settings or field markup order.
@@ -27,7 +26,10 @@ export function initBuilderContext( canvas, sectionCards ) {
 	canvas.classList.add( 'frm-builder-context' );
 	const { tag, div, span } = frmDom;
 	const manifest = document.getElementById( 'frm-builder-context' );
-	const context = manifest ? JSON.parse( manifest.textContent ) : {};
+	const manifestData = manifest ? JSON.parse( manifest.textContent ) : {};
+	// The option keys come from FrmFormsHelper::get_builder_context, so PHP owns the one list.
+	const optionKeys = manifestData.keys || [];
+	const context = { ...manifestData.fields };
 	manifest?.remove();
 	const badgeSignatures = new WeakMap();
 	const panel = document.getElementById( 'frm-options-panel' );
@@ -112,7 +114,7 @@ export function initBuilderContext( canvas, sectionCards ) {
 		const options = { ...context[ id ]?.options, has_rules: context[ id ]?.has_rules };
 		const settings = document.getElementById( `frm-single-settings-${ id }` );
 		if ( settings ) {
-			OPTION_KEYS.forEach( key => {
+			optionKeys.forEach( key => {
 				const controls = settings.querySelectorAll( `[name^="field_options[${ key }_${ id }]"]` );
 				if ( controls.length ) {
 					const control = [ ...controls ].find( input => ! [ 'radio', 'checkbox' ].includes( input.type ) || input.checked );
@@ -326,10 +328,13 @@ export function initBuilderContext( canvas, sectionCards ) {
  * @param {Object}      context Names and options indexed by field ID.
  * @return {Array} Labels and descriptions.
  */
-function getBadges( field, options, context ) {
+export function getBadges( field, options, context ) {
 	const badges = [];
 	const enabled = ! [ '0', 0, false ].includes( options.enable_conditional_logic );
-	const rules = enabled ? Object.values( options.hide_field || {} ).filter( Boolean ) : [];
+	// Keep each rule's original row index: hide_field_cond and hide_opt still include rows with no field selected.
+	const rules = enabled
+		? Object.values( options.hide_field || {} ).map( ( id, index ) => ( { id, index } ) ).filter( ( { id } ) => id )
+		: [];
 	const operators = {
 		'==': __( 'is', 'formidable' ),
 		'!=': __( 'is not', 'formidable' ),
@@ -345,8 +350,8 @@ function getBadges( field, options, context ) {
 			Object.values( options.hide_group || {} ).some( group => group && group !== '0' ) ||
 			Object.values( options.hide_compare_field || {} ).some( Boolean ) ||
 			Object.values( options.hide_compare_measure || {} ).some( Boolean ) ||
-			rules.some( ( id, index ) => ! /^\d+$/.test( id ) || ! operators[ options.hide_field_cond?.[ index ] || '==' ] );
-		const conditions = rules.map( ( id, index ) => {
+			rules.some( ( { id, index } ) => ! /^\d+$/.test( id ) || ! operators[ options.hide_field_cond?.[ index ] || '==' ] );
+		const conditions = rules.map( ( { id, index } ) => {
 			const name = context[ id ]?.name || id;
 			const operator = options.hide_field_cond?.[ index ] || '==';
 			const value = options.hide_opt?.[ index ] ?? '';
