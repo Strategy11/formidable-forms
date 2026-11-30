@@ -266,7 +266,6 @@ class FrmAppController {
 			return;
 		}
 
-		$id           = $form->id;
 		$current_page = self::get_current_page();
 		$nav_items    = self::get_form_nav_items( $form );
 
@@ -730,13 +729,17 @@ class FrmAppController {
 		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
 		wp_set_script_translations( 'formidable_settings', 'formidable' );
 		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
+		self::register_color_picker_script( $plugin_url, $version );
+		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
 
 		if ( self::should_show_floating_links() ) {
 			self::enqueue_floating_links( $plugin_url, $version );
 		}
 
-		wp_register_script( 'formidable_admin', $plugin_url . '/js/formidable_admin.js', self::get_admin_js_dependencies(), $version, true );
+		$page               = FrmAppHelper::simple_get( 'page', 'sanitize_title' );
+		$admin_dependencies = self::get_admin_js_dependencies( $page, $plugin_url, $version );
+		wp_register_script( 'formidable_admin', $plugin_url . '/js/formidable_admin.js', $admin_dependencies, $version, true );
 
 		wp_register_script(
 			'formidable_forms_list',
@@ -760,7 +763,6 @@ class FrmAppController {
 			FrmTransLiteAppController::hide_gateway_fields_in_builder();
 		}
 
-		$page      = FrmAppHelper::simple_get( 'page', 'sanitize_title' );
 		$post_type = FrmAppHelper::simple_get( 'post_type', 'sanitize_title' );
 
 		global $pagenow;
@@ -794,6 +796,7 @@ class FrmAppController {
 				// Registers and enqueues the entries page scripts.
 				wp_register_script( 'formidable_entries', $plugin_url . '/js/admin/entries.js', array( 'formidable_admin', 'wp-dom-ready' ), $version, true );
 				wp_enqueue_script( 'formidable_entries' );
+				wp_set_script_translations( 'formidable_entries', 'formidable' );
 			}
 
 			do_action( 'frm_enqueue_builder_scripts' );
@@ -829,11 +832,40 @@ class FrmAppController {
 	}
 
 	/**
+	 * Register the shared block editor color picker script and style.
+	 *
+	 * The picker CSS ships in frm_admin.css, so the style handle has no file of its own.
+	 * Enqueue the formidable-color-picker style with the script on any page that uses the picker.
+	 *
+	 * @since 7.1
+	 *
+	 * @param string $plugin_url Plugin asset URL.
+	 * @param string $version    Plugin asset version.
+	 *
+	 * @return void
+	 */
+	private static function register_color_picker_script( $plugin_url, $version ) {
+		wp_register_style( 'formidable-color-picker', false, array( 'formidable-admin', 'wp-components' ), $version );
+		wp_register_script(
+			'formidable-color-picker',
+			$plugin_url . '/js/formidable-color-picker.js',
+			array( 'formidable_dom', 'wp-components', 'wp-element', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_set_script_translations( 'formidable-color-picker', 'formidable' );
+	}
+
+	/**
 	 * @since 6.27
+	 *
+	 * @param string $page       The admin page slug.
+	 * @param string $plugin_url The plugin asset URL.
+	 * @param string $version    The plugin version.
 	 *
 	 * @return array
 	 */
-	private static function get_admin_js_dependencies() {
+	private static function get_admin_js_dependencies( $page, $plugin_url, $version ) {
 		$dependencies = array(
 			'formidable_admin_global',
 			'jquery',
@@ -851,10 +883,56 @@ class FrmAppController {
 
 		if ( FrmAppHelper::is_style_editor_page( 'edit' ) ) {
 			// We only need to load the color picker when editing styles.
-			$dependencies[] = 'wp-color-picker';
+			$dependencies[] = 'formidable-color-picker';
 		}
 
+		$page_script = self::get_admin_page_script( $page );
+
+		if ( ! $page_script ) {
+			return $dependencies;
+		}
+
+		// Register page hooks before the shared script creates the public admin API.
+		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', array( 'jquery', 'wp-hooks', 'wp-i18n' ), $version, true );
+		wp_set_script_translations( $page_script, 'formidable' );
+		$dependencies[] = $page_script;
+
 		return $dependencies;
+	}
+
+	/**
+	 * Get the script for the current Formidable admin screen.
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return string
+	 */
+	private static function get_admin_page_script( $page ) {
+		if ( 'formidable-import' === $page ) {
+			return 'formidable-import-export';
+		}
+
+		if ( 'formidable-settings' === $page ) {
+			return 'formidable-global-settings';
+		}
+
+		if ( 'formidable' === $page ) {
+			$action = FrmAppHelper::get_param( 'frm_action', '', 'get', 'sanitize_title' );
+
+			if ( '' === $action ) {
+				$action = FrmAppHelper::get_param( 'action', '', 'get', 'sanitize_title' );
+			}
+
+			if ( in_array( $action, array( 'edit', 'create', 'update', 'duplicate' ), true ) ) {
+				return 'formidable_builder';
+			}
+
+			if ( in_array( $action, array( 'settings', 'update_settings' ), true ) ) {
+				return 'formidable-form-settings';
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -891,6 +969,7 @@ class FrmAppController {
 			return;
 		}
 
+		// Lite's disabled email color placeholders still use core's picker markup.
 		wp_enqueue_style( 'wp-color-picker' );
 		wp_enqueue_script( 'formidable_settings' );
 	}
@@ -1022,7 +1101,7 @@ class FrmAppController {
 	 * Check the popper handle again after other plugins have enqueued their scripts.
 	 * Most plugins register scripts on admin_enqueue_scripts, after admin_js() has run.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @return void
 	 */
@@ -1428,6 +1507,7 @@ class FrmAppController {
 	 */
 	public static function show_error_modal( $error_args ) {
 		add_filter( 'frm_show_footer_links', '__return_false' );
+		FrmAppHelper::include_svg();
 
 		$defaults = array(
 			'title'            => '',
@@ -1759,6 +1839,7 @@ class FrmAppController {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 
+		wp_enqueue_style( 'formidable-color-picker' );
 		wp_enqueue_script( 'formidable-web-components' );
 	}
 }

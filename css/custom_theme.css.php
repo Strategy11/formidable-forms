@@ -376,6 +376,7 @@ legend.frm_hidden{
 
 .with_frm_style .frm_primary_label{
 	max-width:100%;
+	line-height: inherit;
 <?php if ( ! empty( $defaults['font'] ) ) { ?>
 	font-family: var(--font);
 <?php } ?>
@@ -734,6 +735,25 @@ legend.frm_hidden{
 	gap: 2%;
 }
 
+.with_frm_style.frm_inline_top .frm_submit.frm_flex,
+.with_frm_style .frm_submit.frm_flex.frm_inline_submit {
+	align-items: flex-start;
+	align-content: flex-start;
+	row-gap: 0;
+}
+
+.with_frm_style.frm_inline_top .frm_submit.frm_flex::before,
+.with_frm_style .frm_submit.frm_flex.frm_inline_submit::before {
+	flex-basis: 100%;
+	order: -2;
+}
+
+/* formidable.js sets the offset when a theme restyles the labels and the spacer no longer matches them. It must outrank the margin in each style's spacer rule. */
+.frm_forms.with_frm_style.frm_inline_top .frm_fields_container .frm_submit::before,
+.frm_forms.with_frm_style .frm_fields_container .frm_submit.frm_inline_submit::before {
+	margin-bottom: var(--frm-inline-submit-offset, 0);
+}
+
 <?php if ( $pro_is_installed ) { ?>
 .with_frm_style .frm_submit.frm_flex button.frm_button_submit ~ .frm_prev_page {
 	order: -1;
@@ -741,10 +761,17 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+$style_css_merger = new FrmStyleCssMerger();
+
 foreach ( $styles as $style ) {
+	ob_start();
 	include __DIR__ . '/_single_theme.css.php';
+	$style_css_merger->add_style( 'frm_style_' . $style->post_name, ob_get_clean() );
 	unset( $style );
 }
+
+echo $style_css_merger->get_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+unset( $style_css_merger );
 
 // Set it again since it may have been overridden.
 $important = ! empty( $defaults['important_style'] ) ? ' !important' : '';
