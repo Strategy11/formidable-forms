@@ -117,8 +117,6 @@ jobs:
         run: npx wp-env run tests-cli wp eval 'FrmAppController::api_install();'
 
       - name: Test
-        env:
-          CYPRESS_BASE_URL: http://localhost:3001
         run: |
           specs="$( ./tests/bin/split-specs.sh "$SHARD_TOTAL" "${{ matrix.shard }}" )"
 
@@ -133,12 +131,21 @@ jobs:
           echo "Shard ${{ matrix.shard }} of $SHARD_TOTAL running:"
           echo "$specs" | tr ',' '\n' | sed 's/^/  /'
 
+          standard_specs="$(echo "$specs" | tr ',' '\n' | awk '!/lighthouse-audit[.]cy[.]js$/' | paste -sd, -)"
+          audit_specs="$(echo "$specs" | tr ',' '\n' | awk '/lighthouse-audit[.]cy[.]js$/' | paste -sd, -)"
+          if [ -n "$standard_specs" ]; then
+            npm run e2e:githubrun -- --spec "$standard_specs"
+          fi
+          if [ -z "$audit_specs" ]; then
+            exit 0
+          fi
+
           # Use the Chrome milestone used to collect the Lighthouse baseline.
           browser_dir="$RUNNER_TEMP/lighthouse-browser"
           npx --no-install browsers install chrome@154 --path "$browser_dir"
           chrome_bin="$(find "$browser_dir" -type f -name chrome -print -quit)"
           test -x "$chrome_bin"
-          npx --no-install cypress run --config-file cypress.config.js --env FORMIDABLE_FOLDER=formidable-forms --browser "$chrome_bin" --spec "$specs"
+          CYPRESS_BASE_URL=http://localhost:3001 npx --no-install cypress run --config-file cypress.config.js --env FORMIDABLE_FOLDER=formidable-forms --browser "$chrome_bin" --spec "$audit_specs"
 
       - name: Upload Lighthouse reports
         if: always()

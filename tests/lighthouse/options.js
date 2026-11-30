@@ -16,5 +16,6 @@ export const auditOptions = {
  * Require a Chrome browser for Lighthouse remote debugging.
  */
 export function requireAuditBrowser() {
-	expect( [ 'Chrome', 'Chromium', 'Canary' ] ).to.include( Cypress.browser.displayName );
+	expect( Cypress.browser.family ).to.equal( 'chromium' );
+	expect( Cypress.browser.name ).not.to.equal( 'electron' );
 }
