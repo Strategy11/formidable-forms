@@ -255,6 +255,49 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * The styler enqueues the saved CSS on admin_init before a style save changes the version.
+	 * The page shown after the save must load the new version, not the copy the browser cached.
+	 *
+	 * @covers FrmStylesController::save_style
+	 */
+	public function test_save_style_enqueues_saved_css_with_new_version() {
+		global $pagenow;
+		$this->set_current_user_to_1();
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+
+		$style = ( new FrmStyle( 'default' ) )->get_one();
+		$_POST = array(
+			'ID'                => $style->ID,
+			'frm_style'         => wp_create_nonce( 'frm_style_nonce' ),
+			'frm_action'        => 'save',
+			'frm_style_setting' => array(
+				'post_title'   => $style->post_title,
+				'post_content' => $style->post_content,
+			),
+		);
+
+		FrmStylesController::save_style();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+		$queued     = wp_style_is( 'frm-custom-theme' );
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		$_POST = array();
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS should still be registered after the save.' );
+		$this->assertTrue( $queued, 'The saved CSS should still be enqueued after the save.' );
+		$this->assertNotSame( '20260102030405', $registered->ver, 'The saved CSS was left on the version from before the save.' );
+		$this->assertSame( get_option( 'frm_last_style_update' ), $registered->ver );
+	}
+
+	/**
 	 * When the transient has expired, the saved CSS should come from the option instead of being rebuilt.
 	 *
 	 * @covers FrmStylesController::get_saved_css

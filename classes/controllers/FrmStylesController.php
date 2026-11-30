@@ -144,14 +144,26 @@ class FrmStylesController {
 			wp_enqueue_style( 'formidable-color-picker' );
 		}
 
-		// Version the URL by the last style update so the browser can cache it until a style is saved.
-		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_css_version( 'formidable', $version ) );
+		self::enqueue_saved_css();
 
 		$style = apply_filters( 'frm_style_head', false );
 
 		if ( $style ) {
 			wp_enqueue_style( 'frm-single-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_load_css&flat=1' ) . '&' . http_build_query( $style->post_content ), array(), $version ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 		}
+	}
+
+	/**
+	 * Load the saved CSS for every style in the styler.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function enqueue_saved_css() {
+		// Version the URL by the last style update so the browser can cache it until a style is saved.
+		$version = self::get_css_version( 'formidable', FrmAppHelper::plugin_version() );
+		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), $version );
 	}
 
 	/**
@@ -785,6 +797,13 @@ class FrmStylesController {
 		}
 
 		$id = $frm_style->update( $post_id );
+
+		// The saved CSS was enqueued earlier on admin_init, before this save changed its version.
+		// Enqueue it again so the page shown after the save does not load the cached CSS from before it.
+		if ( wp_style_is( 'frm-custom-theme', 'registered' ) ) {
+			wp_deregister_style( 'frm-custom-theme' );
+			self::enqueue_saved_css();
+		}
 
 		if ( ! $post_id && $id ) {
 			self::maybe_redirect_after_save( $id );

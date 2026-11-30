@@ -338,13 +338,33 @@ class test_FrmStyle extends FrmUnitTest {
 	 * never collide (e.g. 1 Jan 10:59 and 11 Jan 00:59 both produced "111059").
 	 */
 	public function test_save_settings_stores_padded_timestamp_version() {
-		$before = gmdate( 'YmdHis' );
+		$previous = (int) get_option( 'frm_last_style_update' );
+		$before   = gmdate( 'YmdHis' );
 		( new FrmStyle() )->save_settings();
 		$after   = gmdate( 'YmdHis' );
 		$version = get_option( 'frm_last_style_update' );
 
 		$this->assertMatchesRegularExpression( '/^\d{14}$/', $version );
 		$this->assertGreaterThanOrEqual( (int) $before, (int) $version );
-		$this->assertLessThanOrEqual( (int) $after, (int) $version );
+		// A save in the same second as the previous one moves the version one past it.
+		$this->assertLessThanOrEqual( max( (int) $after, $previous + 1 ), (int) $version );
+	}
+
+	/**
+	 * The saved CSS is cached by the browser under its version, so two saves in the same
+	 * second must not share a version.
+	 */
+	public function test_save_settings_changes_version_on_every_save() {
+		$style = new FrmStyle();
+
+		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
+		$first = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$second = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$third = get_option( 'frm_last_style_update' );
+
+		$this->assertGreaterThan( (int) $first, (int) $second, 'A save in the same second should still change the version.' );
+		$this->assertGreaterThan( (int) $second, (int) $third, 'Every save should change the version.' );
 	}
 }
