@@ -187,6 +187,12 @@
 					{ "allow": ["node:test", "node:assert/strict", "node:fs", "node:vm", "node:module"] }
 				]
 			}
+		},
+		{
+			"files": ["tests/lighthouse/report.mjs"],
+			"rules": {
+				"import/no-nodejs-modules": ["error", {"allow": ["node:fs", "node:path"]}]
+			}
 		}
 	],
 	"ignorePatterns": [
@@ -219,13 +225,5 @@
 		"eslint-rules/**",
 		"build/**",
 		"coverage/**"
-	],
-	"overrides": [
-		{
-			"files": ["tests/lighthouse/report.mjs"],
-			"rules": {
-				"import/no-nodejs-modules": ["error", {"allow": ["node:fs", "node:path"]}]
-			}
-		}
 	]
 }

@@ -117,6 +117,8 @@ jobs:
         run: npx wp-env run tests-cli wp eval 'FrmAppController::api_install();'
 
       - name: Test
+        env:
+          CYPRESS_BASE_URL: http://localhost:3001
         run: |
           specs="$( ./tests/bin/split-specs.sh "$SHARD_TOTAL" "${{ matrix.shard }}" )"
 
