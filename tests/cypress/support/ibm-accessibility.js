@@ -7,7 +7,7 @@
  * @return {Array} Findings which must fail the test.
  */
 export function getIbmAccessibilityFailures( label, results, baseline ) {
-	if ( ! ( label in baseline ) ) {
+	if ( ! Object.keys( baseline ).includes( label ) ) {
 		throw new Error( `Missing IBM accessibility baseline for ${ label }.` );
 	}
 
@@ -32,7 +32,7 @@ export function getIbmAccessibilityFailures( label, results, baseline ) {
 		const count = ( counts.get( result.ruleId ) ?? 0 ) + 1;
 		counts.set( result.ruleId, count );
 
-		if ( ! ( result.ruleId in rules ) ) {
+		if ( ! Object.keys( rules ).includes( result.ruleId ) ) {
 			return true;
 		}
 

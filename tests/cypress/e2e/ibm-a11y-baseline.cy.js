@@ -60,6 +60,14 @@ describe( 'IBM accessibility baseline enforcement', () => {
 			.to.throw( 'Missing IBM accessibility baseline for missing.' );
 	} );
 
+	it( 'Does not treat inherited object names as reviewed rules or pages', () => {
+		const inherited = { ruleId: 'toString', level: 'violation' };
+		expect( getIbmAccessibilityFailures( 'preview', [ inherited ], reviewedBaseline ) )
+			.to.deep.equal( [ inherited ] );
+		expect( () => getIbmAccessibilityFailures( 'constructor', [], reviewedBaseline ) )
+			.to.throw( 'Missing IBM accessibility baseline for constructor.' );
+	} );
+
 	it( 'Rejects missing reasons and invalid count limits', () => {
 		for ( const allowance of [
 			{ maxViolations: 1 },
