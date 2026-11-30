@@ -74,7 +74,7 @@
 	/**
 	 * Copy an MCP setup instruction and confirm the result on its button.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLButtonElement} button Copy button.
 	 * @return {void}
@@ -126,7 +126,7 @@
 	 * Reads the checked radio rather than the event, so the prompt always matches
 	 * what is selected, however the selection happened.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return {void}
 	 */
@@ -141,7 +141,7 @@
 	/**
 	 * Check off an MCP setup step.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {string} stepKey Step key, the suffix of the step's frm_mcp_step_ id.
 	 * @return {void}
@@ -161,7 +161,7 @@
 	 *
 	 * Stops after ten minutes, and skips checks while the tab is hidden.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return {void}
 	 */
@@ -209,6 +209,8 @@
 
 		const styleEl = e.target.closest( '.frm-email-style' );
 		styleEl.classList.add( 'frm-email-style--selected' );
+		// The Choose button is hidden once its style is selected, so keep focus on the Selected button that replaces it.
+		styleEl.querySelector( '[data-action="selected"]' ).focus();
 
 		const { styleKey } = styleEl.dataset;
 		document.getElementById( 'frm-email-style-value' ).value = styleKey;
@@ -226,16 +228,23 @@
 		const emailInput = document.getElementById( 'frm-test-email-address' );
 		const resultEl = document.getElementById( 'frm-send-test-email-result' );
 
-		const showResult = ( msg, success ) => {
+		const showResult = ( msg, success, invalid = false ) => {
 			resultEl.textContent = msg;
+			// A failed send is not always caused by the address, so only flag the field when it is known to be wrong.
+			if ( invalid ) {
+				emailInput.setAttribute( 'aria-invalid', 'true' );
+			}
+			emailInput.setAttribute( 'aria-describedby', success ? 'frm-test-email-help' : 'frm-test-email-help frm-send-test-email-result' );
 			resultEl.classList.add( success ? 'frm_updated_message' : 'frm_error_style' );
 		};
 
 		resultEl.textContent = '';
+		emailInput.removeAttribute( 'aria-invalid' );
+		emailInput.setAttribute( 'aria-describedby', 'frm-test-email-help' );
 		resultEl.classList.remove( 'frm_error_style', 'frm_updated_message' );
 
 		if ( ! emailInput.value ) {
-			showResult( 'Empty email address' );
+			showResult( wp.i18n.__( 'Empty email address', 'formidable' ), false, true );
 			return;
 		}
 
@@ -268,7 +277,27 @@
 		}
 	}
 
+	/**
+	 * Show the WordPress Iris picker when an older Pro initializes it on a Lite color input.
+	 *
+	 * Pro 7.0.1 and older call wpColorPicker() on the email style color inputs. Lite now renders
+	 * its own disabled toggle with a hidden input, so remove the toggle and show the input instead.
+	 *
+	 * @since 7.1
+	 *
+	 * @return {void}
+	 */
+	function releaseColorInputsToIris() {
+		document.querySelectorAll( '.frm-block-color-picker .wp-picker-container input.hex' ).forEach( input => {
+			input.hidden = false;
+			input.closest( '.frm-block-color-picker' ).querySelector( ':scope > .frm-block-color-toggle' )?.remove();
+		} );
+	}
+
 	addEventListeners();
+
+	// Pro initializes its pickers on DOMContentLoaded. The timeout runs after every listener for that event.
+	document.addEventListener( 'DOMContentLoaded', () => setTimeout( releaseColorInputsToIris, 0 ) );
 
 	if ( document.getElementById( 'frm_mcp_steps' )?.dataset.waiting ) {
 		waitForMcpConnection();

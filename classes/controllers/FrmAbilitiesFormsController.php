@@ -6,14 +6,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Registers the Formidable form abilities for the WordPress Abilities API.
  *
- * @since x.x
+ * @since 7.0
  */
 class FrmAbilitiesFormsController {
 
 	/**
 	 * Register the form abilities.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -28,7 +28,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Register the list forms ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -38,11 +38,12 @@ class FrmAbilitiesFormsController {
 			array(
 				'label'               => __( 'List Forms', 'formidable' ),
 				'description'         => __(
-					'Retrieve all Formidable forms. Returns id, form_key, name, and description. Use the form_key or id for create-entry, list-fields, or get-form.',
+					'Retrieve all Formidable forms. Returns id, form_key, name, and description. Use the form_key or id for list-entries, list-fields, or get-form.',
 					'formidable'
 				),
 				'category'            => FrmAbilitiesController::CATEGORY,
 				'input_schema'        => array(
+					'default'    => array(),
 					'type'       => 'object',
 					'properties' => array(
 						'page'      => array(
@@ -53,12 +54,12 @@ class FrmAbilitiesFormsController {
 						'page_size' => array(
 							'type'        => 'integer',
 							'description' => __( 'Maximum number of items to return per page.', 'formidable' ),
-							'default'     => 20,
+							'default'     => 50,
 						),
 						'order'     => array(
 							'type'        => 'string',
 							'description' => __( 'Order of results (asc or desc, case-insensitive).', 'formidable' ),
-							'default'     => 'asc',
+							'default'     => 'desc',
 							'enum'        => array( 'asc', 'desc', 'ASC', 'DESC' ),
 						),
 						'order_by'  => array(
@@ -116,7 +117,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Register the get form ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -157,7 +158,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Register the create form ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -218,7 +219,7 @@ class FrmAbilitiesFormsController {
 	 * Kept out of the registrar because the inline fields array makes it long
 	 * enough on its own to bury everything else the registration declares.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return array
 	 */
@@ -294,7 +295,7 @@ class FrmAbilitiesFormsController {
 	 * The same shape create-field accepts, minus form_id, which the form
 	 * being created supplies.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return array
 	 */
@@ -338,10 +339,10 @@ class FrmAbilitiesFormsController {
 						'formidable'
 					),
 					'items'                => array(
-						'type' => array( 'string', 'object' ),
+						'type' => array( 'string', 'number', 'object' ),
 					),
 					'additionalProperties' => array(
-						'type' => array( 'string', 'object' ),
+						'type' => array( 'string', 'number', 'object' ),
 					),
 				),
 				'default_value' => array(
@@ -363,7 +364,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Register the update form ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -373,7 +374,7 @@ class FrmAbilitiesFormsController {
 			array(
 				'label'               => __( 'Update Form', 'formidable' ),
 				'description'         => __(
-					'Update an existing Formidable form: name, description, status, options, or parent_form_id (for repeater child forms).',
+					'Update an existing Formidable form: name, description, status, editable, options, or parent_form_id (for repeater child forms).',
 					'formidable'
 				),
 				'category'            => FrmAbilitiesController::CATEGORY,
@@ -402,6 +403,11 @@ class FrmAbilitiesFormsController {
 							'type'        => 'object',
 							'description' => __( 'Form options to merge (submit_value, success_msg, etc.).', 'formidable' ),
 						),
+						'editable'       => array(
+							'type'        => 'integer',
+							'enum'        => array( 0, 1 ),
+							'description' => __( 'Whether entries may be edited from the front end. Existing editing permissions are preserved.', 'formidable' ),
+						),
 						'parent_form_id' => array(
 							'type'        => array( 'string', 'integer' ),
 							'description' => __( 'Parent form ID for repeater child forms. Set to 0 to detach.', 'formidable' ),
@@ -422,7 +428,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Register the delete form ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -457,7 +463,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * List the forms on the site.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -511,7 +517,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Get one form, as data or as rendered HTML.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -538,7 +544,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Create a form, and any fields sent with it.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -566,6 +572,13 @@ class FrmAbilitiesFormsController {
 			$form['options'] = array_merge( $stored, self::sanitize_option_values( $input['options'] ) );
 		}
 
+		if ( ! isset( $input['options']['antispam'] ) ) {
+			// The builder turns anti-spam on for every new form, while the plain
+			// default is off. Only a caller who sets it explicitly keeps it off.
+			$form['options']             = isset( $form['options'] ) && is_array( $form['options'] ) ? $form['options'] : array();
+			$form['options']['antispam'] = 1;
+		}
+
 		if ( empty( $input['form_key'] ) && ! empty( $input['name'] ) ) {
 			// The builder derives the form key from the form name whenever the
 			// name is set, in FrmFormsController::update_form_name(). It cannot
@@ -584,6 +597,11 @@ class FrmAbilitiesFormsController {
 		}
 
 		$new_form = FrmForm::getOne( $form_id );
+
+		if ( empty( $input['is_template'] ) && empty( $input['parent_form_id'] ) ) {
+			// Same default notification the builder adds to a new form.
+			FrmFormsController::create_default_email_action( $new_form );
+		}
 
 		if ( ! empty( $input['fields'] ) && is_array( $input['fields'] ) ) {
 			foreach ( $input['fields'] as $field ) {
@@ -611,7 +629,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Update a form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -663,6 +681,10 @@ class FrmAbilitiesFormsController {
 			$values['parent_form_id'] = absint( $input['parent_form_id'] );
 		}
 
+		if ( isset( $input['editable'] ) ) {
+			$values['editable'] = (int) ! empty( $input['editable'] );
+		}
+
 		if ( ! $values ) {
 			return new WP_Error( 'frm_no_update_data', __( 'No data provided to update.', 'formidable' ), array( 'status' => 400 ) );
 		}
@@ -680,7 +702,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Delete a form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -707,7 +729,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Build the response shape for one form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $form The form to describe.
 	 *
@@ -739,7 +761,7 @@ class FrmAbilitiesFormsController {
 	 * otherwise. Other scalars pass through, and anything that is not scalar
 	 * drops to an empty string.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $values Option values to sanitize.
 	 *
@@ -764,7 +786,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Permission callback for list forms.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -777,7 +799,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Permission callback for get form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -790,7 +812,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Permission callback for create form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -803,7 +825,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Permission callback for update form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -816,7 +838,7 @@ class FrmAbilitiesFormsController {
 	/**
 	 * Permission callback for delete form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *

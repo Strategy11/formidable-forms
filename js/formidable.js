@@ -289,6 +289,9 @@ function frmFrontFormJS() {
 		return element.classList && element.classList.contains( targetClass );
 	}
 
+	let submitPressed = false;
+	const fieldsToValidateOnRelease = new Set();
+
 	/**
 	 * @param {HTMLElement} field
 	 */
@@ -301,8 +304,49 @@ function frmFrontFormJS() {
 			return;
 		}
 
-		// Removing stale errors is universal. Adding errors only happens when JS validation is enabled.
+		if ( submitPressed ) {
+			// Removing an error line moves Submit up, and a press that ends off the button is not a click.
+			fieldsToValidateOnRelease.add( field );
+			return;
+		}
+
+		validateChangedField( field, form );
+	}
+
+	/**
+	 * Removing stale errors is universal. Adding errors only happens when JS validation is enabled.
+	 *
+	 * @param {HTMLElement} field
+	 * @param {HTMLElement} form
+	 */
+	function validateChangedField( field, form ) {
 		validateField( field, hasClass( form, 'frm_js_validate' ) );
+	}
+
+	/**
+	 * @param {MouseEvent} event
+	 */
+	function onSubmitMouseDown( event ) {
+		if ( 0 !== event.button || ! event.target.closest || ! event.target.closest( '.frm-show-form [type="submit"], .frm-show-form .frm_button_submit' ) ) {
+			return;
+		}
+
+		submitPressed = true;
+		document.addEventListener( 'mouseup', onSubmitMouseUp, { once: true, capture: true } );
+	}
+
+	function onSubmitMouseUp() {
+		// Wait for the click event to be dispatched before the layout can change.
+		setTimeout( () => {
+			submitPressed = false;
+			fieldsToValidateOnRelease.forEach( field => {
+				const form = field.closest( 'form' );
+				if ( form ) {
+					validateChangedField( field, form );
+				}
+			} );
+			fieldsToValidateOnRelease.clear();
+		}, 0 );
 	}
 
 	/**
@@ -372,7 +416,7 @@ function frmFrontFormJS() {
 	/**
 	 * Gets the container to show the error for a key in.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} form
 	 * @param {string}      key
@@ -393,7 +437,7 @@ function frmFrontFormJS() {
 	/**
 	 * Gets the sub field inputs of a combo field, such as name or address, that must be filled in.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} comboContainer The .frm_combo_inputs_container element.
 	 * @return {HTMLElement[]} Visible inputs that are not optional.
@@ -407,7 +451,7 @@ function frmFrontFormJS() {
 	/**
 	 * Gets the error key of the container for the whole combo field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} fieldContainer The container of the combo field.
 	 * @return {string} The key, like '12' or '12-5-0' in a repeater.
@@ -420,7 +464,7 @@ function frmFrontFormJS() {
 	 * When every required sub field of a combo field is empty, replace the errors for each sub field
 	 * with one error for the whole field. This matches the errors shown after submitting the form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement}   comboContainer The .frm_combo_inputs_container element.
 	 * @param {Object}        errors         Errors keyed by field container key, including the required errors of the sub fields. Updated in place.
@@ -458,7 +502,7 @@ function frmFrontFormJS() {
 	 * Gets the required message for a whole combo field, wrapped in the custom error HTML when the
 	 * form has any.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} comboContainer The .frm_combo_inputs_container element.
 	 * @param {HTMLElement} subInput       A sub field input of the combo field.
@@ -476,7 +520,7 @@ function frmFrontFormJS() {
 	/**
 	 * Gets the key used in the error element ID for the whole combo field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} subInput A sub field input of the combo field.
 	 * @return {string} The field HTML ID without its 'field_' prefix.
@@ -493,7 +537,7 @@ function frmFrontFormJS() {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} comboContainer The .frm_combo_inputs_container element.
 	 * @return {boolean} True if the combo field is required.
@@ -508,7 +552,7 @@ function frmFrontFormJS() {
 	 * error - either the combined error for the whole field, or a split-out error on one sub
 	 * field (see validateComboField).
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} comboContainer The .frm_combo_inputs_container element.
 	 * @return {boolean} True if the field or one of its sub fields has an error.
@@ -529,7 +573,7 @@ function frmFrontFormJS() {
 	 * Validates every sub field of a combo field together, so an error for the whole field can
 	 * change into errors for the sub fields that are still empty.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} comboContainer The .frm_combo_inputs_container element.
 	 * @param {HTMLElement} field          The sub field input that changed.
@@ -608,7 +652,7 @@ function frmFrontFormJS() {
 	 * field, the error of the sub field that changed, and the error of any sub field that still
 	 * fails. Other sub fields keep their errors, like a server error the client cannot recompute.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement}   comboContainer The .frm_combo_inputs_container element.
 	 * @param {HTMLElement}   field          The sub field input that changed.
@@ -839,8 +883,8 @@ function frmFrontFormJS() {
 		// JS matches UTF-16 code units, so it uses the u flag and a code point range where the PHP side
 		// matches raw UTF-8 bytes. PHP must NOT gain /u: preg_match() returns false on malformed UTF-8.
 		const pattern = field.hasAttribute( 'data-intl-domains' )
-			? /^http(s)?:\/\/(?:localhost|(?:[\da-z\u0080-\u{10FFFF}\.-]+\.[\da-z\u0080-\u{10FFFF}\.-]+))/iu
-			: /^http(s)?:\/\/(?:localhost|(?:[\da-z\.-]+\.[\da-z\.-]+))/i;
+			? /^http(s)?:\/\/(?:localhost|[\da-z_\u0080-\u{10FFFF}\.-][\da-z_\u0080-\u{10FFFF}-]*\.[\da-z_\u0080-\u{10FFFF}\.-]+)(?=[\/?#:]|$)/iu
+			: /^http(s)?:\/\/(?:localhost|[\da-z_\.-][\da-z_-]*\.[\da-z_\.-]+)(?=[\/?#:]|$)/i;
 
 		if ( url !== '' && ! pattern.test( url ) ) {
 			fieldID = getFieldId( field, true );
@@ -1035,12 +1079,17 @@ function frmFrontFormJS() {
 		const recaptcha = form.querySelector( '.frm-g-recaptcha[data-size="invisible"], .g-recaptcha[data-size="invisible"]' );
 		if ( recaptcha ) {
 			const recaptchaID = recaptcha.dataset.rid;
-			if ( recaptcha.dataset.saveAsSpam === '1' &&
-				( typeof grecaptcha === 'undefined' || recaptchaID === undefined ) ) {
+			// Google renders the default widget without assigning a data-rid.
+			if ( typeof grecaptcha === 'undefined' || ( recaptchaID === undefined && ! recaptcha.classList.contains( 'g-recaptcha' ) ) ) {
 				return false;
 			}
 
-			const alreadyChecked = grecaptcha.getResponse( recaptchaID );
+			let alreadyChecked;
+			try {
+				alreadyChecked = grecaptcha.getResponse( recaptchaID );
+			} catch ( e ) {
+				return false;
+			}
 			if ( alreadyChecked.length === 0 ) {
 				return recaptcha;
 			}
@@ -1114,7 +1163,7 @@ function frmFrontFormJS() {
 	}
 
 	/**
-	 * @since x.x Added the `keyOverride` parameter.
+	 * @since 7.0 Added the `keyOverride` parameter.
 	 *
 	 * @param {string}      msg
 	 * @param {HTMLElement} field
@@ -1255,7 +1304,8 @@ function frmFrontFormJS() {
 					function() {
 						afterFormSubmittedBeforeReplace( object, response );
 
-						const insertedContent = jQuery( jQuery.parseHTML( response.content ) );
+						// Keep the field scripts returned with AJAX pages so their settings and libraries load.
+						const insertedContent = jQuery( jQuery.parseHTML( response.content, document, true ) );
 						replaceContent.replaceWith( insertedContent );
 						focusFormMessage( insertedContent );
 
@@ -1284,10 +1334,18 @@ function frmFrontFormJS() {
 				removeAllErrors();
 
 				let $fieldCont = null;
+				const formErrors = {};
 
 				for ( const key in response.errors ) {
 					const fieldContEl = object.querySelector( `#frm_field_${ key }_container` );
 					$fieldCont = fieldContEl ? jQuery( fieldContEl ) : jQuery();
+
+					if ( ! fieldContEl && isFormLevelErrorKey( key ) ) {
+						// An error like 'spam' has no field to show on, and a page submit would only lose the message.
+						formErrors[ key ] = response.errors[ key ];
+						contSubmit = false;
+						continue;
+					}
 
 					if ( $fieldCont.length ) {
 						if ( ! $fieldCont.is( ':visible' ) ) { // eslint-disable-line no-jquery/no-is
@@ -1339,7 +1397,19 @@ function frmFrontFormJS() {
 				if ( contSubmit ) {
 					object.submit();
 				} else {
-					object.insertAdjacentHTML( 'afterbegin', response.error_message );
+					if ( response.error_message ) {
+						object.insertAdjacentHTML( 'afterbegin', response.error_message );
+					}
+					addFormLevelErrors( object, formErrors );
+
+					if ( Object.keys( formErrors ).length ) {
+						const errorSummary = object.querySelector( '[data-frm-error-summary]' );
+
+						if ( errorSummary ) {
+							frmFrontForm.scrollMsg( jQuery( errorSummary ), object, true );
+						}
+					}
+
 					checkForErrorsAndMaybeSetFocus();
 				}
 			} else if ( ! willRedirect ) { // Avoid double submission if redirecting to a page.
@@ -1359,6 +1429,35 @@ function frmFrontFormJS() {
 		};
 
 		postToAjaxUrl( object, data, success, error );
+	}
+
+	/**
+	 * Check if an AJAX error key is for the whole form, like 'spam' or 'form', rather than a field.
+	 *
+	 * @param {string} key
+	 * @return {boolean} True when the key is not a field ID.
+	 */
+	function isFormLevelErrorKey( key ) {
+		return ! /^\d/.test( key );
+	}
+
+	/**
+	 * Show errors that belong to the whole form in the error summary at the top of the form.
+	 *
+	 * @param {HTMLElement}           form
+	 * @param {Object<string,string>} formErrors
+	 * @return {void}
+	 */
+	function addFormLevelErrors( form, formErrors ) {
+		const summary = form.querySelector( '[data-frm-error-summary]' );
+
+		if ( ! summary ) {
+			return;
+		}
+
+		Object.keys( formErrors ).forEach( key => {
+			summary.insertAdjacentHTML( 'beforeend', `<div id="${ key }_error">${ formErrors[ key ] }</div>` );
+		} );
 	}
 
 	function postToAjaxUrl( form, data, success, error ) {
@@ -1389,7 +1488,7 @@ function frmFrontFormJS() {
 	 * replaced the form) rather than a wider ancestor, so an unrelated `.frm_message`-classed
 	 * element elsewhere on the page can never be focused instead.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {jQuery} insertedContent The markup that just replaced the form.
 	 * @return {void}
@@ -1501,7 +1600,7 @@ function frmFrontFormJS() {
 	 * a form element isn't available, e.g. a `frm-show-form` div rendered without a `form`
 	 * tag around it.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement|null} formEl
 	 * @return {{includeAlertRole: boolean, focusFirstError: boolean, focusErrorSummary: boolean}} The resolved config.
@@ -1742,7 +1841,7 @@ function frmFrontFormJS() {
 			return;
 		}
 
-		document.querySelectorAll( '.frm_loading_form' ).forEach( function( form ) {
+		document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach( function( form ) {
 			form.classList.remove( 'frm_loading_form', 'frm_loading_prev' );
 			jQuery( form ).trigger( 'frmEndFormLoading' );
 
@@ -1932,7 +2031,7 @@ function frmFrontFormJS() {
 	 * wrapping div). Resolving the input here keeps every field type working, including types
 	 * that come from add-ons.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {Event} event Click event on the summary link.
 	 * @return {void}
@@ -1969,7 +2068,7 @@ function frmFrontFormJS() {
 	/**
 	 * Get the input an error summary link should move focus to.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} container Field container.
 	 * @return {HTMLElement|null} The input to focus, or null when the field has none.
@@ -2001,7 +2100,7 @@ function frmFrontFormJS() {
 	 * Only inputs that carry their own value count. A checkbox or radio is empty until the group
 	 * as a whole is answered, so the first one in a group is no more blank than the rest of it.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} input The input to test.
 	 * @return {boolean} True when the input has no value yet.
@@ -2019,7 +2118,7 @@ function frmFrontFormJS() {
 	 * the user cannot see. A hidden or zero sized input is skipped in favour of the visible
 	 * control that stands in for it, for example the dropzone button of a file field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param {HTMLElement} input The input to test.
 	 * @return {boolean} True when focusing the input would put the cursor somewhere visible.
@@ -2189,6 +2288,166 @@ function frmFrontFormJS() {
 		}
 	}
 
+	/**
+	 * Line up inline submit buttons with the inputs in the same row, then keep them lined up.
+	 *
+	 * @since 7.1
+	 *
+	 * @return {void}
+	 */
+	function initInlineSubmitAlignment() {
+		let frameRequested = false;
+		const scheduleAlignment = function() {
+			if ( frameRequested ) {
+				return;
+			}
+			frameRequested = true;
+			window.requestAnimationFrame( function() {
+				frameRequested = false;
+				alignInlineSubmitButtons();
+			} );
+		};
+
+		alignInlineSubmitButtons();
+		window.addEventListener( 'load', scheduleAlignment );
+		window.addEventListener( 'resize', scheduleAlignment );
+		// Observe field sizes as well as the viewport, including forms revealed in popups.
+		const observed = new Set();
+		const resizeObserver = new ResizeObserver( scheduleAlignment );
+		const observeFields = () => {
+			for ( const element of observed ) {
+				if ( ! element.isConnected ) {
+					resizeObserver.unobserve( element );
+					observed.delete( element );
+				}
+			}
+			document.querySelectorAll( '.frm_inline_form .frm_fields_container > *' ).forEach( element => {
+				if ( ! observed.has( element ) ) {
+					observed.add( element );
+					resizeObserver.observe( element );
+				}
+			} );
+			scheduleAlignment();
+		};
+
+		observeFields();
+		// AJAX validation and pagination replace nodes. Newly inserted forms need observers too.
+		// Other DOM changes on the page, like a ticker or chat widget, are skipped without querying the document.
+		const mutationObserver = new MutationObserver( mutations => {
+			if ( mutations.some( mutation => isInlineFormMutation( mutation, observed ) ) ) {
+				observeFields();
+			}
+		} );
+		mutationObserver.observe( document.body, { childList: true, subtree: true } );
+
+		if ( document.fonts?.ready ) {
+			document.fonts.ready.then( scheduleAlignment );
+		}
+	}
+
+	/**
+	 * Check if a DOM change could add, remove, or move fields in an inline form.
+	 *
+	 * @since 7.1
+	 *
+	 * @param {MutationRecord} mutation The DOM change.
+	 * @param {Set<Element>}   observed The fields that are watched for size changes.
+	 * @return {boolean} True when the inline form fields need to be checked again.
+	 */
+	function isInlineFormMutation( mutation, observed ) {
+		if ( mutation.target.closest?.( '.frm_inline_form' ) ) {
+			return true;
+		}
+
+		for ( const node of mutation.addedNodes ) {
+			if ( node.nodeType === Node.ELEMENT_NODE && ( node.matches( '.frm_inline_form' ) || node.querySelector( '.frm_inline_form' ) ) ) {
+				return true;
+			}
+		}
+
+		// A removed form leaves detached fields behind that should stop being observed.
+		if ( mutation.removedNodes.length ) {
+			for ( const element of observed ) {
+				if ( ! element.isConnected ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * The ::before spacer above an inline submit button copies the label size from the form style.
+	 * A theme that restyles labels (for example `label { line-height: 1 }`) makes the real label
+	 * taller or shorter than the spacer, so measure the difference and correct the spacer with it.
+	 *
+	 * @since 7.1
+	 *
+	 * @return {void}
+	 */
+	function alignInlineSubmitButtons() {
+		document.querySelectorAll( '.with_frm_style.frm_inline_top .frm_fields_container > .frm_submit, .with_frm_style .frm_fields_container > .frm_submit.frm_inline_submit' ).forEach( alignInlineSubmitButton );
+	}
+
+	/**
+	 * @since 7.1
+	 *
+	 * @param {HTMLElement} submitContainer The .frm_submit element.
+	 * @return {void}
+	 */
+	function alignInlineSubmitButton( submitContainer ) {
+		submitContainer.style.removeProperty( '--frm-inline-submit-offset' );
+
+		const input = getInlineSubmitRowInput( submitContainer );
+
+		if ( ! input ) {
+			return;
+		}
+
+		// Previous and Submit can wrap onto two rows in a narrow cell, so line up the top row.
+		const buttonTops = Array.from( submitContainer.children )
+			.filter( child => child.matches( 'button, input[type="submit"], input[type="button"], .frm_prev_page' ) && child.getClientRects().length )
+			.map( child => child.getBoundingClientRect().top );
+
+		if ( ! buttonTops.length ) {
+			return;
+		}
+
+		const offset = Math.round( ( input.getBoundingClientRect().top - Math.min( ...buttonTops ) ) * 100 ) / 100;
+
+		if ( Math.abs( offset ) >= 0.5 ) {
+			submitContainer.style.setProperty( '--frm-inline-submit-offset', `${ offset }px` );
+		}
+	}
+
+	/**
+	 * Get the input closest to the submit button when it sits in the same row as the button.
+	 *
+	 * @since 7.1
+	 *
+	 * @param {HTMLElement} submitContainer The .frm_submit element.
+	 * @return {HTMLElement|null} The input, or null when the closest field is on another row.
+	 */
+	function getInlineSubmitRowInput( submitContainer ) {
+		const submitTop = submitContainer.getBoundingClientRect().top;
+		let sibling = submitContainer.previousElementSibling;
+
+		while ( sibling ) {
+			if ( sibling.classList.contains( 'frm_form_field' ) && sibling.getClientRects().length ) {
+				const input = sibling.querySelector( 'input:not([type="hidden"]), select, textarea' );
+
+				if ( input && input.getClientRects().length ) {
+					// Fields wrap onto their own row on narrow screens, and then there is nothing to line up with.
+					return Math.abs( sibling.getBoundingClientRect().top - submitTop ) < 1 ? input : null;
+				}
+			}
+			sibling = sibling.previousElementSibling;
+		}
+
+		return null;
+	}
+
 	function maybeShowNewTabFallbackMessage() {
 		if ( ! window.frmShowNewTabFallback ) {
 			return;
@@ -2224,7 +2483,7 @@ function frmFrontFormJS() {
 	function enableSubmitButtonOnBackButtonPress() {
 		window.addEventListener( 'pageshow', function( event ) {
 			if ( event.persisted ) {
-				document.querySelectorAll( '.frm_loading_form' ).forEach(
+				document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach(
 					function( form ) {
 						enableSubmitButton( form );
 					}
@@ -2350,6 +2609,25 @@ function frmFrontFormJS() {
 		}
 
 		jQuery( input ).trigger( { type: 'change', selfTriggered: true, frmTriggered: fieldKey } );
+	}
+
+	/**
+	 * Recalculate the total price when a product field changes.
+	 *
+	 * Check dropdowns directly to avoid evaluating a delegated `:has` selector against every event ancestor.
+	 * See https://github.com/Strategy11/formidable-pro/issues/3447.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Event} e The change event.
+	 * @return {void}
+	 */
+	function onProductFieldChange( e ) {
+		if ( 'SELECT' === this.tagName && ! this.querySelector( '[data-frmprice]' ) ) {
+			return;
+		}
+
+		calcProductsTotal.call( this, e );
 	}
 
 	/**
@@ -2741,6 +3019,8 @@ function frmFrontFormJS() {
 
 			jQuery( document ).on( 'change', '.frm_verify[id^=field_]', onHoneypotFieldChange );
 
+			document.addEventListener( 'mousedown', onSubmitMouseDown, true );
+
 			jQuery( document ).on( 'click', 'a[data-frmconfirm]', confirmClick );
 
 			checkForErrorsAndMaybeSetFocus();
@@ -2752,6 +3032,7 @@ function frmFrontFormJS() {
 			documentOn( 'click', '.frm_error_link', focusFieldFromErrorLink );
 
 			initFloatingLabels();
+			initInlineSubmitAlignment();
 			maybeShowNewTabFallbackMessage();
 
 			jQuery( document ).on( 'frmAfterAddRow', setCustomValidityMessage );
@@ -2770,7 +3051,7 @@ function frmFrontFormJS() {
 			);
 
 			jQuery( document ).on( 'frmAfterAddRow frmAfterRemoveRow', calcProductsTotal );
-			jQuery( document ).on( 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select:has([data-frmprice])', calcProductsTotal );
+			jQuery( document ).on( 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select', onProductFieldChange );
 			jQuery( document ).on( 'keyup change', '[data-frmproduct],[type="text"][data-frmprice]', calcProductsTotal );
 			calcProductsTotal();
 		},
@@ -3009,7 +3290,13 @@ function frmFrontFormJS() {
 				scrollObj = id;
 			}
 
-			jQuery( scrollObj ).trigger( 'focus' );
+			const scrollElement = scrollObj instanceof jQuery ? scrollObj.get( 0 ) : scrollObj;
+			if (
+				! scrollElement?.hasAttribute( 'data-frm-error-summary' ) ||
+				getErrorConfigForForm( scrollElement.closest( '.frm-show-form' ) ).focusErrorSummary
+			) {
+				jQuery( scrollObj ).trigger( 'focus' );
+			}
 			newPos = scrollObj.offset().top;
 			if ( ! newPos || frm_js.offset === '-1' ) {
 				return;

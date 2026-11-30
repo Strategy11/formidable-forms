@@ -686,7 +686,7 @@ class FrmEntriesController {
 	/**
 	 * Back End CRUD.
 	 *
-	 * @since x.x Added the $message param.
+	 * @since 7.0 Added the $message param.
 	 *
 	 * @param int    $id      The entry ID. The id param in the URL is used when empty.
 	 * @param string $message A success message shown above the entry.
@@ -947,6 +947,7 @@ class FrmEntriesController {
 			'child_array'     => false,
 			'line_breaks'     => true,
 			'array_separator' => ', ',
+			'esc_shortcodes'  => false,
 		);
 		$defaults = apply_filters( 'frm_show_entry_defaults', $defaults );
 		$atts     = shortcode_atts( $defaults, $atts );

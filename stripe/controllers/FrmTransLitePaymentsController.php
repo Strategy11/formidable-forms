@@ -257,7 +257,7 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	 * ability can reuse the same gateway dispatch without duplicating it or
 	 * going through the AJAX/wp_die() request flow.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param object $payment The payment to refund.
 	 *
@@ -282,7 +282,7 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 				$response = FrmPayPalLiteConnectHelper::refund_payment( $payment->receipt_id );
 
 				// Check for structured error response with message and debug_id
-				if ( is_object( $response ) && isset( $response->message ) && isset( $response->debug_id ) ) {
+				if ( is_object( $response ) && isset( $response->message, $response->debug_id ) ) {
 					$refunded = false;
 					$reason   = $response->message;
 					$debug_id = $response->debug_id;

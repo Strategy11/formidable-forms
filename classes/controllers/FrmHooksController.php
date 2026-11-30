@@ -86,11 +86,13 @@ class FrmHooksController {
 		add_action( 'wp_scheduled_delete', 'FrmForm::scheduled_delete' );
 
 		// Clear embed posts transient when posts are updated.
-		add_action( 'wp_insert_post', 'FrmFormsListHelper::maybe_clear_embed_posts_transient', 10, 3 );
-		add_action( 'post_updated', 'FrmFormsListHelper::maybe_clear_embed_posts_transient_on_update', 10, 3 );
-		add_action( 'trashed_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post' );
-		add_action( 'untrashed_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post' );
-		add_action( 'deleted_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post', 10, 2 );
+		// These call FrmFormEmbedsHelper directly so a front end post save does not have to load
+		// the FrmFormsListHelper admin list table.
+		add_action( 'wp_insert_post', 'FrmFormEmbedsHelper::maybe_clear_on_insert', 10, 3 );
+		add_action( 'post_updated', 'FrmFormEmbedsHelper::maybe_clear_on_update', 10, 3 );
+		add_action( 'trashed_post', 'FrmFormEmbedsHelper::maybe_clear_for_post' );
+		add_action( 'untrashed_post', 'FrmFormEmbedsHelper::maybe_clear_for_post' );
+		add_action( 'deleted_post', 'FrmFormEmbedsHelper::maybe_clear_for_post', 10, 2 );
 
 		// Form Shortcodes.
 		add_shortcode( 'formidable', 'FrmFormsController::get_form_shortcode' );
@@ -156,6 +158,7 @@ class FrmHooksController {
 		add_action( 'admin_notices', 'FrmAppController::pro_get_started_headline' );
 		add_action( 'admin_init', 'FrmAppController::admin_init', 11 );
 		add_action( 'admin_enqueue_scripts', 'FrmAppController::admin_enqueue_scripts' );
+		add_action( 'admin_enqueue_scripts', 'FrmAppController::maybe_replace_foreign_popper', PHP_INT_MAX );
 		add_action( 'admin_footer', 'FrmAppHelper::print_deferred_tooltips' );
 		add_action( 'admin_footer', 'FrmBuilderSelectHelper::print_templates' );
 		add_filter( 'plugin_action_links_' . FrmAppHelper::plugin_folder() . '/formidable.php', 'FrmAppController::settings_link' );
@@ -285,6 +288,7 @@ class FrmHooksController {
 
 		// Fields Controller.
 		add_action( 'wp_ajax_frm_load_field', 'FrmFieldsController::load_field' );
+		add_action( 'wp_ajax_frm_load_field_settings', 'FrmFieldsController::load_field_settings' );
 		add_action( 'wp_ajax_frm_insert_field', 'FrmFieldsController::create' );
 		add_action( 'wp_ajax_frm_duplicate_field', 'FrmFieldsController::duplicate' );
 		add_action( 'wp_ajax_frm_delete_field', 'FrmFieldsController::destroy' );

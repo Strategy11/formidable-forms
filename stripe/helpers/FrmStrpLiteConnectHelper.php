@@ -70,63 +70,6 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * Handle the request to initialize with Stripe Connect
-	 *
-	 * @return void
-	 */
-	private static function handle_initialize() {
-		$data = self::initialize();
-
-		if ( is_string( $data ) ) {
-			wp_send_json_error( $data );
-		}
-
-		if ( false === $data || empty( $data->password ) || empty( $data->account_id ) || empty( $data->connect_url ) ) {
-			wp_send_json_error();
-		}
-
-		$response_data = array(
-			'connect_url' => $data->connect_url,
-		);
-		wp_send_json_success( $response_data );
-	}
-
-	/**
-	 * Initialize a Stripe Connect integration with the connect server
-	 *
-	 *  @return object|string
-	 */
-	private static function initialize() {
-		$mode = self::get_mode_value_from_post();
-
-		if ( self::get_account_id( $mode ) ) {
-			// Do not allow for initialize if there is already a configured account id.
-			return 'Cannot initialize another account';
-		}
-
-		$additional_body = array(
-			'password'              => self::generate_client_password( $mode ),
-			'user_id'               => get_current_user_id(),
-			'frm_strp_connect_mode' => $mode,
-		);
-		$data            = self::post_to_connect_server( 'initialize', $additional_body );
-
-		if ( is_string( $data ) ) {
-			return $data;
-		}
-
-		if ( ! empty( $data->password ) ) {
-			update_option( self::get_server_side_token_option_name( $mode ), $data->password, false );
-		}
-
-		if ( ! empty( $data->account_id ) ) {
-			update_option( self::get_account_id_option_name( $mode ), $data->account_id, false );
-		}
-
-		return $data;
-	}
-
-	/**
 	 * Generate a new client password for authenticating with Connect Service and save it locally as an option.
 	 *
 	 * @param string $mode 'live' or 'test'.
@@ -354,6 +297,12 @@ class FrmStrpLiteConnectHelper {
 
 	private static function redirect_oauth() {
 		$connected = self::check_server_for_oauth_account_id();
+
+		if ( $connected ) {
+			// Onboarding is done, so the verify endpoint can stop answering.
+			FrmTransLiteConnectVerifyHelper::clear_request( 'stripe' );
+		}
+
 		wp_safe_redirect( self::get_url_for_stripe_settings( $connected ) );
 		exit;
 	}
@@ -435,10 +384,10 @@ class FrmStrpLiteConnectHelper {
 			'password'              => self::generate_client_password( $mode ),
 			'user_id'               => get_current_user_id(),
 			'frm_strp_connect_mode' => $mode,
+			// The Connect server sends this back when it verifies the site identifier.
+			'verify_token'          => FrmTransLiteConnectVerifyHelper::start_request( 'stripe' ),
 		);
 
-		// Clear the transient so it doesn't fail.
-		delete_option( 'frm_stripe_lite_last_verify_attempt' );
 		$data = self::post_to_connect_server( 'oauth_request', $additional_body );
 
 		if ( is_string( $data ) ) {
@@ -600,7 +549,7 @@ class FrmStrpLiteConnectHelper {
 	 * @return string
 	 */
 	private static function get_url_for_stripe_settings( $connected ) {
-		return admin_url( 'admin.php?page=formidable-settings&t=stripe_settings&connected=' . intval( $connected ) );
+		return admin_url( 'admin.php?page=formidable-settings&t=stripe_settings&connected=' . (int) $connected );
 	}
 
 	/**
@@ -958,25 +907,13 @@ class FrmStrpLiteConnectHelper {
 
 	/**
 	 * Verify a site identifier is a match.
+	 *
+	 * @since 7.0 Moved the checks into FrmTransLiteConnectVerifyHelper.
+	 *
+	 * @return void
 	 */
 	public static function verify() {
-		$option_name  = 'frm_stripe_lite_last_verify_attempt';
-		$last_request = get_option( $option_name );
-
-		if ( $last_request && $last_request > strtotime( '-1 day' ) ) {
-			wp_send_json_error( 'Too many requests' );
-		}
-
-		$site_identifier = FrmAppHelper::get_post_param( 'site_identifier' );
-		$usage           = new FrmUsage();
-
-		update_option( $option_name, time() );
-
-		if ( $site_identifier === $usage->uuid() ) {
-			wp_send_json_success();
-		}
-
-		wp_send_json_error();
+		FrmTransLiteConnectVerifyHelper::handle_request( 'stripe' );
 	}
 
 	/**
@@ -987,7 +924,7 @@ class FrmStrpLiteConnectHelper {
 	 * same missing legacy Plan as "No such price: '...'" instead, even though the request used the
 	 * `plan` parameter, so both forms have to be recognized.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $message
 	 *

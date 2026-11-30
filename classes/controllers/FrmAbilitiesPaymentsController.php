@@ -11,14 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * screen already supports. Create and edit are deliberately left out, since an
  * ability is not a way to originate a charge.
  *
- * @since x.x
+ * @since 7.0
  */
 class FrmAbilitiesPaymentsController {
 
 	/**
 	 * Register the payment abilities.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -45,6 +45,7 @@ class FrmAbilitiesPaymentsController {
 				),
 				'category'            => FrmAbilitiesController::CATEGORY,
 				'input_schema'        => array(
+					'default'    => array(),
 					'type'       => 'object',
 					'properties' => array(
 						'form_id'   => array(
@@ -200,7 +201,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * List payments, optionally filtered by form and status.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -227,7 +228,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Get one payment.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -244,7 +245,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Delete a payment.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -270,7 +271,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Refund a payment through its original gateway.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -303,7 +304,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Load one payment by the id in the input, validating it is present.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -314,7 +315,8 @@ class FrmAbilitiesPaymentsController {
 			return new WP_Error( 'frm_payments_missing_id', __( 'A payment ID is required.', 'formidable' ), array( 'status' => 400 ) );
 		}
 
-		$payment = ( new FrmTransLitePayment() )->get_one( absint( $input['id'] ) );
+		// Without a gateway the table does not exist yet, so there is nothing to find.
+		$payment = FrmTransLiteAppHelper::payments_table_exists() ? ( new FrmTransLitePayment() )->get_one( absint( $input['id'] ) ) : null;
 
 		if ( ! $payment ) {
 			return new WP_Error( 'frm_payment_not_found', __( 'No payment was found with that ID.', 'formidable' ), array( 'status' => 404 ) );
@@ -329,7 +331,7 @@ class FrmAbilitiesPaymentsController {
 	 * Shared shape with FrmAbilitiesSubscriptionsController::build_list_query(),
 	 * kept separate per table since the join/filter columns differ per domain.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $table Unprefixed table name, e.g. frm_payments.
 	 * @param array  $input Ability input parameters.
@@ -339,10 +341,7 @@ class FrmAbilitiesPaymentsController {
 	private static function build_list_query( $table, $input ) {
 		global $wpdb;
 
-		list( $order_clause, $limit_clause ) = FrmAbilitiesHelper::prepare_order_and_limit( $input );
-
-		$table_name = $wpdb->prefix . $table;
-		$status     = ! empty( $input['status'] ) && is_string( $input['status'] ) ? sanitize_text_field( $input['status'] ) : '';
+		$form = null;
 
 		if ( ! empty( $input['form_id'] ) ) {
 			$form = FrmAbilitiesHelper::get_form( $input['form_id'] );
@@ -350,7 +349,19 @@ class FrmAbilitiesPaymentsController {
 			if ( is_wp_error( $form ) ) {
 				return $form;
 			}
+		}
 
+		if ( ! FrmTransLiteAppHelper::payments_table_exists() ) {
+			// No gateway has been set up yet, so the table was never created.
+			return array();
+		}
+
+		list( $order_clause, $limit_clause ) = FrmAbilitiesHelper::prepare_order_and_limit( $input );
+
+		$table_name = $wpdb->prefix . $table;
+		$status     = ! empty( $input['status'] ) && is_string( $input['status'] ) ? sanitize_text_field( $input['status'] ) : '';
+
+		if ( $form ) {
 			$sql    = 'SELECT p.* FROM %i p JOIN %i i ON p.item_id = i.id WHERE i.form_id = %d';
 			$params = array( $table_name, $wpdb->prefix . 'frm_items', $form->id );
 
@@ -380,7 +391,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Build the response shape for one payment.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param object $payment The payment row to describe.
 	 *
@@ -407,7 +418,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Output schema properties shared by every payment ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return array
 	 */
@@ -471,7 +482,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Permission callback for list payments.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -484,7 +495,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Permission callback for get payment.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -501,7 +512,7 @@ class FrmAbilitiesPaymentsController {
 	 * capability, so this matches rather than allowing a role that would only
 	 * hit that internal check and fail.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -514,7 +525,7 @@ class FrmAbilitiesPaymentsController {
 	/**
 	 * Permission callback for refund payment.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *

@@ -6,14 +6,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Registers the Formidable field abilities for the WordPress Abilities API.
  *
- * @since x.x
+ * @since 7.0
  */
 class FrmAbilitiesFieldsController {
 
 	/**
 	 * Register the field abilities.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -76,13 +76,17 @@ class FrmAbilitiesFieldsController {
 								'description' => __( 'Field type (text, textarea, radio, checkbox, dropdown, email, number, date, file, etc.)', 'formidable' ),
 							),
 							'default_value' => array(
-								'type'        => 'string',
-								'description' => __( 'Default value for the field', 'formidable' ),
+								'type'        => array( 'string', 'array', 'object', 'null' ),
+								'description' => __( 'Default value for the field. An array or object when the field holds several values, such as Address.', 'formidable' ),
 							),
 							'options'       => array(
-								'type'        => 'array',
-								'description' => __( 'Radio, dropdown, or checkbox choices: strings, or {"label", "value"} objects when using separate values.', 'formidable' ),
-								'items'       => array( 'type' => array( 'string', 'object' ) ),
+								'type'                 => array( 'array', 'object' ),
+								'description'          => __(
+									'Field choices: strings, numbers (star rating, scale), or {"label", "value"} objects for separate values, or an object keyed by option key.',
+									'formidable'
+								),
+								'items'                => array( 'type' => array( 'string', 'integer', 'number', 'object' ) ),
+								'additionalProperties' => array( 'type' => array( 'string', 'integer', 'number', 'object' ) ),
 							),
 							'field_order'   => array(
 								'type'        => 'integer',
@@ -173,10 +177,10 @@ class FrmAbilitiesFieldsController {
 								'formidable'
 							),
 							'items'                => array(
-								'type' => array( 'string', 'object' ),
+								'type' => array( 'string', 'integer', 'number', 'object' ),
 							),
 							'additionalProperties' => array(
-								'type' => array( 'string', 'object' ),
+								'type' => array( 'string', 'integer', 'number', 'object' ),
 							),
 						),
 						'default_value' => array(
@@ -323,7 +327,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * List the fields on a form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -351,7 +355,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Create one field on a form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -391,7 +395,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Update one field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -426,6 +430,7 @@ class FrmAbilitiesFieldsController {
 			return new WP_Error( 'frm_no_update_data', __( 'No data provided to update.', 'formidable' ), array( 'status' => 400 ) );
 		}
 
+		$field_data    = self::add_stored_values_for_cleaning( $field, $field_data );
 		$new_type      = ! empty( $field_data['type'] ) ? $field_data['type'] : $field->type;
 		$field_options = isset( $field_data['field_options'] ) && is_array( $field_data['field_options'] ) ? $field_data['field_options'] : (array) $field->field_options;
 		$checked       = self::check_form_select( $new_type, $field_options );
@@ -447,7 +452,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Delete one field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -506,7 +511,7 @@ class FrmAbilitiesFieldsController {
 	 * detection, repeater child form creation, and validation as one created on
 	 * its own.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array    $field Raw field input.
 	 * @param stdClass $form  The form the field is created on.
@@ -523,6 +528,10 @@ class FrmAbilitiesFieldsController {
 
 		$prepared            = self::apply_field_input( FrmFieldsHelper::setup_new_vars( $field['type'], $form_id ), $field );
 		$prepared['form_id'] = $form_id;
+
+		if ( ! FrmFieldPlacementHelper::is_allowed( $prepared['type'], $form_id, (int) ( $prepared['field_options']['in_section'] ?? 0 ) ) ) {
+			return new WP_Error( 'frm_invalid_field_placement', __( 'This field type cannot be placed in this section or repeater.', 'formidable' ), array( 'status' => 400 ) );
+		}
 
 		// The builder merges the raw input before this filter fires. Pro's
 		// FrmProField::create() relies on that to see repeat and create the
@@ -544,9 +553,34 @@ class FrmAbilitiesFieldsController {
 			$prepared['field_key'] = sanitize_title( $field['name'] );
 		}
 
-		$checked = self::check_form_select( $prepared['type'], (array) $prepared['field_options'] );
+		$prepared = self::clean_new_field_options( $prepared );
+		$checked  = self::check_form_select( $prepared['type'], (array) $prepared['field_options'] );
 
 		return is_wp_error( $checked ) ? $checked : $prepared;
+	}
+
+	/**
+	 * Run the field type's save cleaning on a new field.
+	 *
+	 * The builder saves a field through FrmField::update(), which applies
+	 * frm_clean_{type}_field_options_before_update. FrmField::create() has no
+	 * such hook, so without this a new field keeps its options exactly as sent.
+	 * The field ID is 0 because the field does not exist yet.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $prepared Prepared field data.
+	 *
+	 * @return array
+	 */
+	private static function clean_new_field_options( $prepared ) {
+		/**
+		 * @param array $prepared Field data.
+		 * @param int   $id       Field ID, 0 for a field that has not been created yet.
+		 */
+		$cleaned = apply_filters( 'frm_clean_' . $prepared['type'] . '_field_options_before_update', $prepared, 0 );
+
+		return is_array( $cleaned ) ? $cleaned : $prepared;
 	}
 
 	/**
@@ -555,7 +589,7 @@ class FrmAbilitiesFieldsController {
 	 * Without this, an alias like "dropdown" is stored verbatim and the field
 	 * renders no input on the frontend.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $field Raw field input, possibly containing a type key.
 	 *
@@ -588,7 +622,7 @@ class FrmAbilitiesFieldsController {
 	 * mapped into field_options, where Formidable stores it, because
 	 * FrmField::create() only writes real columns and would drop it.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $prepared Prepared field data from FrmFieldsHelper::setup_new_vars().
 	 * @param array $field    Raw field input.
@@ -621,7 +655,7 @@ class FrmAbilitiesFieldsController {
 	 * requests never run it. Call the Pro model directly instead of relying on
 	 * the hook context.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $prepared Prepared field data.
 	 * @param int   $form_id  Parent form ID.
@@ -653,7 +687,7 @@ class FrmAbilitiesFieldsController {
 	 * builder. When the caller gives no explicit order, the field goes right
 	 * after the last field of its section and the fields that follow shift down.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.
@@ -701,7 +735,7 @@ class FrmAbilitiesFieldsController {
 	 * field_options.form_select. Without a valid form there, the field is stored
 	 * but cannot add or remove rows, so the write is rejected instead.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $type          Field type being written.
 	 * @param array  $field_options Complete field_options for the field.
@@ -738,7 +772,7 @@ class FrmAbilitiesFieldsController {
 	 * separate values. Without the flag, entry validation compares submissions
 	 * against the labels and rejects the values.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $prepared Prepared field data.
 	 * @param array $field    Raw field input.
@@ -772,7 +806,7 @@ class FrmAbilitiesFieldsController {
 	 * setting (conditional logic, calculations, validation messages, and the
 	 * rest). A key sent explicitly set to an empty value still clears it.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $field      The stored field object.
 	 * @param array    $field_data Field data to update, possibly with a partial field_options array.
@@ -788,9 +822,53 @@ class FrmAbilitiesFieldsController {
 	}
 
 	/**
+	 * Give an update the type and options the builder always sends, so FrmField::update() cleans it.
+	 *
+	 * FrmField::update() only applies frm_clean_{type}_field_options_before_update
+	 * when the values include a type, which a partial ability update does not.
+	 * Cleaners also read field_options, so those are filled from the stored field when missing.
+	 *
+	 * The stored name is only added for the section/repeater cleaner, which renames
+	 * the repeater's child form. FrmField::update() filters the name for users without
+	 * unfiltered_html, so re-saving it everywhere would strip markup an admin authored
+	 * from a label the request did not change.
+	 *
+	 * @since 7.1
+	 *
+	 * @param stdClass $field      The stored field object.
+	 * @param array    $field_data Non-empty field data to update.
+	 *
+	 * @return array
+	 */
+	private static function add_stored_values_for_cleaning( $field, $field_data ) {
+		if ( ! empty( $field_data['type'] ) ) {
+			return $field_data;
+		}
+
+		if ( ! isset( $field_data['name'] ) && 'divider' === $field->type ) {
+			$filtered = FrmAppHelper::maybe_filter_array( array( 'name' => $field->name ), array( 'name' ) );
+
+			if ( $filtered['name'] !== $field->name ) {
+				// Saving the name would strip its markup. The cleaner only renames the child form, so skip it.
+				return $field_data;
+			}
+
+			$field_data['name'] = $field->name;
+		}
+
+		$field_data['type'] = $field->type;
+
+		if ( ! isset( $field_data['field_options'] ) ) {
+			$field_data['field_options'] = (array) $field->field_options;
+		}
+
+		return $field_data;
+	}
+
+	/**
 	 * Check whether a field is on a form, directly or inside one of its repeaters.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass   $field   The field object.
 	 * @param int|string $form_id The form ID.
@@ -810,7 +888,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Delete the fields inside a repeater's child form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $field Repeater field.
 	 *
@@ -833,7 +911,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Build the response shape for one field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $field The field to describe.
 	 *
@@ -859,7 +937,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Build the error returned when no field matches the given ID.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return WP_Error
 	 */
@@ -870,7 +948,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Permission callback for list fields.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -883,7 +961,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Permission callback for create field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -896,7 +974,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Permission callback for update field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -909,7 +987,7 @@ class FrmAbilitiesFieldsController {
 	/**
 	 * Permission callback for delete field.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *

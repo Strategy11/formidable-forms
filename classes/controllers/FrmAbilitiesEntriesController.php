@@ -6,25 +6,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Registers the Formidable entry abilities for the WordPress Abilities API.
  *
- * Reading and removing entries only. Creating and editing one through an
+ * Reading, marking as spam and removing entries. Creating and editing one through an
  * ability are Pro features, and live in FrmProAbilitiesEntriesController. The
  * helpers they share are public here, since the data they write has to be
  * shaped the same way whichever plugin does the writing.
  *
- * @since x.x
+ * @since 7.0
  */
 class FrmAbilitiesEntriesController {
 
 	/**
 	 * Register the entry abilities.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
 	public static function register_abilities() {
 		self::register_list_entries_ability();
 		self::register_get_entry_ability();
+		self::register_mark_entry_spam_ability();
 		self::register_delete_entry_ability();
 	}
 
@@ -40,53 +41,7 @@ class FrmAbilitiesEntriesController {
 				'label'               => __( 'List Entries', 'formidable' ),
 				'description'         => __( 'Retrieve a list of Formidable entries (form submissions). Use list-forms to find the form_id.', 'formidable' ),
 				'category'            => FrmAbilitiesController::CATEGORY,
-				'input_schema'        => array(
-					'type'       => 'object',
-					'properties' => array(
-						'form_id'    => array(
-							'type'        => array( 'string', 'integer' ),
-							'description' => __( 'Form ID or form_key to filter entries. Optional, returns entries from all forms if not provided.', 'formidable' ),
-						),
-						'page'       => array(
-							'type'        => 'integer',
-							'description' => __( 'Current page of the collection.', 'formidable' ),
-							'default'     => 1,
-						),
-						'page_size'  => array(
-							'type'        => 'integer',
-							'description' => __( 'Maximum number of items to return per page.', 'formidable' ),
-							'default'     => 25,
-						),
-						'order'      => array(
-							'type'        => 'string',
-							'description' => __( 'Order of results (asc or desc, case-insensitive).', 'formidable' ),
-							'default'     => 'asc',
-							'enum'        => array( 'asc', 'desc', 'ASC', 'DESC' ),
-						),
-						'order_by'   => array(
-							'type'        => 'string',
-							'description' => __( 'Field to order by (id, created_at, etc.).', 'formidable' ),
-							'default'     => 'id',
-						),
-						'search'     => array(
-							'type'        => 'string',
-							'description' => __( 'Search term to filter entries by field values.', 'formidable' ),
-						),
-						'start_date' => array(
-							'type'        => 'string',
-							'description' => __( 'Start date for filtering entries (YYYY-MM-DD format).', 'formidable' ),
-						),
-						'end_date'   => array(
-							'type'        => 'string',
-							'description' => __( 'End date for filtering entries (YYYY-MM-DD format).', 'formidable' ),
-						),
-						'is_draft'   => array(
-							'type'        => 'integer',
-							'enum'        => array( 0, 1 ),
-							'description' => __( 'Filter by draft status: 0 returns only submitted entries, 1 returns only drafts. Both are included when omitted.', 'formidable' ),
-						),
-					),
-				),
+				'input_schema'        => self::get_list_entries_input_schema(),
 				'output_schema'       => self::get_list_entries_output_schema(),
 				'execute_callback'    => 'FrmAbilitiesEntriesController::execute_list_entries',
 				'permission_callback' => 'FrmAbilitiesEntriesController::can_list_entries',
@@ -96,12 +51,78 @@ class FrmAbilitiesEntriesController {
 	}
 
 	/**
+	 * Build the input schema for the list entries ability.
+	 *
+	 * The search term is only applied when Pro is active, so it is only
+	 * advertised then. Without Pro an agent would send it and get every entry.
+	 *
+	 * @since 7.1
+	 *
+	 * @return array
+	 */
+	private static function get_list_entries_input_schema() {
+		$properties = array(
+			'form_id'    => array(
+				'type'        => array( 'string', 'integer' ),
+				'description' => __( 'Form ID or form_key to filter entries. Optional, returns entries from all forms if not provided.', 'formidable' ),
+			),
+			'page'       => array(
+				'type'        => 'integer',
+				'description' => __( 'Current page of the collection.', 'formidable' ),
+				'default'     => 1,
+			),
+			'page_size'  => array(
+				'type'        => 'integer',
+				'description' => __( 'Maximum number of items to return per page.', 'formidable' ),
+				'default'     => 50,
+			),
+			'order'      => array(
+				'type'        => 'string',
+				'description' => __( 'Order of results (asc or desc, case-insensitive).', 'formidable' ),
+				'default'     => 'desc',
+				'enum'        => array( 'asc', 'desc', 'ASC', 'DESC' ),
+			),
+			'order_by'   => array(
+				'type'        => 'string',
+				'description' => __( 'Field to order by (id, created_at, etc.).', 'formidable' ),
+				'default'     => 'created_at',
+			),
+			'start_date' => array(
+				'type'        => 'string',
+				'description' => __( 'Return entries created on or after this day (YYYY-MM-DD format, UTC).', 'formidable' ),
+			),
+			'end_date'   => array(
+				'type'        => 'string',
+				'description' => __( 'Return entries created on or before this day, including the whole day (YYYY-MM-DD, UTC). Add a time (HH:MM:SS) to end there.', 'formidable' ),
+			),
+			'is_draft'   => array(
+				'type'        => 'integer',
+				'enum'        => array( 0, 1, FrmSpamEntriesHelper::SPAM_ENTRY_STATUS ),
+				'description' => __( 'Filter by status: 0 submitted, 1 draft, 4 spam. Omitted returns submitted entries and drafts, not spam.', 'formidable' ),
+			),
+		);
+
+		if ( class_exists( 'FrmProEntriesHelper' ) ) {
+			$properties['search'] = array(
+				'type'        => 'string',
+				'description' => __( 'Search term to filter entries by field values. Requires form_id.', 'formidable' ),
+			);
+		}
+
+		return array(
+			'default'    => array(),
+			'type'       => 'object',
+			'properties' => $properties,
+		);
+	}
+
+	/**
 	 * Build the output schema for the list entries ability.
 	 *
 	 * Kept out of the registrar because one entry carries enough properties
 	 * to bury everything else the registration declares.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return array
 	 */
@@ -222,6 +243,41 @@ class FrmAbilitiesEntriesController {
 	}
 
 	/**
+	 * Register the mark entry as spam ability.
+	 *
+	 * @since 7.1
+	 *
+	 * @return void
+	 */
+	private static function register_mark_entry_spam_ability() {
+		FrmAbilitiesHelper::register(
+			'formidable-forms/mark-entry-spam',
+			array(
+				'label'               => __( 'Mark Entry as Spam', 'formidable' ),
+				'description'         => __( 'Move a submitted Formidable entry to spam. The entry is kept and can be restored from the Spam tab.', 'formidable' ),
+				'category'            => FrmAbilitiesController::CATEGORY,
+				'input_schema'        => array(
+					'type'       => 'object',
+					'required'   => array( 'id' ),
+					'properties' => array(
+						'id' => array(
+							'type'        => array( 'string', 'integer' ),
+							'description' => __( 'Entry ID or item_key. Required.', 'formidable' ),
+						),
+					),
+				),
+				'output_schema'       => array(
+					'type'        => 'object',
+					'description' => __( 'The entry, with is_draft set to 4.', 'formidable' ),
+				),
+				'execute_callback'    => 'FrmAbilitiesEntriesController::execute_mark_entry_spam',
+				'permission_callback' => 'FrmAbilitiesEntriesController::can_mark_entry_spam',
+				'meta'                => FrmAbilitiesHelper::meta( false, false, true ),
+			)
+		);
+	}
+
+	/**
 	 * Register the delete entry ability.
 	 *
 	 * @return void
@@ -256,7 +312,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * List entries, optionally scoped to one form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -293,12 +349,16 @@ class FrmAbilitiesEntriesController {
 			}
 		}
 
+		// FrmDb reads '>' and '<' as >= and <=, so both days are included.
 		if ( ! empty( $input['start_date'] ) ) {
 			$where['it.created_at >'] = gmdate( 'Y-m-d H:i:s', strtotime( $input['start_date'] ) );
 		}
 
 		if ( ! empty( $input['end_date'] ) ) {
-			$where['it.created_at <'] = gmdate( 'Y-m-d H:i:s', strtotime( $input['end_date'] ) );
+			// A date with no time includes the whole end day. A date with a time is used as is.
+			$end_parts                = date_parse( $input['end_date'] );
+			$end_format               = false === $end_parts['hour'] ? 'Y-m-d 23:59:59' : 'Y-m-d H:i:s';
+			$where['it.created_at <'] = gmdate( $end_format, strtotime( $input['end_date'] ) );
 		}
 
 		if ( isset( $where['it.id'] ) && ! $where['it.id'] ) {
@@ -339,7 +399,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Get one entry, with its field values.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -354,9 +414,47 @@ class FrmAbilitiesEntriesController {
 	}
 
 	/**
+	 * Mark a submitted entry as spam.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $input Ability input parameters.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function execute_mark_entry_spam( $input ) {
+		FrmAbilitiesHelper::set_current_user();
+
+		$entry = FrmEntry::getOne( $input['id'] );
+
+		if ( ! $entry ) {
+			return self::get_invalid_entry_error();
+		}
+
+		// A repeater or embedded form row moves to spam with its parent, never on its own.
+		if ( (int) $entry->parent_item_id > 0 ) {
+			$message = __( 'A child entry cannot be marked as spam on its own. Mark its parent entry instead.', 'formidable' );
+			return new WP_Error( 'frm_entry_not_markable', $message, array( 'status' => 400 ) );
+		}
+
+		// An entry that is already spam, even from a concurrent request, is the result the caller asked for.
+		if ( ! FrmSpamEntriesHelper::is_spam( $entry ) && ! FrmSpamEntriesHelper::mark_as_spam( $entry->id ) ) {
+			FrmEntry::clear_cache();
+
+			if ( ! FrmSpamEntriesHelper::is_spam( FrmEntry::getOne( $entry->id ) ) ) {
+				return self::get_mark_spam_error();
+			}
+		}
+
+		$entry = self::get_entry_with_meta( $entry->id );
+
+		return is_wp_error( $entry ) ? $entry : self::prepare_entry_for_response( $entry );
+	}
+
+	/**
 	 * Delete an entry.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -384,7 +482,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Load one entry with its field values attached.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param int|string $id Entry ID or item_key.
 	 *
@@ -432,7 +530,7 @@ class FrmAbilitiesEntriesController {
 	 * validation and the save only recognize numeric ids. When a value is present
 	 * under both the id and the key, the id-keyed value wins.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * Public because Pro's update-entry ability re-keys the same way before it
 	 * merges the submitted values over the stored ones.
@@ -469,7 +567,7 @@ class FrmAbilitiesEntriesController {
 	 * Public because Pro's update-entry ability puts its merged values through
 	 * the same conversions before saving them.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $entry  Raw entry input.
 	 * @param array $fields Fields on the form.
@@ -551,7 +649,7 @@ class FrmAbilitiesEntriesController {
 		/**
 		 * Filter the entry data an ability is about to save.
 		 *
-		 * @since x.x
+		 * @since 7.0
 		 *
 		 * @param array $data   Prepared entry data.
 		 * @param array $fields Fields on the form.
@@ -566,7 +664,7 @@ class FrmAbilitiesEntriesController {
 	 * new row by an 'i' prefixed index and lists every row in row_ids, so a row
 	 * under any other key is renumbered into a free index rather than dropped.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array    $rows  The repeater's rows, by reference.
 	 * @param stdClass $field The repeater field.
@@ -580,14 +678,9 @@ class FrmAbilitiesEntriesController {
 
 		$child_form_id = isset( $field->field_options['form_select'] ) ? (int) $field->field_options['form_select'] : 0;
 		$child_fields  = $child_form_id ? FrmField::get_all_for_form( $child_form_id ) : array();
-		$ids_by_key    = array();
-
-		foreach ( $child_fields as $child_field ) {
-			$ids_by_key[ $child_field->field_key ] = $child_field->id;
-		}
-
-		$normalized = array();
-		$next_index = 0;
+		$ids_by_key    = wp_list_pluck( $child_fields, 'id', 'field_key' );
+		$normalized    = array();
+		$next_index    = 0;
 
 		foreach ( $rows as $row_key => $row ) {
 			if ( ! is_array( $row ) || in_array( $row_key, array( 'form', 'row_ids' ), true ) ) {
@@ -629,7 +722,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Run a submitted value through the field's own import conversion.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $field The field the value belongs to.
 	 * @param mixed    $value The value, by reference.
@@ -648,7 +741,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Turn a submitted file value into the attachment ID a file field stores.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param mixed    $value The value, by reference.
 	 * @param stdClass $field The file field.
@@ -688,7 +781,7 @@ class FrmAbilitiesEntriesController {
 	 * field's confirmation cannot be typed, so validating either would fail every
 	 * create on a form that has one.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 * @see filter hook frm_is_field_hidden
 	 *
 	 * @param bool         $hidden Whether the field is treated as hidden.
@@ -703,7 +796,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Build the response shape for one entry.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param stdClass $entry The entry to describe.
 	 *
@@ -730,7 +823,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Build the error returned when no entry matches the given ID.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return WP_Error
 	 */
@@ -739,9 +832,26 @@ class FrmAbilitiesEntriesController {
 	}
 
 	/**
+	 * Build the error returned when an entry cannot be moved to spam.
+	 *
+	 * @since 7.1
+	 *
+	 * @return WP_Error
+	 */
+	private static function get_mark_spam_error() {
+		if ( FrmSpamEntriesHelper::can_store_spam() ) {
+			$message = __( 'Only a submitted entry can be marked as spam.', 'formidable' );
+		} else {
+			$message = __( 'Spam entries cannot be stored while an active add-on does not support them.', 'formidable' );
+		}
+
+		return new WP_Error( 'frm_entry_not_markable', $message, array( 'status' => 400 ) );
+	}
+
+	/**
 	 * Permission callback for list entries.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -754,7 +864,7 @@ class FrmAbilitiesEntriesController {
 	/**
 	 * Permission callback for get entry.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -765,9 +875,22 @@ class FrmAbilitiesEntriesController {
 	}
 
 	/**
+	 * Permission callback for mark entry as spam.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $input Ability input parameters.
+	 *
+	 * @return bool
+	 */
+	public static function can_mark_entry_spam( $input ) {
+		return FrmSpamEntriesController::current_user_can_moderate() || current_user_can( 'administrator' );
+	}
+
+	/**
 	 * Permission callback for delete entry.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *

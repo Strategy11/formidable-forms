@@ -11,14 +11,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * admin screen's Subscriptions view already supports. Create and edit are
  * deliberately left out, since an ability is not a way to start a subscription.
  *
- * @since x.x
+ * @since 7.0
  */
 class FrmAbilitiesSubscriptionsController {
 
 	/**
 	 * Register the subscription abilities.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */
@@ -45,6 +45,7 @@ class FrmAbilitiesSubscriptionsController {
 				),
 				'category'            => FrmAbilitiesController::CATEGORY,
 				'input_schema'        => array(
+					'default'    => array(),
 					'type'       => 'object',
 					'properties' => array(
 						'form_id'   => array(
@@ -200,7 +201,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * List subscriptions, optionally filtered by form and status.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -227,7 +228,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Get one subscription.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -244,7 +245,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Delete a subscription.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -270,7 +271,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Cancel a subscription through its original gateway.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -303,7 +304,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Load one subscription by the id in the input, validating it is present.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -314,7 +315,8 @@ class FrmAbilitiesSubscriptionsController {
 			return new WP_Error( 'frm_subscriptions_missing_id', __( 'A subscription ID is required.', 'formidable' ), array( 'status' => 400 ) );
 		}
 
-		$subscription = ( new FrmTransLiteSubscription() )->get_one( absint( $input['id'] ) );
+		// Without a gateway the table does not exist yet, so there is nothing to find.
+		$subscription = FrmTransLiteAppHelper::payments_table_exists() ? ( new FrmTransLiteSubscription() )->get_one( absint( $input['id'] ) ) : null;
 
 		if ( ! $subscription ) {
 			return new WP_Error( 'frm_subscription_not_found', __( 'No subscription was found with that ID.', 'formidable' ), array( 'status' => 404 ) );
@@ -329,7 +331,7 @@ class FrmAbilitiesSubscriptionsController {
 	 * Shared shape with FrmAbilitiesPaymentsController::build_list_query(),
 	 * kept separate per table since the join/filter columns differ per domain.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $table Unprefixed table name, e.g. frm_subscriptions.
 	 * @param array  $input Ability input parameters.
@@ -339,10 +341,7 @@ class FrmAbilitiesSubscriptionsController {
 	private static function build_list_query( $table, $input ) {
 		global $wpdb;
 
-		list( $order_clause, $limit_clause ) = FrmAbilitiesHelper::prepare_order_and_limit( $input );
-
-		$table_name = $wpdb->prefix . $table;
-		$status     = ! empty( $input['status'] ) && is_string( $input['status'] ) ? sanitize_text_field( $input['status'] ) : '';
+		$form = null;
 
 		if ( ! empty( $input['form_id'] ) ) {
 			$form = FrmAbilitiesHelper::get_form( $input['form_id'] );
@@ -350,7 +349,19 @@ class FrmAbilitiesSubscriptionsController {
 			if ( is_wp_error( $form ) ) {
 				return $form;
 			}
+		}
 
+		if ( ! FrmTransLiteAppHelper::payments_table_exists() ) {
+			// No gateway has been set up yet, so the table was never created.
+			return array();
+		}
+
+		list( $order_clause, $limit_clause ) = FrmAbilitiesHelper::prepare_order_and_limit( $input );
+
+		$table_name = $wpdb->prefix . $table;
+		$status     = ! empty( $input['status'] ) && is_string( $input['status'] ) ? sanitize_text_field( $input['status'] ) : '';
+
+		if ( $form ) {
 			$sql    = 'SELECT p.* FROM %i p JOIN %i i ON p.item_id = i.id WHERE i.form_id = %d';
 			$params = array( $table_name, $wpdb->prefix . 'frm_items', $form->id );
 
@@ -380,7 +391,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Build the response shape for one subscription.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param object $subscription The subscription row to describe.
 	 *
@@ -409,7 +420,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Output schema properties shared by every subscription ability.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return array
 	 */
@@ -481,7 +492,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Permission callback for list subscriptions.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -494,7 +505,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Permission callback for get subscription.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -511,7 +522,7 @@ class FrmAbilitiesSubscriptionsController {
 	 * capability, so this matches rather than allowing a role that would only
 	 * hit that internal check and fail.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *
@@ -524,7 +535,7 @@ class FrmAbilitiesSubscriptionsController {
 	/**
 	 * Permission callback for cancel subscription.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $input Ability input parameters.
 	 *

@@ -168,7 +168,7 @@ class FrmStyle {
 	 * because WordPress appends -2, -3, and so on to a duplicate slug, and the CSS scope that gets
 	 * nested into the custom CSS has to match the slug that actually gets stored.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $new_instance The style being saved.
 	 * @param bool  $is_existing  False for a new style, including a duplicate.
@@ -209,6 +209,14 @@ class FrmStyle {
 	 */
 	private function maybe_sanitize_rgba_value( &$color_val ) { // phpcs:ignore SlevomatCodingStandard.Complexity.Cognitive.ComplexityTooHigh
 		if ( preg_match( '/(rgb|rgba)\(/', $color_val ) !== 1 ) {
+			return;
+		}
+
+		// Preserve valid percentage, fractional and space-separated RGB syntax.
+		// The parser accepts out-of-range channels, so legacy comma syntax still needs the repair below.
+		$modern_syntax = str_contains( $color_val, '%' ) || str_contains( $color_val, '/' ) || ! str_contains( $color_val, ',' ) || preg_match( '/\.\d+\s*,/', $color_val );
+
+		if ( $modern_syntax && FrmStylesHelper::is_valid_color( $color_val ) ) {
 			return;
 		}
 
@@ -256,7 +264,7 @@ class FrmStyle {
 				} elseif ( $value > 1 || $value < 0 ) {
 					$new_value = 1;
 				} else {
-					$new_value = floatval( $value );
+					$new_value = (float) $value;
 				}
 			}//end if
 
@@ -439,7 +447,7 @@ class FrmStyle {
 	 */
 	public function save_settings() {
 		$filename = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
-		update_option( 'frm_last_style_update', gmdate( 'njGi' ) );
+		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
 
 		if ( ! is_file( $filename ) ) {
 			return;

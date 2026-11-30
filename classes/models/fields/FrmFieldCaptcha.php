@@ -18,21 +18,43 @@ class FrmFieldCaptcha extends FrmFieldType {
 	/**
 	 * Details of the most recent CAPTCHA validation failure.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @var string
 	 */
 	private $validation_failure_reason = '';
 
 	/**
+	 * The spam source for the most recent CAPTCHA validation failure.
+	 *
+	 * @since 7.1
+	 *
+	 * @var string
+	 */
+	private $spam_source = 'captcha';
+
+	/**
 	 * Get the service explanation and error codes for the validation failure.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return string
 	 */
 	public function get_validation_failure_reason() {
 		return $this->validation_failure_reason;
+	}
+
+	/**
+	 * Get the spam source that decides how the most recent validation failure is handled.
+	 * A CAPTCHA that could not be verified because of the service is handled separately
+	 * from a CAPTCHA the visitor failed.
+	 *
+	 * @since 7.1
+	 *
+	 * @return string
+	 */
+	public function get_spam_source() {
+		return $this->spam_source;
 	}
 
 	/**
@@ -328,7 +350,10 @@ class FrmFieldCaptcha extends FrmFieldType {
 		$resp         = $this->send_api_check();
 		$response     = json_decode( wp_remote_retrieve_body( $resp ), true );
 
+		$this->spam_source = 'captcha';
+
 		if ( is_wp_error( $resp ) ) {
+			$this->spam_source                = 'captcha_unavailable';
 			$error_string                     = $resp->get_error_message();
 			$errors[ 'field' . $args['id'] ]  = __( 'There was a problem verifying your captcha', 'formidable' );
 			$errors[ 'field' . $args['id'] ] .= ' ' . $error_string;
@@ -338,15 +363,23 @@ class FrmFieldCaptcha extends FrmFieldType {
 			return $errors;
 		}
 
-		if ( ! is_array( $response ) ) {
+		if ( ! is_array( $response ) || ! array_key_exists( 'success', $response ) ) {
+			$reason            = __( 'The CAPTCHA service response could not be read, so the CAPTCHA could not be verified.', 'formidable' );
+			$this->spam_source = 'captcha_unavailable';
+
+			$this->record_validation_failure( $reason, array() );
+
+			$errors[ 'field' . $args['id'] ] = $this->get_invalid_message( array(), $reason );
+
 			return $errors;
 		}
 
-		$reason = '';
+		$reason          = '';
+		$is_recaptcha_v3 = $frm_settings->active_captcha === 'recaptcha' && 'v3' === $frm_settings->re_type;
 
-		if ( $frm_settings->active_captcha === 'recaptcha' && 'v3' === $frm_settings->re_type && array_key_exists( 'score', $response ) ) {
-			$threshold = floatval( $frm_settings->re_threshold );
-			$score     = floatval( $response['score'] );
+		if ( $is_recaptcha_v3 && array_key_exists( 'score', $response ) ) {
+			$threshold = (float) $frm_settings->re_threshold;
+			$score     = (float) $response['score'];
 
 			$this->set_score( $score );
 
@@ -361,7 +394,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 			}
 		}
 
-		if ( ! isset( $response['success'] ) || $response['success'] ) {
+		if ( true === $response['success'] ) {
 			return $errors;
 		}
 
@@ -383,7 +416,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * Every service we support uses this key, but it is left out when the service does not
 	 * explain the failure, so an empty array is a normal result.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $response The decoded siteverify response.
 	 *
@@ -408,7 +441,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * Codes we do not have a translation for are passed through as is so the raw code
 	 * is preserved in stored spam entries instead of being dropped.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $error_codes The error codes returned by the CAPTCHA service.
 	 *
@@ -433,7 +466,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * Check if the failure was caused by the site's own CAPTCHA settings rather than by
 	 * the person filling out the form.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $error_codes The error codes returned by the CAPTCHA service.
 	 *
@@ -452,7 +485,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * entries and to the frm_captcha_error_message filter instead. The one exception is a site
 	 * misconfiguration, where retrying cannot help and a real visitor needs to know that.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array  $error_codes The error codes returned by the CAPTCHA service.
 	 * @param string $reason      The readable explanation for the failure.
@@ -479,7 +512,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 		 * Use this to show the reason on the front end, keeping in mind that the reason is
 		 * also useful to whatever is trying to get past the CAPTCHA.
 		 *
-		 * @since x.x
+		 * @since 7.0
 		 *
 		 * @param string $message     The message shown to the person submitting the form.
 		 * @param string $reason      The readable explanation for the failure.
@@ -494,7 +527,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * The reason never reaches the front end by default. The validation action lets
 	 * integrations respond to the failure without requiring the logging add-on.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $reason      The readable explanation for the failure.
 	 * @param array  $error_codes The error codes returned by the CAPTCHA service.
@@ -511,7 +544,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 		/**
 		 * Fires when a CAPTCHA fails validation, with the reason the service gave.
 		 *
-		 * @since x.x
+		 * @since 7.0
 		 *
 		 * @param string $reason      The readable explanation for the failure.
 		 * @param array  $error_codes The error codes returned by the CAPTCHA service.
@@ -524,7 +557,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	/**
 	 * Get the ID of the form the CAPTCHA field belongs to.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return int
 	 */
@@ -580,7 +613,7 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * Pro overrides validate() and does not call the version above, so it calls this
 	 * directly. Keeping it here keeps the reason string in one place and one text domain.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return void
 	 */

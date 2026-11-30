@@ -228,7 +228,7 @@ class FrmSettings {
 	/**
 	 * Whether submissions flagged by each spam check are saved as spam entries or rejected.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @var array<string, string>
 	 */
@@ -260,7 +260,7 @@ class FrmSettings {
 	 * add-on's own toggle so a site that already turned MCP on there keeps it
 	 * on. With no add-on setting to inherit either, MCP is off.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @var int|null 1 for enabled, 0 for disabled, null when never saved.
 	 */
@@ -465,10 +465,6 @@ class FrmSettings {
 	 * @return void
 	 */
 	private function fill_captcha_settings() {
-		if ( ! isset( $this->active_captcha ) ) {
-			$this->active_captcha = 'recaptcha';
-		}
-
 		$privkey = '';
 		$re_lang = '';
 
@@ -506,6 +502,36 @@ class FrmSettings {
 
 		if ( ! isset( $this->re_threshold ) ) {
 			$this->re_threshold = .5;
+		}
+
+		$this->set_supported_captcha();
+	}
+
+	/**
+	 * Use a configured provider when the saved CAPTCHA type is unsupported.
+	 *
+	 * @since 7.1
+	 *
+	 * @return void
+	 */
+	private function set_supported_captcha() {
+		$prefixes = array(
+			'recaptcha' => '',
+			'hcaptcha'  => 'hcaptcha_',
+			'turnstile' => 'turnstile_',
+		);
+
+		if ( array_key_exists( $this->active_captcha, $prefixes ) ) {
+			return;
+		}
+
+		$this->active_captcha = 'recaptcha';
+
+		foreach ( $prefixes as $type => $prefix ) {
+			if ( ! empty( $this->{ $prefix . 'pubkey' } ) && ! empty( $this->{ $prefix . 'privkey' } ) ) {
+				$this->active_captcha = $type;
+				return;
+			}
 		}
 	}
 
@@ -590,7 +616,7 @@ class FrmSettings {
 	 * A check that is turned off has a disabled select that is not submitted, so keep its saved handling.
 	 * This runs before fill_with_defaults() replaces the saved handling with the posted values.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $params The posted settings.
 	 *
@@ -617,7 +643,7 @@ class FrmSettings {
 		$this->privkey           = trim( $params['frm_privkey'] );
 		$this->re_type           = $params['frm_re_type'];
 		$this->re_lang           = $params['frm_re_lang'];
-		$this->re_threshold      = floatval( $params['frm_re_threshold'] );
+		$this->re_threshold      = (float) $params['frm_re_threshold'];
 		$this->hcaptcha_pubkey   = trim( $params['frm_hcaptcha_pubkey'] );
 		$this->hcaptcha_privkey  = trim( $params['frm_hcaptcha_privkey'] );
 		$this->turnstile_pubkey  = trim( $params['frm_turnstile_pubkey'] );

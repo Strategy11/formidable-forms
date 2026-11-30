@@ -191,7 +191,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 	/**
 	 * Spam entries are only listed in the Spam tab.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array $s_query
 	 *
@@ -262,8 +262,6 @@ class FrmEntriesListHelper extends FrmListHelper {
 			$has_form = FrmForm::getAll( array(), '', 1 );
 			$has_form = ! empty( $has_form );
 		}
-
-		$colspan = $this->get_column_count();
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-entries/no_entries.php';
 	}
