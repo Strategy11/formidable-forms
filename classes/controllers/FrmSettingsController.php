@@ -8,7 +8,7 @@ class FrmSettingsController {
 	/**
 	 * Icon for the API section, used whether the add-on is active or only a placeholder.
 	 *
-	 * @since x.x
+	 * @since 6.35
 	 *
 	 * @var string
 	 */
@@ -55,8 +55,6 @@ class FrmSettingsController {
 		global $frm_vars;
 
 		$frm_settings = FrmAppHelper::get_settings();
-		$uploads      = wp_upload_dir();
-		$target_path  = $uploads['basedir'] . '/formidable/css';
 		$sections     = self::get_settings_tabs();
 		$current      = FrmAppHelper::simple_get( 't', 'sanitize_title', 'general_settings' );
 
@@ -221,7 +219,7 @@ class FrmSettingsController {
 	 * an active plugin is left alone, so nothing stands in for a section that is
 	 * really there.
 	 *
-	 * @since x.x
+	 * @since 6.35
 	 *
 	 * @param array<array> $sections Sections registered for the Global Settings page so far.
 	 *
@@ -244,7 +242,7 @@ class FrmSettingsController {
 	 * Assigning a new key lands the section at the end of the array, so the array
 	 * is rebuilt to put it where it belongs.
 	 *
-	 * @since x.x
+	 * @since 6.35
 	 *
 	 * @param array<array> $sections Sections registered for the Global Settings page so far.
 	 * @param string       $after    Key of the section the new one follows. The new section goes last when this key is not there.
@@ -281,7 +279,7 @@ class FrmSettingsController {
 	 * the user to upgrade to it, on a gradient button that sets the upgrade
 	 * apart from a one click install.
 	 *
-	 * @since x.x
+	 * @since 6.35
 	 *
 	 * @return array
 	 */
@@ -291,9 +289,9 @@ class FrmSettingsController {
 			array(
 				'medium'        => 'api-settings',
 				'upgrade'       => __( 'API settings', 'formidable' ),
-				'message'       => __( 'Send entries to any site with a REST API, and let AI assistants build your forms. Upgrade to get the API add-on.', 'formidable' ),
+				'message'       => __( 'Send entries to other sites, connect external services, and embed your forms with the API add-on.', 'formidable' ),
 				'learn-more'    => FrmAppHelper::get_doc_url( 'formidable-api', 'api-global-settings' ),
-				'upsell-images' => 'api-settings-1.png,api-settings-2.png,api-settings-3.png',
+				'upsell-images' => 'api-settings-2.png,api-settings-3.png',
 			)
 		);
 
@@ -387,9 +385,6 @@ class FrmSettingsController {
 	 */
 	public static function general_settings() {
 		$frm_settings = FrmAppHelper::get_settings();
-		$uploads      = wp_upload_dir();
-		$target_path  = $uploads['basedir'] . '/formidable/css';
-
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-settings/general.php';
 	}
 
@@ -440,7 +435,6 @@ class FrmSettingsController {
 	 * @return void
 	 */
 	public static function email_settings() {
-		$frm_settings = FrmAppHelper::get_settings();
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-settings/email/email-styles.php';
 	}
 
@@ -596,16 +590,43 @@ class FrmSettingsController {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
-		global $wpdb;
-
 		$term      = FrmAppHelper::get_param( 'term', '', 'get', 'sanitize_text_field' );
 		$post_type = FrmAppHelper::get_param( 'post_type', 'page', 'get', 'sanitize_text_field' );
 
+		wp_send_json( self::get_page_search_results( $term, $post_type ) );
+	}
+
+	/**
+	 * Find published posts for the page autocomplete by title or ID.
+	 *
+	 * A trailing " (ID: n)" is removed from the term so a prefilled label can be
+	 * edited, and an all-digit term also matches the post ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $term      Search term typed in the autocomplete input.
+	 * @param string $post_type Post type to search.
+	 *
+	 * @return array[] Autocomplete results with value and label keys.
+	 */
+	public static function get_page_search_results( $term, $post_type ) {
+		global $wpdb;
+
+		$term  = trim( (string) preg_replace( '/\s+\((?:I(?:D(?::\s*\d*)?)?)?\)?\s*$/', '', $term ) );
 		$where = array(
-			'post_status'     => 'publish',
-			'post_type'       => $post_type,
-			'post_title LIKE' => $term,
+			'post_status' => 'publish',
+			'post_type'   => $post_type,
 		);
+
+		if ( preg_match( '/^\d+$/', $term ) ) {
+			$where[] = array(
+				'or'              => 1,
+				'post_title LIKE' => $term,
+				'ID'              => (int) $term,
+			);
+		} else {
+			$where['post_title LIKE'] = $term;
+		}
 
 		$atts = array(
 			'limit'    => 25,
@@ -618,11 +639,11 @@ class FrmSettingsController {
 		foreach ( $pages as $page ) {
 			$results[] = array(
 				'value' => $page->ID,
-				'label' => $page->post_title,
+				'label' => FrmAppHelper::get_post_dropdown_label( $page ),
 			);
 		}
 
-		wp_send_json( $results );
+		return $results;
 	}
 
 	/**
