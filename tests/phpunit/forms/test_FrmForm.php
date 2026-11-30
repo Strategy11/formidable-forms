@@ -50,6 +50,48 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( $before->field_options, $after->field_options );
 	}
 
+	public function test_settings_save_only_updates_fields_with_changed_custom_html() {
+		$this->set_current_user_to_1();
+
+		$form_id   = $this->factory->form->create();
+		$unchanged = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$changed   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$html      = '<div id="frm_field_[id]_container">[input]</div>';
+		$values    = array(
+			'options'       => array(),
+			'field_options' => array(
+				'custom_html_' . $unchanged->id => $html,
+				'custom_html_' . $changed->id   => $html,
+			),
+		);
+
+		// The first save stores the posted HTML for both fields.
+		FrmForm::update_fields( $form_id, $values );
+
+		$values['field_options'][ 'custom_html_' . $changed->id ] = '<div class="changed">[input]</div>';
+
+		$updates = did_action( 'frm_field_updated' );
+		FrmForm::update_fields( $form_id, $values );
+
+		$this->assertSame( 1, did_action( 'frm_field_updated' ) - $updates, 'Only the field whose custom HTML changed should be updated.' );
+		$this->assertSame( $html, FrmField::getOne( $unchanged->id )->field_options['custom_html'], 'The unchanged field should keep its custom HTML.' );
+		$this->assertSame(
+			'<div class="changed">[input]</div>',
+			FrmField::getOne( $changed->id )->field_options['custom_html'],
+			'The changed field should store the new custom HTML.'
+		);
+	}
+
 	public function test_create() {
 		$values  = FrmFormsHelper::setup_new_vars( false );
 		$form_id = FrmForm::create( $values );
