@@ -144,7 +144,8 @@ class FrmStylesController {
 			wp_enqueue_style( 'formidable-color-picker' );
 		}
 
-		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), $version );
+		// Version the URL by the last style update so the browser can cache it until a style is saved.
+		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_css_version( 'formidable', $version ) );
 
 		$style = apply_filters( 'frm_style_head', false );
 
@@ -1182,7 +1183,7 @@ class FrmStylesController {
 	 * @return void
 	 */
 	public static function load_saved_css() {
-		$css = get_transient( 'frmpro_css' );
+		$css = self::get_saved_css();
 
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
@@ -1203,6 +1204,64 @@ class FrmStylesController {
 		self::maybe_hide_sample_form_error_message();
 
 		wp_die();
+	}
+
+	/**
+	 * Get the saved CSS for every style.
+	 *
+	 * @since x.x
+	 *
+	 * @return false|string False when the CSS has not been saved and needs to be generated.
+	 */
+	private static function get_saved_css() {
+		$css = get_transient( 'frmpro_css' );
+
+		if ( $css ) {
+			self::maybe_send_saved_css_cache_headers();
+			return $css;
+		}
+
+		// The transient expires, but the option is saved with it and does not.
+		// Fall back to it so the CSS for every style is not rebuilt on each request.
+		// The option is not sent with cache headers because a style save deletes the transient
+		// and updates the version before the option, so it may still hold the previous CSS.
+		return get_option( 'frmpro_css' );
+	}
+
+	/**
+	 * Let the browser cache the saved CSS when the request is versioned by the last style update.
+	 * Saving a style changes that version, so the URL changes and the cached copy is no longer used.
+	 * Requests without a matching version keep the no-cache headers sent by admin-ajax.php.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_send_saved_css_cache_headers() {
+		if ( ! self::should_cache_saved_css() || headers_sent() ) {
+			return;
+		}
+
+		header_remove( 'Pragma' );
+		header( 'Cache-Control: private, max-age=' . DAY_IN_SECONDS );
+		header( 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + DAY_IN_SECONDS ) . ' GMT' );
+	}
+
+	/**
+	 * Check if the requested CSS version matches the last style update.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	private static function should_cache_saved_css() {
+		$last_update = get_option( 'frm_last_style_update' );
+
+		if ( ! $last_update ) {
+			return false;
+		}
+
+		return FrmAppHelper::simple_get( 'ver' ) === (string) $last_update;
 	}
 
 	/**

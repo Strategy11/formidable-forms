@@ -230,6 +230,76 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * The styler loads the CSS for every style from admin-ajax.php. Version it by the last style
+	 * update so a style save changes the URL.
+	 *
+	 * @covers FrmStylesController::admin_init
+	 */
+	public function test_admin_init_versions_saved_css_by_last_style_update() {
+		global $pagenow;
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS was not enqueued in the styler.' );
+		$this->assertSame( '20260102030405', $registered->ver );
+	}
+
+	/**
+	 * When the transient has expired, the saved CSS should come from the option instead of being rebuilt.
+	 *
+	 * @covers FrmStylesController::get_saved_css
+	 */
+	public function test_get_saved_css_falls_back_to_option() {
+		set_transient( 'frmpro_css', '.from-transient{}', MONTH_IN_SECONDS );
+		update_option( 'frmpro_css', '.from-option{}', false );
+		$this->assertSame( '.from-transient{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
+
+		delete_transient( 'frmpro_css' );
+		$this->assertSame( '.from-option{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
+
+		delete_option( 'frmpro_css' );
+		$this->assertFalse( $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
+	}
+
+	/**
+	 * The saved CSS is only cacheable when the request is versioned by the current last style update.
+	 *
+	 * @covers FrmStylesController::should_cache_saved_css
+	 */
+	public function test_should_cache_saved_css() {
+		$method = array( 'FrmStylesController', 'should_cache_saved_css' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		unset( $_GET['ver'] );
+		$this->assertFalse( $this->run_private_method( $method ), 'A request without a version should not be cached.' );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertFalse( $this->run_private_method( $method ), 'A request for an older version should not be cached.' );
+
+		$_GET['ver'] = FrmAppHelper::plugin_version();
+		$this->assertFalse( $this->run_private_method( $method ), 'A request versioned by the plugin version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		$this->assertTrue( $this->run_private_method( $method ) );
+
+		delete_option( 'frm_last_style_update' );
+		$_GET['ver'] = '';
+		$this->assertFalse( $this->run_private_method( $method ), 'Nothing should be cached before a style is saved.' );
+
+		unset( $_GET['ver'] );
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function submit_style_toggle_provider() {
