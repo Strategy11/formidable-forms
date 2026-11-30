@@ -65,7 +65,8 @@ npm install
 # npm install can replace a symlinked node_modules, so forget any npm path bash cached from it.
 hash -r
 status "Generating build..."
-npm run build
+# Skip the webpack cache so the release is built from scratch.
+npm run build -- --no-cache
 status "Minimizing JS..."
 npm run minimize
 
