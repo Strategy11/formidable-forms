@@ -190,8 +190,9 @@ function getFieldOptionInputName( opt, fieldId ) {
 /**
  * Populates the calculation field list.
  *
- * @param {HTMLElement} element The calculation box element.
- * @param {boolean}     force   Whether to force the refresh.
+ * @param {HTMLElement} element        The calculation box element.
+ * @param {boolean}     force          Whether to force the refresh.
+ * @param {boolean}     settingsLoaded Whether the field settings have already been loaded.
  */
 function popCalcFields( element, force, settingsLoaded = false ) {
 	const settingsBox = jQuery( element ).closest( '.frm-single-settings' );

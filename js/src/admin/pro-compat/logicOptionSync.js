@@ -164,12 +164,13 @@ function getFieldOptions( fieldId ) {
  *
  * @since x.x
  *
- * @param {Object}      args                   The edited choice.
- * @param {string}      args.fieldId           The ID of the field that owns the choice.
- * @param {string}      args.oldValue          The choice value before the edit.
- * @param {string}      args.newValue          The choice value after the edit.
- * @param {string}      args.newLabel          The choice label after the edit.
- * @param {HTMLElement} args.settingsContainer The settings panel of the field.
+ * @param {Object}      args                    The edited choice.
+ * @param {string}      args.fieldId            The ID of the field that owns the choice.
+ * @param {string}      args.oldValue           The choice value before the edit.
+ * @param {string}      args.newValue           The choice value after the edit.
+ * @param {string}      args.newLabel           The choice label after the edit.
+ * @param {HTMLElement} args.settingsContainer  The settings panel of the field.
+ * @param {string}      [args.onlyLogicFieldId] Only update the logic of this field, when set.
  * @return {void}
  */
 function updateLogicRowsForChoiceEdit( { fieldId, oldValue, newValue, newLabel, settingsContainer, onlyLogicFieldId } ) {

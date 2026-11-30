@@ -1,5 +1,4 @@
 module.exports = function createCalculationFields() {
-
 	function getFieldList( fieldType ) {
 		let i;
 		const fields = [];
