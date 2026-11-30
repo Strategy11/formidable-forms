@@ -133,7 +133,12 @@ jobs:
           echo "Shard ${{ matrix.shard }} of $SHARD_TOTAL running:"
           echo "$specs" | tr ',' '\n' | sed 's/^/  /'
 
-          npm run e2e:githubrun -- --spec "$specs"
+          # Use the Chrome milestone used to collect the Lighthouse baseline.
+          browser_dir="$RUNNER_TEMP/lighthouse-browser"
+          npx --no-install browsers install chrome@154 --path "$browser_dir"
+          chrome_bin="$(find "$browser_dir" -type f -name chrome -print -quit)"
+          test -x "$chrome_bin"
+          npx --no-install cypress run --config-file cypress.config.js --env FORMIDABLE_FOLDER=formidable-forms --browser "$chrome_bin" --spec "$specs"
 
       - name: Upload Lighthouse reports
         if: always()
