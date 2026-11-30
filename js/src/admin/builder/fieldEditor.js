@@ -6,6 +6,7 @@ module.exports = function createFieldEditor( {
 	deselectFields,
 	ensureFieldSettings,
 	fieldUpdated,
+	frmAdminJs,
 	getFieldsInRow,
 	getInputForIcon,
 	getSVGHref,
