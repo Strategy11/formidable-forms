@@ -14,6 +14,8 @@ Each `.inc` file has a matching `.fixed` snapshot. `expected.json` lists the lin
 
 All custom sniffs must report fixable errors using `addFixableError()`. The runner checks this contract across the entire library. It also verifies every fixture's exact violation lines, error type, and fixability under both the shared standard and Lite's `phpcs.xml`. Most fixture rules are enabled in the shared standard, so add-ons inherit them without per-plugin overrides. A rule that lands in `phpcs-sniffs/Formidable/ruleset.xml` with `<severity>0</severity>` is dormant there until every plugin is clean. The runner reads those severities, requires the shared standard to stay silent on a dormant rule's fixture, and still requires Lite's `phpcs.xml` to enforce it. `PreferWpSendJson` and `RemoveRedundantDieAfterSendJson` are dormant this way.
 
+A sniff that needs per-plugin settings, such as `UseSharedTranslationDomain` with its `.pot` path and plugin text domain, gets its properties from the `$configured` list in `run.php` and a fixture file next to it (`UseSharedTranslationDomain.pot`). The shared standards do not enable these sniffs, so the shared error check skips them.
+
 Detection is deliberately conservative:
 
 - HTML helper echo mode applies only to standalone echo statements with an omitted or literal false echo argument.
