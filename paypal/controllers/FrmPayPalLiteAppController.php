@@ -85,10 +85,28 @@ class FrmPayPalLiteAppController {
 			wp_send_json_error( __( 'No PayPal actions found for this form', 'formidable' ) );
 		}
 
-		$action = reset( $actions );
+		$action = FrmPayPalLiteActionsController::get_action_for_entry( $form_id, self::generate_false_entry() );
+
+		if ( ! $action ) {
+			// Conditional logic rules out every PayPal action for these values, so
+			// there is nothing to collect. The front end hides the payment methods
+			// and lets the form submit on its own when it sees an action ID of 0.
+			wp_send_json_success(
+				array(
+					'amount'   => 0,
+					'actionId' => 0,
+				)
+			);
+		}
+
 		$amount = self::get_amount_value_for_verification( $action );
 
-		wp_send_json_success( array( 'amount' => $amount ) );
+		wp_send_json_success(
+			array(
+				'amount'   => $amount,
+				'actionId' => $action->ID,
+			)
+		);
 	}
 
 	/**
@@ -100,17 +118,75 @@ class FrmPayPalLiteAppController {
 	 *
 	 * @return array Array of products with prices and quantities.
 	 */
-	// phpcs:ignore SlevomatCodingStandard.Complexity.Cognitive.ComplexityTooHigh
 	private static function get_pricing_data_from_posted_values( $form_id ) {
-		$products = array();
-		$fields   = FrmField::get_all_for_form( $form_id );
+		$fields = FrmField::get_all_for_form( $form_id );
 
 		if ( ! $fields ) {
-			return $products;
+			return array();
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$posted_data = $_POST['item_meta'] ?? array();
+
+		if ( ! is_array( $posted_data ) ) {
+			return array();
+		}
+
+		$value_sets = array_merge( array( $posted_data ), self::get_repeater_rows_from_posted_values( $fields, $posted_data ) );
+		$products   = array();
+
+		foreach ( $value_sets as $values ) {
+			$products = array_merge( $products, self::get_pricing_data_from_values( $fields, $values ) );
+		}
+
+		return $products;
+	}
+
+	/**
+	 * Get the posted values for each row of every repeater in the form.
+	 *
+	 * Fields inside a repeater are posted under the repeater's section ID,
+	 * one array of field values per row, so they are not found at the top level of item_meta.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $fields      The form fields, including fields inside repeaters.
+	 * @param array $posted_data The posted item_meta values.
+	 *
+	 * @return array Array of field values arrays, one per repeater row.
+	 */
+	private static function get_repeater_rows_from_posted_values( $fields, $posted_data ) {
+		$rows = array();
+
+		foreach ( $fields as $field ) {
+			if ( ! FrmField::is_repeating_field( $field ) || empty( $posted_data[ $field->id ] ) || ! is_array( $posted_data[ $field->id ] ) ) {
+				continue;
+			}
+
+			foreach ( $posted_data[ $field->id ] as $row_id => $row_values ) {
+				if ( in_array( $row_id, array( 'form', 'row_ids' ), true ) || ! is_array( $row_values ) ) {
+					continue;
+				}
+
+				$rows[] = $row_values;
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Extract pricing data from one set of field values, either the top level of the form or a single repeater row.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $fields The form fields.
+	 * @param array $values The posted values, keyed by field ID.
+	 *
+	 * @return array Array of products with prices and quantities.
+	 */
+	private static function get_pricing_data_from_values( $fields, $values ) { // phpcs:ignore SlevomatCodingStandard.Complexity.Cognitive.ComplexityTooHigh
+		$products = array();
 
 		foreach ( $fields as $field ) {
 			if ( ! in_array( $field->type, array( 'product', 'quantity', 'total' ), true ) ) {
@@ -118,7 +194,7 @@ class FrmPayPalLiteAppController {
 			}
 
 			$field_id = $field->id;
-			$value    = $posted_data[ $field_id ] ?? '';
+			$value    = $values[ $field_id ] ?? '';
 
 			if ( ! $value ) {
 				continue;
@@ -191,6 +267,36 @@ class FrmPayPalLiteAppController {
 	}
 
 	/**
+	 * Drop the line items when they do not add up to the amount being charged.
+	 *
+	 * The line items are sent to PayPal with an item_total breakdown, and PayPal rejects any order
+	 * where the breakdown does not equal the order amount. That happens whenever the amount includes
+	 * more than the product fields, like a calculated tax, gratuity, fee, or discount.
+	 * Without line items, no breakdown is sent and the order is created with the amount alone.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array  $pricing_data The products with prices and quantities.
+	 * @param string $amount       The order amount, formatted with two decimals.
+	 *
+	 * @return array
+	 */
+	private static function maybe_remove_pricing_data_for_amount_mismatch( $pricing_data, $amount ) {
+		$item_total = 0;
+
+		foreach ( $pricing_data as $item ) {
+			// Match how the line items are rounded when the breakdown is built.
+			$item_total += (float) number_format( (float) $item['price'], 2, '.', '' ) * (int) $item['quantity'];
+		}
+
+		if ( number_format( $item_total, 2, '.', '' ) !== $amount ) {
+			return array();
+		}
+
+		return $pricing_data;
+	}
+
+	/**
 	 * Create a PayPal order via AJAX.
 	 */
 	public static function create_order() {
@@ -225,7 +331,12 @@ class FrmPayPalLiteAppController {
 			wp_send_json_error( __( 'No PayPal actions found for this form', 'formidable' ) );
 		}
 
-		$action              = reset( $actions );
+		$action = FrmPayPalLiteActionsController::get_action_for_entry( $form_id, self::generate_false_entry() );
+
+		if ( ! $action ) {
+			wp_send_json_error( __( 'No PayPal action applies to the values in this form', 'formidable' ) );
+		}
+
 		$amount              = self::get_amount_value_for_verification( $action );
 		$payer               = self::get_payer_data_from_posted_values( $action );
 		$shipping            = self::get_shipping_data_from_posted_values( $action );
@@ -233,13 +344,14 @@ class FrmPayPalLiteAppController {
 		$pricing_data        = self::get_pricing_data_from_posted_values( $form_id );
 		$description         = self::process_shortcodes_for_action( $action->post_content['description'] ?? '', $action );
 
-		if ( 0.0 === floatval( $amount ) ) {
+		if ( 0.0 === (float) $amount ) {
 			wp_send_json_error( __( 'Order amount cannot be zero.', 'formidable' ) );
 		}
 
 		// PayPal expects the amount in a format like 10.00, so format it.
-		$amount   = number_format( floatval( $amount ), 2, '.', '' );
-		$currency = strtoupper( $action->post_content['currency'] );
+		$amount       = number_format( (float) $amount, 2, '.', '' );
+		$currency     = strtoupper( $action->post_content['currency'] );
+		$pricing_data = self::maybe_remove_pricing_data_for_amount_mismatch( $pricing_data, $amount );
 
 		$order_response = FrmPayPalLiteConnectHelper::create_order( $amount, $currency, $payment_source, $payer, $shipping_preference, $pricing_data, $shipping, $description );
 
@@ -260,7 +372,7 @@ class FrmPayPalLiteAppController {
 
 		if ( ! isset( $order_response->order_id ) ) {
 			// Check if the response is a structured error with debug_id
-			if ( isset( $order_response->message ) && isset( $order_response->debug_id ) ) {
+			if ( isset( $order_response->message, $order_response->debug_id ) ) {
 				wp_send_json_error( self::format_paypal_error( $order_response->message . '{{debug_id:' . $order_response->debug_id . '}}', 'Failed to create PayPal order' ) );
 			}
 
@@ -548,7 +660,7 @@ class FrmPayPalLiteAppController {
 		// Update amount based on field shortcodes.
 		$entry = self::generate_false_entry();
 
-		return number_format( floatval( FrmPayPalLiteActionsController::prepare_amount( $amount, compact( 'form', 'entry', 'action' ) ) ) / 100, 2, '.', '' );
+		return number_format( (float) FrmPayPalLiteActionsController::prepare_amount( $amount, compact( 'form', 'entry', 'action' ) ) / 100, 2, '.', '' );
 	}
 
 	/**
@@ -616,11 +728,16 @@ class FrmPayPalLiteAppController {
 			wp_send_json_error( __( 'No PayPal actions found for this form', 'formidable' ) );
 		}
 
-		$action = reset( $actions );
+		$action = FrmPayPalLiteActionsController::get_action_for_entry( $form_id, self::generate_false_entry() );
+
+		if ( ! $action ) {
+			wp_send_json_error( __( 'No PayPal action applies to the values in this form', 'formidable' ) );
+		}
+
 		$amount = self::get_amount_value_for_verification( $action );
 
 		// PayPal expects the amount in a format like 10.00, so format it.
-		$amount   = number_format( floatval( $amount ), 2, '.', '' );
+		$amount   = number_format( (float) $amount, 2, '.', '' );
 		$currency = strtoupper( $action->post_content['currency'] );
 
 		// Pass $product_name, $interval and $interval_count to the helper
@@ -668,7 +785,7 @@ class FrmPayPalLiteAppController {
 		}
 
 		// Check if response is a structured error with message and debug_id (array or object)
-		if ( is_object( $response ) && isset( $response->message ) && isset( $response->debug_id ) ) {
+		if ( is_object( $response ) && isset( $response->message, $response->debug_id ) ) {
 			wp_send_json_error( $response );
 		}
 
@@ -795,16 +912,10 @@ class FrmPayPalLiteAppController {
 	 * @return true|WP_Error True if connected, WP_Error with message if not connected.
 	 */
 	private static function check_paypal_connection() {
-		$merchant_id = FrmPayPalLiteConnectHelper::get_merchant_id();
+		$connection_error = FrmTransLiteAppHelper::get_gateway_connection_error( 'paypal' );
 
-		if ( ! $merchant_id ) {
-			$message = __( 'PayPal is not connected. Please connect your PayPal account to process payments.', 'formidable' );
-
-			if ( current_user_can( 'frm_change_settings' ) ) {
-				$message .= ' ' . __( 'You can connect PayPal in Global Settings, under the Payments section.', 'formidable' );
-			}
-
-			return new WP_Error( 'paypal_not_connected', $message );
+		if ( $connection_error ) {
+			return new WP_Error( 'paypal_not_connected', $connection_error );
 		}
 
 		return true;
@@ -830,7 +941,7 @@ class FrmPayPalLiteAppController {
 		}
 
 		// If error is already a structured array with message and debug_id, return it directly
-		if ( is_array( $error ) && isset( $error['message'] ) && isset( $error['debug_id'] ) ) {
+		if ( is_array( $error ) && isset( $error['message'], $error['debug_id'] ) ) {
 			return $error;
 		}
 

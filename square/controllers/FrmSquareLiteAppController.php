@@ -72,6 +72,14 @@ class FrmSquareLiteAppController {
 	public static function verify_buyer() {
 		check_ajax_referer( 'frm_square_ajax', 'nonce' );
 
+		// Buyer verification is the first thing a card submission does, so an unconnected site
+		// gets the reason here instead of a card error later in the submission.
+		$connection_error = FrmTransLiteAppHelper::get_gateway_connection_error( 'square' );
+
+		if ( $connection_error ) {
+			wp_send_json_error( $connection_error );
+		}
+
 		$form_id = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
 
 		if ( ! $form_id ) {
@@ -173,8 +181,8 @@ class FrmSquareLiteAppController {
 	 * @return void
 	 */
 	public static function maybe_show_address_type_warning( $action ) {
-		if ( is_callable( 'FrmProSquareLiteController::maybe_show_address_type_warning' ) ) {
-			// Pro renders this warning with the same hook.
+		if ( FrmTransLiteAppHelper::pro_renders_address_setting( 'frm_action_settings_before_action_name', 'FrmProSquareLiteController::maybe_show_address_type_warning' ) ) {
+			// An older version of Pro renders this warning with the same hook.
 			return;
 		}
 

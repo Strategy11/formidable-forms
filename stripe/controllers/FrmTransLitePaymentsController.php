@@ -214,47 +214,12 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 			wp_die( esc_html__( 'Oops! That payment does not exist.', 'formidable' ) );
 		}
 
-		$refunded = false;
-		$reason   = '';
-		$debug_id = '';
-		$paysys   = $payment->paysys;
-
-		switch ( $paysys ) {
-			case 'stripe':
-				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id );
-				break;
-			case 'square':
-				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id );
-				break;
-			case 'paypal':
-				$response = FrmPayPalLiteConnectHelper::refund_payment( $payment->receipt_id );
-
-				// Check for structured error response with message and debug_id
-				if ( is_object( $response ) && isset( $response->message ) && isset( $response->debug_id ) ) {
-					$refunded = false;
-					$reason   = $response->message;
-					$debug_id = $response->debug_id;
-				} elseif ( false === $response ) {
-					$refunded = false;
-					$reason   = self::get_paypal_refund_reason();
-					$debug_id = FrmPayPalLiteConnectHelper::get_latest_debug_id_from_paypal_api();
-				} elseif ( is_object( $response ) && isset( $response->refund_error ) ) {
-					// Handle mock error responses from PayPal API
-					$refunded = false;
-					$reason   = $response->message ?? '';
-					$debug_id = $response->debug_id ?? '';
-				} else {
-					$refunded = true;
-				}
-
-				break;
-			default:
-				$refunded = false;
-				break;
-		}//end switch
+		$result   = self::refund_payment_for_gateway( $payment );
+		$refunded = $result['refunded'];
+		$reason   = $result['reason'];
+		$debug_id = $result['debug_id'];
 
 		if ( $refunded ) {
-			self::change_payment_status( $payment, 'refunded' );
 			$message = __( 'Refunded', 'formidable' );
 			// phpcs:ignore Universal.ControlStructures.DisallowLonelyIf.Found
 		} else {
@@ -281,6 +246,73 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 				$refunded ? 'frm_updated_message' : 'frm_error_style',
 				wp_kses_post( $message )
 			)
+		);
+	}
+
+	/**
+	 * Dispatch a refund to the payment's original gateway, and mark the payment
+	 * refunded on success.
+	 *
+	 * Extracted from refund_payment() so the formidable-forms/refund-payment
+	 * ability can reuse the same gateway dispatch without duplicating it or
+	 * going through the AJAX/wp_die() request flow.
+	 *
+	 * @since 7.0
+	 *
+	 * @param object $payment The payment to refund.
+	 *
+	 * @return array{refunded: bool, reason: string, debug_id: string} refunded is whether the gateway
+	 *               confirmed the refund. reason is a gateway-provided failure reason, empty when
+	 *               refunded is true or none was given. debug_id is a gateway debug id, when given.
+	 */
+	public static function refund_payment_for_gateway( $payment ) {
+		$refunded = false;
+		$reason   = '';
+		$debug_id = '';
+		$paysys   = $payment->paysys;
+
+		switch ( $paysys ) {
+			case 'stripe':
+				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id );
+				break;
+			case 'square':
+				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id );
+				break;
+			case 'paypal':
+				$response = FrmPayPalLiteConnectHelper::refund_payment( $payment->receipt_id );
+
+				// Check for structured error response with message and debug_id
+				if ( is_object( $response ) && isset( $response->message, $response->debug_id ) ) {
+					$refunded = false;
+					$reason   = $response->message;
+					$debug_id = $response->debug_id;
+				} elseif ( false === $response ) {
+					$refunded = false;
+					$reason   = self::get_paypal_refund_reason();
+					$debug_id = FrmPayPalLiteConnectHelper::get_latest_debug_id_from_paypal_api();
+				} elseif ( is_object( $response ) && isset( $response->refund_error ) ) {
+					// Handle mock error responses from PayPal API
+					$refunded = false;
+					$reason   = $response->message ?? '';
+					$debug_id = $response->debug_id ?? '';
+				} else {
+					$refunded = true;
+				}
+
+				break;
+			default:
+				$refunded = false;
+				break;
+		}//end switch
+
+		if ( $refunded ) {
+			self::change_payment_status( $payment, 'refunded' );
+		}
+
+		return array(
+			'refunded' => (bool) $refunded,
+			'reason'   => (string) $reason,
+			'debug_id' => (string) $debug_id,
 		);
 	}
 
