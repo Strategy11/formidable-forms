@@ -5,15 +5,18 @@ const path = require('path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
 const TerserPlugin = require( 'terser-webpack-plugin' );
-const glob = require( 'glob' );
+const fs = require( 'fs' );
 
-// Generate web component SCSS entries using glob
-const webComponentScssFiles = glob.sync('./js/src/web-components/*/**.scss')
-  .reduce( ( scssList, file ) => {
-    const match = file.match(/web-components\/(.+)\/(.+)\.scss$/);
-    if (match) {
-      scssList[`../js/src/web-components/${match[1]}/${match[2]}`] = './' + file;
-    }
+// Generate web component SCSS entries: every .scss file directly inside each web component folder.
+const webComponentsDir = './js/src/web-components';
+const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes: true } )
+  .filter( dir => dir.isDirectory() )
+  .reduce( ( scssList, dir ) => {
+    fs.readdirSync( `${ webComponentsDir }/${ dir.name }` )
+      .filter( file => file.endsWith( '.scss' ) )
+      .forEach( file => {
+        scssList[`../js/src/web-components/${ dir.name }/${ file.slice( 0, -5 ) }`] = `${ webComponentsDir }/${ dir.name }/${ file }`;
+      } );
     return scssList;
 }, {});
 
@@ -46,6 +49,10 @@ const entries = {
     'addons-page': './js/src/addons-page/index.js',
     formidable_styles: './js/src/admin/styles.js',
     'formidable-color-picker': './js/src/color-picker/index.js',
+    'formidable-form-settings': './js/src/admin/form-settings.js',
+    'formidable-global-settings': './js/src/admin/global-settings.js',
+    formidable_builder: './js/src/admin/builder.js',
+    'formidable-import-export': './js/src/admin/import-export.js',
     formidable_admin: './js/src/admin/admin.js',
     formidable_admin_pro_compat: './js/src/admin/pro-compat/index.js',
     frm_testing_mode: './js/src/frm_testing_mode.js',
@@ -72,6 +79,14 @@ const entries = {
 const sharedConfig = {
   mode: isDevelopment ? 'development' : 'production',
   devtool: isDevelopment ? 'source-map' : undefined,
+  // Keep build results on disk so a rebuild only reprocesses the files that changed.
+  // Editing this file, .babelrc, .browserslistrc or package.json throws the cache away. Pass --no-cache for a clean build.
+  cache: {
+    type: 'filesystem',
+    buildDependencies: {
+      config: [__filename, path.resolve(__dirname, '.babelrc'), path.resolve(__dirname, '.browserslistrc'), path.resolve(__dirname, 'package.json')]
+    }
+  },
   resolve: {
     extensions: ['.json', '.js', '.jsx', '.scss', '.css'],
     modules: [paths.jsSource, 'node_modules'],
@@ -111,7 +126,11 @@ const sharedConfig = {
  * Sass loader configuration with shared options
  */
 const sassLoaderOptions = {
+  // Reuse one sass-embedded compiler process for every file.
+  api: 'modern-compiler',
   sassOptions: {
+    // The SCSS still uses @import. Hide its deprecation notice until it moves to @use.
+    silenceDeprecations: [ 'import' ],
     includePaths: [
       paths.scss,
       paths.css,

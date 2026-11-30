@@ -172,7 +172,7 @@ function getFieldOptions( fieldId ) {
  * @param {HTMLElement} args.settingsContainer The settings panel of the field.
  * @return {void}
  */
-function updateLogicRowsForChoiceEdit( { fieldId, oldValue, newValue, newLabel, settingsContainer } ) {
+function updateLogicRowsForChoiceEdit( { fieldId, oldValue, newValue, newLabel, settingsContainer, onlyLogicFieldId } ) {
 	const rows = getLogicRowsForField( fieldId );
 	if ( ! rows.length ) {
 		return;
@@ -181,6 +181,9 @@ function updateLogicRowsForChoiceEdit( { fieldId, oldValue, newValue, newLabel, 
 	const fieldIds = [];
 	rows.forEach( row => {
 		const logicId = row.id.split( '_' )[ 2 ];
+		if ( onlyLogicFieldId && logicId !== onlyLogicFieldId ) {
+			return;
+		}
 		const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
 		if ( ! valueSelect ) {
 			return;

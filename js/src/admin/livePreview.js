@@ -296,7 +296,7 @@ function applyMode( mode, input, targets, value, helpers ) {
 		case 'server': {
 			const fieldId = input.closest( '.frm-single-settings' )?.dataset.fid || getSettingKey( input )?.fieldId;
 			if ( fieldId ) {
-				helpers.refreshFieldPreview( fieldId );
+				helpers.refreshFieldPreview?.( fieldId );
 			}
 			break;
 		}

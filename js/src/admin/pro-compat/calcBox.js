@@ -193,7 +193,7 @@ function getFieldOptionInputName( opt, fieldId ) {
  * @param {HTMLElement} element The calculation box element.
  * @param {boolean}     force   Whether to force the refresh.
  */
-function popCalcFields( element, force ) {
+function popCalcFields( element, force, settingsLoaded = false ) {
 	const settingsBox = jQuery( element ).closest( '.frm-single-settings' );
 	const calc = settingsBox.find( '.frm-calc-field' );
 
@@ -229,6 +229,7 @@ function popCalcFields( element, force ) {
 	const fields = wp.hooks.applyFilters( 'frm_calc_field_list', frmAdminBuild.getFieldList(), { box, codeList, isSummary } );
 	const list = document.getElementById( `frm-calc-list-${ fieldId }` );
 	list.innerHTML = '';
+	const checkedFieldIds = [];
 
 	for ( let i = 0; i < fields.length; i++ ) {
 		if ( fields[ i ].fieldId === fieldId ) {
@@ -236,9 +237,15 @@ function popCalcFields( element, force ) {
 			continue;
 		}
 
-		if ( exclude?.includes( fields[ i ].fieldType ) ||
-			( excludedOpts.length && hasExcludedOption( fields[ i ], excludedOpts ) ) ) {
+		if ( exclude?.includes( fields[ i ].fieldType ) ) {
 			continue;
+		}
+
+		if ( excludedOpts.length ) {
+			checkedFieldIds.push( fields[ i ].fieldId );
+			if ( hasExcludedOption( fields[ i ], excludedOpts ) ) {
+				continue;
+			}
 		}
 
 		addCalcFieldLiToList( list, fieldId, fields[ i ].fieldId, fields[ i ].fieldName, fields[ i ].fieldType );
@@ -247,6 +254,15 @@ function popCalcFields( element, force ) {
 			// The summary field list is a list of fields to exclude, not a list of shortcodes, so field parts don't belong in it.
 			addFieldPartShortcodes( fields[ i ], fieldId, list );
 		}
+	}
+
+	if ( ! settingsLoaded ) {
+		// Fields whose settings haven't loaded can't be checked for excluded options yet.
+		frmAdminBuild.refreshWhenFieldSettingsLoad( checkedFieldIds, () => {
+			if ( element.isConnected ) {
+				popCalcFields( element, force, true );
+			}
+		} );
 	}
 }
 
