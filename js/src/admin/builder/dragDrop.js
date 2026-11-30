@@ -17,7 +17,7 @@ module.exports = function createDragDrop( {
 	let copyHelper = false;
 
 	let autoId = 0;
-	let nextFieldOrder = parseInt( fieldsContainer.dataset.nextFieldOrder, 10 ) || 0;
+	let nextFieldOrder = parseInt( fieldsContainer?.dataset.nextFieldOrder, 10 ) || 0;
 
 	// Prepare dragging and attach drop targets within a screen of the visible field list
 	// to keep ahead of the auto scroll while a field is being dragged.
