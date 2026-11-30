@@ -108,7 +108,7 @@ class FrmTableHTMLGenerator {
 		$this->init_use_inline_style( $atts );
 		$this->init_direction( $atts );
 		$this->init_table_style();
-		$this->init_td_style();
+		$this->init_td_style( $atts['email_cell_font_size'] ?? '' );
 	}
 
 	/**
@@ -201,9 +201,11 @@ class FrmTableHTMLGenerator {
 	 *
 	 * @since 2.04
 	 *
+	 * @param string $cell_font_size Font size selected for email table cells.
+	 *
 	 * @return void
 	 */
-	private function init_td_style() {
+	private function init_td_style( $cell_font_size ) {
 		if ( $this->use_inline_style !== true ) {
 			return;
 		}
@@ -211,8 +213,9 @@ class FrmTableHTMLGenerator {
 		$td_style_attributes  = 'text-align:' . ( $this->direction === 'rtl' ? 'right' : 'left' ) . ';';
 		$td_style_attributes .= 'color:' . $this->style_settings['text_color'] . ';padding:' . $this->cell_padding . ';vertical-align:top;';
 		$td_style_attributes .= 'border-top:' . $this->style_settings['border_width'] . ' solid ' . $this->style_settings['border_color'] . ';';
-		if ( ! empty( $this->style_settings['font_size'] ) ) {
-			$td_style_attributes .= 'font-size:' . $this->style_settings['font_size'] . ';';
+
+		if ( '' !== $cell_font_size ) {
+			$td_style_attributes .= 'font-size:' . $cell_font_size . ';';
 		}
 
 		$this->td_style = ' style="' . esc_attr( $td_style_attributes ) . '"';
