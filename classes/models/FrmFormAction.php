@@ -239,7 +239,7 @@ class FrmFormAction {
 		$groups = FrmFormActionsController::form_action_groups();
 		$group  = 'misc';
 
-		if ( isset( $action_options['group'] ) && isset( $groups[ $action_options['group'] ] ) ) {
+		if ( isset( $action_options['group'], $groups[ $action_options['group'] ] ) ) {
 			$group = $action_options['group'];
 		} elseif ( isset( $groups[ $this->id_base ] ) ) {
 			$group = $this->id_base;
@@ -1029,7 +1029,7 @@ class FrmFormAction {
 				)
 			);
 			?>
-			<label for="frm_logic_cta_<?php echo esc_attr( $action_key ); ?>" class="frm_noallow">
+			<label for="frm_logic_cta_<?php echo esc_attr( $action_key ); ?>" id="frm_logic_cta_<?php echo esc_attr( $action_key ); ?>_label" class="frm_noallow">
 				<?php esc_html_e( 'Use Conditional Logic', 'formidable' ); ?>
 			</label>
 		</div>
