@@ -86,6 +86,40 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( $expected, $merger->get_css() );
 	}
 
+	public function test_rule_naming_another_style_is_not_merged() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a .frm_style_b .x{color:red;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b .x{color:green;}' );
+		$merger->add_style( 'frm_style_c', '.frm_style_c .frm_style_b .x{color:red;}' );
+
+		// Each rule that names style b keeps its place around style b's own rule.
+		$expected = ".frm_style_a .frm_style_b .x{color:red;}\n.frm_style_b .x{color:green;}\n.frm_style_c .frm_style_b .x{color:red;}\n";
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	public function test_style_class_in_quoted_attribute_value_is_not_rewritten() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a [data-k=".frm_style_a"]{color:red;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b [data-k=".frm_style_b"]{color:red;}' );
+
+		$expected = ".frm_style_a [data-k=\".frm_style_a\"]{color:red;}\n.frm_style_b [data-k=\".frm_style_b\"]{color:red;}\n";
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	public function test_css_with_layer_blocks_is_printed_unchanged() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '@layer base{.frm_style_a .x{color:red;}} @layer over{.frm_style_a .x{color:blue;}}' );
+		$merger->add_style( 'frm_style_b', '@layer over{.frm_style_b .x{color:blue;}} @layer base{.frm_style_b .x{color:red;}}' );
+
+		// The first block for each layer sets the layer order, so style b's over block must not move ahead of style a's base block.
+		$expected  = '@layer base{.frm_style_a .x{color:red;}} @layer over{.frm_style_a .x{color:blue;}}' . "\n";
+		$expected .= '@layer over{.frm_style_b .x{color:blue;}} @layer base{.frm_style_b .x{color:red;}}';
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
 	public function test_unsupported_css_is_printed_unchanged() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a .x::before{content:"{";}' );

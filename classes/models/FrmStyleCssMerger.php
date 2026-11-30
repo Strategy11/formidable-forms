@@ -181,6 +181,12 @@ class FrmStyleCssMerger {
 
 			if ( '@' === $prelude[0] && false !== $next_open && $next_open < $close ) {
 				// An at-rule like @media that holds rules.
+				if ( preg_match( '/^@layer\b/i', $prelude ) ) {
+					// The first @layer block with a name sets the order of that layer, and merging can
+					// move one style's block ahead of another style's block for a different layer.
+					return false;
+				}
+
 				if ( preg_match( '/^@(-[a-z]+-)?keyframes\b/i', $prelude ) ) {
 					// A later @keyframes block with the same name replaces an earlier one instead of
 					// adding to it, so each block is kept apart from other blocks with the same prelude.
@@ -241,8 +247,9 @@ class FrmStyleCssMerger {
 
 		foreach ( $rules as $rule ) {
 			$selector = preg_replace( $pattern, self::PLACEHOLDER, $rule['selector'] );
-			$scoped   = $mergeable && $rule['mergeable'] && str_contains( $selector, self::PLACEHOLDER );
-			$key      = implode( "\x01", $rule['context'] ) . "\x02" . $selector;
+			// A style class inside a quoted attribute value is text to match, not the style class.
+			$scoped = $mergeable && $rule['mergeable'] && str_contains( $selector, self::PLACEHOLDER ) && ! strpbrk( $rule['selector'], '"\'' );
+			$key    = implode( "\x01", $rule['context'] ) . "\x02" . $selector;
 
 			if ( ! $scoped ) {
 				// Only rules scoped to the style are combined with other styles.
