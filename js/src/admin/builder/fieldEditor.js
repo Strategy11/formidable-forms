@@ -379,7 +379,7 @@ module.exports = function createFieldEditor( {
 				// PHP drops a request larger than post_max_size, so resubmitting would lose the edits too.
 				// A 400 with body 0 also happens when the session expired, so check the size.
 				const postMaxSize = Number( frmAdminJs.post_max_size );
-				const tooLarge = 413 === xhr.status || ( 400 === xhr.status && '0' === xhr.responseText && postMaxSize > 0 && jQuery.param( data ).length > postMaxSize );
+				const tooLarge = 413 === xhr.status || ( 400 === xhr.status && '0' === xhr.responseText && postMaxSize > 0 && new URLSearchParams( data ).toString().length > postMaxSize );
 				if ( tooLarge ) {
 					$thisEle.classList.remove( 'frm_loading_form', 'frm_loading_button' );
 					$thisEle.setAttribute( 'aria-busy', 'false' );
