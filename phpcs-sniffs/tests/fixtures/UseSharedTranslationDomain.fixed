@@ -1,0 +1,9 @@
+<?php
+__( 'PHP string', 'formidable' );
+__( 'Script string', 'formidable-pro' );
+__( 'Shared string', 'formidable' );
+__( 'Unreferenced string', 'formidable' );
+_x( 'Context string', 'field', 'formidable' );
+__( 'Script string', 'formidable-pro' );
+__( 'PHP string', 'formidable' );
+__( 'Pro string', 'formidable-pro' );
