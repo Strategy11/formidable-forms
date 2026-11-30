@@ -726,7 +726,7 @@ class FrmAppController {
 		$settings_js_vars = array(
 			'currencies' => FrmCurrencyHelper::get_currencies(),
 		);
-		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
+		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n', 'formidable_dom' ), $version, true );
 		wp_set_script_translations( 'formidable_settings', 'formidable' );
 		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
 		self::register_color_picker_script( $plugin_url, $version );
