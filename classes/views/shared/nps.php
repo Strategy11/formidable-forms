@@ -36,7 +36,7 @@ $input_attrs = array(
 			?>
 			<input <?php FrmAppHelper::array_to_html_params( $input_attrs, true ); ?> <?php checked( $i, $args['value'] ); ?>/>
 			<label for="<?php echo esc_attr( $input_attrs['id'] ); ?>" class="frm-nps__button frm-flex-center">
-				<?php echo intval( $i ); ?>
+				<?php echo (int) $i; ?>
 			</label>
 		<?php } ?>
 	</div>
