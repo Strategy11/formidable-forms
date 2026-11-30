@@ -630,8 +630,9 @@ class FrmForm {
 
 		$field->field_options = apply_filters( 'frm_update_form_field_options', $field->field_options, $field, $values );
 
+		// The posted values are still slashed, but the field was read unslashed. Compare them the same way.
 		// phpcs:ignore Universal.Operators.StrictComparisons
-		if ( $prev_opts != $field->field_options ) {
+		if ( $prev_opts != wp_unslash( $field->field_options ) ) {
 			FrmField::update( $field->id, array( 'field_options' => $field->field_options ) );
 		}
 	}

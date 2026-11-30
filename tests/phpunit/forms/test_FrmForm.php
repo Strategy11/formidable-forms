@@ -70,18 +70,21 @@ class test_FrmForm extends FrmUnitTest {
 		$values    = array(
 			'options'       => array(),
 			'field_options' => array(
-				'custom_html_' . $unchanged->id => $html,
-				'custom_html_' . $changed->id   => $html,
+				// Posted values are slashed, like they are in $_POST.
+				'custom_html_' . $unchanged->id => wp_slash( $html ),
+				'custom_html_' . $changed->id   => wp_slash( $html ),
 			),
 		);
 
-		// The first save stores the posted HTML for both fields.
-		FrmForm::update_fields( $form_id, $values );
+		$field_ids = array( $unchanged->id, $changed->id );
 
-		$values['field_options'][ 'custom_html_' . $changed->id ] = '<div class="changed">[input]</div>';
+		// The first save stores the posted HTML for both fields.
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$values['field_options'][ 'custom_html_' . $changed->id ] = wp_slash( '<div class="changed">[input]</div>' );
 
 		$updates = did_action( 'frm_field_updated' );
-		FrmForm::update_fields( $form_id, $values );
+		$this->save_settings_page_html( $values, $field_ids );
 
 		$this->assertSame( 1, did_action( 'frm_field_updated' ) - $updates, 'Only the field whose custom HTML changed should be updated.' );
 		$this->assertSame( $html, FrmField::getOne( $unchanged->id )->field_options['custom_html'], 'The unchanged field should keep its custom HTML.' );
@@ -90,6 +93,24 @@ class test_FrmForm extends FrmUnitTest {
 			FrmField::getOne( $changed->id )->field_options['custom_html'],
 			'The changed field should store the new custom HTML.'
 		);
+	}
+
+	/**
+	 * Run the settings page step of FrmForm::update_fields() for each field.
+	 *
+	 * The test bootstrap defines WP_IMPORTING, and with it defined update_fields() also runs the
+	 * builder update for every field. That hides the settings page step, so it is called directly.
+	 *
+	 * @param array $values    The posted form settings.
+	 * @param array $field_ids The IDs of the fields to save.
+	 *
+	 * @return void
+	 */
+	private function save_settings_page_html( $values, $field_ids ) {
+		foreach ( $field_ids as $field_id ) {
+			$field = FrmField::getOne( $field_id );
+			$this->run_private_method( array( 'FrmForm', 'get_settings_page_html' ), array( $values, &$field ) );
+		}
 	}
 
 	public function test_create() {
