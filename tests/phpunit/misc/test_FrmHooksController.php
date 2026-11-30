@@ -3,6 +3,7 @@
 /**
  * @group hooks
  */
+#[\PHPUnit\Framework\Attributes\Group( 'hooks' )]
 class test_FrmHooksController extends FrmUnitTest {
 
 	public function test_trigger_load_form_hooks() {
@@ -14,8 +15,7 @@ class test_FrmHooksController extends FrmUnitTest {
 		);
 
 		foreach ( $expected_hooks as $tag => $function ) {
-			$has_filter = has_filter( $tag, $function );
-			$this->assertNotFalse( $has_filter, 'The ' . $tag . ' hook is not loaded' );
+			$this->assertNotFalse( has_filter( $tag, $function ), 'The ' . $tag . ' hook is not loaded' );
 		}
 	}
 }

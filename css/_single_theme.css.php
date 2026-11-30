@@ -5,6 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $settings = FrmStylesHelper::get_settings_for_output( $style );
 extract( $settings ); // phpcs:ignore WordPress.PHP.DontExtract
+$style_class = $settings['style_class'];
 
 $is_loaded_via_ajax = $is_loaded_via_ajax ?? false;
 FrmStylesPreviewHelper::get_additional_preview_style( $settings, $is_loaded_via_ajax );
@@ -109,10 +110,6 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	grid-template-columns: auto <?php echo esc_html( $width ); ?>;
 }
 
-.frm_form_field.frm_right_container{
-	grid-template-columns: auto 25%;
-}
-
 .<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_data_container,
 .<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_opt_container{
 	display:inline<?php echo esc_html( $important ); ?>;
@@ -189,6 +186,14 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	<?php } ?>
 }
 
+.<?php echo esc_html( $style_class ); ?> input:-webkit-autofill {
+	<?php if ( ! empty( $remove_box_shadow_active ) ) { ?>
+	-webkit-box-shadow: none<?php echo esc_html( $important ); ?>;
+	<?php } else { ?>
+	-webkit-box-shadow: 0px 0px 5px 0px rgba(<?php echo esc_html( FrmStylesHelper::hex2rgb( $border_color_active ) ); ?>, 0.6);
+	<?php } ?>
+}
+
 <?php if ( ! $submit_style ) { ?>
 	<?php if ( $pro_is_installed ) { ?>
 .<?php echo esc_html( $style_class ); ?> .frm_compact .frm_dropzone.dz-clickable .dz-message,
@@ -210,7 +215,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	<?php
 	echo esc_html( $submit_bg_color );
 
-	if ( ! empty( $submit_bg_img ) ) {
+	if ( $submit_bg_img ) {
 		echo esc_html( ' url(' . $submit_bg_img . ')' );
 	}
 	echo esc_html( $important );
@@ -248,7 +253,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 }
 	<?php } ?>
 
-	<?php if ( empty( $submit_bg_img ) ) { ?>
+	<?php if ( ! $submit_bg_img ) { ?>
 		<?php if ( $pro_is_installed ) { ?>
 .<?php echo esc_html( $style_class ); ?> .frm-edit-page-btn:hover,
 		<?php } ?>
@@ -306,6 +311,12 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 		<?php if ( $submit_width !== 'auto' ) { ?>
 			max-width:var(--submit-width)<?php echo esc_html( $important ); ?>;
 		<?php } ?>
+}
+.<?php echo esc_html( $style_class ); ?> input[type=submit][disabled],
+.<?php echo esc_html( $style_class ); ?> .frm_submit input[type=button][disabled],
+.<?php echo esc_html( $style_class ); ?> .frm_submit button[disabled] {
+	opacity: 0.5;
+	cursor: not-allowed;
 }
 		<?php
 	}//end if
@@ -381,6 +392,27 @@ endif;
 	border-style:var(--border-style-error)<?php echo esc_html( $important ); ?>;
 }
 
+/* A combo field error only marks the sub fields that failed, not optional or filled ones. */
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) input:not(:focus),
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) select:not(:focus),
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) textarea:not(:focus),
+<?php if ( $pro_is_installed ) { ?>
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .mce-edit-area iframe,
+<?php } ?>
+<?php if ( $use_chosen_js ) { ?>
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .chosen-container-multi .chosen-choices,
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .chosen-container-single .chosen-single,
+<?php } ?>
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .frm-g-recaptcha iframe,
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .g-recaptcha iframe,
+.<?php echo esc_html( $style_class ); ?> .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) .frm-card-element.StripeElement {
+	color:var(--text-color)<?php echo esc_html( $important ); ?>;
+	background-color:var(--bg-color)<?php echo esc_html( $important ); ?>;
+	border-color:var(--border-color)<?php echo esc_html( $important ); ?>;
+	border-width:var(--field-border-width)<?php echo esc_html( $important ); ?>;
+	border-style:var(--field-border-style)<?php echo esc_html( $important ); ?>;
+}
+
 <?php
 // Only include this style when the signatures add-on is active
 if ( class_exists( 'FrmSigField' ) ) :
@@ -406,6 +438,41 @@ endif;
 	font-size:var(--error-font-size)<?php echo esc_html( $important ); ?>;
 	margin:0;
 	margin-bottom:var(--field-margin);
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style span{
+	font-weight: bold<?php echo esc_html( $important ); ?>;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul{
+	list-style: disc outside !important;
+	color: var(--error-text)<?php echo esc_html( $important ); ?>;
+	margin: 0 !important;
+	margin-block-start: 0.25em !important;
+	padding: 0 !important;
+	padding-inline-start: 1.25em !important;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul li{
+	margin: 0 !important;
+	padding: 0 !important;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul li + li{
+	margin-block-start: 0.25em !important;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul li a{
+	color: var(--error-text)<?php echo esc_html( $important ); ?>;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul li a:hover{
+	text-decoration: underline<?php echo esc_html( $important ); ?>;
+}
+
+.<?php echo esc_html( $style_class ); ?> .frm_error_style ul li a:focus-visible{
+	outline: 2px solid var(--error-text) !important;
+	outline-offset: 2px !important;
 }
 
 <?php if ( $pro_is_installed ) { ?>

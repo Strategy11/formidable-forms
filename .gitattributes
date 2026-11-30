@@ -1,5 +1,6 @@
 # Items to ignore when downloading a zip
 
+.achecker.yml export-ignore
 .babelrc export-ignore
 .editorconfig export-ignore
 .eslintignore export-ignore
@@ -19,6 +20,7 @@ eslint.config.mjs export-ignore
 .wp-env.json export-ignore
 .coderabbit.yaml export-ignore
 .windsurf export-ignore
+.devin export-ignore
 cypress.config.js export-ignore
 /bin/ export-ignore
 changelog.txt export-ignore
@@ -33,7 +35,7 @@ node_modules export-ignore
 package-lock.json export-ignore
 package.json export-ignore
 phpcs.xml export-ignore
-phpunit.xml export-ignore
+phpunit*.xml export-ignore
 psalm.xml export-ignore
 stubs.php export-ignore
 phpstan.neon export-ignore

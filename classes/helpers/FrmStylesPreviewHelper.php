@@ -57,6 +57,47 @@ class FrmStylesPreviewHelper {
 		$this->hide_captcha_fields();
 		$this->disable_javascript_validation();
 		$this->add_a_div_class_for_default_label_positions();
+		$this->add_a_div_class_for_style_driven_alignment();
+	}
+
+	/**
+	 * Add a marker class to radio and checkbox fields that use the style's option
+	 * alignment setting rather than a field level override.
+	 *
+	 * Only fields with this class change when the radio or checkbox alignment style
+	 * setting is updated in the styler preview. Fields with their own alignment
+	 * override are left untouched.
+	 *
+	 * @since 6.32
+	 *
+	 * @return void
+	 */
+	private function add_a_div_class_for_style_driven_alignment() {
+		add_filter(
+			'frm_field_div_classes',
+			/**
+			 * @param string       $classes
+			 * @param array|object $field
+			 *
+			 * @return string
+			 */
+			function ( $classes, $field ) {
+				if ( ! FrmField::is_radio( $field ) && ! FrmField::is_checkbox( $field ) ) {
+					return $classes;
+				}
+
+				// Mirror FrmFieldType::get_container_class(): an override only exists in Pro.
+				$align = FrmAppHelper::pro_is_installed() ? FrmField::get_option( $field, 'align' ) : '';
+
+				if ( ! $align ) {
+					$classes .= ' frm-default-option-align';
+				}
+
+				return $classes;
+			},
+			10,
+			2
+		);
 	}
 
 	/**
@@ -167,20 +208,39 @@ class FrmStylesPreviewHelper {
 		// Force is_admin to false so the "Entry Key" field doesn't render in the preview.
 		add_filter( 'frm_is_admin', '__return_false' );
 
-		$target_form_preview_html = FrmFormsController::show_form( $this->form_id, '', 'auto', 'auto' );
+		// The styler edit page also renders its own settings form, so this preview's <form> landmark
+		// needs a distinct name to avoid tripping the aria_landmark_name_unique a11y rule.
+		add_filter( 'frm_form_attributes', array( $this, 'add_preview_landmark_label' ) );
 
-		$this->form_includes_captcha = wp_script_is( 'captcha-api', 'enqueued' );
+		try {
+			$target_form_preview_html = FrmFormsController::show_form( $this->form_id, '', 'auto', 'auto' );
 
-		if ( $this->form_includes_captcha ) {
-			// If a form includes a CAPTCHA field, don't try to load the CAPTCHA scripts for the visual styler preview.
-			wp_dequeue_script( 'captcha-api' );
+			$this->form_includes_captcha = wp_script_is( 'captcha-api', 'enqueued' );
+
+			if ( $this->form_includes_captcha ) {
+				// If a form includes a CAPTCHA field, don't try to load the CAPTCHA scripts for the visual styler preview.
+				wp_dequeue_script( 'captcha-api' );
+			}
+
+			return $target_form_preview_html;
+		} finally {
+			remove_filter( 'frm_form_attributes', array( $this, 'add_preview_landmark_label' ) );
+
+			// Return the is_admin status.
+			// Otherwise success messages won't use the proper mark up and will appear without the green background and padding.
+			remove_filter( 'frm_is_admin', '__return_false' );
 		}
+	}
 
-		// Return the is_admin status.
-		// Otherwise success messages won't use the proper mark up and will appear without the green background and padding.
-		remove_filter( 'frm_is_admin', '__return_false' );
-
-		return $target_form_preview_html;
+	/**
+	 * @since 7.0
+	 *
+	 * @param string $attributes
+	 *
+	 * @return string
+	 */
+	public function add_preview_landmark_label( $attributes ) {
+		return $attributes . ' aria-label="' . esc_attr__( 'Form preview', 'formidable' ) . '"';
 	}
 
 	/**

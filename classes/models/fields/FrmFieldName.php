@@ -61,10 +61,9 @@ class FrmFieldName extends FrmFieldCombo {
 	 * @return array
 	 */
 	protected function get_processed_sub_fields() {
-		$name_layout = $this->get_name_layout();
-		$names       = explode( '_', $name_layout );
-		$col_class   = 'frm' . intval( 12 / count( $names ) );
-		$result      = array();
+		$names     = explode( '_', $this->get_name_layout() );
+		$col_class = 'frm' . (int) ( 12 / count( $names ) );
+		$result    = array();
 
 		foreach ( $names as $name ) {
 			if ( empty( $this->sub_fields[ $name ] ) ) {
@@ -147,8 +146,6 @@ class FrmFieldName extends FrmFieldCombo {
 			return $value[ $atts['show'] ] ?? '';
 		}
 
-		$name_layout = $this->get_name_layout();
-
 		$value = wp_parse_args(
 			$value,
 			array(
@@ -158,7 +155,7 @@ class FrmFieldName extends FrmFieldCombo {
 			)
 		);
 
-		switch ( $name_layout ) {
+		switch ( $this->get_name_layout() ) {
 			case 'last_first':
 				$value = $value['last'] . ' ' . $value['first'];
 				break;
@@ -248,7 +245,7 @@ class FrmFieldName extends FrmFieldCombo {
 	 *
 	 * @return array
 	 */
-	protected function get_inputs_container_attrs() {
+	public function get_inputs_container_attrs() {
 		$attrs = parent::get_inputs_container_attrs();
 
 		$attrs['data-name-layout'] = $this->get_name_layout();
@@ -348,7 +345,7 @@ class FrmFieldName extends FrmFieldCombo {
 
 		$field_id = (int) ( is_array( $args['field'] ) ? $args['field']['id'] : $args['field']->id );
 
-		if ( intval( self::$first_name_field_ids[ $form_id ] ) === $field_id ) {
+		if ( (int) self::$first_name_field_ids[ $form_id ] === $field_id ) {
 			if ( 'first' === $sub_field['name'] ) {
 				$attrs['autocomplete'] = 'given-name';
 			} elseif ( 'last' === $sub_field['name'] ) {

@@ -48,7 +48,7 @@ class FrmXMLHelper {
 			$error_message = sprintf(
 				/* translators: 1: Documentation link */
 				__( 'In order to install XML, your server must have DOMDocument installed. Follow our documentation on %1$s to ensure DOMDocument is properly set up and XML support is enabled.', 'formidable' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-				'<a href="https://formidableforms.com/knowledgebase/import-forms-entries-and-views/#kb-your-server-does-not-have-xml-enabled" target="_blank">Importing Forms, Entries, and Views</a>' // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+				'<a href="' . esc_url( FrmAppHelper::get_doc_url( 'import-forms-entries-and-views/#kb-your-server-does-not-have-xml-enabled', 'dom-document-missing' ) ) . '" target="_blank">Importing Forms, Entries, and Views</a>' // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			);
 
 			return new WP_Error( 'SimpleXML_parse_error', $error_message, libxml_get_errors() );
@@ -146,7 +146,7 @@ class FrmXMLHelper {
 
 		if ( empty( $imported['form_status'] ) ) {
 			// Check for an error message in the XML.
-			if ( isset( $xml->Code ) && isset( $xml->Message ) ) { // phpcs:ignore WordPress.NamingConventions
+			if ( isset( $xml->Code, $xml->Message ) ) { // phpcs:ignore WordPress.NamingConventions
 				$imported['error'] = (string) $xml->Message; // phpcs:ignore WordPress.NamingConventions
 			}
 		}
@@ -294,6 +294,21 @@ class FrmXMLHelper {
 		}//end foreach
 
 		self::maybe_update_child_form_parent_id( $imported['forms'], $child_forms );
+
+		/**
+		 * Fires after all forms in the XML have been imported.
+		 *
+		 * Child forms are imported before their parent form, so per-form fix-ups
+		 * cannot resolve conditional logic that references fields in a form
+		 * imported later. Use this action for cross-form fix-ups that require
+		 * the fully populated `$frm_duplicate_ids` map.
+		 *
+		 * @since 6.31
+		 *
+		 * @param array $imported Summary of imported items, including
+		 *                        'forms' => array( old_form_id => new_form_id ).
+		 */
+		do_action( 'frm_after_import_forms', $imported );
 
 		return $imported;
 	}
@@ -529,11 +544,8 @@ class FrmXMLHelper {
 
 					self::do_after_field_imported_action( $f, $form_fields, $old_field_id );
 
-					// Unset old field id.
-					unset( $form_fields[ $form_fields[ $f['field_key'] ] ] );
-
-					// Unset old field key.
-					unset( $form_fields[ $f['field_key'] ] );
+					// Unset the old field id, then the old field key. The id lookup reads the key, so it goes first.
+					unset( $form_fields[ $form_fields[ $f['field_key'] ] ], $form_fields[ $f['field_key'] ] );
 				} else {
 					// If no matching field id or key in this form, create the field.
 					self::create_imported_field( $f, $imported );
@@ -605,8 +617,35 @@ class FrmXMLHelper {
 			'form_id'       => (int) $form_id,
 			'required'      => (int) $field->required,
 			'options'       => FrmAppHelper::maybe_json_decode( (string) $field->options ),
-			'field_options' => FrmAppHelper::maybe_json_decode( (string) $field->field_options ),
+			'field_options' => self::fill_field_options( $field ),
 		);
+	}
+
+	/**
+	 * Reads a field's options out of the file as an array.
+	 *
+	 * Field options are a settings map, and every step of the import reads them
+	 * as one. A file whose value there cannot be read, because it is empty or
+	 * was written by something other than an export, used to end the whole
+	 * import with a fatal error on the first field it reached. An empty set of
+	 * options is recoverable, since the defaults for the field type fill the
+	 * gaps, so prefer that over stopping.
+	 *
+	 * Unserialize is tried as well as JSON so options written by an older
+	 * version are still read rather than thrown away.
+	 *
+	 * @since 6.35
+	 *
+	 * @param object $field Field element from the file.
+	 *
+	 * @return array
+	 */
+	private static function fill_field_options( $field ) {
+		$options = (string) $field->field_options;
+
+		FrmAppHelper::unserialize_or_decode( $options );
+
+		return is_array( $options ) ? $options : array();
 	}
 
 	/**
@@ -833,7 +872,7 @@ class FrmXMLHelper {
 			$f = self::maybe_import_images_for_options( $f );
 		}
 
-		$new_id = FrmField::create( $f );
+		$new_id = FrmField::create_copy( $f );
 
 		if ( ! $new_id ) {
 			return;
@@ -938,7 +977,7 @@ class FrmXMLHelper {
 			return;
 		}
 
-		if ( is_numeric( $form['options']['custom_style'] ) && 1 === intval( $form['options']['custom_style'] ) ) {
+		if ( is_numeric( $form['options']['custom_style'] ) && 1 === (int) $form['options']['custom_style'] ) {
 			// Set to default
 			$form['options']['custom_style'] = 1;
 
@@ -1265,7 +1304,7 @@ class FrmXMLHelper {
 	private static function maybe_prepare_json_view_content( $content ) {
 		$maybe_decoded = FrmAppHelper::maybe_json_decode( $content );
 
-		if ( is_array( $maybe_decoded ) && isset( $maybe_decoded[0] ) && isset( $maybe_decoded[0]['box'] ) ) {
+		if ( is_array( $maybe_decoded ) && isset( $maybe_decoded[0]['box'] ) ) {
 			return FrmAppHelper::prepare_and_encode( $maybe_decoded );
 		}
 
@@ -1565,10 +1604,9 @@ class FrmXMLHelper {
 
 			// Remove the SimpleXML_parse_error from the WP_Error object to avoid
 			// displaying duplicate error messages from $result->get_error_message()
-			$error_codes   = $result->get_error_codes();
 			$error_details = array();
 
-			foreach ( $error_codes as $error_code ) {
+			foreach ( $result->get_error_codes() as $error_code ) {
 				// Clone WP_Error data because WP_Error removes all error messages and data
 				// Associated with the specified error code when an item is removed.
 				// Source: https://developer.wordpress.org/reference/classes/wp_error/remove/#source

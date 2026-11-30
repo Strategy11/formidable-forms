@@ -17,7 +17,8 @@
 				modal = createEmptyModal( id );
 
 				const titleElement = div( {
-					className: 'frm-modal-title'
+					className: 'frm-modal-title',
+					id: `${ id }-title`
 				} );
 
 				if ( 'string' === typeof title ) {
@@ -147,8 +148,6 @@
 			let labelledBy = id ? jQuery( `#for_${ id }` ) : false;
 			labelledBy = id && labelledBy.length ? `aria-labelledby="${ labelledBy.attr( 'id' ) }"` : '';
 
-			// Set empty title attributes so that none of the dropdown options include title attributes.
-			$select.find( 'option' ).attr( 'title', ' ' );
 			$select.multiselect( {
 				templates: {
 					popupContainer: '<div class="multiselect-container frm-dropdown-menu dropdown-menu"></div>',
@@ -162,7 +161,7 @@
 				// This is 3 by default. We want to show more options before it starts showing a count.
 				numberDisplayed: 8,
 				onInitialized( _, $container ) {
-					$container.find( '.multiselect.dropdown-toggle' ).removeAttr( 'title' );
+					$container.find( '.multiselect.dropdown-toggle,.multiselect-option.dropdown-item' ).removeAttr( 'title' );
 				},
 				onDropdownShown( event ) {
 					const action = jQuery( event.currentTarget.closest( '.frm_form_action_settings, #frm-show-fields' ) );
@@ -341,7 +340,7 @@
 					className: 'frm-search',
 					children: [
 						label,
-						span( { className: 'frmfont frm_search_icon' } ),
+						svg( { href: '#frm_search_icon', classList: [ 'frm_search_icon', 'frm_svg20' ] } ),
 						searchInput
 					]
 				}
@@ -481,11 +480,21 @@
 	};
 
 	const wysiwyg = {
+		/**
+		 * @param {HTMLElement} editor                 The editor textarea.
+		 * @param {Object}      options
+		 * @param {Function}    options.setupCallback  Called with the TinyMCE editor when it is set up.
+		 * @param {number}      options.height         The TinyMCE editor height.
+		 * @param {boolean}     options.addFocusEvents Whether to trigger focusin on the textarea when TinyMCE gets focus.
+		 * @return {Promise<void>} Resolves once TinyMCE has finished booting, or right away when the text tab is active.
+		 */
 		init( editor, { setupCallback, height, addFocusEvents } = {} ) {
+			let ready;
 			if ( isTinyMceActive() ) {
-				setTimeout( resetTinyMce, 0 );
+				ready = new Promise( resolve => setTimeout( () => resolve( resetTinyMce() ), 0 ) );
 			} else {
 				initQuickTagsButtons();
+				ready = Promise.resolve();
 			}
 
 			setUpTinyMceVisualButtonListener();
@@ -542,7 +551,7 @@
 					settings.height = height;
 				}
 
-				tinymce.init( settings );
+				return tinymce.init( settings );
 			}
 
 			function removeRichText() {
@@ -551,7 +560,7 @@
 
 			function resetTinyMce() {
 				removeRichText();
-				initRichText();
+				return initRichText();
 			}
 
 			function isTinyMceActive() {
@@ -585,6 +594,8 @@
 				wrap.classList.add( 'tmce-active' );
 				wrap.classList.remove( 'html-active' );
 			}
+
+			return ready;
 		}
 	};
 
@@ -654,6 +665,12 @@
 					jQuery( '.spinner' ).css( 'visibility', 'hidden' );
 				}
 			} );
+
+			// jQuery UI points aria-labelledby at its own auto-generated .ui-dialog-title
+			// span by default, but that span is left empty since no `title` option is
+			// ever passed to .dialog(). Point it at the real visible title instead so
+			// the dialog has an accessible name.
+			$modal.dialog( 'widget' ).attr( 'aria-labelledby', `${ modal.id }-title` );
 		}
 
 		document.body.classList.add( bodyWithModalClassName );

@@ -30,6 +30,26 @@ abstract class FrmFieldType {
 	protected $type;
 
 	/**
+	 * Whether this field can be placed in a repeater.
+	 *
+	 * @since 7.1
+	 *
+	 * @var bool
+	 */
+	protected $allow_in_repeater = true;
+
+	/**
+	 * Get the repeater placement policy, including declarations from add-ons.
+	 *
+	 * @since 7.1
+	 *
+	 * @return bool
+	 */
+	public function allows_in_repeater() {
+		return $this->allow_in_repeater && ! in_array( $this->type, array( 'captcha', 'submit', 'gdpr', 'summary', 'break', 'divider', 'form', 'tabs', 'accordion' ), true );
+	}
+
+	/**
 	 * Does the html for this field label need to include "for"?
 	 *
 	 * @var bool
@@ -91,6 +111,18 @@ abstract class FrmFieldType {
 	 * @since 6.2
 	 */
 	protected $array_allowed = true;
+
+	/**
+	 * Whether the aria description has already been added to this field's
+	 * inputs during the current render. Prevents a field type that adds it in
+	 * its own front_field_input from having it added a second time by
+	 * add_aria_description_to_inputs.
+	 *
+	 * @since 6.32
+	 *
+	 * @var bool
+	 */
+	protected $aria_description_added = false;
 
 	/**
 	 * @var bool|null Whether or not draft fields should be hidden on the front end.
@@ -288,13 +320,29 @@ DEFAULT_HTML;
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
 		<label class="frm_primary_label" id="field_label_<?php echo esc_attr( $field['id'] ); ?>">
-			<?php FrmAppHelper::kses_echo( force_balance_tags( $field['name'] ), 'all' ); ?>
-			<span class="frm_required <?php echo esc_attr( FrmField::is_required( $field ) ? '' : 'frm_hidden' ); ?>">
+			<span class="frm_builder_field_name"><?php FrmAppHelper::kses_echo( force_balance_tags( $field['name'] ), 'all' ); ?></span>
+			<span id="frm_required_indicator_<?php echo esc_attr( $field['id'] ); ?>"
+				class="frm_required <?php echo esc_attr( FrmField::is_required( $field ) ? '' : 'frm_hidden' ); ?>">
 				<?php echo esc_html( $field['required_indicator'] ); ?>
 			</span>
 			<span class="frm-sub-label frm-collapsed-label">
 				<?php esc_html_e( '(Collapsed)', 'formidable' ); ?>
 			</span>
+			<?php
+			/**
+			 * Fires at the end of a field's label in the form builder.
+			 *
+			 * Use this to add a marker beside the field name, the way the
+			 * required indicator above does. Anything echoed here lands inside
+			 * the label, so keep it inline and decorative.
+			 *
+			 * @since 6.35
+			 *
+			 * @param array $field The field settings, as prepared by
+			 *                     FrmFieldsHelper::setup_edit_vars().
+			 */
+			do_action( 'frm_builder_after_field_label', $field );
+			?>
 		</label>
 		<?php
 		// phpcs:enable Generic.WhiteSpace.ScopeIndent
@@ -318,9 +366,69 @@ DEFAULT_HTML;
 		$field['html_name']     = $field_name;
 		$field['html_id']       = $html_id;
 		$field['default_value'] = $this->maybe_decode_value( $field['default_value'] );
+		$this->prepare_builder_dropdown_options( $field );
 
 		$display = $this->display_field_settings();
 		include $this->include_form_builder_file();
+	}
+
+	/**
+	 * Keep only displayed choices in a dropdown preview. Settings retain every choice.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $field The prepared builder field.
+	 *
+	 * @return void
+	 */
+	protected function prepare_builder_dropdown_options( array &$field ) {
+		$is_dropdown = 'select' === $field['type'] ||
+		( 'product' === $field['type'] && 'select' === ( $field['data_type'] ?? 'select' ) );
+
+		if ( ! $is_dropdown || ! is_array( $field['options'] ) ) {
+			return;
+		}
+
+		$placeholder = $field['placeholder'] ?? '';
+
+		if ( ! $placeholder ) {
+			$placeholder = FrmFieldsController::get_default_value_from_name( $field );
+		}
+
+		$selected = array();
+		$first    = array();
+
+		foreach ( $field['options'] as $key => $option ) {
+			if ( FrmFieldsHelper::should_hide_field_choice( $key, $field ) ) {
+				continue;
+			}
+
+			$label = FrmFieldsHelper::get_label_from_array( $option, $key, $field );
+
+			if ( '' !== $placeholder && '' === $label ) {
+				continue;
+			}
+
+			$value      = FrmFieldsHelper::get_value_from_array( $option, $key, $field );
+			$is_default = FrmAppHelper::check_selected( $field['value'], $value );
+
+			if ( $is_default ) {
+				$selected[ $key ] = $option;
+			}
+
+			if ( ! $first && ! FrmFieldsHelper::should_disable_choice( $key, $is_default, $field ) ) {
+				$first[ $key ] = $option;
+			}
+		}//end foreach
+
+		if ( $selected ) {
+			$field['options']     = ! empty( $field['multiple'] ) ? $selected : array_slice( $selected, -1, 1, true );
+			$field['placeholder'] = '';
+			$field['label']       = '';
+			return;
+		}
+
+		$field['options'] = '' !== $placeholder ? array() : $first;
 	}
 
 	/**
@@ -362,7 +470,56 @@ DEFAULT_HTML;
 			$input_atts['disabled'] = 'disabled';
 		}
 
+		$size_style = $this->get_builder_size_style();
+
+		if ( $size_style ) {
+			$input_atts['style'] = $size_style;
+		}
+
 		return '<input ' . FrmAppHelper::array_to_html_params( $input_atts ) . ' />';
+	}
+
+	/**
+	 * Get the inline width style that shows the Field Size setting in the form builder preview.
+	 *
+	 * The width is printed with the field so the preview renders at its final size, with no
+	 * resize after the builder scripts load. The builder updates it live as the setting changes.
+	 *
+	 * @since 7.1
+	 *
+	 * @return string The style attribute value, or an empty string when no size applies.
+	 */
+	protected function get_builder_size_style() {
+		$display = $this->display_field_settings();
+
+		if ( ! $this->should_show_size_setting( $display ) ) {
+			return '';
+		}
+
+		$size = FrmField::get_option( $this->field, 'size' );
+
+		if ( ! $size || ! is_scalar( $size ) ) {
+			return '';
+		}
+
+		if ( is_numeric( $size ) ) {
+			$size .= 'px';
+		}
+
+		return 'width:' . $size . ';';
+	}
+
+	/**
+	 * Whether the field settings panel offers a width control.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $display Display options for the field settings panel.
+	 *
+	 * @return bool
+	 */
+	public function should_show_size_setting( array $display ) {
+		return ! empty( $display['size'] ) && ! in_array( $this->type, array( 'select', 'data', 'time' ), true );
 	}
 
 	/**
@@ -388,10 +545,7 @@ DEFAULT_HTML;
 	 * @return array
 	 */
 	public function display_field_settings() {
-		$default_settings    = $this->default_field_settings();
-		$field_type_settings = $this->field_settings_for_type();
-
-		return array_merge( $default_settings, $field_type_settings );
+		return array_merge( $this->default_field_settings(), $this->field_settings_for_type() );
 	}
 
 	/**
@@ -422,6 +576,7 @@ DEFAULT_HTML;
 			'format'            => false,
 			'show_image'        => false,
 			'default'           => true,
+			'autocomplete'      => false,
 		);
 	}
 
@@ -472,6 +627,11 @@ DEFAULT_HTML;
 	 */
 	public function form_builder_classes( $display_type ) {
 		$classes = 'form-field edit_form_item frm_field_box frm_top_container frm_not_divider edit_field_type_' . $display_type;
+
+		if ( ! $this->allows_in_repeater() ) {
+			$classes .= ' frm-no-repeater';
+		}
+
 		return $this->alter_builder_classes( $classes );
 	}
 
@@ -543,8 +703,7 @@ DEFAULT_HTML;
 			return;
 		}
 
-		$has_options = ! empty( $args['field']['options'] );
-		$short_name  = FrmAppHelper::truncate( strip_tags( str_replace( '"', '&quot;', $args['field']['name'] ) ), 20 );
+		$short_name = FrmAppHelper::truncate( strip_tags( str_replace( '"', '&quot;', $args['field']['name'] ) ), 20 );
 
 		/* translators: %s: Field name */
 		$option_title = sprintf( __( '%s Options', 'formidable' ), $short_name );
@@ -718,7 +877,6 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	protected function field_choices_heading( $args ) {
-		$all_field_types = self::get_all_field_types();
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
 		<h3 <?php $this->field_choices_heading_attrs( $args ); ?>>
@@ -726,7 +884,7 @@ DEFAULT_HTML;
 			printf(
 				/* translators: %s: Field type */
 				esc_html__( '%s Options', 'formidable' ),
-				esc_html( $all_field_types[ $args['display']['type'] ]['name'] )
+				esc_html( self::get_all_field_types()[ $args['display']['type'] ]['name'] )
 			);
 			FrmAppHelper::icon_by_class( 'frmfont frm_arrowdown8_icon', array( 'aria-hidden' => 'true' ) );
 			?>
@@ -797,6 +955,28 @@ DEFAULT_HTML;
 	 */
 	public function show_after_default( $args ) {
 		return;
+	}
+
+	/**
+	 * Get the autocomplete attribute values that can be selected for this field type.
+	 *
+	 * @since 7.0 This was moved from the FrmProFieldAutocompleteField trait.
+	 *
+	 * @return array<string,string>
+	 */
+	public function autocomplete_options() {
+		return FrmFieldsHelper::get_autocomplete_options( $this->get_autocomplete_filter_keys() );
+	}
+
+	/**
+	 * Limit the autocomplete options to the values that make sense for this field type.
+	 *
+	 * @since 7.0
+	 *
+	 * @return array<string> An empty array will include every key.
+	 */
+	protected function get_autocomplete_filter_keys() {
+		return array();
 	}
 
 	/**
@@ -906,9 +1086,9 @@ DEFAULT_HTML;
 			'format'             => '',
 			'placeholder'        => '',
 			'draft'              => 0,
+			'autocomplete'       => '',
 		);
-		$field_opts  = $this->extra_field_opts();
-		$opts        = array_merge( $opts, $field_opts );
+		$opts        = array_merge( $opts, $this->extra_field_opts() );
 		$filter_args = array(
 			'field' => $this->field,
 			'type'  => $this->type,
@@ -976,7 +1156,14 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	public function show_field( $args ) {
-		if ( apply_filters( 'frm_show_normal_field_type', $this->normal_field, $this->type ) ) {
+		/**
+		 * @since 6.31 Added $field parameter.
+		 *
+		 * @param bool   $show_normal_field_type
+		 * @param string $type
+		 * @param array  $field
+		 */
+		if ( apply_filters( 'frm_show_normal_field_type', $this->normal_field, $this->type, $this->field ) ) {
 			echo $this->prepare_field_html( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		} else {
 			do_action( 'frm_show_other_field_type', $this->field, $args['form'], array( 'action' => $args['form_action'] ) );
@@ -1064,17 +1251,19 @@ DEFAULT_HTML;
 	 * @return string
 	 */
 	public function get_container_class() {
-		$is_radio    = FrmField::is_radio( $this->field );
-		$is_checkbox = FrmField::is_checkbox( $this->field );
-		$align       = FrmField::get_option( $this->field, 'align' );
-		$class       = '';
-
-		if ( $align && ( $is_radio || $is_checkbox ) ) {
-			self::prepare_align_class( $align );
-			$class .= ' ' . $align;
+		if ( ! FrmField::is_radio( $this->field ) && ! FrmField::is_checkbox( $this->field ) ) {
+			return '';
 		}
 
-		return $class;
+		$align = FrmAppHelper::pro_is_installed() ? FrmField::get_option( $this->field, 'align' ) : '';
+
+		if ( ! $align ) {
+			$align = FrmStylesHelper::get_align_from_active_style( $this->field );
+		}
+
+		$this->prepare_align_class( $align );
+
+		return $align ? ' ' . $align : '';
 	}
 
 	/**
@@ -1145,7 +1334,24 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	public function set_aria_invalid_error( &$shortcode_atts, $args ) {
-		$shortcode_atts['aria-invalid'] = isset( $args['errors'][ 'field' . $this->field_id ] ) ? 'true' : 'false';
+		$shortcode_atts['aria-invalid'] = isset( $args['errors'][ 'field' . $this->get_error_key_id( $args ) ] ) ? 'true' : 'false';
+	}
+
+	/**
+	 * Get the field ID that error keys are indexed by while this field is being rendered.
+	 *
+	 * A field in a repeater row is rendered with an ID of '{field_id}-{section_id}-{row}', and
+	 * validation keys its errors by that same ID. The field object only knows the plain field ID,
+	 * which matches no error key inside a repeater, so prefer the ID the row is rendering with.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array $args Rendering context. May include `field_id`.
+	 *
+	 * @return int|string
+	 */
+	protected function get_error_key_id( $args ) {
+		return ! empty( $args['field_id'] ) ? $args['field_id'] : $this->field_id;
 	}
 
 	/**
@@ -1155,17 +1361,86 @@ DEFAULT_HTML;
 	 * @return string
 	 */
 	public function include_front_field_input( $args, $shortcode_atts ) {
-		$include_file = $this->include_front_form_file();
+		$this->aria_description_added = false;
 
-		if ( $include_file ) {
+		if ( $this->include_front_form_file() ) {
 			$input = $this->include_on_front_form( $args, $shortcode_atts );
 		} else {
 			$input = $this->front_field_input( $args, $shortcode_atts );
 		}
 
+		$this->add_aria_description_to_inputs( $args, $input );
+		$this->maybe_add_aria_labelledby_for_hidden_label( $args, $input );
 		$this->load_field_scripts( $args );
 
 		return $input;
+	}
+
+	/**
+	 * Link every input, select, and textarea in the field HTML to the field
+	 * error and description for screen readers.
+	 *
+	 * Applying it here covers single-input fields and multi-input fields
+	 * (checkboxes, radios) in one place, since both produce their final HTML
+	 * through this method.
+	 *
+	 * @since 6.32
+	 *
+	 * @param array  $args       Rendering context. May include `field_id`, `html_id` and `errors`.
+	 * @param string $input_html Full field HTML. Passed by reference.
+	 *
+	 * @return void
+	 */
+	public function add_aria_description_to_inputs( $args, &$input_html ) {
+		if ( '' === $input_html || $this->aria_description_added ) {
+			// A front_field_input override (e.g. in Pro) already added it.
+			return;
+		}
+
+		if ( ! isset( $args['field_id'] ) ) {
+			$args['field_id'] = $this->get_field_column( 'id' );
+		}
+
+		if ( empty( $args['html_id'] ) ) {
+			$args['html_id'] = FrmFieldsHelper::get_html_id( $this->field );
+		}
+
+		if ( ! isset( $args['errors'] ) || ! is_array( $args['errors'] ) ) {
+			$args['errors'] = array();
+		}
+
+		$input_html = preg_replace_callback(
+			'/<(input|select|textarea)\b([^>]*?)(\s*\/?)>/i',
+			function ( $matches ) use ( $args ) {
+				// Hidden inputs are not announced to screen readers, so skip them.
+				if ( 'input' === strtolower( $matches[1] ) && preg_match( '/type\s*=\s*["\']hidden["\']/i', $matches[2] ) ) {
+					return $matches[0];
+				}
+
+				$atts       = $matches[2];
+				$input_args = $args;
+
+				// Compound fields share a description, but each subfield has its own error.
+				if ( ! isset( $args['errors'][ 'field' . $args['field_id'] ] ) && preg_match( '/(?:^|\s)id="([^"]+)"/', $atts, $input_id ) ) {
+					$prefix = $args['html_id'] . '_';
+
+					if ( str_starts_with( $input_id[1], $prefix ) ) {
+						$subfield  = substr( $input_id[1], strlen( $prefix ) );
+						$error_key = 'field' . $args['field_id'] . '-' . $subfield;
+
+						if ( isset( $args['errors'][ $error_key ] ) ) {
+							$input_args['errors'][ 'field' . $args['field_id'] ] = $args['errors'][ $error_key ];
+							$input_args['error_html_id']                         = $input_id[1];
+						}
+					}
+				}
+
+				$this->add_aria_description( $input_args, $atts );
+
+				return '<' . $matches[1] . $atts . $matches[3] . '>';
+			},
+			$input_html
+		);
 	}
 
 	/**
@@ -1200,6 +1475,8 @@ DEFAULT_HTML;
 		$html_id    = $args['html_id'];
 		$field_name = $args['field_name'];
 		$read_only  = FrmField::is_read_only( $this->field ) && ! FrmAppHelper::is_admin();
+		$hide_label = isset( $shortcode_atts['label'] ) && ! $shortcode_atts['label'];
+
 		// Lighten up on memory usage.
 		unset( $args['form'] );
 
@@ -1219,7 +1496,6 @@ DEFAULT_HTML;
 	public function front_field_input( $args, $shortcode_atts ) {
 		$field_type = $this->html5_input_type();
 		$input_html = $this->get_field_input_html_hook( $this->field );
-		$this->add_aria_description( $args, $input_html );
 		$this->add_extra_html_atts( $args, $input_html );
 
 		return '<input type="' . esc_attr( $field_type ) . '" id="' . esc_attr( $args['html_id'] ) . '" name="' . esc_attr( $args['field_name'] ) . '" value="' . esc_attr( $this->prepare_esc_value() ) . '" ' . $input_html . '/>'; // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
@@ -1242,7 +1518,7 @@ DEFAULT_HTML;
 	protected function prepare_esc_value() {
 		$value = $this->field['value'];
 
-		if ( is_null( $value ) ) {
+		if ( null === $value ) {
 			return '';
 		}
 
@@ -1292,7 +1568,8 @@ DEFAULT_HTML;
 		$step = FrmField::get_option( $this->field, 'step' );
 
 		if ( ! is_numeric( $step ) && $step !== 'any' ) {
-			$step = 1;
+			$defaults = $this->extra_field_opts();
+			$step     = $defaults['step'] ?? 1;
 		}
 
 		$input_html .= ' min="' . esc_attr( $min ) . '" max="' . esc_attr( $max ) . '" step="' . esc_attr( $step ) . '"';
@@ -1528,9 +1805,10 @@ DEFAULT_HTML;
 	}
 
 	/**
-	 * Link input to field description for screen readers
+	 * Link input to field description for screen readers.
 	 *
 	 * @since 3.0
+	 * @since 6.32 Function privacy changed from `protected` to `public`.
 	 *
 	 * @param array  $args
 	 * @param string $input_html
@@ -1550,9 +1828,9 @@ DEFAULT_HTML;
 
 		if ( isset( $args['errors'][ 'field' . $args['field_id'] ] ) && ! $custom_error_fields ) {
 			if ( $error_comes_first ) {
-				array_unshift( $describedby, 'frm_error_' . $args['html_id'] );
+				array_unshift( $describedby, 'frm_error_' . ( $args['error_html_id'] ?? $args['html_id'] ) );
 			} else {
-				array_push( $describedby, 'frm_error_' . $args['html_id'] );
+				array_push( $describedby, 'frm_error_' . ( $args['error_html_id'] ?? $args['html_id'] ) );
 			}
 		}
 
@@ -1575,6 +1853,61 @@ DEFAULT_HTML;
 		if ( ! $error_comes_first ) {
 			$input_html .= ' data-error-first="0"';
 		}
+
+		$this->aria_description_added = true;
+	}
+
+	/**
+	 * A "Hidden" label position still renders a real <label for>, only
+	 * visually hidden (visibility:hidden, to keep a sibling field's label
+	 * the same row height) - that also drops it from the accessibility
+	 * tree, so the input needs an explicit aria-labelledby (IBM Equal
+	 * Access input_label_exists). Skipped for field types with no
+	 * `for`-associated label (`$has_for_label = false`), which already get
+	 * an equivalent aria-labelledby from multiple_input_html()'s wrapper.
+	 *
+	 * Called unconditionally from include_front_field_input() rather than
+	 * nested inside add_aria_description_to_inputs()'s own callback, since
+	 * that method is designed to be skippable by an overriding field type
+	 * (e.g. Pro's FrmProFieldText::front_field_input() already calling
+	 * add_aria_description() itself and setting aria_description_added,
+	 * which short-circuits add_aria_description_to_inputs() entirely).
+	 *
+	 * @since 7.0
+	 *
+	 * @param array  $args Rendering context. May include `html_id`.
+	 * @param string $input_html Full field HTML, passed by reference.
+	 *
+	 * @return void
+	 */
+	protected function maybe_add_aria_labelledby_for_hidden_label( $args, &$input_html ) {
+		if ( '' === $input_html || ! $this->has_for_label || 'hidden' !== $this->get_field_column( 'label' ) ) {
+			return;
+		}
+
+		// Match the label's own id, which is always derived via html_id() (the frm_field_get_html_id filter), not FrmFieldsHelper::get_html_id()'s frm_field_html_id filter.
+		if ( empty( $args['html_id'] ) ) {
+			$args['html_id'] = $this->html_id();
+		}
+
+		$html_id = $args['html_id'];
+
+		$input_html = preg_replace_callback(
+			'/<(input|select|textarea)\b([^>]*?)(\s*\/?)>/i',
+			function ( $matches ) use ( $html_id ) {
+				if ( 'input' === strtolower( $matches[1] ) && preg_match( '/type\s*=\s*["\']hidden["\']/i', $matches[2] ) ) {
+					return $matches[0];
+				}
+
+				// aria-labelledby wins over aria-label per the accname spec - don't silently override an existing aria-label.
+				if ( preg_match( '/aria-label(?:ledby)?=/', $matches[2] ) ) {
+					return $matches[0];
+				}
+
+				return '<' . $matches[1] . $matches[2] . ' aria-labelledby="' . esc_attr( $html_id ) . '_label"' . $matches[3] . '>';
+			},
+			$input_html
+		);
 	}
 
 	/**
@@ -1710,6 +2043,8 @@ DEFAULT_HTML;
 		}
 
 		$value = $this->prepare_display_value( $value, $atts );
+
+		FrmAppHelper::sanitize_value( 'FrmHtmlSanitizer::sanitize_url_attributes', $value );
 
 		if ( ! is_array( $value ) ) {
 			return $value;
@@ -2010,17 +2345,6 @@ DEFAULT_HTML;
 	 * @return string
 	 */
 	public function filter_value_for_table_html( $value ) {
-		return wp_kses_post( $value );
-	}
-
-	/**
-	 * @since 4.04
-	 * @deprecated 6.24
-	 *
-	 * @return string
-	 */
-	protected function get_add_option_string() {
-		_deprecated_function( __METHOD__, '6.24' );
-		return __( 'Add Option', 'formidable' );
+		return FrmHtmlSanitizer::sanitize_url_attributes( wp_kses_post( $value ) );
 	}
 }

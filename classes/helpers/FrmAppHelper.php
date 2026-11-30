@@ -10,7 +10,7 @@ class FrmAppHelper {
 	 *
 	 * @var int
 	 */
-	public static $db_version = 104;
+	public static $db_version = 107;
 
 	/**
 	 * Used by the API add-on.
@@ -29,7 +29,7 @@ class FrmAppHelper {
 	 *
 	 * @var string
 	 */
-	public static $plug_version = '6.29';
+	public static $plug_version = '7.1.1';
 
 	/**
 	 * @var bool
@@ -211,7 +211,7 @@ class FrmAppHelper {
 	 *
 	 * @return string
 	 */
-	private static function get_utm_medium() {
+	public static function get_utm_medium() {
 		return self::pro_is_connected() ? 'pro' : 'lite';
 	}
 
@@ -310,8 +310,7 @@ class FrmAppHelper {
 			return true;
 		}
 
-		$menu_icon = self::get_menu_icon_class();
-		return str_contains( $menu_icon, 'frm_logo_icon' );
+		return str_contains( self::get_menu_icon_class(), 'frm_logo_icon' );
 	}
 
 	/**
@@ -331,7 +330,9 @@ class FrmAppHelper {
 		$atts     = array_merge( $defaults, $atts );
 
 		// phpcs:disable SlevomatCodingStandard.Files.LineLength.LineTooLong
-		return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 599.68 601.37" width="' . esc_attr( $atts['width'] ) . '" height="' . esc_attr( $atts['height'] ) . '">
+		// This logo is always decorative — every caller renders it next to its own accessible label
+		// or in a context where the logo itself conveys no unique information.
+		return '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 599.68 601.37" width="' . esc_attr( $atts['width'] ) . '" height="' . esc_attr( $atts['height'] ) . '">
 			<path fill="' . esc_attr( $atts['orange'] ) . '" d="M289.6 384h140v76h-140z"/>
 			<path fill="' . esc_attr( $atts['fill'] ) . '" d="M400.2 147h-200c-17 0-30.6 12.2-30.6 29.3V218h260v-71zM397.9 264H169.6v196h75V340H398a32.2 32.2 0 0 0 30.1-21.4 24.3 24.3 0 0 0 1.7-8.7V264zM299.8 601.4A300.3 300.3 0 0 1 0 300.7a299.8 299.8 0 1 1 511.9 212.6 297.4 297.4 0 0 1-212 88zm0-563A262 262 0 0 0 38.3 300.7a261.6 261.6 0 1 0 446.5-185.5 259.5 259.5 0 0 0-185-76.8z"/>
 		</svg>';
@@ -372,6 +373,15 @@ class FrmAppHelper {
 				$icon = '<div style="height:39px"></div>';
 			}
 		}
+
+		// Every caller wraps this in a link that already carries its own accessible
+		// text (see admin-header.php / applications/header.php), so the icon itself
+		// is decorative and shouldn't need its own accessible name. svg_logo() already
+		// adds aria-hidden, but a filtered $new_icon from a third party may not.
+		if ( str_starts_with( $icon, '<svg' ) && ! preg_match( '/^<svg\b[^>]*\baria-hidden\b/', $icon ) ) {
+			$icon = str_replace( '<svg ', '<svg aria-hidden="true" ', $icon );
+		}
+
 		self::kses_echo( $icon, 'all' );
 	}
 
@@ -939,6 +949,7 @@ class FrmAppHelper {
 			self::sanitize_value( self::class . '::strip_most_html', $value );
 		}
 		self::decode_specialchars( $value );
+		self::sanitize_value( 'FrmHtmlSanitizer::sanitize_url_attributes', $value );
 	}
 
 	/**
@@ -1051,8 +1062,7 @@ class FrmAppHelper {
 	 * @return string
 	 */
 	public static function kses( $value, $allowed = array() ) {
-		$allowed_html = self::allowed_html( $allowed );
-		return wp_kses( $value, $allowed_html );
+		return wp_kses( $value, self::allowed_html( $allowed ) );
 	}
 
 	/**
@@ -1089,9 +1099,11 @@ class FrmAppHelper {
 		remove_filter( 'frm_striphtml_allowed_tags', 'FrmAppHelper::add_allowed_submit_button_tags' );
 
 		if ( $included_button_action ) {
-			if ( str_contains( $html, '<input type="submit"' ) ) {
-				$pattern = '/(<input type="submit")([^>]*)(\/>)/';
-				$html    = preg_replace( $pattern, '$1$2[button_action] $3', $html, 1 );
+			// Since WordPress 7.2, wp_kses sorts attributes and drops the self-closing slash from void tags.
+			$input_pattern = '/(<input\b[^>]*\btype="submit"[^>]*?)(\s*\/?>)/';
+
+			if ( preg_match( $input_pattern, $html ) ) {
+				$html = preg_replace( $input_pattern, '$1 [button_action]$2', $html, 1 );
 			} else {
 				$pattern = '/(<button)(.*)(class=")(.*)(frm_button_submit)(.*)(")(.*)([^>]+)(>)/';
 				$html    = preg_replace( $pattern, '$1$2$3$4$5$6$7 [button_action]$8$9$10', $html, 1 );
@@ -1359,7 +1371,7 @@ class FrmAppHelper {
 	 *
 	 * @since 4.0.02
 	 *
-	 * @param string $class
+	 * @param string $class Icon classes. A class list without an SVG marker is treated as a font icon, which is deprecated since 7.0.
 	 * @param array  $atts
 	 *
 	 * @return string|null
@@ -1371,8 +1383,35 @@ class FrmAppHelper {
 			unset( $atts['echo'] );
 		}
 
-		$html_atts = self::array_to_html_params( $atts );
-		$icon      = trim( str_replace( array( 'frm_icon_font', 'frmfont ' ), '', $class ) );
+		/**
+		 * An frmfont or frm_icon_font marker anywhere in the list means the icon is in the SVG
+		 * sprite. Each class is compared whole, so a class that merely starts with a marker name,
+		 * like frmfont-sm, is left alone, and the markers can appear in any position.
+		 */
+		$icon_classes = array();
+		$is_font_icon = true;
+
+		$single_classes = preg_split( '/\s+/', $class, -1, PREG_SPLIT_NO_EMPTY );
+
+		if ( ! $single_classes ) {
+			// preg_split returns false if $class is not a string.
+			$single_classes = array();
+		}
+
+		foreach ( $single_classes as $single_class ) {
+			if ( 'frmfont' === $single_class || 'frm_icon_font' === $single_class ) {
+				$is_font_icon = false;
+				continue;
+			}
+
+			$icon_classes[] = $single_class;
+		}
+
+		$icon = implode( ' ', $icon_classes );
+
+		if ( $is_font_icon && $icon_classes ) {
+			_deprecated_argument( __METHOD__, '7.0', 'Font icons are deprecated. Pass the class of an icon in the SVG sprite instead.' );
+		}
 
 		// Replace icons that have been removed or renamed.
 		$deprecated = array(
@@ -1381,30 +1420,61 @@ class FrmAppHelper {
 			'frm_keyalt_solid_icon' => 'frm_key_solid_icon',
 		);
 
-		if ( isset( $deprecated[ $icon ] ) ) {
-			$icon  = $deprecated[ $icon ];
-			$class = str_replace( $icon, $deprecated[ $icon ], $class );
+		// The icon name is the first class in the list. Anything after it is extra styling.
+		$icon_name = $icon_classes ? $icon_classes[0] : '';
+
+		if ( isset( $deprecated[ $icon_name ] ) ) {
+			_deprecated_argument( __METHOD__, '7.0', 'The ' . esc_html( $icon_name ) . ' icon is deprecated. Use ' . esc_html( $deprecated[ $icon_name ] ) . ' instead.' );
+
+			$class = str_replace( $icon_name, $deprecated[ $icon_name ], $class );
+			$icon  = str_replace( $icon_name, $deprecated[ $icon_name ], $icon );
 		}
 
-		if ( $icon === $class ) {
-			$icon = '<i class="' . esc_attr( $class ) . '"' . $html_atts . '></i>';
-		} else {
+		if ( ! $is_font_icon ) {
 			$class = str_contains( $icon, ' ' ) ? ' ' . $icon : '';
 
 			if ( str_contains( $icon, ' ' ) ) {
 				$icon = explode( ' ', $icon );
 				$icon = reset( $icon );
 			}
-
-			$icon = '<svg class="frmsvg' . esc_attr( $class ) . '"' . $html_atts . '><use href="#' . esc_attr( $icon ) . '" /></svg>';
 		}
 
-		if ( $echo ) {
-			echo self::kses_icon( $icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( $atts ) {
+			// A caller passed attributes, so kses still has to decide which of them survive. Its
+			// allowlist comes from safe_html() through the frm_striphtml_allowed_tags filter, and
+			// add-ons widen it around their own icons, so there is no fixed list to check against.
+			$html_atts = self::array_to_html_params( $atts );
+			$markup    = $is_font_icon
+			? '<i class="' . esc_attr( $class ) . '"' . $html_atts . '></i>'
+			: '<svg class="frmsvg' . esc_attr( $class ) . '"' . $html_atts . '><use href="#' . esc_attr( $icon ) . '" /></svg>';
+
+			if ( ! $echo ) {
+				return $markup;
+			}
+
+			echo self::kses_icon( $markup ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			return null;
 		}
 
-		return $icon;
+		/**
+		 * With no attributes from the caller, the tag is nothing but this method's own markup
+		 * around an escaped class and icon id, so there is nothing left for kses to decide and it
+		 * can be skipped. Echoing the pieces rather than a finished string keeps that safe to the
+		 * escaping sniff without an annotation.
+		 *
+		 * This is the path the form builder takes for most of the tens of thousands of icons it
+		 * renders on a large form, and the kses pass was most of what each one cost.
+		 */
+		$callback = function () use ( $is_font_icon, $class, $icon ) {
+			if ( $is_font_icon ) {
+				echo '<i class="' . esc_attr( $class ) . '"></i>';
+				return;
+			}
+
+			echo '<svg class="frmsvg' . esc_attr( $class ) . '"><use href="#' . esc_attr( $icon ) . '" /></svg>';
+		};
+
+		return self::clip( $callback, $echo );
 	}
 
 	/**
@@ -1462,30 +1532,9 @@ class FrmAppHelper {
 	public static function allow_style( $allow_css, $css_string ) {
 		if ( ! $allow_css && str_starts_with( $css_string, '--primary-700:' ) ) {
 			$split     = explode( ':', $css_string, 2 );
-			$allow_css = 2 === count( $split ) && self::is_a_valid_color( $split[1] );
+			$allow_css = 2 === count( $split ) && FrmStylesHelper::is_valid_color( $split[1] );
 		}
 		return $allow_css;
-	}
-
-	/**
-	 * @since 5.0.13
-	 *
-	 * @param string $value
-	 *
-	 * @return bool
-	 */
-	private static function is_a_valid_color( $value ) {
-		$match = 0;
-
-		if ( str_starts_with( $value, 'rgba(' ) ) {
-			$match = preg_match( '/^rgba\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d*(?:\.\d+)?)\)$/', $value );
-		} elseif ( str_starts_with( $value, 'rgb(' ) ) {
-			$match = preg_match( '/^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/', $value );
-		} elseif ( str_starts_with( $value, '#' ) ) {
-			$match = preg_match( '/^#([a-f0-9]{6}|[a-f0-9]{3})\b$/', $value );
-		}
-
-		return (bool) $match;
 	}
 
 	/**
@@ -1538,6 +1587,8 @@ class FrmAppHelper {
 	 * @param bool    $echo
 	 *
 	 * @return string|null
+	 *
+	 * @psalm-return ($echo is true ? null : string)
 	 */
 	public static function clip( $echo_function, $echo = false ) {
 		if ( ! $echo ) {
@@ -1631,7 +1682,7 @@ class FrmAppHelper {
 				printf(
 					/* translators: %1$s: Start link HTML, %2$s: CTA text ("upgrading to PRO" by default), %3$s: End link HTML */
 					esc_html__( 'You\'re using Formidable Forms Lite. To unlock more features consider %1$s%2$s%3$s.', 'formidable' ),
-					'<a href="' . esc_url( $upgrade_link ) . '">',
+					'<a href="' . esc_url( $upgrade_link ) . '" target="_blank" rel="noopener">',
 					esc_html( $cta_text ),
 					'</a>'
 				);
@@ -1727,6 +1778,7 @@ class FrmAppHelper {
 			'placeholder'   => $atts['placeholder'],
 			'class'         => $class,
 			'data-tosearch' => $atts['tosearch'],
+			'aria-label'    => $atts['text'],
 		);
 
 		if ( is_string( $atts['value'] ) ) {
@@ -1881,6 +1933,28 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Format a page or View choice with a title and its ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param object   $post     Post containing ID and post_title.
+	 * @param bool|int $truncate Maximum title length, or false for the full title.
+	 *
+	 * @return string
+	 */
+	public static function get_post_dropdown_label( $post, $truncate = false ) {
+		$title = trim( $post->post_title );
+		$title = '' === $title ? FrmFormsHelper::get_no_title_text() : $title;
+
+		if ( $truncate ) {
+			$title = self::truncate( $title, $truncate );
+		}
+
+		/* translators: 1: Post title, 2: Post ID. */
+		return sprintf( __( '%1$s (ID: %2$d)', 'formidable' ), $title, $post->ID );
+	}
+
+	/**
 	 * Renders an autocomplete page selection or a regular dropdown depending on
 	 * the total page count
 	 *
@@ -1904,7 +1978,17 @@ class FrmAppHelper {
 		$title    = '';
 
 		if ( $selected ) {
-			$title = get_the_title( $selected );
+			$post = get_post( $selected );
+
+			if ( $post ) {
+				// Use the displayed title so the Private and Protected prefixes are kept.
+				$title = self::get_post_dropdown_label(
+					(object) array(
+						'ID'         => $post->ID,
+						'post_title' => get_the_title( $post ),
+					)
+				);
+			}
 		}
 
 		?>
@@ -2035,7 +2119,7 @@ class FrmAppHelper {
 			<option value=""><?php echo esc_html( $args['placeholder'] ); ?></option>
 			<?php foreach ( $pages as $page ) { ?>
 				<option value="<?php echo esc_attr( $page->ID ); ?>" <?php selected( $selected, $page->ID ); ?>>
-					<?php echo esc_html( $args['truncate'] ? self::truncate( $page->post_title, $args['truncate'] ) : $page->post_title ); ?>
+					<?php echo esc_html( self::get_post_dropdown_label( $page, $args['truncate'] ) ); ?>
 				</option>
 			<?php } ?>
 		</select>
@@ -2341,8 +2425,7 @@ class FrmAppHelper {
 			return;
 		}
 
-		$user_id   = get_current_user_id();
-		$user      = new WP_User( $user_id );
+		$user      = new WP_User( get_current_user_id() );
 		$frm_roles = self::frm_capabilities();
 
 		foreach ( $frm_roles as $frm_role => $frm_role_description ) {
@@ -2450,7 +2533,7 @@ class FrmAppHelper {
 	public static function check_selected( $values, $current ) {
 		$values  = self::recursive_function_map( $values, 'trim' );
 		$values  = self::recursive_function_map( $values, 'htmlspecialchars_decode' );
-		$current = is_null( $current ) ? '' : htmlspecialchars_decode( trim( $current ) );
+		$current = null === $current ? '' : htmlspecialchars_decode( trim( $current ) );
 
 		// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict, Universal.Operators.StrictComparisons
 		return is_array( $values ) ? in_array( $current, $values ) : $values == $current;
@@ -2709,23 +2792,21 @@ class FrmAppHelper {
 			$key = self::generate_new_key( $num_chars );
 		}
 
-		$key = self::prevent_numeric_and_reserved_keys( $key );
-
-		$similar_keys = FrmDb::get_col(
-			$table_name,
-			array(
-				$column . ' like%' => $key,
-				'ID !'             => $id,
-			),
-			$column
-		);
+		$key          = self::prevent_numeric_and_reserved_keys( $key );
+		$similar_keys = self::get_similar_keys( $key, $table_name, $column, $id );
 
 		// Create a unique field id if it has already been used.
 		if ( ! in_array( $key, $similar_keys, true ) ) {
 			return $key;
 		}
 
-		$key = self::maybe_truncate_key_before_appending( $column, $key );
+		$truncated_key = self::maybe_truncate_key_before_appending( $column, $key );
+
+		if ( $truncated_key !== $key ) {
+			// Keys already created from the truncated key aren't in the list loaded for the full key.
+			$key          = $truncated_key;
+			$similar_keys = self::get_similar_keys( $key, $table_name, $column, $id );
+		}
 
 		/**
 		 * Allow for a custom separator between the attempted key and the generated suffix.
@@ -2744,6 +2825,25 @@ class FrmAppHelper {
 		} while ( in_array( $key_check, $similar_keys, true ) );
 
 		return $key_check;
+	}
+
+	/**
+	 * @param string $key
+	 * @param string $table_name
+	 * @param string $column
+	 * @param int    $id
+	 *
+	 * @return array<string>
+	 */
+	private static function get_similar_keys( $key, $table_name, $column, $id ) {
+		return FrmDb::get_col(
+			$table_name,
+			array(
+				$column . ' like%' => $key,
+				'ID !'             => $id,
+			),
+			$column
+		);
 	}
 
 	/**
@@ -3068,14 +3168,21 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Truncate a string.
+	 *
+	 * Note: By default, this function will allow for a few additional characters more than $length.
+	 * If a string has no spaces, it allows up to 50 additional characters. To force a true length limit,
+	 * use $force_length_limit = true.
+	 *
 	 * @param mixed      $original_string
 	 * @param int|string $length
 	 * @param int        $minword
 	 * @param string     $continue
+	 * @param bool       $force_length_limit Force the final string to never exceed the length limit.
 	 *
 	 * @return string
 	 */
-	public static function truncate( $original_string, $length, $minword = 3, $continue = '...' ) {
+	public static function truncate( $original_string, $length, $minword = 3, $continue = '...', $force_length_limit = false ) {
 		if ( ! is_string( $original_string ) && ! is_int( $original_string ) ) {
 			return '';
 		}
@@ -3091,6 +3198,11 @@ class FrmAppHelper {
 
 		if ( $length <= 10 ) {
 			$sub = self::mb_function( array( 'mb_substr', 'substr' ), array( $str, 0, $length ) );
+
+			if ( $force_length_limit ) {
+				return $sub;
+			}
+
 			return $sub . ( $length < $original_len ? $continue : '' );
 		}
 
@@ -3120,7 +3232,18 @@ class FrmAppHelper {
 			unset( $total_len, $word );
 		}
 
-		$sub = self::maybe_force_truncate_on_string_with_no_spaces( $sub, $length );
+		$sub = self::maybe_force_truncate_on_string_with_no_spaces( $sub, $length, $force_length_limit );
+
+		if ( $force_length_limit ) {
+			// Ensure the final string doesn't exceed the length limit.
+			$final_len = self::mb_function( array( 'mb_strlen', 'strlen' ), array( $sub ) );
+
+			if ( $final_len > $length ) {
+				return self::mb_function( array( 'mb_substr', 'substr' ), array( $sub, 0, $length ) );
+			}
+
+			return $sub;
+		}
 
 		return $sub . ( $len < $original_len ? $continue : '' );
 	}
@@ -3130,25 +3253,37 @@ class FrmAppHelper {
 	 *
 	 * @since 6.5.4
 	 *
-	 * @param string $sub    Current substring.
-	 * @param int    $length The length limit.
+	 * @param string $sub                Current substring.
+	 * @param int    $length             The length limit.
+	 * @param bool   $force_length_limit Force the string to not exceed the length limit.
 	 *
 	 * @return string
 	 */
-	private static function maybe_force_truncate_on_string_with_no_spaces( $sub, $length ) {
-		if ( strlen( $sub ) < $length + 50 ) {
-			// If the string isn't way over the limit, leave it.
-			return $sub;
+	private static function maybe_force_truncate_on_string_with_no_spaces( $sub, $length, $force_length_limit = false ) {
+		if ( ! $force_length_limit ) {
+			if ( strlen( $sub ) < $length + 50 ) {
+				// If the string isn't way over the limit, leave it.
+				return $sub;
+			}
+
+			$first_space = strpos( $sub, ' ', $length );
+
+			if ( false !== $first_space ) {
+				// Ignore anything with spaces.
+				return $sub;
+			}
+
+			return substr( $sub, 0, $length + 10 );
 		}
 
-		$first_space = strpos( $sub, ' ', $length );
+		// When force_length_limit is true, ensure the string doesn't exceed the length.
+		$final_len = self::mb_function( array( 'mb_strlen', 'strlen' ), array( $sub ) );
 
-		if ( false !== $first_space ) {
-			// Ignore anything with spaces.
-			return $sub;
+		if ( $final_len > $length ) {
+			return self::mb_function( array( 'mb_substr', 'substr' ), array( $sub, 0, $length ) );
 		}
 
-		return substr( $sub, 0, $length + 10 );
+		return $sub;
 	}
 
 	/**
@@ -3692,7 +3827,7 @@ class FrmAppHelper {
 	 * @return array|string|null
 	 */
 	public static function maybe_json_decode( $string, $single_to_array = true ) {
-		if ( is_array( $string ) || is_null( $string ) ) {
+		if ( is_array( $string ) || null === $string ) {
 			return $string;
 		}
 
@@ -3820,8 +3955,7 @@ class FrmAppHelper {
 	 * @return void
 	 */
 	public static function load_admin_wide_js( $load = true ) {
-		$version = self::plugin_version();
-		wp_register_script( 'formidable_admin_global', self::plugin_url() . '/js/formidable_admin_global.js', array( 'jquery' ), $version );
+		wp_register_script( 'formidable_admin_global', self::plugin_url() . '/js/formidable_admin_global.js', array( 'jquery' ), self::plugin_version() );
 
 		$global_strings = array(
 			'updating_msg'                  => __( 'Please wait while your site updates.', 'formidable' ),
@@ -3834,6 +3968,7 @@ class FrmAppHelper {
 			'nonce'                         => wp_create_nonce( 'frm_ajax' ),
 			'proIncludesSliderJs'           => is_callable( 'FrmProFormsHelper::prepare_custom_currency' ),
 			'inboxSlideIn'                  => FrmInbox::get_inbox_slide_in_value_for_js(),
+			'utmMedium'                     => self::get_utm_medium(),
 		);
 		wp_localize_script( 'formidable_admin_global', 'frmGlobal', $global_strings );
 
@@ -3921,6 +4056,8 @@ class FrmAppHelper {
 				/* translators: %d is the number of allowed actions per form */
 				'only_one_action'                    => sprintf( __( 'This form action is limited to %d per form.', 'formidable' ), 1 ),
 				'edit_action_text'                   => __( 'Please edit the existing form action.', 'formidable' ),
+				'only_one_payment_action'            => __( 'This form already has a payment action, and is currently limited to a single payment action.', 'formidable' ),
+				'only_one_stripe_action'             => __( 'This form already has a payment action. Multiple Stripe actions are available when using the Stripe add-on, available for Formidable Business licenses and higher.', 'formidable' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 				'unsafe_params'                      => FrmFormsHelper::reserved_words(),
 				/* Translators: %s is the name of a Detail Page Slug that is a reserved word.*/
 				'slug_is_reserved'                   => sprintf( __( 'The Detail Page Slug "%s" is reserved by WordPress. This may cause problems. Is this intentional?', 'formidable' ), '****' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
@@ -3951,6 +4088,13 @@ class FrmAppHelper {
 				// When the h3 element is clicked. It's only required in WP 6.7+.
 				'requireAccordionTitleClickListener' => version_compare( $wp_version, '6.7', '>=' ),
 			);
+
+			self::add_form_builder_modal_data( $admin_script_strings );
+
+			if ( self::is_form_builder_page() ) {
+				$admin_script_strings['currency'] = FrmCurrencyHelper::get_currency();
+			}
+
 			/**
 			 * @param array $admin_script_strings
 			 */
@@ -3962,6 +4106,78 @@ class FrmAppHelper {
 				wp_localize_script( 'formidable_admin', 'frm_admin_js', $admin_script_strings );
 			}
 		}//end if
+	}
+
+	/**
+	 * @param array $admin_script_strings
+	 *
+	 * @return void
+	 */
+	private static function add_form_builder_modal_data( &$admin_script_strings ) {
+		if ( ! self::is_form_builder_page() || self::pro_is_installed() ) {
+			return;
+		}
+
+		$stripe_connected      = FrmStrpLiteConnectHelper::at_least_one_mode_is_setup();
+		$square_connected      = FrmSquareLiteConnectHelper::at_least_one_mode_is_setup();
+		$paypal_connected      = FrmPayPalLiteConnectHelper::at_least_one_mode_is_setup();
+		$gateway_connected     = $stripe_connected || $square_connected || $paypal_connected;
+		$payments_settings_url = FrmStrpLiteAppController::get_payments_settings_url();
+
+		if ( ! $gateway_connected ) {
+			// This modal shows when user clicks on one of the pricing fields and no payment gateways configured.
+			$admin_script_strings['paymentsSettingsModal'] = array(
+				'title'      => __( 'Setup a Payment Gateway first', 'formidable' ),
+				'msg'        => __( 'To use the payment fields, please install and configure a payment gateway in your account settings.', 'formidable' ),
+				'closeText'  => __( 'Close', 'formidable' ),
+				'actionUrl'  => $payments_settings_url,
+				'actionText' => __( 'Go to Payment Settings', 'formidable' ),
+				'noCenter'   => true,
+			);
+		}
+
+		// This modal shows on load once after upgrading the plugin.
+		$show_pricing_fields_modal = get_option( 'frm_show_pricing_fields_modal' );
+
+		if ( ! $show_pricing_fields_modal ) {
+			return;
+		}
+
+		$admin_script_strings['pricingFieldsModal'] = array(
+			'title'    => esc_html__( 'Start Accepting Payments Today!', 'formidable' ),
+			'img'      => esc_url( self::plugin_url() . '/images/upsell/pricing-fields.png' ),
+			'noCenter' => true,
+		);
+
+		if ( $gateway_connected ) {
+			$gateway_texts = array();
+
+			if ( $stripe_connected ) {
+				$gateway_texts['stripe'] = esc_html__( 'Stripe', 'formidable' );
+			}
+
+			if ( $square_connected ) {
+				$gateway_texts['square'] = esc_html__( 'Square', 'formidable' );
+			}
+
+			if ( $paypal_connected ) {
+				$gateway_texts['paypal'] = esc_html__( 'PayPal', 'formidable' );
+			}
+
+			$admin_script_strings['pricingFieldsModal']['msg'] = sprintf(
+				// translators: %s: Stripe, Square, or PayPal.
+				esc_html__( 'You already have %s connected, so these have already been unlocked.', 'formidable' ),
+				esc_html( implode( ' ' . esc_html__( 'and', 'formidable' ) . ' ', $gateway_texts ) )
+			);
+		} else {
+			$admin_script_strings['pricingFieldsModal']['closeText']  = __( 'I\'ll do it later!', 'formidable' );
+			$admin_script_strings['pricingFieldsModal']['actionText'] = __( 'Setup Payments Now', 'formidable' );
+			$admin_script_strings['pricingFieldsModal']['actionUrl']  = $payments_settings_url;
+			// phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			$admin_script_strings['pricingFieldsModal']['msg'] = __( 'We\'ve unlocked Product, Quantity, and Total fields for Lite users! You can now transform your forms into checkout pages. To start collecting revenue, simply connect your preferred payment gateway (Stripe, Square, or PayPal) in your settings.', 'formidable' );
+		}//end if
+
+		delete_option( 'frm_show_pricing_fields_modal' );
 	}
 
 	/**
@@ -3993,24 +4209,89 @@ class FrmAppHelper {
 
 	/**
 	 * Returns whether or not the first errored input should be auto-focused (default true).
+	 * Auto-resolves to false for a form with the clickable error summary active, since the
+	 * summary takes focus instead (see should_focus_error_summary()).
 	 *
 	 * @since 5.2.05
 	 *
+	 * @param stdClass|null $form
+	 *
 	 * @return bool
 	 */
-	private static function should_focus_first_error() {
-		return (bool) apply_filters( 'frm_focus_first_error', true );
+	public static function should_focus_first_error( $form = null ) {
+		// Keyed off whether the summary will actually take focus, not merely whether it's
+		// active — otherwise filtering frm_focus_error_summary off leaves focus going
+		// nowhere instead of falling back to the first field.
+		$default = ! $form || ! self::should_focus_error_summary( $form );
+
+		return (bool) apply_filters( 'frm_focus_first_error', $default, $form );
+	}
+
+	/**
+	 * Returns whether or not the clickable error summary should receive focus when it's
+	 * active for a form (default true). No effect when the summary isn't active.
+	 *
+	 * @since 7.0
+	 *
+	 * @param stdClass|null $form
+	 *
+	 * @return bool
+	 */
+	public static function should_focus_error_summary( $form = null ) {
+		if ( ! $form || ! FrmFormsHelper::is_error_summary_active_for_form( $form ) ) {
+			return false;
+		}
+
+		return (bool) apply_filters( 'frm_focus_error_summary', true, $form );
+	}
+
+	/**
+	 * Resolves which element should receive focus after a failed submission for a form:
+	 * the error summary, the first errored field, or neither. If a filter forces both
+	 * `frm_focus_first_error` and `frm_focus_error_summary` true for the same form, the
+	 * summary wins and a _doing_it_wrong() notice is triggered rather than silently
+	 * picking one.
+	 *
+	 * @since 7.0
+	 *
+	 * @param stdClass $form
+	 *
+	 * @return array{focus_first_error: bool, focus_error_summary: bool}
+	 */
+	public static function resolve_error_focus_target( $form ) {
+		$focus_error_summary = self::should_focus_error_summary( $form );
+		$focus_first_error   = self::should_focus_first_error( $form );
+
+		if ( $focus_error_summary && $focus_first_error ) {
+			_doing_it_wrong(
+				__METHOD__,
+				esc_html__( 'frm_focus_first_error and frm_focus_error_summary cannot both resolve true for the same form. The error summary takes priority.', 'formidable' ),
+				'7.0'
+			);
+			$focus_first_error = false;
+		}
+
+		return array(
+			'focus_first_error'   => $focus_first_error,
+			'focus_error_summary' => $focus_error_summary,
+		);
 	}
 
 	/**
 	 * Returns whether or not field errors should include role="alert" (default true).
+	 * Auto-resolves to false for a form with the clickable error summary active, since the
+	 * summary already announces the same errors and a duplicate role="alert" on each field
+	 * would announce them twice.
 	 *
 	 * @since 5.2.05
 	 *
+	 * @param stdClass|null $form
+	 *
 	 * @return bool
 	 */
-	public static function should_include_alert_role_on_field_errors() {
-		return (bool) apply_filters( 'frm_include_alert_role_on_field_errors', true );
+	public static function should_include_alert_role_on_field_errors( $form = null ) {
+		$default = ! $form || ! FrmFormsHelper::is_error_summary_active_for_form( $form );
+		return (bool) apply_filters( 'frm_include_alert_role_on_field_errors', $default, $form );
 	}
 
 	/**
@@ -4489,9 +4770,7 @@ class FrmAppHelper {
 	 * @return array
 	 */
 	public static function maybe_filter_array( $values, $keys ) {
-		$allow_unfiltered_html = self::allow_unfiltered_html();
-
-		if ( $allow_unfiltered_html ) {
+		if ( self::allow_unfiltered_html() ) {
 			return $values;
 		}
 
@@ -4606,12 +4885,7 @@ class FrmAppHelper {
 	 */
 	public static function show_new_feature( $feature ) {
 		$link = FrmAddonsController::install_link( $feature );
-
-		if ( array_key_exists( 'status', $link ) || array_key_exists( 'class', $link ) ) {
-			return true;
-		}
-
-		return 'coupons' === $feature && class_exists( 'FrmCouponsAppController' );
+		return array_key_exists( 'status', $link ) || array_key_exists( 'class', $link );
 	}
 
 	/**
@@ -4675,7 +4949,7 @@ class FrmAppHelper {
 	public static function set_current_screen_and_hook_suffix() {
 		global $hook_suffix;
 
-		if ( is_null( $hook_suffix ) ) {
+		if ( null === $hook_suffix ) {
 			// $hook_suffix gets used in substr so make sure it's not null. PHP 8.1 deprecates null in substr.
 			$hook_suffix = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
@@ -4801,7 +5075,7 @@ class FrmAppHelper {
 	 * @return bool
 	 */
 	public static function validate_url_is_in_s3_bucket( $url, $expected_extension ) {
-		$file_is_in_expected_s3_bucket = str_starts_with( $url, 'https://s3.amazonaws.com/fp.strategy11.com' );
+		$file_is_in_expected_s3_bucket = str_starts_with( $url, 'https://s3.amazonaws.com/fp.strategy11.com/' );
 
 		if ( ! $file_is_in_expected_s3_bucket ) {
 			return false;
@@ -4811,6 +5085,12 @@ class FrmAppHelper {
 
 		if ( ! is_array( $parsed ) ) {
 			// URL is malformed.
+			return false;
+		}
+
+		$path = rawurldecode( $parsed['path'] );
+
+		if ( str_contains( $path, '\\' ) || preg_match( '#(?:^|/)\.\.?(?:/|$)#', $path ) ) {
 			return false;
 		}
 
@@ -4902,14 +5182,32 @@ class FrmAppHelper {
 	/**
 	 * Removes scripts that are unnecessarily loaded across the pages!
 	 *
+	 * Both scripts are only ever enqueued on the form builder page (Surveys'
+	 * Likert row controls, Quizzes' form action settings), so skip on that
+	 * page or this dequeues scripts the page itself actually needs.
+	 *
 	 * @since 6.9
 	 *
 	 * @return void
 	 */
 	public static function dequeue_extra_global_scripts() {
+		if ( self::is_form_builder_page() ) {
+			return;
+		}
+
 		wp_dequeue_script( 'frm-surveys-admin' );
 		wp_dequeue_script( 'frm-quizzes-form-action' );
 	}
+
+	/**
+	 * Tooltip strings deferred on the form builder page and its ajax field-load request,
+	 * keyed for `frm_admin_js.tooltips`.
+	 *
+	 * @since 7.0
+	 *
+	 * @var array<string,string>
+	 */
+	private static $deferred_tooltips = array();
 
 	/**
 	 * Shows tooltip icon.
@@ -4922,7 +5220,7 @@ class FrmAppHelper {
 	 * @return void
 	 */
 	public static function tooltip_icon( $tooltip_text, $atts = array() ) {
-		$atts['title'] = $tooltip_text;
+		$atts = array_merge( $atts, self::get_tooltip_attr( $tooltip_text ) );
 
 		if ( isset( $atts['class'] ) ) {
 			$atts['class'] .= ' frm_help';
@@ -4936,6 +5234,88 @@ class FrmAppHelper {
 		</span>
 		<?php
 		// phpcs:enable Generic.WhiteSpace.ScopeIndent
+	}
+
+	/**
+	 * Builds the attribute(s) a tooltip trigger needs for its text.
+	 *
+	 * On the form builder page, and in the `frm_load_field` ajax request that fills in its
+	 * fields in batches, the text is deferred to `frm_admin_js.tooltips` and only a lookup key
+	 * is printed inline, instead of baking every field's translated tooltip text into the
+	 * markup. The initial page load prints the collected strings through
+	 * `print_deferred_tooltips()` on `admin_footer`. That hook never fires on admin-ajax.php,
+	 * so `FrmFieldsController::load_field()` sends them back with its JSON response instead.
+	 * `admin.js` merges either one into `frm_admin_js.tooltips` and resolves each key back into
+	 * a real `title`.
+	 *
+	 * The key is a hash of the text rather than a per-request counter. A counter restarts in
+	 * every request, so two batches could hand the same key to different text, and whichever
+	 * merged last would win. A hash gives identical text the same key everywhere, which makes
+	 * the client-side merge safe to repeat and dedupes repeated strings for free.
+	 *
+	 * @since 7.0
+	 *
+	 * @param string $tooltip_text Tooltip text.
+	 *
+	 * @return array<string,string> Either `title` (everywhere else) or `data-tip-key` (the
+	 *                              builder page and its ajax field-load request).
+	 */
+	public static function get_tooltip_attr( $tooltip_text ) {
+		if ( ! self::should_defer_tooltips() ) {
+			return array( 'title' => $tooltip_text );
+		}
+
+		$key                             = 't' . substr( md5( $tooltip_text ), 0, 8 );
+		self::$deferred_tooltips[ $key ] = $tooltip_text;
+
+		return array( 'data-tip-key' => $key );
+	}
+
+	/**
+	 * Checks if this request can hand its tooltip strings to `frm_admin_js.tooltips`.
+	 *
+	 * `is_form_builder_page()` alone misses the `frm_load_field` and `frm_load_field_settings`
+	 * ajax requests because they never send `frm_action`. Other builder ajax requests are left out on purpose
+	 * since nothing ships their collected strings to the page.
+	 *
+	 * @since 7.0
+	 *
+	 * @return bool
+	 */
+	private static function should_defer_tooltips() {
+		if ( wp_doing_ajax() ) {
+			return in_array( self::get_post_param( 'action', '', 'sanitize_text_field' ), array( 'frm_load_field', 'frm_load_field_settings' ), true );
+		}
+
+		return self::is_form_builder_page( false );
+	}
+
+	/**
+	 * Gets the tooltip strings collected by `get_tooltip_attr()` so far in this request.
+	 *
+	 * @since 7.0
+	 *
+	 * @return array<string,string> Tooltip text keyed by its `data-tip-key`.
+	 */
+	public static function get_deferred_tooltips() {
+		return self::$deferred_tooltips;
+	}
+
+	/**
+	 * Prints the tooltip strings collected by `get_tooltip_attr()` during this page's render,
+	 * merged into the already-localized `frm_admin_js.tooltips` object.
+	 *
+	 * @since 7.0
+	 *
+	 * @return void
+	 */
+	public static function print_deferred_tooltips() {
+		if ( ! self::$deferred_tooltips ) {
+			return;
+		}
+
+		$js = 'window.frm_admin_js && ( window.frm_admin_js.tooltips = Object.assign( window.frm_admin_js.tooltips || {}, ' . wp_json_encode( self::$deferred_tooltips ) . ' ) );';
+		wp_add_inline_script( 'formidable_admin', $js, 'after' );
 	}
 
 	/**
@@ -5007,11 +5387,16 @@ class FrmAppHelper {
 	 *
 	 * @since 6.24
 	 *
-	 * @param string $string The string to check.
+	 * @param string|null $string The string to check.
 	 *
 	 * @return bool
 	 */
 	public static function is_valid_utf8( $string ) {
+		if ( null === $string ) {
+			// Return true so we do not attempt to change encoding on a null value.
+			return true;
+		}
+
 		// wp_is_valid_utf8 is added in WP 6.9.
 		if ( function_exists( 'wp_is_valid_utf8' ) ) {
 			return wp_is_valid_utf8( $string );

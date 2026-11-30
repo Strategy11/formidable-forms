@@ -35,8 +35,7 @@ class FrmTransLiteDb {
 			$old_db_version = get_option( $this->db_opt_name );
 		}
 
-		// phpcs:ignore Universal.Operators.StrictComparisons
-		if ( $this->db_version == $old_db_version ) {
+		if ( $this->db_version === (int) $old_db_version ) {
 			return;
 		}
 
@@ -156,7 +155,7 @@ class FrmTransLiteDb {
 	/**
 	 * @param int|string $id
 	 *
-	 * @return array|object|null
+	 * @return object|null
 	 */
 	public function get_one( $id ) {
 		global $wpdb;
@@ -287,9 +286,7 @@ class FrmTransLiteDb {
 	 * @return void
 	 */
 	private function fill_values( $values, &$new_values ) {
-		$defaults = $this->get_defaults();
-
-		foreach ( $defaults as $val => $default ) {
+		foreach ( $this->get_defaults() as $val => $default ) {
 			if ( isset( $values[ $val ] ) ) {
 				if ( $default['sanitize'] === 'float' ) {
 					$new_values[ $val ] = (float) $values[ $val ];

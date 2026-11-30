@@ -6,6 +6,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmField {
 
 	/**
+	 * Version of the persistent field write hooks available to derived indexes.
+	 *
+	 * Version 1 covers frm_field_created and frm_field_updated, plus frm_field_order_updated for
+	 * builder saves that write the field order of many fields in one query without frm_field_updated.
+	 *
+	 * @since 7.1
+	 */
+	const WRITE_HOOKS_VERSION = 1;
+
+	/**
 	 * @var bool
 	 */
 	public static $use_cache = true;
@@ -14,6 +24,35 @@ class FrmField {
 	 * @var int
 	 */
 	public static $transient_size = 200;
+
+	/**
+	 * Cached field lists already loaded in this request, keyed by blog ID and form ID.
+	 *
+	 * Each list includes repeater and embedded fields. Reading the transient again would unserialize it again.
+	 *
+	 * @since x.x
+	 *
+	 * @var array<string, array{fields: array, sources: array<int, int>}>
+	 */
+	private static $request_cache = array();
+
+	/**
+	 * Form IDs whose cached field list is being built, so an embed loop falls back to a direct query.
+	 *
+	 * @since x.x
+	 *
+	 * @var array<int, bool>
+	 */
+	private static $building_cache = array();
+
+	/**
+	 * Set by create_copy() so the next create() keeps the source placement.
+	 *
+	 * @since 7.1
+	 *
+	 * @var bool
+	 */
+	private static $preserve_placement = false;
 
 	/**
 	 * @return array
@@ -80,6 +119,10 @@ class FrmField {
 				'name' => __( 'Payment', 'formidable' ),
 				'icon' => 'frmfont frm_credit_card2_icon',
 			),
+			'address'                      => array(
+				'name' => __( 'Address', 'formidable' ),
+				'icon' => 'frmfont frm_location2_icon',
+			),
 			FrmSubmitHelper::FIELD_TYPE    => array(
 				'name' => __( 'Submit', 'formidable' ),
 				'hide' => true,
@@ -88,6 +131,21 @@ class FrmField {
 				'name' => __( 'GDPR', 'formidable' ),
 				'icon' => 'frmfont frm-gdpr-icon',
 				'hide' => FrmFieldGdprHelper::hide_gdpr_field(),
+			),
+			'product'                      => array(
+				'name'    => __( 'Product', 'formidable' ),
+				'icon'    => 'frmfont frm_product2_icon',
+				'section' => 'pricing',
+			),
+			'quantity'                     => array(
+				'name'    => __( 'Quantity', 'formidable' ),
+				'icon'    => 'frmfont frm_quantity_icon',
+				'section' => 'pricing',
+			),
+			'total'                        => array(
+				'name'    => __( 'Total', 'formidable' ),
+				'icon'    => 'frmfont frm_total2_icon',
+				'section' => 'pricing',
 			),
 		);
 
@@ -372,6 +430,22 @@ class FrmField {
 	}
 
 	/**
+	 * Gets field section labels in the form builder.
+	 *
+	 * @since 6.30
+	 *
+	 * @return array
+	 */
+	public static function field_section_labels() {
+		return apply_filters(
+			'frm_available_field_sections',
+			array(
+				'pricing' => __( 'Pricing Fields', 'formidable' ),
+			)
+		);
+	}
+
+	/**
 	 * Consider a field new for 90 days after the release date.
 	 *
 	 * @since 6.8.3
@@ -382,7 +456,6 @@ class FrmField {
 	 */
 	private static function field_is_new( $type ) {
 		$release_dates = array(
-			'coupon'  => '2026-01-13',
 			'virtual' => '2026-03-10',
 		);
 
@@ -396,13 +469,25 @@ class FrmField {
 	}
 
 	/**
+	 * Remove field types that are moved from Pro to Lite.
+	 *
+	 * @since 6.30
+	 *
+	 * @param array $pro_fields
+	 *
+	 * @return void
+	 */
+	public static function remove_moved_field_types_from_pro( &$pro_fields ) {
+		unset( $pro_fields['credit_card'], $pro_fields['product'], $pro_fields['quantity'], $pro_fields['total'], $pro_fields['address'] );
+	}
+
+	/**
 	 * @since 4.0
 	 *
 	 * @return array
 	 */
 	public static function all_field_selection() {
-		$pro_field_selection = self::pro_field_selection();
-		return array_merge( $pro_field_selection, self::field_selection() );
+		return array_merge( self::pro_field_selection(), self::field_selection() );
 	}
 
 	/**
@@ -416,6 +501,10 @@ class FrmField {
 	public static function create( $values, $return = true ) {
 		global $wpdb, $frm_duplicate_ids;
 
+		// Read the copy flag first so a field created from a hook below is checked normally.
+		$preserve_placement       = self::$preserve_placement;
+		self::$preserve_placement = false;
+
 		$new_values              = array();
 		$key                     = $values['field_key'] ?? $values['name'];
 		$new_values['field_key'] = FrmAppHelper::get_unique_key( $key, $wpdb->prefix . 'frm_fields', 'field_key' );
@@ -428,16 +517,30 @@ class FrmField {
 			}
 		}
 
-		$new_values['options']       = self::maybe_filter_options( $values['options'] );
+		// Both option columns are stored serialized, but they do not accept the same shapes.
+		// Choice fields pass options already serialized, as does FrmFieldsHelper::fill_field
+		// when a field is duplicated, and fields with no choices pass an empty string, so a
+		// missing key is the only thing worth defaulting. An is_array check here would throw
+		// every one of those defaults away. field_options is always an array, so anything
+		// else is invalid input, and replacing it stops consumers getting null.
+		$new_values['options']       = self::maybe_filter_options( $values['options'] ?? array() );
 		$new_values['field_order']   = isset( $values['field_order'] ) ? (int) $values['field_order'] : null;
 		$new_values['required']      = isset( $values['required'] ) ? (int) $values['required'] : 0;
 		$new_values['form_id']       = isset( $values['form_id'] ) ? (int) $values['form_id'] : null;
-		$new_values['field_options'] = $values['field_options'];
+		$new_values['field_options'] = isset( $values['field_options'] ) && is_array( $values['field_options'] ) ? $values['field_options'] : array();
 		$new_values['created_at']    = current_time( 'mysql', 1 );
 
 		if ( isset( $values['id'] ) ) {
 			$frm_duplicate_ids[ $values['field_key'] ] = $new_values['field_key'];
 			$new_values                                = apply_filters( 'frm_duplicated_field', $new_values );
+		}
+
+		if ( ! $preserve_placement && ! FrmFieldPlacementHelper::is_allowed(
+			$new_values['type'] ?? '',
+			(int) $new_values['form_id'],
+			(int) ( $new_values['field_options']['in_section'] ?? 0 )
+		) ) {
+			return false;
 		}
 
 		self::preserve_format_option_backslashes( $new_values );
@@ -455,13 +558,22 @@ class FrmField {
 			return false;
 		}
 
+		$new_id = $wpdb->insert_id;
+
 		self::delete_form_transient( $new_values['form_id'] );
+
+		/**
+		 * Fires after a field is saved to the database.
+		 *
+		 * @since 7.1
+		 *
+		 * @param int $new_id Created field ID.
+		 */
+		do_action( 'frm_field_created', $new_id );
 
 		if ( ! $return ) {
 			return false;
 		}
-
-		$new_id = $wpdb->insert_id;
 
 		if ( isset( $values['id'] ) ) {
 			$frm_duplicate_ids[ $values['id'] ] = $new_id;
@@ -471,13 +583,32 @@ class FrmField {
 	}
 
 	/**
+	 * Create a field copied from an existing one, as in a form or section duplicate or an XML import.
+	 *
+	 * The copy keeps the placement of its source even when the current rules would refuse a new
+	 * field there, so forms saved before a rule existed keep their layout. Callers that build a new
+	 * field from user input must use create() so the placement rules apply.
+	 *
+	 * @since 7.1
+	 *
+	 * @param array $values Field values, as passed to create().
+	 * @param bool  $return Whether to return the new field ID.
+	 *
+	 * @return false|int
+	 */
+	public static function create_copy( $values, $return = true ) {
+		self::$preserve_placement = true;
+		return self::create( $values, $return );
+	}
+
+	/**
 	 * Maybe filter HTML in field options data.
 	 * HTML is only filtered when unsafe HTML is disallowed.
 	 * See FrmAppHelper::allow_unfiltered_html.
 	 *
 	 * @since 5.0.08
 	 *
-	 * @param array $options
+	 * @param array|string $options Already serialized for choice fields, and an empty string for fields with no choices.
 	 *
 	 * @return array
 	 */
@@ -584,8 +715,10 @@ class FrmField {
 			'id' => $copy_field->id,
 		);
 		FrmFieldsHelper::fill_field( $values, $copy_field, $copy_field->form_id );
-		$values   = apply_filters( 'frm_prepare_single_field_for_duplication', $values );
-		$field_id = self::create( $values );
+		$values = apply_filters( 'frm_prepare_single_field_for_duplication', $values );
+
+		// A copy keeps the placement of its source, even one saved before a placement rule existed.
+		$field_id = self::create_copy( $values );
 
 		/**
 		 * Fires after duplicating a field.
@@ -657,14 +790,14 @@ class FrmField {
 			}
 
 			// If this is a field inside of a repeating section, associate it with the correct form
-			if ( (int) $field->form_id !== (int) $old_form_id && isset( $old_repeat_form_id ) && isset( $new_repeat_form_id ) && (int) $field->form_id === (int) $old_repeat_form_id ) { // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			if ( (int) $field->form_id !== (int) $old_form_id && isset( $old_repeat_form_id, $new_repeat_form_id ) && (int) $field->form_id === (int) $old_repeat_form_id ) { // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 				$values['form_id'] = $new_repeat_form_id;
 			}
 
 			$values['description'] = FrmFieldsHelper::switch_field_ids( $values['description'] );
 
 			$values                                 = apply_filters( 'frm_duplicated_field', $values );
-			$new_id                                 = self::create( $values );
+			$new_id                                 = self::create_copy( $values );
 			$frm_duplicate_ids[ $field->id ]        = $new_id;
 			$frm_duplicate_ids[ $field->field_key ] = $new_id;
 			unset( $field );
@@ -708,10 +841,14 @@ class FrmField {
 			 */
 			$values = apply_filters( 'frm_clean_' . $values['type'] . '_field_options_before_update', $values, $id );
 
-			if ( $values['type'] === 'hidden' && isset( $values['field_options'] ) && isset( $values['field_options']['clear_on_focus'] ) ) {
+			if ( $values['type'] === 'hidden' && isset( $values['field_options']['clear_on_focus'] ) ) {
 				// Don't keep the old placeholder setting for hidden fields
 				$values['field_options']['clear_on_focus'] = 0;
 			}
+		}
+
+		if ( ! FrmFieldPlacementHelper::is_allowed_update( $id, $values ) ) {
+			return false;
 		}
 
 		// Serialize array values
@@ -754,6 +891,17 @@ class FrmField {
 			}
 		}
 
+		if ( false !== $query_results ) {
+			/**
+			 * Fires after a field update succeeds, including updates with unchanged values.
+			 *
+			 * @since 7.1
+			 *
+			 * @param int $id Updated field ID.
+			 */
+			do_action( 'frm_field_updated', $id );
+		}
+
 		return $query_results;
 	}
 
@@ -793,7 +941,20 @@ class FrmField {
 
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_item_metas WHERE field_id=%d', $id ) );
 
-		return $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_fields WHERE id=%d', $id ) );
+		$result = $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_fields WHERE id=%d', $id ) );
+
+		if ( $result ) {
+			/**
+			 * Fires after a field is deleted from the database.
+			 *
+			 * @since 7.1
+			 *
+			 * @param int $id Deleted field ID.
+			 */
+			do_action( 'frm_field_destroyed', $id );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -803,13 +964,21 @@ class FrmField {
 	 */
 	public static function delete_form_transient( $form_id ) {
 		$form_id = absint( $form_id );
-		delete_transient( 'frm_form_fields_' . $form_id . 'excludeinclude' );
-		delete_transient( 'frm_form_fields_' . $form_id . 'includeinclude' );
-		delete_transient( 'frm_form_fields_' . $form_id . 'includeexclude' );
-		delete_transient( 'frm_form_fields_' . $form_id . 'excludeexclude' );
 
-		global $wpdb;
-		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->options . ' WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s', '_transient_timeout_frm_form_fields_' . $form_id . 'ex%', '_transient_frm_form_fields_' . $form_id . 'ex%', '_transient_timeout_frm_form_fields_' . $form_id . 'in%', '_transient_frm_form_fields_' . $form_id . 'in%' ) ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+		if ( wp_using_ext_object_cache() || wp_installing() ) {
+			delete_transient( 'frm_form_fields_' . $form_id . 'excludeinclude' );
+			delete_transient( 'frm_form_fields_' . $form_id . 'includeinclude' );
+			delete_transient( 'frm_form_fields_' . $form_id . 'includeexclude' );
+			delete_transient( 'frm_form_fields_' . $form_id . 'excludeexclude' );
+			delete_transient( 'frm_form_fields_' . $form_id . 'includesources' );
+		}
+
+		if ( ! wp_using_ext_object_cache() ) {
+			self::delete_chunked_form_transients( $form_id );
+		}
+
+		// Another form may embed this one, so its cached list can include these fields too.
+		self::$request_cache = array();
 
 		FrmDb::cache_delete_group( 'frm_field' );
 
@@ -817,6 +986,56 @@ class FrmField {
 
 		if ( $form && $form->parent_form_id && (int) $form->parent_form_id !== $form_id ) {
 			self::delete_form_transient( $form->parent_form_id );
+		}
+	}
+
+	/**
+	 * Find database-backed field transients together, including extra chunks for large forms.
+	 *
+	 * The LIKE prefixes are escaped so the underscores are matched literally.
+	 * Unescaped, the leading underscore is a wildcard and MySQL scans the whole options table.
+	 *
+	 * @since 7.1
+	 *
+	 * @param int $form_id Form ID.
+	 *
+	 * @return void
+	 */
+	private static function delete_chunked_form_transients( $form_id ) {
+		global $wpdb;
+
+		$base_name = 'frm_form_fields_' . $form_id;
+
+		$option_names = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s',
+				$wpdb->options,
+				$wpdb->esc_like( '_transient_timeout_' . $base_name . 'ex' ) . '%',
+				$wpdb->esc_like( '_transient_' . $base_name . 'ex' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_' . $base_name . 'in' ) . '%',
+				$wpdb->esc_like( '_transient_' . $base_name . 'in' ) . '%'
+			)
+		);
+
+		$existing_options = array_fill_keys( $option_names, true );
+
+		foreach ( $option_names as $option_name ) {
+			if ( wp_installing() ) {
+				delete_option( $option_name );
+				wp_cache_delete( $option_name, 'options' );
+				continue;
+			}
+
+			if ( str_starts_with( $option_name, '_transient_timeout_' ) ) {
+				$value_option = '_transient_' . substr( $option_name, strlen( '_transient_timeout_' ) );
+
+				if ( ! isset( $existing_options[ $value_option ] ) ) {
+					delete_option( $option_name );
+				}
+				continue;
+			}
+
+			delete_transient( substr( $option_name, strlen( '_transient_' ) ) );
 		}
 	}
 
@@ -918,17 +1137,12 @@ class FrmField {
 			return array();
 		}
 
-		$results = self::get_fields_from_transients(
-			$form_id,
-			array(
-				'inc_embed'  => $inc_sub,
-				'inc_repeat' => $inc_sub,
-			)
-		);
+		$cache = self::get_cached_fields( (int) $form_id, false );
 
-		if ( $results ) {
-			$fields = array();
-			$count  = 0;
+		if ( false !== $cache ) {
+			$results = self::filter_cached_fields( $cache, $inc_sub, $inc_sub );
+			$fields  = array();
+			$count   = 0;
 
 			foreach ( $results as $result ) {
 				if ( $type !== $result->type ) {
@@ -981,9 +1195,12 @@ class FrmField {
 			return array();
 		}
 
-		$results = self::get_fields_from_transients( $form_id, compact( 'inc_embed', 'inc_repeat' ) );
+		// A limited query is cheaper than building the full cache, so only an unlimited one builds it.
+		$cache = self::get_cached_fields( (int) $form_id, ! $limit );
 
-		if ( $results ) {
+		if ( false !== $cache ) {
+			$results = self::filter_cached_fields( $cache, $inc_embed, $inc_repeat );
+
 			if ( ! $limit ) {
 				return $results;
 			}
@@ -1001,7 +1218,7 @@ class FrmField {
 			}
 
 			return $fields;
-		}
+		}//end if
 
 		self::$use_cache = false;
 
@@ -1012,10 +1229,6 @@ class FrmField {
 		self::$use_cache = true;
 
 		self::include_sub_fields( $results, $inc_embed, 'all', $form_id );
-
-		if ( ! $limit ) {
-			self::set_field_transient( $results, $form_id, 0, compact( 'inc_embed', 'inc_repeat' ) );
-		}
 
 		return $results;
 	}
@@ -1226,25 +1439,187 @@ class FrmField {
 	}
 
 	/**
-	 * If a form has too many fields, they won't all save into a single transient.
-	 * We'll break them into groups of 200
+	 * Get the cached list of every field in a form, including repeater and embedded fields.
 	 *
-	 * @since 2.0.1
+	 * One list serves every combination of the embed and repeater options, and it is only read
+	 * from the transient once per request.
 	 *
-	 * @param int|string $form_id Form ID.
-	 * @param array      $args    Additional arguments.
+	 * @since x.x
+	 *
+	 * @param int  $form_id Form ID.
+	 * @param bool $build   True to query and cache the fields when no cached list exists.
+	 *
+	 * @return array{fields: array, sources: array<int, int>}|false False when there is no cached list and it was not built.
+	 */
+	private static function get_cached_fields( $form_id, $build ) {
+		// The current blog is part of the key, since a switch_to_blog() call can reuse a form ID.
+		$cache_key = get_current_blog_id() . ':' . $form_id;
+
+		if ( isset( self::$request_cache[ $cache_key ] ) ) {
+			return self::$request_cache[ $cache_key ];
+		}
+
+		$base_name = 'frm_form_fields_' . $form_id . 'includeinclude';
+		$fields    = array();
+		$complete  = self::get_next_transient( $fields, $base_name );
+		$saved     = $complete && $fields ? get_transient( 'frm_form_fields_' . $form_id . 'includesources' ) : false;
+
+		// Two requests can build the list at once, so the sources only count when they were saved with these fields.
+		if ( is_array( $saved ) && isset( $saved['signature'], $saved['sources'] ) && $saved['signature'] === self::get_field_list_signature( $fields ) ) {
+			$sources                           = $saved['sources'];
+			self::$request_cache[ $cache_key ] = compact( 'fields', 'sources' );
+			return self::$request_cache[ $cache_key ];
+		}
+
+		if ( ! $build || isset( self::$building_cache[ $form_id ] ) ) {
+			return false;
+		}
+
+		self::$building_cache[ $form_id ] = true;
+		$cache                            = self::query_fields_for_cache( $form_id );
+		unset( self::$building_cache[ $form_id ] );
+
+		if ( $cache['fields'] ) {
+			// Save the sources first. The list is only read once its first chunk exists.
+			set_transient(
+				'frm_form_fields_' . $form_id . 'includesources',
+				array(
+					'signature' => self::get_field_list_signature( $cache['fields'] ),
+					'sources'   => $cache['sources'],
+				),
+				60 * 60 * 6
+			);
+			self::set_field_transient(
+				$cache['fields'],
+				$form_id,
+				0,
+				array(
+					'inc_embed'  => 'include',
+					'inc_repeat' => 'include',
+				)
+			);
+		}
+
+		self::$request_cache[ $cache_key ] = $cache;
+
+		return $cache;
+	}
+
+	/**
+	 * Identify a cached field list by the ID and form of each field, in order.
+	 *
+	 * The sources are saved apart from the fields, so this ties them to the list they were built with.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $fields Field objects in list order.
+	 *
+	 * @return string
+	 */
+	private static function get_field_list_signature( $fields ) {
+		$parts = array();
+
+		foreach ( $fields as $field ) {
+			$parts[] = $field->id . ':' . $field->form_id;
+		}
+
+		return md5( implode( ',', $parts ) );
+	}
+
+	/**
+	 * Query every field in a form and note where each one comes from.
+	 *
+	 * A source of 1 marks a field in a repeater. A source of 2 marks a field from an embedded form,
+	 * plus 1 when the embed field itself is in a repeater.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $form_id Form ID.
+	 *
+	 * @return array{fields: array, sources: array<int, int>} Sources are keyed by position and skip fields from the form itself.
+	 */
+	private static function query_fields_for_cache( $form_id ) {
+		self::$use_cache = false;
+
+		$where = array( 'fi.form_id' => $form_id );
+		self::maybe_include_repeating_fields( 'include', $where );
+		$fields = (array) self::getAll( $where, 'field_order' );
+
+		self::$use_cache = true;
+
+		$own_sources = array();
+
+		foreach ( $fields as $field ) {
+			$own_sources[ spl_object_hash( $field ) ] = (int) $field->form_id === $form_id ? 0 : 1;
+		}
+
+		self::include_sub_fields( $fields, 'include', 'all', $form_id );
+
+		$fields       = array_values( $fields );
+		$sources      = array();
+		$embed_source = 0;
+
+		foreach ( $fields as $position => $field ) {
+			$hash = spl_object_hash( $field );
+
+			if ( isset( $own_sources[ $hash ] ) ) {
+				// Embedded fields are added right after their embed field, so this is their parent when they follow.
+				$embed_source = $own_sources[ $hash ];
+				$source       = $embed_source;
+			} else {
+				$source = 2 | $embed_source;
+			}
+
+			if ( $source ) {
+				$sources[ $position ] = $source;
+			}
+		}
+
+		return compact( 'fields', 'sources' );
+	}
+
+	/**
+	 * Pick the fields a caller asked for from the cached list of every field.
+	 *
+	 * Each field is a copy, so a caller that changes one does not change the cached list.
+	 *
+	 * @since x.x
+	 *
+	 * @param array{fields: array, sources: array<int, int>} $cache      The cached list.
+	 * @param string                                         $inc_embed  'include' to keep fields from embedded forms.
+	 * @param string                                         $inc_repeat 'include' to keep fields in repeaters.
 	 *
 	 * @return array
 	 */
-	private static function get_fields_from_transients( $form_id, $args ) {
+	private static function filter_cached_fields( $cache, $inc_embed, $inc_repeat ) {
+		$skip = 0;
+
+		if ( 'include' !== $inc_repeat ) {
+			$skip |= 1;
+		}
+
+		if ( 'include' !== $inc_embed ) {
+			$skip |= 2;
+		}
+
 		$fields = array();
-		self::get_next_transient( $fields, 'frm_form_fields_' . $form_id . $args['inc_embed'] . $args['inc_repeat'] );
+
+		foreach ( $cache['fields'] as $position => $field ) {
+			$source = $cache['sources'][ $position ] ?? 0;
+
+			if ( $source & $skip ) {
+				continue;
+			}
+
+			$fields[] = clone $field;
+		}
 
 		return $fields;
 	}
 
 	/**
-	 * Called by get_fields_from_transients
+	 * Read the cached field list one chunk at a time. If a form has too many fields,
+	 * they won't all save into a single transient, so they are saved in groups of 200.
 	 *
 	 * @since 2.0.1
 	 *
@@ -1252,25 +1627,26 @@ class FrmField {
 	 * @param string $base_name Base name.
 	 * @param int    $next      Next transient number.
 	 *
-	 * @return void
+	 * @return bool True when the list is complete. False when a chunk is missing.
 	 */
 	private static function get_next_transient( &$fields, $base_name, $next = 0 ) {
 		$name        = $next ? $base_name . $next : $base_name;
 		$next_fields = get_transient( $name );
 
 		if ( ! $next_fields ) {
-			return;
+			// After a full chunk, only the empty end marker means the list is complete.
+			return ! $next || array() === $next_fields;
 		}
 
 		$fields = array_merge( $fields, $next_fields );
 
 		if ( count( $next_fields ) < self::$transient_size ) {
-			return;
+			return true;
 		}
 
 		// If this transient is full, check for another
 		++$next;
-		self::get_next_transient( $fields, $base_name, $next );
+		return self::get_next_transient( $fields, $base_name, $next );
 	}
 
 	/**
@@ -1289,21 +1665,23 @@ class FrmField {
 		$base_name    = 'frm_form_fields_' . $form_id . $args['inc_embed'] . $args['inc_repeat'];
 		$field_chunks = array_chunk( $fields, self::$transient_size );
 
-		foreach ( $field_chunks as $field ) {
-			$name = $next ? $base_name . $next : $base_name;
-			$set  = set_transient( $name, $field, 60 * 60 * 6 );
+		if ( $field_chunks && count( $fields ) % self::$transient_size === 0 ) {
+			// Mark the end so a missing chunk is never mistaken for the end of the list.
+			$field_chunks[] = array();
+		}
 
-			if ( ! $set ) {
-				// The transient didn't save
-				if ( $name !== $base_name ) {
-					// If the first saved an others fail, this will show an incomplete form
-					self::delete_form_transient( $form_id );
-				}
+		// Save the first chunk last so a request reading meanwhile never finds it without the rest.
+		for ( $i = count( $field_chunks ) - 1; $i >= 0; $i-- ) {
+			$name = $next + $i ? $base_name . ( $next + $i ) : $base_name;
+			$set  = set_transient( $name, $field_chunks[ $i ], 60 * 60 * 6 );
+
+			// An unchanged value reports false even though the chunk is cached.
+			if ( ! $set && maybe_serialize( get_transient( $name ) ) !== maybe_serialize( $field_chunks[ $i ] ) ) {
+				// The transient didn't save. Clear the rest so an incomplete form is never shown.
+				self::delete_form_transient( $form_id );
 
 				return;
 			}
-
-			++$next;
 		}
 	}
 
@@ -1320,7 +1698,14 @@ class FrmField {
 	 * @return string[]
 	 */
 	public static function no_save_fields() {
-		return array( 'divider', 'end_divider', 'captcha', 'break', 'html', 'form', 'summary', FrmSubmitHelper::FIELD_TYPE );
+		/**
+		 * Filters the field types that do not store entry metadata.
+		 *
+		 * @since 7.1
+		 *
+		 * @param string[] $field_types Display-only field types.
+		 */
+		return apply_filters( 'frm_no_save_fields', array( 'divider', 'end_divider', 'captcha', 'break', 'html', 'form', 'summary', FrmSubmitHelper::FIELD_TYPE ) );
 	}
 
 	/**
@@ -1382,9 +1767,7 @@ class FrmField {
 	 * @return bool
 	 */
 	public static function is_multiple_select( $field ) {
-		$field_type  = self::get_field_type( $field );
-		$is_multiple = self::is_option_true( $field, 'multiple' ) && self::is_field_type( $field, 'select' ) && $field_type !== 'hidden';
-
+		$is_multiple = self::is_option_true( $field, 'multiple' ) && self::is_field_type( $field, 'select' ) && self::get_field_type( $field ) !== 'hidden';
 		return apply_filters( 'frm_is_multiple_select', $is_multiple, $field );
 	}
 

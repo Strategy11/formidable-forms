@@ -82,10 +82,9 @@ class FrmAppController {
 		}
 
 		if ( FrmAppHelper::is_full_screen() ) {
-			$full_screen_on = self::get_full_screen_setting();
-			$add_class      = '';
+			$add_class = '';
 
-			if ( $full_screen_on ) {
+			if ( self::get_full_screen_setting() ) {
 				$add_class = ' frm-full-screen is-fullscreen-mode';
 
 				// Load the CSS for .is-fullscreen-mode.
@@ -267,7 +266,6 @@ class FrmAppController {
 			return;
 		}
 
-		$id           = $form->id;
 		$current_page = self::get_current_page();
 		$nav_items    = self::get_form_nav_items( $form );
 
@@ -375,7 +373,9 @@ class FrmAppController {
 		$settings = array();
 
 		if ( ! FrmAppHelper::pro_is_installed() ) {
-			if ( FrmAddonsController::is_license_expired() ) {
+			$is_expired = FrmAddonsController::is_license_expired();
+
+			if ( $is_expired ) {
 				$label = __( 'Renew', 'formidable' );
 			} else {
 				$label = FrmSalesApi::get_best_sale_value( 'plugin_page_cta_text' );
@@ -385,15 +385,21 @@ class FrmAppController {
 				}
 			}
 
-			$upgrade_link = FrmSalesApi::get_best_sale_value( 'plugin_page_cta_link' );
+			$upgrade_content = $is_expired ? 'renew' : 'upgrade';
+			$upgrade_link    = FrmSalesApi::get_best_sale_value( 'plugin_page_cta_link' );
+
+			$utm = array(
+				'campaign' => 'plugin-row',
+				'content'  => $upgrade_content,
+			);
 
 			if ( $upgrade_link ) {
-				$upgrade_link = FrmAppHelper::maybe_add_missing_utm( $upgrade_link, array( 'medium' => 'plugin-row' ) );
+				$upgrade_link = FrmAppHelper::maybe_add_missing_utm( $upgrade_link, $utm );
 			} else {
-				$upgrade_link = FrmAppHelper::admin_upgrade_link( 'plugin-row' );
+				$upgrade_link = FrmAppHelper::admin_upgrade_link( $utm );
 			}
 
-			$settings[] = '<a href="' . esc_url( $upgrade_link ) . '" target="_blank" rel="noopener"><b style="color:#1da867;font-weight:700;">' . esc_html( $label ) . '</b></a>';
+			$settings[] = '<a href="' . esc_url( $upgrade_link ) . '" target="_blank" rel="noopener"><b style="color:#065f46;font-weight:700;">' . esc_html( $label ) . '</b></a>';
 		}//end if
 
 		$settings[] = '<a href="' . esc_url( admin_url( 'admin.php?page=formidable' ) ) . '">' . esc_html__( 'Build a Form', 'formidable' ) . '</a>';
@@ -720,19 +726,35 @@ class FrmAppController {
 		$settings_js_vars = array(
 			'currencies' => FrmCurrencyHelper::get_currencies(),
 		);
-		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array(), $version, true );
+		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
+		wp_set_script_translations( 'formidable_settings', 'formidable' );
 		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
+		self::register_color_picker_script( $plugin_url, $version );
+		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
 
 		if ( self::should_show_floating_links() ) {
 			self::enqueue_floating_links( $plugin_url, $version );
 		}
 
-		wp_register_script( 'formidable_admin', $plugin_url . '/js/formidable_admin.js', self::get_admin_js_dependencies(), $version, true );
+		$page               = FrmAppHelper::simple_get( 'page', 'sanitize_title' );
+		$admin_dependencies = self::get_admin_js_dependencies( $page, $plugin_url, $version );
+		wp_register_script( 'formidable_admin', $plugin_url . '/js/formidable_admin.js', $admin_dependencies, $version, true );
+
+		wp_register_script(
+			'formidable_forms_list',
+			$plugin_url . '/js/admin/forms-list.js',
+			array(
+				'formidable_dom',
+			),
+			$version,
+			true
+		);
 
 		if ( FrmAppHelper::on_form_listing_page() ) {
 			// For the existing page dropdown in the Form embed modal.
 			wp_enqueue_script( 'jquery-ui-autocomplete' );
+			wp_enqueue_script( 'formidable_forms_list' );
 		}
 
 		wp_register_script( 'bootstrap-multiselect', $plugin_url . '/js/bootstrap-multiselect.js', array( 'jquery', 'bootstrap_tooltip', 'popper' ), '2.0', true );
@@ -741,7 +763,6 @@ class FrmAppController {
 			FrmTransLiteAppController::hide_gateway_fields_in_builder();
 		}
 
-		$page      = FrmAppHelper::simple_get( 'page', 'sanitize_title' );
 		$post_type = FrmAppHelper::simple_get( 'post_type', 'sanitize_title' );
 
 		global $pagenow;
@@ -775,9 +796,11 @@ class FrmAppController {
 				// Registers and enqueues the entries page scripts.
 				wp_register_script( 'formidable_entries', $plugin_url . '/js/admin/entries.js', array( 'formidable_admin', 'wp-dom-ready' ), $version, true );
 				wp_enqueue_script( 'formidable_entries' );
+				wp_set_script_translations( 'formidable_entries', 'formidable' );
 			}
 
 			do_action( 'frm_enqueue_builder_scripts' );
+			self::maybe_enqueue_legacy_paypal_assets();
 			self::include_upgrade_overlay();
 			self::include_info_overlay();
 		} elseif ( FrmAppHelper::is_view_builder_page() ) {
@@ -809,11 +832,40 @@ class FrmAppController {
 	}
 
 	/**
+	 * Register the shared block editor color picker script and style.
+	 *
+	 * The picker CSS ships in frm_admin.css, so the style handle has no file of its own.
+	 * Enqueue the formidable-color-picker style with the script on any page that uses the picker.
+	 *
+	 * @since 7.1
+	 *
+	 * @param string $plugin_url Plugin asset URL.
+	 * @param string $version    Plugin asset version.
+	 *
+	 * @return void
+	 */
+	private static function register_color_picker_script( $plugin_url, $version ) {
+		wp_register_style( 'formidable-color-picker', false, array( 'formidable-admin', 'wp-components' ), $version );
+		wp_register_script(
+			'formidable-color-picker',
+			$plugin_url . '/js/formidable-color-picker.js',
+			array( 'formidable_dom', 'wp-components', 'wp-element', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_set_script_translations( 'formidable-color-picker', 'formidable' );
+	}
+
+	/**
 	 * @since 6.27
+	 *
+	 * @param string $page       The admin page slug.
+	 * @param string $plugin_url The plugin asset URL.
+	 * @param string $version    The plugin version.
 	 *
 	 * @return array
 	 */
-	private static function get_admin_js_dependencies() {
+	private static function get_admin_js_dependencies( $page, $plugin_url, $version ) {
 		$dependencies = array(
 			'formidable_admin_global',
 			'jquery',
@@ -831,10 +883,56 @@ class FrmAppController {
 
 		if ( FrmAppHelper::is_style_editor_page( 'edit' ) ) {
 			// We only need to load the color picker when editing styles.
-			$dependencies[] = 'wp-color-picker';
+			$dependencies[] = 'formidable-color-picker';
 		}
 
+		$page_script = self::get_admin_page_script( $page );
+
+		if ( ! $page_script ) {
+			return $dependencies;
+		}
+
+		// Register page hooks before the shared script creates the public admin API.
+		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', array( 'jquery', 'wp-hooks', 'wp-i18n' ), $version, true );
+		wp_set_script_translations( $page_script, 'formidable' );
+		$dependencies[] = $page_script;
+
 		return $dependencies;
+	}
+
+	/**
+	 * Get the script for the current Formidable admin screen.
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return string
+	 */
+	private static function get_admin_page_script( $page ) {
+		if ( 'formidable-import' === $page ) {
+			return 'formidable-import-export';
+		}
+
+		if ( 'formidable-settings' === $page ) {
+			return 'formidable-global-settings';
+		}
+
+		if ( 'formidable' === $page ) {
+			$action = FrmAppHelper::get_param( 'frm_action', '', 'get', 'sanitize_title' );
+
+			if ( '' === $action ) {
+				$action = FrmAppHelper::get_param( 'action', '', 'get', 'sanitize_title' );
+			}
+
+			if ( in_array( $action, array( 'edit', 'create', 'update', 'duplicate' ), true ) ) {
+				return 'formidable_builder';
+			}
+
+			if ( in_array( $action, array( 'settings', 'update_settings' ), true ) ) {
+				return 'formidable-form-settings';
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -871,6 +969,7 @@ class FrmAppController {
 			return;
 		}
 
+		// Lite's disabled email color placeholders still use core's picker markup.
 		wp_enqueue_style( 'wp-color-picker' );
 		wp_enqueue_script( 'formidable_settings' );
 	}
@@ -938,6 +1037,27 @@ class FrmAppController {
 	}
 
 	/**
+	 * Enqueue legacy PayPal action settings styles when the PayPal add-on is active.
+	 *
+	 * @since 6.31
+	 *
+	 * @return void
+	 */
+	private static function maybe_enqueue_legacy_paypal_assets() {
+		if ( ! FrmAppHelper::is_form_builder_page() || ! class_exists( 'FrmPaymentsController' ) ) {
+			return;
+		}
+
+		wp_register_style(
+			'formidable-legacy-paypal',
+			FrmAppHelper::plugin_url() . '/css/admin/frm-legacy-paypal.css',
+			array( 'formidable-admin' ),
+			FrmAppHelper::plugin_version()
+		);
+		wp_enqueue_style( 'formidable-legacy-paypal' );
+	}
+
+	/**
 	 * Enqueue required assets for the Legacy Views editor (Views v4.x).
 	 *
 	 * @since 6.1.2
@@ -978,7 +1098,20 @@ class FrmAppController {
 	}
 
 	/**
-	 * Unregister Popper if the registered version is outdated.
+	 * Check the popper handle again after other plugins have enqueued their scripts.
+	 * Most plugins register scripts on admin_enqueue_scripts, after admin_js() has run.
+	 *
+	 * @since 7.1
+	 *
+	 * @return void
+	 */
+	public static function maybe_replace_foreign_popper() {
+		self::maybe_deregister_popper1();
+	}
+
+	/**
+	 * Unregister Popper if another plugin replaced our copy.
+	 * The source is compared rather than the version, since a version can be empty or mislabeled.
 	 *
 	 * @since 6.26
 	 *
@@ -987,13 +1120,13 @@ class FrmAppController {
 	private static function maybe_deregister_popper1() {
 		global $wp_scripts;
 
-		if ( ! array_key_exists( 'popper', $wp_scripts->registered ) ) {
+		if ( ! self::should_register_popper() || ! array_key_exists( 'popper', $wp_scripts->registered ) ) {
 			return;
 		}
 
 		$popper = $wp_scripts->registered['popper'];
 
-		if ( ! version_compare( $popper->ver, '2.0', '<' ) ) {
+		if ( $popper->src === FrmAppHelper::plugin_url() . '/js/popper.min.js' ) {
 			return;
 		}
 
@@ -1261,6 +1394,9 @@ class FrmAppController {
 		$tables[] = $wpdb->prefix . 'frm_forms';
 		$tables[] = $wpdb->prefix . 'frm_items';
 		$tables[] = $wpdb->prefix . 'frm_item_metas';
+		$tables[] = $wpdb->prefix . 'frm_payments';
+		$tables[] = $wpdb->prefix . 'frm_subscriptions';
+		$tables[] = $wpdb->prefix . 'frm_gated_tokens';
 
 		return $tables;
 	}
@@ -1290,14 +1426,18 @@ class FrmAppController {
 
 	/**
 	 * The payment cron is unscheduled when Formidable is deactivated.
-	 * We need to add it back again on activation if Stripe is configured.
+	 * We need to add it back again on activation if any payment gateway is configured.
 	 *
 	 * @since 6.5
 	 *
 	 * @return void
 	 */
 	private static function maybe_activate_payment_cron() {
-		if ( ! FrmStrpLiteConnectHelper::stripe_connect_is_setup() ) {
+		$stripe_connected = FrmStrpLiteConnectHelper::at_least_one_mode_is_setup();
+		$square_connected = FrmSquareLiteConnectHelper::at_least_one_mode_is_setup();
+		$paypal_connected = FrmPayPalLiteConnectHelper::at_least_one_mode_is_setup();
+
+		if ( ! $stripe_connected && ! $square_connected && ! $paypal_connected ) {
 			return;
 		}
 
@@ -1367,6 +1507,7 @@ class FrmAppController {
 	 */
 	public static function show_error_modal( $error_args ) {
 		add_filter( 'frm_show_footer_links', '__return_false' );
+		FrmAppHelper::include_svg();
 
 		$defaults = array(
 			'title'            => '',
@@ -1375,6 +1516,7 @@ class FrmAppController {
 			'cancel_classes'   => '',
 			'continue_url'     => '',
 			'continue_classes' => '',
+			'continue_target'  => '',
 			'icon'             => 'frm_lock_simple',
 		);
 
@@ -1583,8 +1725,7 @@ class FrmAppController {
 			return;
 		}
 
-		$user_id             = get_current_user_id();
-		$preferred_list_sort = get_user_meta( $user_id, $meta_key, true );
+		$preferred_list_sort = get_user_meta( get_current_user_id(), $meta_key, true );
 		$form_id             = FrmAppHelper::simple_get( 'form', 'absint' );
 
 		if ( is_array( $preferred_list_sort ) && $form_id && is_int( $form_id ) && isset( $preferred_list_sort[ $form_id ] ) ) {
@@ -1698,6 +1839,7 @@ class FrmAppController {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 
+		wp_enqueue_style( 'formidable-color-picker' );
 		wp_enqueue_script( 'formidable-web-components' );
 	}
 }

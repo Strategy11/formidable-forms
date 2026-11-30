@@ -22,9 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 </div>
 
 <div class="frm5 frm_form_field">
-	<label 
-		for="frm_check_font_size"
-		class="frm-style-item-heading"><?php esc_html_e( 'Font Size', 'formidable' ); ?></label>
+	<?php FrmSliderStyleComponent::style_item_heading( $style, 'check_font_size', 'frm_check_font_size-value', __( 'Font Size', 'formidable' ) ); ?>
 </div>
 <div class="frm7 frm_form_field">
 	<?php
@@ -64,15 +62,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 </div>
 <div class="frm7 frm_form_field">
 	<?php
+	$align_options = array(
+		'block'  => __( 'One Column', 'formidable' ),
+		'inline' => __( 'Inline Options', 'formidable' ),
+	);
+
+	/**
+	 * @since 6.32
+	 *
+	 * @param array $align_options
+	 * @param array $atts
+	 */
+	$checkbox_align_options = apply_filters( 'frm_checkbox_align_options', $align_options, $atts );
+
 	new FrmDropdownStyleComponent(
 		$frm_style->get_field_name( 'check_align' ),
 		$style->post_content['check_align'],
 		array(
 			'id'      => 'frm_check_align',
-			'options' => array(
-				'block'  => esc_html__( 'Multiple Rows', 'formidable' ),
-				'inline' => esc_html__( 'Single Row', 'formidable' ),
-			),
+			'options' => $checkbox_align_options,
 		)
 	);
 	?>
@@ -85,15 +93,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 </div>
 <div class="frm7 frm_form_field">
 	<?php
+	/**
+	 * @since 6.32
+	 *
+	 * @param array $align_options
+	 * @param array $atts
+	 */
+	$radio_align_options = apply_filters( 'frm_radio_align_options', $align_options, $atts );
+
 	new FrmDropdownStyleComponent(
 		$frm_style->get_field_name( 'radio_align' ),
 		$style->post_content['radio_align'],
 		array(
 			'id'      => 'frm_radio_align',
-			'options' => array(
-				'block'  => esc_html__( 'Multiple Rows', 'formidable' ),
-				'inline' => esc_html__( 'Single Row', 'formidable' ),
-			),
+			'options' => $radio_align_options,
 		)
 	);
 	?>

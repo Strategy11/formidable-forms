@@ -378,7 +378,7 @@ class FrmListHelper {
 	 *                      This is designated as optional for backwards-compatibility.
 	 */
 	protected function bulk_actions( $which = '' ) {
-		if ( is_null( $this->_actions ) ) {
+		if ( null === $this->_actions ) {
 			$no_new_actions = $this->get_bulk_actions();
 			$this->_actions = $no_new_actions;
 
@@ -406,8 +406,9 @@ class FrmListHelper {
 			return;
 		}
 
-		echo "<label for='bulk-action-selector-" . esc_attr( $which ) . "' class='screen-reader-text'>" . esc_html__( 'Select bulk action', 'formidable' ) . '</label>';
-		echo "<select name='action" . esc_attr( $two ) . "' id='bulk-action-selector-" . esc_attr( $which ) . "'>\n";
+		$bulk_action_label = __( 'Select bulk action', 'formidable' );
+
+		echo "<select name='action" . esc_attr( $two ) . "' id='bulk-action-selector-" . esc_attr( $which ) . "' aria-label='" . esc_attr( $bulk_action_label ) . "'>\n";
 		echo "<option value='-1' selected='selected'>" . esc_html__( 'Bulk Actions', 'formidable' ) . "</option>\n";
 
 		foreach ( $this->_actions as $name => $title ) {
@@ -824,12 +825,11 @@ class FrmListHelper {
 	 * @return string Name of the default primary column, in this case, an empty string.
 	 */
 	protected function get_default_primary_column_name() {
-		$columns = $this->get_columns();
-		$column  = '';
+		$column = '';
 
 		// We need a primary defined so responsive views show something,
 		// So let's fall back to the first non-checkbox column.
-		foreach ( $columns as $col => $column_name ) {
+		foreach ( $this->get_columns() as $col => $column_name ) {
 			if ( 'cb' === $col ) {
 				continue;
 			}
@@ -896,9 +896,8 @@ class FrmListHelper {
 			return $column_headers;
 		}
 
-		$columns          = get_column_headers( $this->screen );
-		$hidden           = get_hidden_columns( $this->screen );
-		$sortable_columns = $this->get_sortable_columns();
+		$columns = get_column_headers( $this->screen );
+		$hidden  = get_hidden_columns( $this->screen );
 		/**
 		 * Filter the list table sortable columns for a specific screen.
 		 *
@@ -909,7 +908,7 @@ class FrmListHelper {
 		 *
 		 * @param array $sortable_columns An array of sortable columns.
 		 */
-		$_sortable = apply_filters( "manage_{$this->screen->id}_sortable_columns", $sortable_columns );
+		$_sortable = apply_filters( "manage_{$this->screen->id}_sortable_columns", $this->get_sortable_columns() );
 
 		$sortable = array();
 
@@ -971,8 +970,8 @@ class FrmListHelper {
 
 		if ( ! empty( $columns['cb'] ) ) {
 			static $cb_counter = 1;
-			$columns['cb']     = '<label class="screen-reader-text" for="cb-select-all-' . $cb_counter . '">' . esc_html__( 'Select All', 'formidable' ) . '</label>';
-			$columns['cb']    .= '<input id="cb-select-all-' . esc_attr( $cb_counter ) . '" type="checkbox" />';
+			// The aria-label names the checkbox, so a screen reader label would be redundant.
+			$columns['cb'] = '<input id="cb-select-all-' . esc_attr( $cb_counter ) . '" type="checkbox" aria-label="' . esc_attr__( 'Select All', 'formidable' ) . '" />';
 			++$cb_counter;
 		}
 

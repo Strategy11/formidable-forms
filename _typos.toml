@@ -1,3 +1,9 @@
+# Vendored third-party packages ship inside the plugin so the MCP adapter is
+# available in the release zip, but their spelling is not ours to correct and
+# editing them would be overwritten by the next composer install.
+[files]
+extend-exclude = ["lib/vendor/**"]
+
 [type.po]
 extend-glob = ["*.po"]
 check-file = false
@@ -16,6 +22,10 @@ check-file = false
 
 [type.txt]
 extend-glob = ["denylist/*.txt"]
+check-file = false
+
+[type.addons-api]
+extend-glob = ["*addons-api.json"]
 check-file = false
 
 [default]
@@ -39,6 +49,14 @@ Ags = "Ags"
 unmergable = "unmergable"
 # This is detected in our Stripe publishable key.
 iz = "iz"
+# `BA` is the ISO country code for Bosnia and Herzegovina in PayPal country lists.
+BA = "BA"
+# `PN` is the ISO country code for Pitcairn Islands in PayPal country lists.
+PN = "PN"
+# `Ot` is a substring in a PayPal sandbox token.
+Ot = "Ot"
+# This is used in a Sniff to reference a PHP function that does exist.
+writeable = "writeable"
 
 [default.extend-identifiers]
 66afe9 = "66afe9"
