@@ -16,6 +16,15 @@ $scratch  = sys_get_temp_dir() . '/formidable-sniffs-' . uniqid();
 mkdir( $scratch );
 $scratch = realpath( $scratch );
 
+// Sniffs that only run when a plugin configures them, with the properties their fixture needs.
+// The shared standards do not enable these, so the shared error check below skips them.
+$configured = array(
+	'UseSharedTranslationDomain' => array(
+		'potFilePath'  => $fixtures . '/UseSharedTranslationDomain.pot',
+		'pluginDomain' => 'formidable-pro',
+	),
+);
+
 /**
  * Run a command without passing it through a shell.
  *
@@ -75,7 +84,12 @@ try {
 			throw new RuntimeException( $name . ': cannot find a unique sniff file.' );
 		}
 		$categories[ $name ] = basename( dirname( $matches[0] ) );
-		$rules              .= '<rule ref="' . htmlspecialchars( $matches[0], ENT_QUOTES, 'UTF-8' ) . '" />';
+		$properties          = '';
+
+		foreach ( $configured[ $name ] ?? array() as $property => $value ) {
+			$properties .= '<property name="' . $property . '" value="' . htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ) . '" />';
+		}
+		$rules .= '<rule ref="' . htmlspecialchars( $matches[0], ENT_QUOTES, 'UTF-8' ) . '">' . ( $properties ? '<properties>' . $properties . '</properties>' : '' ) . '</rule>';
 	}
 	$rules .= '</ruleset>';
 	file_put_contents( $scratch . '/ruleset.xml', $rules );
@@ -183,6 +197,9 @@ try {
 	// Both standards must enforce every fixture as fixable errors without opt-in overrides.
 	foreach ( array( 'phpcs-sniffs/Formidable/ruleset.xml', 'phpcs.xml' ) as $standard ) {
 		foreach ( $expected as $name => $lines ) {
+			if ( isset( $configured[ $name ] ) ) {
+				continue;
+			}
 			$fixturePath = $scratch . '/' . $name . '.php';
 			copy( $fixtures . '/' . $name . '.inc', $fixturePath );
 			$result = run_sniff_command( array( PHP_BINARY, $root . '/vendor/bin/phpcs', '--standard=' . $root . '/' . $standard, '-q', '--report=json', $fixturePath ) );
