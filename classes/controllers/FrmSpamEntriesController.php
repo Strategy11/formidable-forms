@@ -132,7 +132,14 @@ class FrmSpamEntriesController {
 	public static function row_actions( $actions, $item ) {
 		if ( ! FrmSpamEntriesHelper::is_spam( $item ) ) {
 			if ( self::can_mark_as_spam( $item ) ) {
-				$actions['mark_spam'] = '<a href="' . esc_url( self::get_mark_spam_url( $item ) ) . '">' . esc_html__( 'Mark as spam', 'formidable' ) . '</a>';
+				$link_attrs = array( 'href' => esc_url( self::get_mark_spam_url( $item ) ) );
+				$link_class = self::get_mark_spam_link_class();
+
+				if ( $link_class ) {
+					$link_attrs['class'] = $link_class;
+				}
+
+				$actions['mark_spam'] = '<a' . FrmAppHelper::array_to_html_params( $link_attrs ) . '>' . esc_html__( 'Mark as spam', 'formidable' ) . '</a>';
 			}
 
 			return $actions;
@@ -172,6 +179,12 @@ class FrmSpamEntriesController {
 					'label' => __( 'Mark as spam', 'formidable' ),
 					'icon'  => 'frmfont frm_alert_icon',
 				);
+
+				$link_class = self::get_mark_spam_link_class();
+
+				if ( $link_class ) {
+					$actions['frm_mark_spam']['class'] = $link_class;
+				}
 			}
 
 			return $actions;
@@ -217,6 +230,7 @@ class FrmSpamEntriesController {
 		$manual_spam     = FrmSpamEntriesHelper::is_manual_spam( $entry );
 		$pending_actions = $can_moderate && ! $manual_spam ? self::get_pending_actions( $form ) : array();
 		$open_modal      = $can_moderate && FrmAppHelper::simple_get( 'not_spam', 'absint' );
+		$can_report_ham  = $can_moderate && FrmSpamEntriesHelper::is_akismet_available() && FrmSpamEntriesHelper::is_akismet_spam( $entry );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-entries/spam-notice.php';
 	}
@@ -243,10 +257,63 @@ class FrmSpamEntriesController {
 			return;
 		}
 
-		// Reloading the page after marking the entry should not report a failure.
-		$marked  = FrmSpamEntriesHelper::mark_as_spam( $entry_id ) || FrmSpamEntriesHelper::is_spam( FrmEntry::getOne( $entry_id ) );
+		$marked_now = FrmSpamEntriesHelper::mark_as_spam( $entry_id );
+
+		// Reloading the page after marking the entry should not report a failure, or report the entry to Akismet again.
+		$marked  = $marked_now || FrmSpamEntriesHelper::is_spam( FrmEntry::getOne( $entry_id ) );
 		$message = $marked ? __( 'The entry was marked as spam.', 'formidable' ) : __( 'The entry could not be marked as spam.', 'formidable' );
-		FrmEntriesController::display_list( $message );
+		$errors  = array();
+
+		if ( $marked_now && FrmAppHelper::simple_get( 'frm_akismet', 'absint' ) && ! self::report_to_akismet( $entry_id, 'spam' ) ) {
+			$errors[] = __( 'The entry could not be reported to Akismet.', 'formidable' );
+		}
+
+		FrmEntriesController::display_list( $message, $errors );
+	}
+
+	/**
+	 * Report an entry to Akismet when the moderator chose to.
+	 *
+	 * @since x.x
+	 *
+	 * @param int    $entry_id The moderated entry.
+	 * @param string $type     Either spam or ham.
+	 *
+	 * @return bool Whether Akismet accepted the report.
+	 */
+	private static function report_to_akismet( $entry_id, $type ) {
+		return FrmSpamEntriesHelper::is_akismet_available() && FrmSpamEntriesHelper::report_to_akismet( $entry_id, $type );
+	}
+
+	/**
+	 * Show the "Mark as spam" modal on the entries pages when the entry can also be reported to Akismet.
+	 * Without Akismet, "Mark as spam" stays a single click.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function show_mark_spam_modal() {
+		if ( ! FrmAppHelper::is_admin_page( 'formidable-entries' ) || ! self::get_mark_spam_link_class() ) {
+			return;
+		}
+
+		include FrmAppHelper::plugin_path() . '/classes/views/frm-entries/mark-spam-modal.php';
+	}
+
+	/**
+	 * Get the class that makes "Mark as spam" links open the modal.
+	 *
+	 * @since x.x
+	 *
+	 * @return string The class, or an empty string when there is nothing to choose and the link marks the entry right away.
+	 */
+	private static function get_mark_spam_link_class() {
+		if ( ! self::current_user_can_moderate() || ! FrmSpamEntriesHelper::can_store_spam() || ! FrmSpamEntriesHelper::is_akismet_available() ) {
+			return '';
+		}
+
+		return 'frm-open-mark-spam-modal';
 	}
 
 	/**
@@ -374,6 +441,14 @@ class FrmSpamEntriesController {
 			self::trigger_selected_actions( $entry_id, $action_ids );
 		}
 
+		$errors = array();
+
+		// The nonce is checked in get_not_spam_error() before this runs.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! empty( $_POST['frm_not_spam_akismet'] ) && FrmSpamEntriesHelper::is_akismet_spam( $entry ) && ! self::report_to_akismet( $entry_id, 'ham' ) ) {
+			$errors[] = __( 'The entry could not be reported to Akismet.', 'formidable' );
+		}
+
 		/**
 		 * Fires after a spam entry is marked as not spam.
 		 *
@@ -384,7 +459,7 @@ class FrmSpamEntriesController {
 		 */
 		do_action( 'frm_entry_marked_not_spam', $entry_id, $action_ids );
 
-		FrmEntriesController::display_list( __( 'The entry was marked as not spam.', 'formidable' ) );
+		FrmEntriesController::display_list( __( 'The entry was marked as not spam.', 'formidable' ), $errors );
 	}
 
 	/**

@@ -861,10 +861,7 @@ class FrmEntryValidate {
 	 * @return bool
 	 */
 	private static function is_akismet_spam( $values, &$source = '' ) {
-		global $wpcom_api_key;
-		$akismet_enabled = is_callable( 'Akismet::http_post' ) && ( get_option( 'wordpress_api_key' ) || $wpcom_api_key );
-
-		if ( ! $akismet_enabled ) {
+		if ( ! FrmSpamEntriesHelper::is_akismet_available() ) {
 			return false;
 		}
 
@@ -963,6 +960,104 @@ class FrmEntryValidate {
 		}
 
 		return 'akismet';
+	}
+
+	/**
+	 * Build the values Akismet needs to learn from a saved entry when it is reported as spam or not spam.
+	 * The submitter's IP address, browser and details come from the entry, not from the current admin request.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $entry The entry, including its metas.
+	 *
+	 * @return array The values to send, or an empty array when the entry has no IP address or values to report.
+	 */
+	public static function get_akismet_values_for_entry( $entry ) {
+		if ( empty( $entry->metas ) || ! is_array( $entry->metas ) ) {
+			return array();
+		}
+
+		$user_ip = preg_replace( '/[^0-9a-fA-F:., ]/', '', (string) ( $entry->ip ?? '' ) );
+
+		if ( ! $user_ip ) {
+			return array();
+		}
+
+		$description = $entry->description ?? array();
+		FrmAppHelper::unserialize_or_decode( $description );
+
+		if ( ! is_array( $description ) ) {
+			$description = array();
+		}
+
+		$datas = array(
+			'comment_type'     => 'formidable',
+			'blog'             => FrmAppHelper::site_url(),
+			'user_ip'          => $user_ip,
+			'user_agent'       => $description['browser'] ?? '',
+			'referrer'         => $description['referrer'] ?? '',
+			'blog_lang'        => get_locale(),
+			'blog_charset'     => get_option( 'blog_charset' ),
+			'comment_date_gmt' => gmdate( 'c', (int) strtotime( $entry->created_at . ' UTC' ) ),
+		);
+
+		if ( function_exists( 'akismet_test_mode' ) && akismet_test_mode() ) {
+			$datas['is_test'] = 'true';
+		}
+
+		$values = array(
+			'form_id'   => (int) $entry->form_id,
+			'item_meta' => $entry->metas,
+		);
+		self::prepare_values_for_spam_check( $values );
+		self::skip_adding_values_to_akismet( $values );
+
+		$datas += self::get_entry_author_for_akismet( $entry, $values );
+		self::add_comment_content_to_akismet( $datas, $values );
+
+		/**
+		 * Allows modifying the values sent to Akismet, so reports match what was checked when the entry was submitted.
+		 *
+		 * @since 5.0.07
+		 *
+		 * @param array $datas The array of values being sent to Akismet.
+		 */
+		$filtered = apply_filters( 'frm_akismet_values', $datas );
+
+		return is_array( $filtered ) ? $filtered : $datas;
+	}
+
+	/**
+	 * Get the author details Akismet needs for a saved entry.
+	 * Entries from logged in users report that user, and others use the name, email and URL from the entry values.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $entry  The entry being reported.
+	 * @param array  $values Entry values after running through {@see FrmEntryValidate::prepare_values_for_spam_check()}.
+	 *
+	 * @return array
+	 */
+	private static function get_entry_author_for_akismet( $entry, $values ) {
+		$user = ! empty( $entry->user_id ) ? get_userdata( (int) $entry->user_id ) : false;
+
+		if ( ! $user ) {
+			return self::get_spam_check_user_info_for_guest( $values );
+		}
+
+		$info = array(
+			'user_ID'              => $user->ID,
+			'user_id'              => $user->ID,
+			'comment_author'       => $user->display_name,
+			'comment_author_email' => $user->user_email,
+			'comment_author_url'   => $user->user_url,
+		);
+
+		if ( is_callable( 'Akismet::get_user_roles' ) ) {
+			$info['user_role'] = Akismet::get_user_roles( $user->ID );
+		}
+
+		return $info;
 	}
 
 	/**

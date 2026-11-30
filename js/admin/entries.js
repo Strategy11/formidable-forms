@@ -30,6 +30,11 @@ wp.domReady( () => {
 	 */
 	manageNotSpamModal();
 
+	/**
+	 * Opens the "Mark as spam" modal, shown when the entry can also be reported to Akismet.
+	 */
+	manageMarkSpamModal();
+
 	function manageShowEmptyFieldsButton() {
 		const showEmptyFieldsButton = document.getElementById( 'frm-entry-show-empty-fields' );
 
@@ -73,5 +78,42 @@ wp.domReady( () => {
 		if ( modal.dataset.open ) {
 			$modal.dialog( 'open' );
 		}
+	}
+
+	function manageMarkSpamModal() {
+		if ( ! document.getElementById( 'frm-mark-spam-modal' ) ) {
+			return;
+		}
+
+		const $modal = initModal( '#frm-mark-spam-modal', '440px' );
+
+		if ( ! $modal ) {
+			return;
+		}
+
+		const akismetCheckbox = document.getElementById( 'frm-mark-spam-akismet' );
+		const confirmButton = document.querySelector( '#frm-mark-spam-modal .frm-confirm-mark-spam' );
+		let markSpamUrl = '';
+
+		document.querySelectorAll( '.frm-open-mark-spam-modal' ).forEach( link => {
+			onClickPreventDefault( link, () => {
+				markSpamUrl = link.href;
+				$modal.dialog( 'open' );
+			} );
+		} );
+
+		onClickPreventDefault( confirmButton, () => {
+			if ( ! markSpamUrl ) {
+				return;
+			}
+
+			const url = new URL( markSpamUrl );
+
+			if ( akismetCheckbox.checked ) {
+				url.searchParams.set( 'frm_akismet', '1' );
+			}
+
+			window.location.href = url.toString();
+		} );
 	}
 } );

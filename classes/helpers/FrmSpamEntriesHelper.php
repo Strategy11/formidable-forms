@@ -721,6 +721,119 @@ class FrmSpamEntriesHelper {
 	}
 
 	/**
+	 * Check whether the Akismet plugin is active and connected, so entries can be checked and reported.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	public static function is_akismet_available() {
+		global $wpcom_api_key;
+		return is_callable( 'Akismet::http_post' ) && ( get_option( 'wordpress_api_key' ) || $wpcom_api_key );
+	}
+
+	/**
+	 * Check whether Akismet treated an entry as spam, either because Akismet flagged it or because it was reported as spam.
+	 * Only these entries are offered for reporting to Akismet as not spam.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $entry The spam entry.
+	 *
+	 * @return bool
+	 */
+	public static function is_akismet_spam( $entry ) {
+		$description = $entry->description ?? array();
+		FrmAppHelper::unserialize_or_decode( $description );
+
+		if ( ! is_array( $description ) ) {
+			return false;
+		}
+
+		return in_array( $description['spam_source'] ?? '', array( 'akismet', 'akismet_discard' ), true ) || 'spam' === ( $description['akismet_report'] ?? '' );
+	}
+
+	/**
+	 * Report an entry to Akismet as spam or as not spam, so Akismet learns from moderation.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $entry_id The entry being reported.
+	 * @param string     $type     Either spam or ham.
+	 *
+	 * @return bool Whether Akismet accepted the report.
+	 */
+	public static function report_to_akismet( $entry_id, $type ) {
+		if ( ! in_array( $type, array( 'spam', 'ham' ), true ) || ! self::is_akismet_available() ) {
+			return false;
+		}
+
+		$entry = FrmEntry::getOne( $entry_id, true );
+
+		if ( ! $entry ) {
+			return false;
+		}
+
+		$datas = FrmEntryValidate::get_akismet_values_for_entry( $entry );
+
+		if ( ! $datas ) {
+			return false;
+		}
+
+		$response = Akismet::http_post( _http_build_query( $datas, '', '&' ), 'submit-' . $type );
+
+		// Akismet answers every accepted report with a thank you message.
+		if ( ! is_array( $response ) || ! str_starts_with( (string) ( $response[1] ?? '' ), 'Thanks' ) ) {
+			return false;
+		}
+
+		self::save_akismet_report( $entry, $type );
+
+		/**
+		 * Fires after an entry is reported to Akismet as spam or not spam.
+		 *
+		 * @since x.x
+		 *
+		 * @param int    $entry_id The reported entry.
+		 * @param string $type     Either spam or ham.
+		 */
+		do_action( 'frm_entry_reported_to_akismet', (int) $entry->id, $type );
+
+		return true;
+	}
+
+	/**
+	 * Remember the last report sent to Akismet, so an entry reported as spam can later be reported as not spam.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $entry The reported entry.
+	 * @param string $type  Either spam or ham.
+	 *
+	 * @return void
+	 */
+	private static function save_akismet_report( $entry, $type ) {
+		global $wpdb;
+
+		$description = $entry->description;
+		FrmAppHelper::unserialize_or_decode( $description );
+
+		if ( ! is_array( $description ) ) {
+			$description = array();
+		}
+
+		$description['akismet_report'] = $type;
+
+		$wpdb->update(
+			$wpdb->prefix . 'frm_items',
+			array( 'description' => wp_json_encode( $description ) ),
+			array( 'id' => $entry->id )
+		);
+
+		FrmEntry::clear_cache();
+	}
+
+	/**
 	 * Move a submitted entry to spam without triggering form actions.
 	 *
 	 * @since 7.0

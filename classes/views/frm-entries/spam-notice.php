@@ -13,6 +13,7 @@
  * @var bool      $can_moderate    Whether the current user can mark the entry as not spam.
  * @var WP_Post[] $pending_actions Create actions that can run when the entry is marked as not spam.
  * @var bool|int  $open_modal      Whether the modal opens when the page loads.
+ * @var bool      $can_report_ham  Whether the entry can be reported to Akismet as not spam.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -106,6 +107,15 @@ if ( ! $can_moderate ) {
 								<?php esc_html_e( 'Actions with conditional logic only run when their conditions are met.', 'formidable' ); ?>
 							</p>
 						</fieldset>
+					<?php } ?>
+
+					<?php if ( $can_report_ham ) { ?>
+						<p>
+							<label for="frm-not-spam-akismet">
+								<input type="checkbox" name="frm_not_spam_akismet" id="frm-not-spam-akismet" value="1" checked="checked" />
+								<?php esc_html_e( 'Also report this entry to Akismet as not spam', 'formidable' ); ?>
+							</label>
+						</p>
 					<?php } ?>
 
 					<?php if ( $manual_spam ) { ?>
