@@ -64,14 +64,12 @@ foreach ( $types as $name => $type ) {
 
 	const getGroup = name => cy.get( ROW_SELECTOR ).eq( ROWS.indexOf( name ) ).closest( 'ul.frm_sorting' );
 
-	// A click on the row itself, not on the field inside it, is what the group handler reads.
-	// The hover target is normally set by mouse movement, so set it directly.
+	// Move over the row first so the builder records it as the active hover row.
 	const clickGroup = ( name, shiftKey = false ) => {
-		getGroup( name ).then( $group => {
-			$group[ 0 ].ownerDocument.querySelectorAll( '.frm-field-group-hover-target' ).forEach( target => target.classList.remove( 'frm-field-group-hover-target' ) );
-			$group.addClass( 'frm-field-group-hover-target' );
-			cy.wrap( $group ).trigger( 'click', { shiftKey, force: true } );
-		} );
+		getGroup( name )
+			.trigger( 'mousemove', { shiftKey, force: true } )
+			.should( 'have.class', 'frm-field-group-hover-target' )
+			.trigger( 'click', { shiftKey, force: true } );
 	};
 
 	const shiftRange = ( first, second ) => {
