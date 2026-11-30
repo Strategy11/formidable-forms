@@ -33,4 +33,129 @@ class test_FrmAddonsController extends FrmUnitTest {
 			$this->assertFalse( $allowed );
 		}
 	}
+
+	/**
+	 * The prepared add-on list is built once and reused by later get_addon() calls.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_reuses_the_prepared_list() {
+		$prepared = 0;
+		$count    = static function ( $affiliate ) use ( &$prepared ) {
+			++$prepared;
+			return $affiliate;
+		};
+
+		$this->with_api_addons(
+			function () use ( &$prepared, $count ) {
+				// prepare_addons() reads the affiliate id for every add-on link it builds.
+				add_filter( 'frm_affiliate_id', $count );
+
+				try {
+					$this->assertSame( 'formidable-signature/signature.php', FrmAddonsController::get_addon( 'signature' )['plugin'] );
+					$after_first = $prepared;
+					$this->assertGreaterThan( 0, $after_first );
+
+					$this->assertSame( 'formidable-api/formidable-api.php', FrmAddonsController::get_addon( 'api' )['plugin'] );
+					$this->assertSame( 'formidable-signature/signature.php', FrmAddonsController::get_addon( 'signature' )['plugin'] );
+					$this->assertFalse( FrmAddonsController::get_addon( 'missing' ) );
+					$this->assertSame( $after_first, $prepared, 'The add-on list was prepared again on a later get_addon() call.' );
+				} finally {
+					remove_filter( 'frm_affiliate_id', $count );
+				}
+			}
+		);
+	}
+
+	/**
+	 * An add-on installed or activated earlier in the request is not reported with a stale status.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_picks_up_an_install_or_activation_in_the_same_request() {
+		$this->set_user_by_role( 'administrator' );
+
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		$active_plugins = get_option( 'active_plugins' );
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file ) {
+					wp_cache_set( 'plugins', array( '' => array() ), 'plugins' );
+					$this->assertSame( 'not-installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Installed but not active.
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					update_option( 'active_plugins', array() );
+					$this->assertSame( 'installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Activated.
+					update_option( 'active_plugins', array( $plugin_file ) );
+					$this->assertSame( 'active', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+			update_option( 'active_plugins', $active_plugins );
+
+			if ( is_multisite() ) {
+				revoke_super_admin( get_current_user_id() );
+			}
+		}
+	}
+
+	/**
+	 * Serve a fixed add-on list from the API for the length of the callback.
+	 *
+	 * @param callable $callback The assertions to run while the list is served.
+	 *
+	 * @return void
+	 */
+	private function with_api_addons( $callback ) {
+		$feed = array(
+			'1' => array(
+				'title'   => 'Signature',
+				'slug'    => 'signature',
+				'plugin'  => 'formidable-signature/signature.php',
+				'excerpt' => 'Add a signature.',
+			),
+			'2' => array(
+				'title'   => 'Form Rest API',
+				'slug'    => 'formidable-api',
+				'plugin'  => 'formidable-api/formidable-api.php',
+				'excerpt' => 'Send entries to other sites.',
+			),
+		);
+		$api  = new FrmFormApi();
+		$api->reset_cached();
+		$this->set_private_property( 'FrmAddonsController', 'prepared_addons', array() );
+
+		$request = static function () use ( $feed ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( $feed ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			$callback();
+		} finally {
+			remove_filter( 'pre_http_request', $request );
+			$api->reset_cached();
+			$this->set_private_property( 'FrmAddonsController', 'prepared_addons', array() );
+		}
+	}
 }
