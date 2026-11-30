@@ -87,7 +87,8 @@ class test_FrmAddonsController extends FrmUnitTest {
 
 		$plugin_file    = 'formidable-signature/signature.php';
 		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
-		$active_plugins = get_option( 'active_plugins' );
+		// The test bootstrap pins active_plugins with a pre_option filter, so update_option() would not change it.
+		$active_plugins = $GLOBALS['wp_tests_options']['active_plugins'];
 
 		try {
 			$this->with_api_addons(
@@ -95,19 +96,18 @@ class test_FrmAddonsController extends FrmUnitTest {
 					wp_cache_set( 'plugins', array( '' => array() ), 'plugins' );
 					$this->assertSame( 'not-installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
 
-					// Installed but not active.
+					// Installed but not active. Only the installed plugins change here.
 					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
-					update_option( 'active_plugins', array() );
 					$this->assertSame( 'installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
 
 					// Activated.
-					update_option( 'active_plugins', array( $plugin_file ) );
+					$GLOBALS['wp_tests_options']['active_plugins'] = array( $plugin_file );
 					$this->assertSame( 'active', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
 				}
 			);
 		} finally {
 			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
-			update_option( 'active_plugins', $active_plugins );
+			$GLOBALS['wp_tests_options']['active_plugins'] = $active_plugins;
 
 			if ( is_multisite() ) {
 				revoke_super_admin( get_current_user_id() );
@@ -139,7 +139,7 @@ class test_FrmAddonsController extends FrmUnitTest {
 		);
 		$api  = new FrmFormApi();
 		$api->reset_cached();
-		$this->set_private_property( 'FrmAddonsController', 'prepared_addons', array() );
+		$this->reset_prepared_addons();
 
 		$request = static function () use ( $feed ) {
 			return array(
@@ -155,6 +155,17 @@ class test_FrmAddonsController extends FrmUnitTest {
 		} finally {
 			remove_filter( 'pre_http_request', $request );
 			$api->reset_cached();
+			$this->reset_prepared_addons();
+		}
+	}
+
+	/**
+	 * Forget the add-on list prepared by an earlier call, so each test starts from the API list.
+	 *
+	 * @return void
+	 */
+	private function reset_prepared_addons() {
+		if ( property_exists( 'FrmAddonsController', 'prepared_addons' ) ) {
 			$this->set_private_property( 'FrmAddonsController', 'prepared_addons', array() );
 		}
 	}
