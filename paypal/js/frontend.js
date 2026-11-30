@@ -1618,8 +1618,17 @@
 	}
 
 	function onCancel() {
+		// Wallet cancels (subscriptions, Apple Pay) never started an order, so only release one that exists.
+		if ( running > 0 ) {
+			running--;
+		}
+
 		thisForm.classList.add( 'frm_loading_form' );
 		frmFrontForm.removeSubmitLoading( jQuery( thisForm ), 'disable', 0 );
+
+		if ( running === 0 && selectedMethod ) {
+			updateSubmitButtonVisibility( selectedMethod );
+		}
 	}
 
 	// ---- Submit Button Helpers ----
