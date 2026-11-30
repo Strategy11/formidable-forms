@@ -36,6 +36,10 @@ export default [
 			'js/formidable_styles.js',
 			'js/formidable-color-picker.js',
 			'js/formidable_admin.js',
+			'js/formidable_builder.js',
+			'js/formidable-form-settings.js',
+			'js/formidable-global-settings.js',
+			'js/formidable-import-export.js',
 			'js/bootstrap-multiselect.js',
 			'js/formidable-settings-components.js',
 			'js/formidable-web-components.js',
@@ -69,7 +73,6 @@ export default [
 				sourceType: 'module',
 				babelOptions: {
 					presets: ['@babel/preset-env', '@babel/preset-react'],
-					plugins: ['@babel/plugin-syntax-jsx'],
 				},
 				ecmaFeatures: {
 					jsx: true,
@@ -114,6 +117,8 @@ export default [
 			},
 			react: {
 				pragma: 'wp',
+				// React is a WordPress global (wp.element), not an npm dependency, so tell the plugin which version to lint for.
+				version: '16.14',
 			},
 		},
 		rules: {
