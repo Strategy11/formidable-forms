@@ -1,7 +1,7 @@
 /* oxlint-disable import/no-nodejs-modules -- Tests run with the Node test runner. */
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
-import { buildOutline, getCurrentPageIndex, getNodeText, groupPages, throttle } from '../../js/src/admin/formOutlineModel.js';
+import { buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from '../../js/src/admin/formOutlineModel.js';
 
 const pageNumber = index => `Page ${ index + 1 }`;
 
@@ -49,6 +49,22 @@ test( 'page breaks split the outline into pages titled by their first field', ()
 		'page Page 2: Address',
 		'  field Address'
 	] );
+} );
+
+test( 'only an HTML field is named by a heading in its content', () => {
+	assert.deepEqual( getFieldNaming( 'text', 'Privacy note', 'Email address' ), { heading: '', text: 'Email address' } );
+	assert.deepEqual( getFieldNaming( 'html', 'Contact details', 'HTML' ), { heading: 'Contact details', text: 'Contact details' } );
+	assert.deepEqual( getFieldNaming( 'html', '', 'HTML' ), { heading: '', text: 'HTML' } );
+} );
+
+test( 'an empty first page jumps to itself, not to the next page', () => {
+	const fields = [
+		field( '1', 'break', 'Next' ),
+		field( '2', 'text', 'Address' )
+	];
+	const { items } = buildOutline( groupPages( fields ), '', pageNumber );
+
+	assert.deepEqual( items.map( item => [ item.label, item.id ] ), [ [ 'Page 1', '' ], [ 'Page 2: Address', '2' ] ] );
 } );
 
 test( 'sections group their fields and count them', () => {

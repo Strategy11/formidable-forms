@@ -35,6 +35,22 @@ export function normalizeSearchText( text ) {
 }
 
 /**
+ * Choose the text the outline names a field by.
+ *
+ * Only an HTML field is named by a heading in its content, since it has no name people see.
+ * Other fields keep their name, even when their description holds a heading.
+ *
+ * @param {string} type    The field type.
+ * @param {string} heading The text of the first heading in the field's content, or ''.
+ * @param {string} name    The field's name.
+ * @return {{heading: string, text: string}} The heading the outline uses for the field, and its text.
+ */
+export function getFieldNaming( type, heading, name ) {
+	const fieldHeading = type === HTML_FIELD_TYPE ? heading : '';
+	return { heading: fieldHeading, text: fieldHeading || name };
+}
+
+/**
  * Check a field against a search.
  *
  * The name matches anywhere in it. The ID only matches in full, so "10" doesn't find 100 to 110.
@@ -95,10 +111,8 @@ export function buildOutline( pages, query, pageNumber ) {
 		const number = pageNumber( page.index );
 		const title = page.heading || number;
 		const pageMatches = normalizeSearchText( `${ number }: ${ title }` ).includes( query );
-		const firstField = page.fields[ 0 ] || page.breakField || pages[ 1 ]?.breakField;
-		if ( ! firstField ) {
-			return;
-		}
+		// Page 1 has no page break, so with no fields of its own it has no field to jump to.
+		const firstField = page.fields[ 0 ] || page.breakField;
 
 		const sectionRows = new Map();
 		const rows = [];
@@ -146,7 +160,8 @@ export function buildOutline( pages, query, pageNumber ) {
 			}
 			items.push( {
 				kind: 'page',
-				id: firstField.id,
+				// An empty ID jumps to the page itself.
+				id: firstField ? firstField.id : '',
 				label: title === number ? number : `${ number }: ${ title }`,
 				pageIndex: page.index,
 				fieldCount: page.fields.filter( field => ! STRUCTURE_TYPES.includes( field.type ) ).length,

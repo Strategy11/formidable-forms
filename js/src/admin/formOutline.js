@@ -1,6 +1,6 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { renderFieldPreviewNow } from './fieldPreviewQueue';
-import { buildOutline, getCurrentPageIndex, getNodeText, groupPages, throttle } from './formOutlineModel';
+import { buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
 
 const RENDER_DELAY = 100;
 // togglePage() in admin.js animates the first rows for 150 ms.
@@ -71,10 +71,9 @@ export function initFormOutline() {
 	const getFieldDetails = field => {
 		if ( ! fieldDetails.has( field ) ) {
 			const pendingPreview = field.classList.contains( 'frm_field_preview_pending' );
-			const heading = pendingPreview ? '' : getHeadingText( field );
-			const text = pendingPreview
-				? field.querySelector( '.frm-deferred-settings-meta input[id^="frm_name_"]' )?.value.trim() || ''
-				: heading || getFieldText( field );
+			const { heading, text } = pendingPreview
+				? { heading: '', text: field.querySelector( '.frm-deferred-settings-meta input[id^="frm_name_"]' )?.value.trim() || '' }
+				: getFieldNaming( field.dataset.type, getHeadingText( field ), getFieldText( field ) );
 			const label = text || sprintf(
 				/* translators: %s: Field ID. */
 				__( 'Untitled field (%s)', 'formidable' ),
@@ -159,7 +158,7 @@ export function initFormOutline() {
 		const focusedFieldId = focusedButton?.dataset.fieldId;
 		const focusedClass = focusedButton?.className;
 		list.replaceChildren( fragment );
-		if ( focusedFieldId ) {
+		if ( focusedFieldId !== undefined ) {
 			list.querySelector( `button.${ focusedClass }[data-field-id="${ focusedFieldId }"]` )?.focus( { preventScroll: true } );
 		}
 		emptyMessage.classList.toggle( 'frm_hidden', ! showEmpty );
@@ -388,16 +387,19 @@ export function initFormOutline() {
 		if ( ! button ) {
 			return;
 		}
-		renderFieldPreviewNow( button.dataset.fieldId );
-		const field = builder.querySelector( `li[data-fid="${ button.dataset.fieldId }"]` );
-		if ( ! field ) {
-			return;
-		}
-
+		const { fieldId } = button.dataset;
 		const page = getPages()[ Number( button.dataset.pageIndex ) ];
 		const pageContainer = page?.breakField
 			? page.breakField.element.closest( 'li.frm_field_box' )
 			: document.getElementById( 'frm-fake-page' );
+		if ( fieldId ) {
+			renderFieldPreviewNow( fieldId );
+		}
+		// A page with no fields of its own has no field ID, so jump to the page.
+		const field = fieldId ? builder.querySelector( `li[data-fid="${ fieldId }"]` ) : pageContainer;
+		if ( ! field ) {
+			return;
+		}
 		const expandedPage = expandCollapsedPage( pageContainer );
 
 		let ancestor = field.parentElement.closest( '.frm-section-collapsed' );
