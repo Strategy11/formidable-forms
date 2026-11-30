@@ -187,7 +187,7 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
-	 * settings.js reads `frmDom` from the `formidable_dom` script at parse time,
+	 * The settings script reads `frmDom` from the `formidable_dom` script at parse time,
 	 * so formidable_settings should declare that dependency explicitly rather
 	 * than rely on formidable_admin (enqueued separately) to pull it in first.
 	 *
