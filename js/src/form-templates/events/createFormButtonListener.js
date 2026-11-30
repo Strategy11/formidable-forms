@@ -4,10 +4,14 @@
 import { __ } from '@wordpress/i18n';
 
 /**
+ * External dependencies
+ */
+import { onClickPreventDefault } from 'core/utils';
+
+/**
  * Internal dependencies
  */
 import { getElements } from '../elements';
-import { onClickPreventDefault } from '../utils';
 
 /**
  * Manages event handling for the "Create a blank form" button.
@@ -25,7 +29,6 @@ function addCreateFormButtonEvents() {
  * Handles the click event on the "Create a blank form" button.
  *
  * @private
- * @param {Event} event The click event object.
  * @return {void}
  */
 const onCreateFormButtonClick = () => {

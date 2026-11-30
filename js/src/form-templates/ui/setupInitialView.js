@@ -1,9 +1,16 @@
 /**
+ * External dependencies
+ */
+import { HIDE_JS_CLASS } from 'core/constants';
+import { frmAnimate, hasQueryParam, hideElements, removeParamFromHistory } from 'core/utils';
+import { counter } from 'core/ui';
+import { PREFIX as SKELETON_PREFIX } from 'core/page-skeleton';
+
+/**
  * Internal dependencies
  */
 import { getElements } from '../elements';
-import { HIDE_JS_CLASS, getAppState, hasQueryParam } from '../shared';
-import { show, hide, hideElements, fadeIn } from '../utils';
+import { getSingleState, FREE_TEMPLATES_IDS } from '../shared';
 import { showHeaderCancelButton } from './';
 
 /**
@@ -19,43 +26,88 @@ function setupInitialView() {
 		bodyContent,
 		twinFeaturedTemplateItems,
 		availableTemplatesCategory,
-		freeTemplatesCategory
+		extraTemplateCountElements
 	} = getElements();
 
-	// Clear the value in the search input
+	const bodyContentAnimate = new frmAnimate( bodyContent );
+
 	searchInput.value = '';
 
 	// Hide the twin featured template items
 	hideElements( twinFeaturedTemplateItems );
 
-	// Set the 'Available Templates' count if it is present
-	if ( availableTemplatesCategory ) {
-		const { availableTemplatesCount } = getAppState();
-		availableTemplatesCategory.querySelector( '.frm-form-templates-cat-count' ).textContent = availableTemplatesCount;
-	}
-
-	// Update the 'Free Templates' count and hide the category if count is zero
-	const { freeTemplatesCount } = getAppState();
-	freeTemplatesCategory.querySelector( '.frm-form-templates-cat-count' ).textContent = freeTemplatesCount;
-	if ( 0 === freeTemplatesCount ) {
-		hide( freeTemplatesCategory );
-	}
+	setupAvailableTemplatesCategory( availableTemplatesCategory );
 
 	// Update extra templates count
-	const { extraTemplateCountElements } = getElements();
-	const { extraTemplatesCount } = getAppState();
-	extraTemplateCountElements.forEach( element => element.textContent = extraTemplatesCount );
+	extraTemplateCountElements.forEach( element => element.textContent = getSingleState( 'extraTemplatesCount' ) );
 
 	// Smoothly display the updated UI elements
 	bodyContent.classList.remove( HIDE_JS_CLASS );
 	sidebar.classList.remove( HIDE_JS_CLASS );
-	fadeIn( bodyContent );
-	show( sidebar );
+	bodyContentAnimate.fadeIn();
 
 	// Show the "Cancel" button in the header if the 'return_page' query param is present
 	if ( hasQueryParam( 'return_page' ) ) {
 		showHeaderCancelButton();
 	}
+}
+
+/**
+ * Sets up the 'Available Templates' category with proper count display
+ *
+ * @param {Element} availableTemplatesCategory The Available Templates category element
+ * @return {void}
+ */
+function setupAvailableTemplatesCategory( availableTemplatesCategory ) {
+	if ( ! availableTemplatesCategory ) {
+		return;
+	}
+
+	const availableTemplatesCount = getSingleState( 'availableTemplatesCount' );
+	if ( ! hasQueryParam( 'registered-for-free-templates' ) ) {
+		availableTemplatesCategory.querySelector( `.${ SKELETON_PREFIX }-cat-count` ).textContent = availableTemplatesCount;
+		return;
+	}
+
+	removeParamFromHistory( 'registered-for-free-templates' );
+	runAvailableTemplatesEffects( availableTemplatesCategory, availableTemplatesCount );
+}
+
+/**
+ * Runs effects for the Available Templates category when the
+ * 'registered-for-free-templates' query parameter is present.
+ *
+ * @param {Element} element The Available Templates category element
+ * @param {number}  count   The count of available templates
+ * @return {void}
+ */
+function runAvailableTemplatesEffects( element, count ) {
+	setTimeout( () => {
+		element.dispatchEvent( new Event( 'click', { bubbles: true } ) );
+	}, 0 );
+
+	setTimeout( () => {
+		counter( element.querySelector( `.${ SKELETON_PREFIX }-cat-count` ), count );
+	}, 150 );
+
+	setTimeout( () => {
+		const { availableTemplateItems } = getElements();
+		availableTemplateItems.forEach( item => {
+			if ( FREE_TEMPLATES_IDS.includes( Number( item.dataset.id ) ) ) {
+				return;
+			}
+
+			item.classList.add( 'frm-background-highlight' );
+
+			// Remove class after animation completes to prevent restart
+			item.addEventListener( 'animationend', function handleAnimationEnd( event ) {
+				if ( event.animationName === 'backgroundHighlight' ) {
+					this.classList.remove( 'frm-background-highlight' );
+					this.removeEventListener( 'animationend', handleAnimationEnd );
+				}
+			} );
+		} );
+	}, 750 );
 }
 
 export default setupInitialView;

@@ -1,21 +1,18 @@
 /**
+ * External dependencies
+ */
+import { onClickPreventDefault, addToRequestQueue, hide } from 'core/utils';
+
+/**
  * Internal dependencies
  */
 import { getElements } from '../elements';
-import { PREFIX, getAppState, setAppStateProperty } from '../shared';
+import { PREFIX, getState, setSingleState } from '../shared';
 import { showFavoritesEmptyState } from '../ui';
-import {
-	hide,
-	onClickPreventDefault,
-	isFavoriteTemplate,
-	isCustomTemplate,
-	isFeaturedTemplate,
-	isFavoritesCategory,
-	addToRequestQueue
-} from '../utils';
+import { isFavoriteTemplate, isCustomTemplate, isFeaturedTemplate, isFavoritesCategory } from '../utils';
 
-const FAVORITE_BUTTON_CLASS = `.${PREFIX}-item-favorite-button`;
-const HEART_ICON_SELECTOR = `${FAVORITE_BUTTON_CLASS} use`;
+const FAVORITE_BUTTON_CLASS = `.${ PREFIX }-item-favorite-button`;
+const HEART_ICON_SELECTOR = `${ FAVORITE_BUTTON_CLASS } use`;
 const FILLED_HEART_ICON = '#frm_heart_solid_icon';
 const LINEAR_HEART_ICON = '#frm_heart_icon';
 const OPERATION = {
@@ -44,7 +41,7 @@ function addFavoriteButtonEvents() {
  * @param {Event} event The click event object.
  * @return {void}
  */
-const onFavoriteButtonClick = ( event ) => {
+const onFavoriteButtonClick = event => {
 	const favoriteButton = event.currentTarget;
 	const { templatesList, featuredTemplatesList, favoritesCategoryCountEl, customTemplatesTitle } = getElements();
 
@@ -63,19 +60,19 @@ const onFavoriteButtonClick = ( event ) => {
 	 */
 	let twinFeaturedTemplate = null;
 
-	template.classList.toggle( `${PREFIX}-favorite-item`, ! isFavorited );
+	template.classList.toggle( `${ PREFIX }-favorite-item`, ! isFavorited );
 	if ( isTemplateFeatured ) {
-		const templateList = template.closest( `#${PREFIX}-list` ) ?
-			featuredTemplatesList :
-			templatesList;
+		const templateList = template.closest( `#${ PREFIX }-list` )
+			? featuredTemplatesList
+			: templatesList;
 
 		if ( templateList ) {
 			twinFeaturedTemplate = templateList.querySelector(
-				`.frm-card-item[data-id="${templateId}"]`
+				`.frm-card-item[data-id="${ templateId }"]`
 			);
 			// Toggle twin template's favorite status
 			twinFeaturedTemplate.classList.toggle(
-				`${PREFIX}-favorite-item`,
+				`${ PREFIX }-favorite-item`,
 				! isFavorited
 			);
 		}
@@ -84,7 +81,7 @@ const onFavoriteButtonClick = ( event ) => {
 	/**
 	 * Update favorite counts and icons based on the new state
 	 */
-	const { selectedCategory, favoritesCount } = getAppState();
+	const { selectedCategory, favoritesCount } = getState();
 	const currentOperation = isFavorited ? OPERATION.REMOVE : OPERATION.ADD;
 	const heartIcon = template.querySelector( HEART_ICON_SELECTOR );
 	const twinTemplateHeartIcon =
@@ -93,22 +90,30 @@ const onFavoriteButtonClick = ( event ) => {
 	if ( OPERATION.ADD === currentOperation ) {
 		// Increment favorite counts
 		++favoritesCount.total;
-		isTemplateCustom ? ++favoritesCount.custom : ++favoritesCount.default;
+		if ( isTemplateCustom ) {
+			++favoritesCount.custom;
+		} else {
+			++favoritesCount.default;
+		}
 		// Set heart icon to filled
-		heartIcon.setAttribute( 'xlink:href', FILLED_HEART_ICON );
-		twinTemplateHeartIcon?.setAttribute( 'xlink:href', FILLED_HEART_ICON );
+		heartIcon.setAttribute( 'href', FILLED_HEART_ICON );
+		twinTemplateHeartIcon?.setAttribute( 'href', FILLED_HEART_ICON );
 	} else {
 		// Decrement favorite counts
 		--favoritesCount.total;
-		isTemplateCustom ? --favoritesCount.custom : --favoritesCount.default;
+		if ( isTemplateCustom ) {
+			--favoritesCount.custom;
+		} else {
+			--favoritesCount.default;
+		}
 		// Set heart icon to outline
-		heartIcon.setAttribute( 'xlink:href', LINEAR_HEART_ICON );
-		twinTemplateHeartIcon?.setAttribute( 'xlink:href', LINEAR_HEART_ICON );
+		heartIcon.setAttribute( 'href', LINEAR_HEART_ICON );
+		twinTemplateHeartIcon?.setAttribute( 'href', LINEAR_HEART_ICON );
 	}
 
 	// Update UI and state to reflect new favorite counts
 	favoritesCategoryCountEl.textContent = favoritesCount.total;
-	setAppStateProperty( 'favoritesCount', favoritesCount );
+	setSingleState( 'favoritesCount', favoritesCount );
 
 	/**
 	 * Hide UI elements if 'Favorites' is active and counts are zero.
@@ -136,10 +141,10 @@ const onFavoriteButtonClick = ( event ) => {
 /**
  * Update server-side data for favorite templates.
  *
- * @param {string} id The template ID.
- * @param {string} operation The operation to perform ('add' or 'remove').
- * @param {boolean} isCustom Flag indicating whether the template is custom.
- * @return {Promise<any>}
+ * @param {string}  id        The template ID.
+ * @param {string}  operation The operation to perform ('add' or 'remove').
+ * @param {boolean} isCustom  Flag indicating whether the template is custom.
+ * @return {Promise<any>} The result of the server-side update.
  */
 function updateFavoriteTemplate( id, operation, isCustom ) {
 	const formData = new FormData();

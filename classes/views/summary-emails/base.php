@@ -3,6 +3,7 @@
  * Base template for summary emails
  *
  * @since 6.7
+ *
  * @package Formidable
  *
  * @var array $args Content args.
@@ -12,7 +13,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die( 'You are not allowed to call this page directly.' );
 }
 
-$frm_settings = FrmAppHelper::get_settings();
 ?>
 
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -38,7 +38,7 @@ $frm_settings = FrmAppHelper::get_settings();
 	<style type="text/css">
 		.frm_inbox_dismiss { display: none; }
 
-		.frm-button-primary { <?php echo esc_attr( FrmEmailSummaryHelper::get_button_style() ); ?> }
+		.frm-button-primary { <?php echo esc_html( FrmEmailSummaryHelper::get_button_style() ); ?> }
 	</style>
 </head>
 
@@ -51,7 +51,7 @@ $frm_settings = FrmAppHelper::get_settings();
 				<tr>
 					<td><?php esc_html_e( 'Need help? Get in touch with our team', 'formidable' ); ?></td>
 					<td align="right">
-						<a href="<?php echo esc_url( $args['support_url'] ); ?>" style="color: #F15A24; font-weight: 700; text-decoration: none;"><?php esc_html_e( 'Contact support', 'formidable' ); ?></a>
+						<a href="<?php echo esc_url( $args['support_url'] ); ?>" style="color: #F15A24; font-weight: 700; text-decoration: none;" target="_blank" rel="noopener"><?php esc_html_e( 'Contact support', 'formidable' ); ?></a>
 					</td>
 				</tr>
 			</table>

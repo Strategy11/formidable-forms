@@ -4,12 +4,17 @@
 import { __ } from '@wordpress/i18n';
 
 /**
+ * External dependencies
+ */
+import { onClickPreventDefault } from 'core/utils';
+
+/**
  * Internal dependencies
-*/
+ */
 import { getElements } from '../elements';
-import { getAppState } from '../shared';
+import { getState } from '../shared';
 import { showCreateTemplateModal } from '../ui';
-import { isCustomCategory, onClickPreventDefault } from '../utils';
+import { isCustomCategory } from '../utils';
 
 /**
  * Manages event handling for the 'Create New Template' modal.
@@ -39,11 +44,10 @@ function addCreateTemplateEvents() {
  * Handles the click event on the 'Create Template' button, showing the 'Create New Template' modal.
  *
  * @private
- * @param {Event} event The click event object.
  * @return {void}
  */
 const onShowCreateTemplateModalButtonClick = () => {
-	const { selectedCategory } = getAppState();
+	const { selectedCategory } = getState();
 	if ( ! isCustomCategory( selectedCategory ) ) {
 		return;
 	}
@@ -55,7 +59,6 @@ const onShowCreateTemplateModalButtonClick = () => {
  * Handles changes in the forms selection dropdown for creating a new template.
  *
  * @private
- * @param {Event} event The change event object.
  * @return {void}
  */
 const onFormsSelectChange = () => {
@@ -69,11 +72,11 @@ const onFormsSelectChange = () => {
 
 	toggleDisableModalElements( false );
 
-	const selectedOption = formsSelect.options[formsSelect.selectedIndex];
+	const selectedOption = formsSelect.options[ formsSelect.selectedIndex ];
 	const formDescription = selectedOption.dataset.description.trim();
 
 	let formName = selectedOption.dataset.name.trim();
-	const templateString = ` ${__( 'Template', 'formidable' )}`;
+	const templateString = ` ${ __( 'Template', 'formidable' ) }`;
 	if ( ! formName.endsWith( templateString ) ) {
 		formName += templateString;
 	}
@@ -90,7 +93,7 @@ const onFormsSelectChange = () => {
  * @param {boolean} shouldDisable True to disable, false to enable.
  * @return {void}
  */
-const toggleDisableModalElements = ( shouldDisable ) => {
+const toggleDisableModalElements = shouldDisable => {
 	const { createTemplateName, createTemplateDescription, createTemplateButton } = getElements();
 
 	// Toggle the disabled attribute for input and textarea
@@ -99,7 +102,7 @@ const toggleDisableModalElements = ( shouldDisable ) => {
 		if ( shouldDisable ) {
 			element.value = ''; // Clear the content for input and textarea
 		}
-	});
+	} );
 
 	// Toggle the disabled class for the button
 	createTemplateButton.classList.toggle( 'disabled', shouldDisable );
@@ -109,7 +112,6 @@ const toggleDisableModalElements = ( shouldDisable ) => {
  * Handles the click event on the 'Create Template' button to create a new template.
  *
  * @private
- * @param {Event} event The click event object.
  * @return {void}
  */
 const onCreateTemplateButtonClick = () => {

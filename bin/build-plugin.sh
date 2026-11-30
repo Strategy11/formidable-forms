@@ -5,6 +5,7 @@ set -e
 
 # Change to the expected directory.
 cd "$(dirname "$0")"
+lite_dir="$(cd .. && pwd)"
 plugin="$1"
 cd ../../$plugin
 
@@ -63,7 +64,15 @@ fi
 status "Installing dependencies..."
 npm install
 status "Generating build..."
+# Drop the webpack cache so the release is built from scratch. Every add-on runs this script,
+# and not every build script accepts a --no-cache flag, so the cache is removed instead.
+rm -rf node_modules/.cache/webpack
 npm run build
+# Add-ons minimize with Lite's closure compiler, so make sure Lite has its dependencies.
+if [ ! -x "$lite_dir/node_modules/.bin/google-closure-compiler" ]; then
+	status "Installing Lite dependencies for the JS minimizer..."
+	( cd "$lite_dir" && npm ci )
+fi
 status "Minimizing JS..."
 npm run minimize
 
@@ -75,7 +84,16 @@ version="$2"
 npm run set-version -- $version
 
 status "Preparing POT file..."
-npm run makepot
+(
+	# Apply the memory limit while preserving each plugin's translation command.
+	FORMIDABLE_WP_CLI="$(command -v wp)"
+	export FORMIDABLE_WP_CLI
+	wp () {
+		php -d memory_limit=512M "$FORMIDABLE_WP_CLI" "$@"
+	}
+	export -f wp
+	npm --script-shell=bash run makepot
+)
 
 # Generate the plugin zip file.
 status "Creating archive..."
@@ -87,5 +105,5 @@ read answer
 if [ "$answer" != "${answer#[Yy]}" ]; then
 	npm run git-release -- $version
 else
-	echo "Changes not commited."
+	echo "Changes not committed."
 fi

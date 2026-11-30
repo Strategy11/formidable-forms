@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formidable Forms
  * Description: Quickly and easily create drag-and-drop forms
- * Version: 6.7.2
+ * Version: 7.1.1
  * Plugin URI: https://formidableforms.com/
  * Author URI: https://formidableforms.com/
  * Author: Strategy11 Form Builder Team
@@ -42,9 +42,10 @@ function load_formidable_forms() {
 	);
 
 	// For reverse compatibility. Load Pro if it's still nested.
-	$frm_path = dirname( __FILE__ );
+	$frm_path = __DIR__;
+
 	if ( file_exists( $frm_path . '/pro/formidable-pro.php' ) ) {
-		include( $frm_path . '/pro/formidable-pro.php' );
+		include $frm_path . '/pro/formidable-pro.php';
 	}
 
 	FrmHooksController::trigger_load_hook();
@@ -59,6 +60,8 @@ if ( is_array( spl_autoload_functions() ) && in_array( '__autoload', spl_autoloa
 spl_autoload_register( 'frm_forms_autoloader' );
 
 /**
+ * @param string $class_name Class name.
+ *
  * @return void
  */
 function frm_forms_autoloader( $class_name ) {
@@ -67,7 +70,7 @@ function frm_forms_autoloader( $class_name ) {
 		return;
 	}
 
-	frm_class_autoloader( $class_name, dirname( __FILE__ ) );
+	frm_class_autoloader( $class_name, __DIR__ );
 }
 
 /**
@@ -75,28 +78,28 @@ function frm_forms_autoloader( $class_name ) {
  *
  * @since 3.0
  *
+ * @param string $class_name Class name.
+ * @param string $filepath   File path.
+ *
  * @return void
  */
 function frm_class_autoloader( $class_name, $filepath ) {
-	$deprecated        = array( 'FrmPointers', 'FrmEDD_SL_Plugin_Updater' );
-	$is_deprecated     = in_array( $class_name, $deprecated, true ) || preg_match( '/^.+Deprecate/', $class_name );
 	$original_filepath = $filepath;
+	$filepath         .= '/classes/';
 
-	if ( $is_deprecated ) {
-		$filepath .= '/deprecated/';
+	if ( preg_match( '/^.+Helper$/', $class_name ) ) {
+		$filepath .= 'helpers/';
+	} elseif ( preg_match( '/^.+Controller$/', $class_name ) ) {
+		$filepath .= 'controllers/';
+	} elseif ( preg_match( '/^.+Factory$/', $class_name ) ) {
+		$filepath .= 'factories/';
+	} elseif ( preg_match( '/^.+StyleComponent$/', $class_name ) ) {
+		$filepath .= 'views/styles/components/';
 	} else {
-		$filepath .= '/classes/';
-		if ( preg_match( '/^.+Helper$/', $class_name ) ) {
-			$filepath .= 'helpers/';
-		} elseif ( preg_match( '/^.+Controller$/', $class_name ) ) {
-			$filepath .= 'controllers/';
-		} elseif ( preg_match( '/^.+Factory$/', $class_name ) ) {
-			$filepath .= 'factories/';
-		} else {
-			$filepath .= 'models/';
-			if ( strpos( $class_name, 'Field' ) && ! file_exists( $filepath . $class_name . '.php' ) ) {
-				$filepath .= 'fields/';
-			}
+		$filepath .= 'models/';
+
+		if ( str_contains( $class_name, 'Field' ) && ! file_exists( $filepath . $class_name . '.php' ) ) {
+			$filepath .= 'fields/';
 		}
 	}
 
@@ -105,13 +108,19 @@ function frm_class_autoloader( $class_name, $filepath ) {
 		return;
 	}
 
-	if ( ! preg_match( '/^FrmStrpLite.+$/', $class_name ) && ! preg_match( '/^FrmTransLite.+$/', $class_name ) ) {
-		// Exit early if the class does not match the Stripe Lite prefix.
+	$filepath = $original_filepath;
+
+	if ( preg_match( '/^FrmStrpLite.+$/', $class_name ) || preg_match( '/^FrmTransLite.+$/', $class_name ) ) {
+		// Autoload for /stripe/ folder.
+		$filepath .= '/stripe/';
+	} elseif ( preg_match( '/^FrmSquareLite.+$/', $class_name ) ) {
+		$filepath .= '/square/';
+	} elseif ( preg_match( '/^FrmPayPalLite.+$/', $class_name ) ) {
+		$filepath .= '/paypal/';
+	} else {
 		return;
 	}
 
-	// Autoload for /stripe/ folder.
-	$filepath = $original_filepath . '/stripe/';
 	if ( preg_match( '/^.+Helper$/', $class_name ) ) {
 		$filepath .= 'helpers/';
 	} elseif ( preg_match( '/^.+Controller$/', $class_name ) ) {
@@ -135,8 +144,12 @@ add_action( 'activate_' . FrmAppHelper::plugin_folder() . '/formidable.php', 'fr
  * @return void
  */
 function frm_maybe_install() {
-	if ( get_transient( FrmWelcomeController::$option_name ) !== 'no' ) {
-		set_transient( FrmWelcomeController::$option_name, FrmWelcomeController::$menu_slug, 60 );
+	if ( get_transient( FrmOnboardingWizardController::TRANSIENT_NAME ) !== 'no' ) {
+		set_transient(
+			FrmOnboardingWizardController::TRANSIENT_NAME,
+			FrmOnboardingWizardController::TRANSIENT_VALUE,
+			60
+		);
 	}
 
 	FrmAppController::handle_activation();
@@ -144,7 +157,7 @@ function frm_maybe_install() {
 
 register_deactivation_hook(
 	__FILE__,
-	function() {
+	function () {
 		if ( ! class_exists( 'FrmCronController', false ) ) {
 			require_once __DIR__ . '/classes/controllers/FrmCronController.php';
 		}

@@ -1,7 +1,13 @@
 /**
+ * External dependencies
+ */
+import { isHTMLElement } from 'core/utils';
+import { VIEWS as SKELETON_VIEWS } from 'core/page-skeleton';
+
+/**
  * Internal dependencies
  */
-import { PREFIX, VIEW_SLUGS, FEATURED_TEMPLATES_KEYS } from '../shared';
+import { PREFIX, VIEW_SLUGS, FEATURED_TEMPLATES_IDS } from '../shared';
 
 /**
  * Checks if the category is "All Templates".
@@ -9,7 +15,7 @@ import { PREFIX, VIEW_SLUGS, FEATURED_TEMPLATES_KEYS } from '../shared';
  * @param {string} category The category slug.
  * @return {boolean} True if the category is "All Templates", otherwise false.
  */
-export const isAllTemplatesCategory = category => VIEW_SLUGS.ALL_TEMPLATES === category;
+export const isAllTemplatesCategory = category => SKELETON_VIEWS.ALL_ITEMS === category;
 
 /**
  * Checks if the category is "Favorites".
@@ -34,7 +40,7 @@ export const isCustomCategory = category => VIEW_SLUGS.CUSTOM === category;
  * @return {boolean} True if the template is a favorite, otherwise false.
  */
 export const isFavoriteTemplate = template =>
-	isHTMLElement( template ) ? template.classList.contains( `${PREFIX}-favorite-item` ) : false;
+	isHTMLElement( template ) ? template.classList.contains( `${ PREFIX }-favorite-item` ) : false;
 
 /**
  * Checks if a template is custom.
@@ -43,7 +49,7 @@ export const isFavoriteTemplate = template =>
  * @return {boolean} True if the template is custom, otherwise false.
  */
 export const isCustomTemplate = template =>
-	isHTMLElement( template ) ? template.classList.contains( `${PREFIX}-custom-item` ) : false;
+	isHTMLElement( template ) ? template.classList.contains( `${ PREFIX }-custom-item` ) : false;
 
 /**
  * Checks if a template is featured.
@@ -52,7 +58,7 @@ export const isCustomTemplate = template =>
  * @return {boolean} True if the template is featured, otherwise false.
  */
 export const isFeaturedTemplate = template =>
-	isHTMLElement( template ) ? FEATURED_TEMPLATES_KEYS.includes( Number( template.dataset.id ) ) : false;
+	isHTMLElement( template ) ? FEATURED_TEMPLATES_IDS.includes( Number( template.dataset.id ) ) : false;
 
 /**
  * Checks if a template is locked.
@@ -61,22 +67,4 @@ export const isFeaturedTemplate = template =>
  * @return {boolean} True if the template is locked, otherwise false.
  */
 export const isLockedTemplate = template =>
-	isHTMLElement( template ) ? template.classList.contains( `${PREFIX}-locked-item` ) : false;
-
-/**
- * Validates an email address using a regular expression.
- *
- * @param {string} email The email address to validate.
- * @return {boolean} True if the email address is valid, otherwise false.
- */
-export const isValidEmail = email =>
-	typeof email === 'string' ? /^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/i.test( email ) : false;
-
-/**
- * Validates if the given element is an instance of HTMLElement.
- *
- * @private
- * @param {any} element Element to be checked.
- * @return {boolean} True if it's an HTMLElement, otherwise false.
- */
-const isHTMLElement = element => element instanceof HTMLElement || console.warn( 'Invalid argument: Element must be an instance of HTMLElement' ) || false;
+	isHTMLElement( template ) ? template.classList.contains( `${ PREFIX }-locked-item` ) : false;

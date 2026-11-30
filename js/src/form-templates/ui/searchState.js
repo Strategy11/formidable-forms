@@ -4,11 +4,16 @@
 import { __ } from '@wordpress/i18n';
 
 /**
+ * External dependencies
+ */
+import { CURRENT_CLASS } from 'core/constants';
+import { frmAnimate, showElements, hideElements, show, hide, isVisible } from 'core/utils';
+
+/**
  * Internal dependencies
  */
 import { getElements } from '../elements';
-import { CURRENT_CLASS, getAppStateProperty } from '../shared';
-import { showElements, show, hideElements, hide, isVisible, fadeIn } from '../utils';
+import { getSingleState } from '../shared';
 import { showSearchEmptyState, updatePageTitle } from '.';
 
 /**
@@ -19,10 +24,12 @@ import { showSearchEmptyState, updatePageTitle } from '.';
  */
 export function showSearchState( notEmptySearchText ) {
 	const { bodyContent, bodyContentChildren, pageTitle, templatesList, applicationTemplates } = getElements();
+	const bodyContentAnimate = new frmAnimate( bodyContent );
 
 	// Remove highlighting from the currently selected category if the search text is not empty
 	if ( notEmptySearchText ) {
-		getAppStateProperty( 'selectedCategoryEl' ).classList.remove( CURRENT_CLASS );
+		getSingleState( 'selectedCategoryEl' ).setAttribute( 'aria-pressed', 'false' );
+		getSingleState( 'selectedCategoryEl' ).classList.remove( CURRENT_CLASS );
 	}
 
 	// Hide non-relevant elements in the body content
@@ -30,11 +37,11 @@ export function showSearchState( notEmptySearchText ) {
 
 	// Update the page title and display relevant elements
 	updatePageTitle( __( 'Search Result', 'formidable' ) );
-	showElements([ pageTitle, templatesList, applicationTemplates ]);
+	showElements( [ pageTitle, templatesList, applicationTemplates ] );
 
 	// Smoothly display the updated UI elements
-	fadeIn( bodyContent );
-};
+	bodyContentAnimate.fadeIn();
+}
 
 /**
  * Displays search results based on search outcome.
@@ -59,10 +66,10 @@ export function displaySearchElements( foundSomething ) {
 
 	const { templatesList, applicationTemplates, applicationTemplatesTitle, applicationTemplatesList } = getElements();
 
-	showElements([ templatesList, applicationTemplates, applicationTemplatesTitle ]);
+	showElements( [ templatesList, applicationTemplates, applicationTemplatesTitle ] );
 
 	if ( templatesList.offsetHeight === 0 ) {
-		hideElements([ templatesList, applicationTemplatesTitle ]);
+		hideElements( [ templatesList, applicationTemplatesTitle ] );
 	}
 
 	if ( applicationTemplatesList?.offsetHeight === 0 ) {

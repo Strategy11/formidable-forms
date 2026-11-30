@@ -3,6 +3,7 @@
  * Template for stats email
  *
  * @since 6.7
+ *
  * @package Formidable
  *
  * @var array $args Content args.
@@ -30,13 +31,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<table width="100%" cellspacing="0" cellpadding="0">
 			<tr>
 				<?php
-				foreach ( $args['stats'] as $key => $stat ) {
+				foreach ( $args['stats'] as $stat ) {
 					?>
-					<td>
+					<td style="padding:0 0.375em;">
 						<div style="line-height: 1.5; margin-bottom: 0.375em;"><?php echo esc_html( $stat['label'] ); ?></div>
 						<div>
 							<strong style="font-size: 1.5em; line-height: 1; vertical-align: text-top;">
-								<?php echo isset( $stat['display'] ) ? esc_html( $stat['display'] ) : intval( $stat['count'] ); ?>
+								<?php echo isset( $stat['display'] ) ? esc_html( $stat['display'] ) : (int) $stat['count']; ?>
 							</strong>
 							<?php FrmEmailSummaryHelper::show_comparison( $stat['compare'] ); ?>
 						</div>
@@ -70,8 +71,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				foreach ( $args['top_forms'] as $index => $top_form ) {
 					?>
 					<tr>
-						<td align="left" style="padding: 1em 0.33em 0.28em 0"><?php echo intval( $index + 1 ); ?>. <?php echo esc_html( $top_form->form_name ); ?></td>
-						<td align="right" style="padding: 1em 0 0.28em;"><?php echo intval( $top_form->items_count ); ?></td>
+						<td align="left" style="padding: 1em 0.33em 0.28em 0"><?php echo (int) ( $index + 1 ); ?>. <?php echo esc_html( $top_form->form_name ); ?></td>
+						<td align="right" style="padding: 1em 0 0.28em;"><?php echo (int) $top_form->items_count; ?></td>
 					</tr>
 					<?php
 				}
@@ -107,7 +108,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					// translators: the list of out-of-date plugins.
 					esc_html__( 'The following plugins are out of date: %s', 'formidable' ),
 					'<span style="font-style: italic;">' . esc_html( implode( ', ', $args['out_of_date_plugins'] ) ) . '</span>'
-				)
+				);
 				?>
 			</p>
 
