@@ -6,6 +6,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmEntryMeta {
 
 	/**
+	 * Whether every entry meta write exposes the synchronization hooks.
+	 *
+	 * @since 7.0
+	 *
+	 * @return bool
+	 */
+	public static function supports_entry_meta_change_hooks() {
+		return true;
+	}
+
+	/**
+	 * Notify integrations before changing entry metadata.
+	 *
+	 * @since 7.0
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @param int $field_id Field ID.
+	 *
+	 * @return void
+	 */
+	private static function before_meta_change( $entry_id, $field_id ) {
+		do_action( 'frm_before_entry_meta_change', $entry_id, $field_id );
+	}
+
+	/**
 	 * @since 6.35 Added the $field parameter.
 	 *
 	 * @param int           $entry_id
@@ -33,15 +58,37 @@ class FrmEntryMeta {
 		);
 
 		self::set_value_before_save( $new_values, $field );
-		$new_values    = apply_filters( 'frm_add_entry_meta', $new_values );
+		/**
+		 * Filter entry metadata before insertion.
+		 *
+		 * @since 7.1 Added the original value parameter for fields that preserve whitespace.
+		 *
+		 * @param array $new_values Prepared metadata columns.
+		 * @param mixed $meta_value Original value before trimming or serialization.
+		 */
+		$new_values = apply_filters( 'frm_add_entry_meta', $new_values, $meta_value );
+		$entry_id   = $new_values['item_id'];
+		$field_id   = $new_values['field_id'];
+		self::before_meta_change( $entry_id, $field_id );
 		$query_results = $wpdb->insert( $wpdb->prefix . 'frm_item_metas', $new_values );
 
 		if ( $query_results ) {
+			$meta_id = $wpdb->insert_id;
 			self::clear_cache();
 			wp_cache_delete( $entry_id, 'frm_entry' );
-			return $wpdb->insert_id;
+			/**
+			 * Fires after an entry meta value is inserted, updated, or deleted.
+			 *
+			 * @since 7.0
+			 *
+			 * @param int $entry_id Entry ID.
+			 * @param int $field_id Field ID.
+			 */
+			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
+			return $meta_id;
 		}
 
+		do_action( 'frm_entry_meta_write_failed', $entry_id, $field_id );
 		return 0;
 	}
 
@@ -62,14 +109,65 @@ class FrmEntryMeta {
 			return false;
 		}
 
-		global $wpdb;
+		$meta_value = self::prepare_meta_value_for_update( $entry_id, $field_id, $meta_value, $field );
 
-		$values               = array(
-			'item_id'  => $entry_id,
-			'field_id' => $field_id,
+		return self::write_entry_meta_update( $entry_id, $field_id, $meta_value );
+	}
+
+	/**
+	 * Update an entry meta value only when the value to store differs from the stored one.
+	 *
+	 * @since x.x
+	 *
+	 * @param int           $entry_id       Entry ID.
+	 * @param int           $field_id       Field ID.
+	 * @param array|string  $meta_value     The value to save, before it is prepared for the database.
+	 * @param stdClass|null $field          The field $field_id belongs to, when the caller already has it loaded.
+	 * @param string|null   $previous_hash  The MD5 hash of the value currently stored in the database, or null when it is unknown.
+	 *
+	 * @return bool|int The number of updated rows, 0 when the stored value already matches, or false on failure.
+	 */
+	private static function update_entry_meta_if_changed( $entry_id, $field_id, $meta_value, $field, $previous_hash ) {
+		$meta_value = self::prepare_meta_value_for_update( $entry_id, $field_id, $meta_value, $field );
+
+		if ( is_string( $meta_value ) && null !== $previous_hash && md5( $meta_value ) === $previous_hash ) {
+			// Writing the same value again would only cost a query and trigger the meta change hooks.
+			/**
+			 * Fires when an entry meta update is skipped because the stored value already matches.
+			 *
+			 * The frm_update_entry_meta filter has already run for this value, so a listener that
+			 * keeps state from that filter can finish here, as it would after a write.
+			 *
+			 * @since x.x
+			 *
+			 * @param int $entry_id Entry ID.
+			 * @param int $field_id Field ID.
+			 */
+			do_action( 'frm_entry_meta_unchanged', $entry_id, $field_id );
+			return 0;
+		}
+
+		return self::write_entry_meta_update( $entry_id, $field_id, $meta_value );
+	}
+
+	/**
+	 * Prepare an entry meta value exactly as it is written to the database on update.
+	 *
+	 * @since x.x
+	 *
+	 * @param int           $entry_id   Entry ID.
+	 * @param int           $field_id   Field ID.
+	 * @param array|string  $meta_value The value to save.
+	 * @param stdClass|null $field      The field $field_id belongs to, when the caller already has it loaded.
+	 *
+	 * @return mixed The serialized value to store.
+	 */
+	private static function prepare_meta_value_for_update( $entry_id, $field_id, $meta_value, $field ) {
+		$values = array(
+			'item_id'    => $entry_id,
+			'field_id'   => $field_id,
+			'meta_value' => $meta_value,
 		);
-		$where_values         = $values;
-		$values['meta_value'] = $meta_value;
 		self::set_value_before_save( $values, $field );
 		$values = apply_filters( 'frm_update_entry_meta', $values );
 
@@ -77,12 +175,41 @@ class FrmEntryMeta {
 			$values['meta_value'] = array_filter( $values['meta_value'], 'FrmAppHelper::is_not_empty_value' );
 		}
 
-		$meta_value = maybe_serialize( $values['meta_value'] );
+		return maybe_serialize( $values['meta_value'] );
+	}
+
+	/**
+	 * Write a prepared entry meta value to the database.
+	 *
+	 * @since x.x
+	 *
+	 * @param int   $entry_id   Entry ID.
+	 * @param int   $field_id   Field ID.
+	 * @param mixed $meta_value The prepared, serialized value to store.
+	 *
+	 * @return bool|int
+	 */
+	private static function write_entry_meta_update( $entry_id, $field_id, $meta_value ) {
+		global $wpdb;
+
+		$where_values = array(
+			'item_id'  => $entry_id,
+			'field_id' => $field_id,
+		);
 
 		wp_cache_delete( $entry_id, 'frm_entry' );
 		self::clear_cache();
 
-		return $wpdb->update( $wpdb->prefix . 'frm_item_metas', array( 'meta_value' => $meta_value ), $where_values );
+		self::before_meta_change( $entry_id, $field_id );
+		$result = $wpdb->update( $wpdb->prefix . 'frm_item_metas', array( 'meta_value' => $meta_value ), $where_values );
+
+		if ( false === $result ) {
+			do_action( 'frm_entry_meta_write_failed', $entry_id, $field_id );
+		} else {
+			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -140,15 +267,8 @@ class FrmEntryMeta {
 	public static function update_entry_metas( $entry_id, $values ) {
 		global $wpdb;
 
-		$previous_field_ids = FrmDb::get_col(
-			'frm_item_metas',
-			array(
-				'item_id'    => $entry_id,
-				'field_id !' => 0,
-			),
-			'field_id'
-		);
-
+		$previous_hashes            = self::get_stored_meta_hashes( $entry_id );
+		$previous_field_ids         = array_map( 'strval', array_keys( $previous_hashes ) );
 		$values_indexed_by_field_id = array();
 
 		foreach ( $values as $field_id_or_key => $meta_value ) {
@@ -178,7 +298,7 @@ class FrmEntryMeta {
 				unset( $values_indexed_by_field_id[ $field_id ] );
 			} else {
 				// If value exists, then update it
-				self::update_entry_meta( $entry_id, $field_id, '', $meta_value, $field );
+				self::update_entry_meta_if_changed( $entry_id, $field_id, $meta_value, $field, $previous_hashes[ $field_id ] );
 			}
 		}//end foreach
 
@@ -199,9 +319,50 @@ class FrmEntryMeta {
 		);
 		FrmDb::get_where_clause_and_values( $where );
 
+		foreach ( $field_ids_to_remove as $field_id ) {
+			self::before_meta_change( $entry_id, $field_id );
+		}
+
 		// Delete any leftovers
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_item_metas ' . $where['where'], $where['values'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, SlevomatCodingStandard.Files.LineLength.LineTooLong
 		self::clear_cache();
+
+		foreach ( $field_ids_to_remove as $field_id ) {
+			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
+		}
+	}
+
+	/**
+	 * Get an MD5 hash of each stored meta value for an entry, indexed by field ID.
+	 *
+	 * Reads the database directly instead of the object cache, because a stale cached value
+	 * could cause a changed value to be skipped. The hash is computed in SQL so large stored
+	 * values, like long text or serialized repeater data, are not loaded into memory.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $entry_id Entry ID.
+	 *
+	 * @return array<int, string|null> A field with more than one stored row maps to null so it is always updated.
+	 */
+	private static function get_stored_meta_hashes( $entry_id ) {
+		global $wpdb;
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT field_id, MD5(meta_value) AS meta_hash FROM %i WHERE item_id = %d AND field_id != 0',
+				$wpdb->prefix . 'frm_item_metas',
+				$entry_id
+			)
+		);
+
+		$hashes = array();
+
+		foreach ( $rows as $row ) {
+			$hashes[ $row->field_id ] = array_key_exists( $row->field_id, $hashes ) ? null : $row->meta_hash;
+		}
+
+		return $hashes;
 	}
 
 	/**
@@ -239,7 +400,16 @@ class FrmEntryMeta {
 		global $wpdb;
 		self::clear_cache();
 
-		return $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->prefix}frm_item_metas WHERE field_id=%d AND item_id=%d", $field_id, $entry_id ) );
+		self::before_meta_change( $entry_id, $field_id );
+		$result = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE field_id = %d AND item_id = %d', $wpdb->prefix . 'frm_item_metas', $field_id, $entry_id ) );
+
+		if ( false === $result ) {
+			do_action( 'frm_entry_meta_write_failed', $entry_id, $field_id );
+		} else {
+			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -288,7 +458,7 @@ class FrmEntryMeta {
 			$cached   = FrmDb::check_cache( $entry_id, 'frm_entry' );
 		}
 
-		if ( $cached && isset( $cached->metas ) && isset( $cached->metas[ $field_id ] ) ) {
+		if ( $cached && isset( $cached->metas, $cached->metas[ $field_id ] ) ) {
 			$result = $cached->metas[ $field_id ];
 			return wp_unslash( $result );
 		}
@@ -500,6 +670,25 @@ class FrmEntryMeta {
 	}
 
 	/**
+	 * Get the entry status to query when a numeric is_draft value is requested.
+	 *
+	 * @since 7.0
+	 *
+	 * @param int|string $is_draft
+	 *
+	 * @return int
+	 */
+	private static function get_numeric_draft_status( $is_draft ) {
+		$is_draft = absint( $is_draft );
+
+		if ( FrmSpamEntriesHelper::SPAM_ENTRY_STATUS === $is_draft || class_exists( 'FrmAbandonmentHooksController', false ) ) {
+			return $is_draft;
+		}
+
+		return FrmEntriesHelper::DRAFT_ENTRY_STATUS;
+	}
+
+	/**
 	 * @param array|string $where
 	 * @param string       $order_by
 	 * @param string       $limit
@@ -543,9 +732,10 @@ class FrmEntryMeta {
 			if ( ! $args['is_draft'] ) {
 				$where['e.is_draft'] = 0;
 			} elseif ( is_numeric( $args['is_draft'] ) ) {
-				$where['e.is_draft'] = class_exists( 'FrmAbandonmentHooksController', false ) ? absint( $args['is_draft'] ) : 1;
-			} elseif ( 'both' === $args['is_draft'] && class_exists( 'FrmAbandonmentHooksController', false ) ) {
-				$where['e.is_draft'] = array( 0, 1 );
+				$where['e.is_draft'] = self::get_numeric_draft_status( $args['is_draft'] );
+			} elseif ( 'both' === $args['is_draft'] ) {
+				// Submitted and draft entries. Spam is left out.
+				$where['e.is_draft'] = array( (string) FrmEntriesHelper::SUBMITTED_ENTRY_STATUS, (string) FrmEntriesHelper::DRAFT_ENTRY_STATUS );
 			} elseif ( str_contains( $args['is_draft'], ',' ) ) {
 				$is_draft = array_reduce(
 					explode( ',', $args['is_draft'] ),
@@ -581,8 +771,12 @@ class FrmEntryMeta {
 
 		if ( ! $args['is_draft'] ) {
 			$draft_where = $wpdb->prepare( ' AND e.is_draft=%d', 0 );
-		} elseif ( $args['is_draft'] == 1 ) { // phpcs:ignore Universal.Operators.StrictComparisons
-			$draft_where = $wpdb->prepare( ' AND e.is_draft=%d', 1 );
+		} elseif ( is_numeric( $args['is_draft'] ) ) {
+			$draft_where = $wpdb->prepare( ' AND e.is_draft=%d', self::get_numeric_draft_status( $args['is_draft'] ) );
+		} elseif ( 'both' === $args['is_draft'] ) {
+			$draft_where = $wpdb->prepare( ' AND e.is_draft IN (%d, %d)', FrmEntriesHelper::SUBMITTED_ENTRY_STATUS, FrmEntriesHelper::DRAFT_ENTRY_STATUS );
+		} elseif ( 'all' !== $args['is_draft'] ) {
+			$draft_where = $wpdb->prepare( ' AND ( e.is_draft!=%d OR e.is_draft IS NULL )', FrmSpamEntriesHelper::SPAM_ENTRY_STATUS );
 		}
 
 		if ( ! empty( $args['user_id'] ) ) {
