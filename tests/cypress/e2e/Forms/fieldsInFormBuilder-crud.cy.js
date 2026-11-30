@@ -23,7 +23,7 @@ describe( 'Fields in the form builder', () => {
 		// shares the same id, and a bare id selector can resolve to that one instead. Scope to the
 		// real sidebar tab list (.frm-tabs-navs) to avoid it.
 		cy.get( '.frm-tabs-navs #frm_insert_fields_tab' ).click();
-		cy.get( `li[id="${ fieldId }"] a[title="${ fieldType }"]` ).should( 'be.visible' ).click();
+		cy.get( `li[id="${ fieldId }"] a[title="${ fieldType }"]` ).scrollIntoView().should( 'be.visible' ).click();
 		cy.wait( '@frm_insert_field' );
 	};
 
