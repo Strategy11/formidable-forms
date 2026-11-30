@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<label class="screen-reader-text" for="frm-builder-outline-search-input">
 			<?php esc_html_e( 'Search Pages and Fields', 'formidable' ); ?>
 		</label>
-		<?php FrmAppHelper::icon_by_class( 'frmfont frm_search_icon frm_svg20' ); ?>
+		<?php FrmAppHelper::icon_by_class( 'frmfont frm_search_icon frm_svg20', array( 'aria-hidden' => 'true' ) ); ?>
 		<input type="search" id="frm-builder-outline-search-input" class="frm-search-input" autocomplete="off" placeholder="<?php esc_attr_e( 'Search Pages and Fields', 'formidable' ); ?>" />
 	</p>
 	<div class="frm-builder-outline-loading frm_hidden">
