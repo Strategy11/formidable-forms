@@ -404,21 +404,20 @@ function removeGroup( list, row ) {
 /**
  * Renames every option in the group run that a heading belongs to.
  *
+ * This runs on change only. Renaming the rows while typing would merge the group into a neighbouring
+ * group as soon as the typed text matched its name, and later keystrokes would rename both groups.
+ *
  * @param {HTMLInputElement} nameInput The heading's name input.
- * @param {boolean}          isFinal   True on change, when an empty name should be reverted.
  * @return {void}
  */
-function renameGroupFromHeader( nameInput, isFinal ) {
+function renameGroupFromHeader( nameInput ) {
 	const list = nameInput.closest( '.frm_sortable_field_opts' );
 	const oldName = nameInput.dataset.group;
-	let newName = nameInput.value.trim();
+	const newName = nameInput.value.trim();
 
-	if ( isFinal && '' === newName ) {
-		newName = oldName;
+	if ( '' === newName || newName === oldName ) {
+		// An empty name keeps the saved one.
 		nameInput.value = oldName;
-	}
-
-	if ( '' === newName ) {
 		return;
 	}
 
@@ -427,10 +426,8 @@ function renameGroupFromHeader( nameInput, isFinal ) {
 
 	nameInput.dataset.group = newName;
 
-	if ( isFinal ) {
-		render( list );
-		optionsChanged( list );
-	}
+	render( list );
+	optionsChanged( list );
 }
 
 /**
@@ -699,14 +696,9 @@ export function setupOptionGroups() {
 	builder.addEventListener( 'keydown', handleKeydown );
 	builder.addEventListener( 'mouseover', markHoveredGroup );
 	builder.addEventListener( 'mouseleave', markHoveredGroup );
-	builder.addEventListener( 'input', event => {
-		if ( event.target.matches( '.frm-option-group-name' ) ) {
-			renameGroupFromHeader( event.target, false );
-		}
-	} );
 	builder.addEventListener( 'change', event => {
 		if ( event.target.matches( '.frm-option-group-name' ) ) {
-			renameGroupFromHeader( event.target, true );
+			renameGroupFromHeader( event.target );
 		} else if ( event.target.matches( '.frm-option-groups-enable' ) ) {
 			// Turning groups on or off is the edit; the builder doesn't need to see the checkbox itself.
 			event.stopPropagation();
