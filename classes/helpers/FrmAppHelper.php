@@ -1933,6 +1933,28 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Format a page or View choice with a title and its ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param object   $post     Post containing ID and post_title.
+	 * @param bool|int $truncate Maximum title length, or false for the full title.
+	 *
+	 * @return string
+	 */
+	public static function get_post_dropdown_label( $post, $truncate = false ) {
+		$title = trim( $post->post_title );
+		$title = '' === $title ? FrmFormsHelper::get_no_title_text() : $title;
+
+		if ( $truncate ) {
+			$title = self::truncate( $title, $truncate );
+		}
+
+		/* translators: 1: Post title, 2: Post ID. */
+		return sprintf( __( '%1$s (ID: %2$d)', 'formidable' ), $title, $post->ID );
+	}
+
+	/**
 	 * Renders an autocomplete page selection or a regular dropdown depending on
 	 * the total page count
 	 *
@@ -1956,7 +1978,17 @@ class FrmAppHelper {
 		$title    = '';
 
 		if ( $selected ) {
-			$title = get_the_title( $selected );
+			$post = get_post( $selected );
+
+			if ( $post ) {
+				// Use the displayed title so the Private and Protected prefixes are kept.
+				$title = self::get_post_dropdown_label(
+					(object) array(
+						'ID'         => $post->ID,
+						'post_title' => get_the_title( $post ),
+					)
+				);
+			}
 		}
 
 		?>
@@ -2087,7 +2119,7 @@ class FrmAppHelper {
 			<option value=""><?php echo esc_html( $args['placeholder'] ); ?></option>
 			<?php foreach ( $pages as $page ) { ?>
 				<option value="<?php echo esc_attr( $page->ID ); ?>" <?php selected( $selected, $page->ID ); ?>>
-					<?php echo esc_html( $args['truncate'] ? self::truncate( $page->post_title, $args['truncate'] ) : $page->post_title ); ?>
+					<?php echo esc_html( self::get_post_dropdown_label( $page, $args['truncate'] ) ); ?>
 				</option>
 			<?php } ?>
 		</select>
@@ -2501,7 +2533,7 @@ class FrmAppHelper {
 	public static function check_selected( $values, $current ) {
 		$values  = self::recursive_function_map( $values, 'trim' );
 		$values  = self::recursive_function_map( $values, 'htmlspecialchars_decode' );
-		$current = is_null( $current ) ? '' : htmlspecialchars_decode( trim( $current ) );
+		$current = null === $current ? '' : htmlspecialchars_decode( trim( $current ) );
 
 		// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict, Universal.Operators.StrictComparisons
 		return is_array( $values ) ? in_array( $current, $values ) : $values == $current;
@@ -3795,7 +3827,7 @@ class FrmAppHelper {
 	 * @return array|string|null
 	 */
 	public static function maybe_json_decode( $string, $single_to_array = true ) {
-		if ( is_array( $string ) || is_null( $string ) ) {
+		if ( is_array( $string ) || null === $string ) {
 			return $string;
 		}
 
@@ -4917,7 +4949,7 @@ class FrmAppHelper {
 	public static function set_current_screen_and_hook_suffix() {
 		global $hook_suffix;
 
-		if ( is_null( $hook_suffix ) ) {
+		if ( null === $hook_suffix ) {
 			// $hook_suffix gets used in substr so make sure it's not null. PHP 8.1 deprecates null in substr.
 			$hook_suffix = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
@@ -5360,7 +5392,7 @@ class FrmAppHelper {
 	 * @return bool
 	 */
 	public static function is_valid_utf8( $string ) {
-		if ( is_null( $string ) ) {
+		if ( null === $string ) {
 			// Return true so we do not attempt to change encoding on a null value.
 			return true;
 		}
