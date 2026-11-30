@@ -13,6 +13,15 @@ class FrmFieldsHelper {
 	private static $context_is_safe_to_load_field_options_from_request_data;
 
 	/**
+	 * Prepared field arrays shared only while their builder markup is being rendered.
+	 *
+	 * @since 7.1
+	 *
+	 * @var array<string,array>
+	 */
+	private static $builder_field_vars = array();
+
+	/**
 	 * @param string     $type
 	 * @param int|string $form_id
 	 *
@@ -29,8 +38,7 @@ class FrmFieldsHelper {
 		$field_count = FrmDb::get_var(
 			'frm_fields',
 			array( 'form_id' => $form_id ),
-			'field_order',
-			array( 'order_by' => 'field_order DESC' )
+			'MAX(field_order)'
 		);
 
 		$values['field_key']   = FrmAppHelper::get_unique_key( '', $wpdb->prefix . 'frm_fields', 'field_key' );
@@ -42,6 +50,11 @@ class FrmFieldsHelper {
 		}
 
 		$values['field_options']['custom_html'] = self::get_default_html( $type );
+
+		if ( 'phone' === $type && 'tel' === ( $values['field_options']['autocomplete'] ?? '' ) && self::is_repeater_form( $form_id ) ) {
+			// Browser autofill would put the same phone number in every repeater row.
+			$values['field_options']['autocomplete'] = '';
+		}
 
 		if ( ! empty( $setting ) ) {
 			if ( in_array( $type, array( 'data', 'lookup' ), true ) ) {
@@ -55,6 +68,19 @@ class FrmFieldsHelper {
 		FrmSubmitHelper::update_last_row_fields_order_when_adding_field( $field_count );
 
 		return $values;
+	}
+
+	/**
+	 * Check if a form is the child form of a repeater.
+	 *
+	 * @since 7.1
+	 *
+	 * @param int|string $form_id The ID of the form the field is added to.
+	 *
+	 * @return bool
+	 */
+	private static function is_repeater_form( $form_id ) {
+		return $form_id && FrmDb::get_var( 'frm_forms', array( 'id' => $form_id ), 'parent_form_id' );
 	}
 
 	/**
@@ -74,8 +100,39 @@ class FrmFieldsHelper {
 	 * @return array
 	 */
 	public static function setup_edit_vars( $field, $doing_ajax = false ) {
+		if ( ! $doing_ajax && self::$builder_field_vars && is_object( $field ) ) {
+			$key = spl_object_hash( $field );
+
+			if ( isset( self::$builder_field_vars[ $key ] ) ) {
+				return self::$builder_field_vars[ $key ];
+			}
+		}
+
 		$values = self::field_object_to_array( $field );
 		return apply_filters( 'frm_setup_edit_field_vars', $values, array( 'doing_ajax' => $doing_ajax ) );
+	}
+
+	/**
+	 * Share prepared values during a builder render, returning the previous values to restore.
+	 *
+	 * @since 7.1
+	 *
+	 * @param object     $field  The field object used by the builder and its field type handler.
+	 * @param array|null $values Prepared field values, or null to stop sharing them.
+	 *
+	 * @return array|null
+	 */
+	public static function set_builder_field_vars( $field, $values = null ) {
+		$key      = spl_object_hash( $field );
+		$previous = self::$builder_field_vars[ $key ] ?? null;
+
+		if ( null === $values ) {
+			unset( self::$builder_field_vars[ $key ] );
+		} else {
+			self::$builder_field_vars[ $key ] = $values;
+		}
+
+		return $previous;
 	}
 
 	/**
@@ -461,6 +518,28 @@ class FrmFieldsHelper {
 		foreach ( array( 'name', 'description', 'type', 'field_order', 'field_options', 'required' ) as $col ) {
 			$values[ $col ] = $field->{$col};
 		}
+	}
+
+	/**
+	 * Gets an error message with a different name in place of the field name.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array|object $field
+	 * @param string       $error
+	 * @param string       $name  The name to use in the message.
+	 *
+	 * @return string
+	 */
+	public static function get_error_msg_for_name( $field, $error, $name ) {
+		if ( is_object( $field ) ) {
+			$field       = clone $field;
+			$field->name = $name;
+		} elseif ( is_array( $field ) ) {
+			$field['name'] = $name;
+		}
+
+		return self::get_error_msg( $field, $error );
 	}
 
 	/**
@@ -1197,7 +1276,12 @@ class FrmFieldsHelper {
 	 * @return void
 	 */
 	public static function sanitize_embedded_shortcodes( $atts, &$value ) {
-		if ( is_null( $value ) ) {
+		if ( null === $value ) {
+			return;
+		}
+
+		if ( isset( $atts['entry'] ) && FrmSpamEntriesHelper::is_spam( $atts['entry'] ) ) {
+			$value = str_replace( '[', '&#91;', esc_html( $value ) );
 			return;
 		}
 
@@ -1392,11 +1476,17 @@ class FrmFieldsHelper {
 	 * @return mixed
 	 */
 	public static function get_display_value( $value, $field, $atts = array() ) {
+		if ( isset( $atts['entry'] ) && FrmSpamEntriesHelper::is_spam( $atts['entry'] ) ) {
+			$value = FrmSpamEntriesHelper::escape_value( $value );
+		}
+
 		$value = apply_filters( 'frm_get_' . $field->type . '_display_value', $value, $field, $atts );
 		$value = apply_filters( 'frm_get_display_value', $value, $field, $atts );
 		$value = self::get_unfiltered_display_value( compact( 'value', 'field', 'atts' ) );
 
-		return apply_filters( 'frm_display_value', $value, $field, $atts );
+		$value = apply_filters( 'frm_display_value', $value, $field, $atts );
+
+		return isset( $atts['entry'] ) && FrmSpamEntriesHelper::is_spam( $atts['entry'] ) ? FrmSpamEntriesHelper::escape_value( $value ) : $value;
 	}
 
 	/**
@@ -1581,7 +1671,7 @@ class FrmFieldsHelper {
 			return $other_val;
 		}
 
-		if ( isset( $field['id'] ) && isset( $_POST['item_meta']['other'][ $field['id'] ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $field['id'], $_POST['item_meta']['other'][ $field['id'] ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			// For normal fields
 
 			if ( FrmField::is_field_with_multiple_values( $field ) ) {
@@ -1641,7 +1731,7 @@ class FrmFieldsHelper {
 	 * Pro checks that this method exists to know the frm_prepare_other_input and
 	 * frm_include_other_input hooks are available.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return bool
 	 */
@@ -1671,7 +1761,7 @@ class FrmFieldsHelper {
 			/**
 			 * Prepares the text box for an "Other" option, in place of the fallback below.
 			 *
-			 * @since x.x
+			 * @since 7.0
 			 *
 			 * @param array $prepared {
 			 *
@@ -1692,7 +1782,7 @@ class FrmFieldsHelper {
 			}
 		}//end if
 
-		// Fallback for when Pro is not active or is older than x.x. Remove the rest of this method,
+		// Fallback for when Pro is not active or is older than 7.0. Remove the rest of this method,
 		// set_other_name() and set_other_value() once Pro is required for "Other" options.
 
 		// Check if this is an "Other" option.
@@ -1795,7 +1885,7 @@ class FrmFieldsHelper {
 			/**
 			 * Shows the text box for an "Other" option, in place of the fallback below.
 			 *
-			 * @since x.x
+			 * @since 7.0
 			 *
 			 * @param array $args Includes field, opt_key, html_id, name, value, checked and read_only.
 			 */
@@ -1803,7 +1893,7 @@ class FrmFieldsHelper {
 			return;
 		}
 
-		// Fallback for when Pro is not active or is older than x.x. Remove the rest of this method
+		// Fallback for when Pro is not active or is older than 7.0. Remove the rest of this method
 		// once Pro is required for "Other" options.
 
 		$classes = array( 'frm_other_input' );
@@ -1939,8 +2029,7 @@ class FrmFieldsHelper {
 			if ( false === $index ) {
 				continue;
 			}
-			unset( $replace[ $index ] );
-			unset( $replace_with[ $index ] );
+			unset( $replace[ $index ], $replace_with[ $index ] );
 		}
 
 		return str_replace( $replace, $replace_with, $value );
@@ -2452,6 +2541,12 @@ class FrmFieldsHelper {
 	public static function show_add_field_link( $field_type ) {
 		$field_label = FrmFormsHelper::get_field_link_name( $field_type );
 		$classes     = 'frmbutton frm6 frm_t' . $field_type['key'];
+		$type        = explode( '|', $field_type['key'] )[0];
+		$field       = FrmFieldFactory::get_field_type( $type );
+
+		if ( ! $field->allows_in_repeater() ) {
+			$classes .= ' frm-no-repeater';
+		}
 
 		if ( ! empty( $field_type['hide'] ) ) {
 			$classes .= ' frm_hidden';
@@ -3077,7 +3172,7 @@ class FrmFieldsHelper {
 	/**
 	 * Get the values available for the autocomplete HTML attribute.
 	 *
-	 * @since x.x This was moved from FrmProFieldsHelper::get_autocomplete_options.
+	 * @since 7.0 This was moved from FrmProFieldsHelper::get_autocomplete_options.
 	 *
 	 * @param array<string> $filter_keys Only include these keys. An empty array will include every key.
 	 *

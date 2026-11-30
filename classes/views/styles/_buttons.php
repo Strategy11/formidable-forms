@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<span class="frm-tabs-active-underline"></span>
 	</div>
 	<div class="frm-tabs-navs">
-		<ul class="frm-flex-box">
+		<ul class="frm-flex-box" aria-label="<?php esc_attr_e( 'Button states', 'formidable' ); ?>">
 			<li class="frm-active"><?php esc_html_e( 'Default', 'formidable' ); ?></li>
 			<li><?php esc_html_e( 'On Hover', 'formidable' ); ?></li>
 			<li><?php esc_html_e( 'On Click', 'formidable' ); ?></li>
@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						$frm_style->get_field_name( 'submit_bg_color' ),
 						$style->post_content['submit_bg_color'],
 						array(
-							'title'                       => __( 'Background Image', 'formidable' ),
+							'title'                       => __( 'Background', 'formidable' ),
 							'id'                          => 'frm_submit_bg_color',
 							'frm_style'                   => $frm_style,
 							'style'                       => $style,
@@ -241,7 +241,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								$frm_style->get_field_name( 'submit_style' ),
 								array(
 									'div_class'       => 'with_frm_style frm_toggle',
-									'checked'         => ! $frm_style->get_field_name( 'submit_style' ),
+									'checked'         => ! empty( $style->post_content['submit_style'] ),
 									'echo'            => true,
 									'aria-label-attr' => __( 'Disable submit button styling', 'formidable' ),
 								)
