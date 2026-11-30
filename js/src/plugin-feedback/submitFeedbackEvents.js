@@ -56,7 +56,7 @@ async function onSubmitFeedback( event ) {
 		formData.append( 'nps-score', npsScore.value );
 	} else {
 		const reasons = form.querySelectorAll( 'input[name="plugin-feedback-reasons"]:checked' );
-		formData.append( 'reasons', JSON.stringify( Array.from( reasons ).map( ( reason ) => reason.value ) ) );
+		formData.append( 'reasons', JSON.stringify( Array.from( reasons ).map( reason => reason.value ) ) );
 		formData.append( 'details', form.querySelector( 'textarea[name="plugin-feedback-details"]' )?.value );
 	}
 
