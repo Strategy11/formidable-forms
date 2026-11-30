@@ -265,7 +265,7 @@ class FrmSpamEntriesController {
 		$errors  = array();
 
 		if ( $marked_now && FrmAppHelper::simple_get( 'frm_akismet', 'absint' ) && ! self::report_to_akismet( $entry_id, 'spam' ) ) {
-			$errors[] = __( 'The entry could not be reported to Akismet.', 'formidable' );
+			$errors[] = self::get_akismet_report_error( $entry_id );
 		}
 
 		FrmEntriesController::display_list( $message, $errors );
@@ -283,6 +283,26 @@ class FrmSpamEntriesController {
 	 */
 	private static function report_to_akismet( $entry_id, $type ) {
 		return FrmSpamEntriesHelper::is_akismet_available() && FrmSpamEntriesHelper::report_to_akismet( $entry_id, $type );
+	}
+
+	/**
+	 * Explain why an entry could not be reported to Akismet.
+	 * Entries saved without an IP address can never be reported, so say so instead of showing a generic failure.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $entry_id The moderated entry.
+	 *
+	 * @return string
+	 */
+	private static function get_akismet_report_error( $entry_id ) {
+		$entry = FrmEntry::getOne( $entry_id );
+
+		if ( $entry && '' === trim( (string) $entry->ip ) ) {
+			return __( 'The entry could not be reported to Akismet because no IP address was saved with it.', 'formidable' );
+		}
+
+		return __( 'The entry could not be reported to Akismet.', 'formidable' );
 	}
 
 	/**
@@ -446,7 +466,7 @@ class FrmSpamEntriesController {
 		// The nonce is checked in get_not_spam_error() before this runs.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		if ( ! empty( $_POST['frm_not_spam_akismet'] ) && FrmSpamEntriesHelper::is_akismet_spam( $entry ) && ! self::report_to_akismet( $entry_id, 'ham' ) ) {
-			$errors[] = __( 'The entry could not be reported to Akismet.', 'formidable' );
+			$errors[] = self::get_akismet_report_error( $entry_id );
 		}
 
 		/**

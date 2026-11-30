@@ -311,7 +311,33 @@ class test_FrmAkismetFeedback extends FrmUnitTest {
 		$this->assertCount( 1, $this->get_akismet_requests() );
 		$this->assertTrue( FrmSpamEntriesHelper::is_spam( FrmEntry::getOne( $entry_id ) ) );
 		$this->assertStringContainsString( 'could not be reported to Akismet', $html );
+		$this->assertStringNotContainsString( 'no IP address', $html );
 		$this->assertSame( '', $this->get_akismet_report( $entry_id ) );
+	}
+
+	/**
+	 * An entry saved without an IP address is not sent, and the moderator is told why.
+	 *
+	 * @runInSeparateProcess
+	 *
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_entry_without_ip_explains_failure() {
+		global $wpdb;
+
+		$entry_id = $this->set_up_active_akismet();
+		$wpdb->update( $wpdb->prefix . 'frm_items', array( 'ip' => '' ), array( 'id' => $entry_id ) );
+		FrmEntry::clear_cache();
+
+		$html = $this->run_mark_spam( $entry_id, true );
+
+		$this->assertTrue( FrmSpamEntriesHelper::is_spam( FrmEntry::getOne( $entry_id ) ) );
+		$this->assertSame( array(), $this->get_akismet_requests() );
+		$this->assertStringContainsString( 'could not be reported to Akismet because no IP address was saved with it.', $html );
 	}
 
 	/**

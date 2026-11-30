@@ -1017,6 +1017,8 @@ class FrmEntryValidate {
 
 		/**
 		 * Allows modifying the values sent to Akismet, so reports match what was checked when the entry was submitted.
+		 * This runs in the admin request of the person moderating the entry, so $_POST and $_SERVER hold that request, not the submission.
+		 * Read submitter details from the values passed in instead.
 		 *
 		 * @since 5.0.07
 		 *
