@@ -493,7 +493,7 @@ class FrmTransLiteActionsController {
 	 * @param string $amount
 	 * @param array  $currency
 	 *
-	 * @return int|false
+	 * @return false|int
 	 */
 	private static function find_decimal_position( $amount, $currency ) {
 		$last_dot   = strrpos( $amount, '.' );

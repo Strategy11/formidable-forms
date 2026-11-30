@@ -309,7 +309,7 @@ class test_FrmTransLiteActionsController extends FrmUnitTest {
 	 * @param string $amount
 	 * @param array  $currency
 	 *
-	 * @return int|false
+	 * @return false|int
 	 */
 	private function find_decimal_position( $amount, $currency ) {
 		return $this->run_private_method( array( 'FrmTransLiteActionsController', 'find_decimal_position' ), array( $amount, $currency ) );
