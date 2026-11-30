@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 import { formatBulkOptionLabel } from '../../js/src/admin/optionGroups.js';
 
-const builder = fs.readFileSync( new URL( '../../js/src/admin/admin.js', import.meta.url ), 'utf8' );
+const builder = fs.readFileSync( new URL( '../../js/src/admin/builder/fieldPreview.js', import.meta.url ), 'utf8' );
 
 test( 'duplicate-value checks exclude group headings and still catch repeated options', () => {
 	const match = builder.match( /\tfunction checkUniqueOpt\([^\n]*\n[\s\S]*?\n\t}/ );
