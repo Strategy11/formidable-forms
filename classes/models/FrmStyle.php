@@ -696,8 +696,7 @@ class FrmStyle {
 		}//end foreach
 
 		if ( ! $default_style ) {
-			$default_key = array_key_first( $styles );
-			$styles[ $default_key ]->menu_order = 1;
+			$styles[ array_key_first( $styles ) ]->menu_order = 1;
 		}
 
 		return $styles;
