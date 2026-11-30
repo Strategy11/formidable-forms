@@ -49,7 +49,7 @@ jobs:
 
       - name: Cache dependencies
         id: cache-npm
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.npm
@@ -61,7 +61,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.cache-npm.outputs.cache-hit != 'true'
-        run: npm ci --legacy-peer-deps --include=dev
+        run: npm ci --legacy-peer-deps --include=dev --omit=optional
 
       # Serve the formidableforms.com APIs from fixtures instead of calling
       # them on every run. The cache key is the UTC date, so the fixtures are
@@ -75,7 +75,7 @@ jobs:
 
       - name: Cache API responses
         id: cache-api
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             tests/mu-plugins/form-templates-api.json
