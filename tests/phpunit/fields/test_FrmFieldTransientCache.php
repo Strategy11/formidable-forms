@@ -153,11 +153,33 @@ class test_FrmFieldTransientCache extends FrmUnitTest {
 	 * @covers FrmField::get_all_for_form
 	 */
 	public function test_request_cache_is_kept_per_blog() {
-		list( $form_id ) = $this->create_form_with_repeater_and_embed();
-		FrmField::get_all_for_form( $form_id );
+		list( $form_id, $ids ) = $this->create_form_with_repeater_and_embed();
+		$this->assertSame( $ids['own'], $this->get_field_ids( $form_id, 'exclude', 'exclude' ), 'The first blog should load its fields.' );
 
-		$cache = $this->get_private_property( 'FrmField', 'request_cache' );
-		$this->assertArrayHasKey( get_current_blog_id() . ':' . $form_id, $cache, 'The request cache should be keyed by blog and form.' );
+		if ( is_multisite() ) {
+			// The new blog has its own tables, where this form ID has no fields.
+			switch_to_blog( self::factory()->blog->create() );
+			FrmAppController::install();
+			$expected = array();
+		} else {
+			// A single site cannot switch blogs, so give the same form other fields on a second blog ID.
+			$this->remove_field_behind_the_cache( $form_id, $ids['own'][0] );
+			$previous_blog_id   = $GLOBALS['blog_id'];
+			$GLOBALS['blog_id'] = get_current_blog_id() + 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$expected           = array_slice( $ids['own'], 1 );
+		}
+
+		try {
+			$this->assertSame( $expected, $this->get_field_ids( $form_id, 'exclude', 'exclude' ), 'The other blog should not get the first blog\'s fields.' );
+		} finally {
+			if ( is_multisite() ) {
+				restore_current_blog();
+			} else {
+				$GLOBALS['blog_id'] = $previous_blog_id; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+		}
+
+		$this->assertSame( $ids['own'], $this->get_field_ids( $form_id, 'exclude', 'exclude' ), 'The first blog should still use its own list.' );
 	}
 
 	/**
@@ -322,6 +344,23 @@ class test_FrmFieldTransientCache extends FrmUnitTest {
 	 */
 	private function get_field_ids( $form_id, $inc_embed, $inc_repeat ) {
 		return $this->field_ids( FrmField::get_all_for_form( $form_id, '', $inc_embed, $inc_repeat ) );
+	}
+
+	/**
+	 * Delete a field and the form's cached lists, but keep the lists already loaded in this request.
+	 *
+	 * @param int $form_id  Form ID.
+	 * @param int $field_id ID of the field to delete.
+	 *
+	 * @return void
+	 */
+	private function remove_field_behind_the_cache( $form_id, $field_id ) {
+		global $wpdb;
+
+		$loaded = $this->get_private_property( 'FrmField', 'request_cache' );
+		$wpdb->delete( $wpdb->prefix . 'frm_fields', array( 'id' => $field_id ) );
+		FrmField::delete_form_transient( $form_id );
+		$this->set_private_property( 'FrmField', 'request_cache', $loaded );
 	}
 
 	/**
