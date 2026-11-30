@@ -553,7 +553,6 @@ module.exports = function createDragDrop( {
 		maybeUpdatePreviousFieldContainerAfterDrop( $previousFieldContainer, $previousContainerFields );
 		maybeUpdateDraggableClassAfterDrop( draggable, $previousContainerFields );
 
-
 		builder.state.debouncedSyncAfterDragAndDrop();
 	}
 
@@ -971,7 +970,7 @@ module.exports = function createDragDrop( {
 
 	function confirmRepeaterMove() {
 		return new Promise( resolve => {
-			const confirm = frmDom.modal.footerButton( { text: __( 'Confirm', 'formidable' ), buttonType: 'primary' } );
+			const confirm = frmDom.modal.footerButton( { text: __( 'Confirm', 'formidable' ), buttonType: 'primary', noDismiss: true } );
 			const cancel = frmDom.modal.footerButton( { text: __( 'Cancel', 'formidable' ), buttonType: 'cancel' } );
 			const modal = frmDom.modal.maybeCreateModal( 'frm_confirm_move_repeater_field', {
 				title: __( 'Are you sure you want to move this field?', 'formidable' ),
