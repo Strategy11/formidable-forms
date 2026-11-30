@@ -108,6 +108,9 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		}
 		const { sourceID } = atts;
 		ensureFieldSettings( sourceID );
+		if ( ! atts.settingsLoaded ) {
+			builderScreen?.refreshWhenFieldSettingsLoad( [ sourceID ], () => refillDropdownOpts( field, atts ) );
+		}
 		const { placeholder } = atts;
 		const isProduct = isProductField( sourceID );
 		const showOther = atts.other;
@@ -142,6 +145,19 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 
 				field.append( opt );
 			}
+		}
+	}
+
+	function refillDropdownOpts( field, atts ) {
+		if ( ! field.isConnected ) {
+			return;
+		}
+
+		const { value } = field;
+		fillDropdownOpts( field, { ...atts, settingsLoaded: true } );
+
+		if ( value && field.options && Array.from( field.options ).some( option => option.value === value ) ) {
+			field.value = value;
 		}
 	}
 

@@ -1,7 +1,7 @@
 const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
 const { forgetFieldSettings, materializeFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
-const { queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
+const { whenFieldSettingsLoaded, queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
 const { hydrateFieldPreviews } = require( './fieldPreviews' );
 const { initFieldListHoverPill } = require( './fieldListHoverPill' );
 const { initFieldSizePreview } = require( './fieldSizePreview' );
@@ -373,6 +373,12 @@ function createBuilder( shared ) {
 wp.hooks.addFilter( 'frmAdminBuilder', 'formidable', () => {
 	const fieldsAwaitingSettings = new Set();
 	return {
+		refreshWhenFieldSettingsLoad( fieldIds, refresh ) {
+			const pendingFieldIds = fieldIds.map( String ).filter( isFieldSettingsPending );
+			if ( pendingFieldIds.length ) {
+				whenFieldSettingsLoaded( pendingFieldIds, fieldsAwaitingSettings, refresh );
+			}
+		},
 		createBuilder: shared => createBuilder( { ...shared, fieldsAwaitingSettings } ),
 		renderFieldPreviewNow,
 		materializeAllFieldSettings,

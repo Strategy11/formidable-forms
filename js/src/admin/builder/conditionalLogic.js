@@ -212,7 +212,7 @@ module.exports = function createConditionalLogic( {
 			optionMap[ fieldId ][ originalValue ].value = newValue;
 		}
 
-		builder.fieldLoading.whenLogicSettingsLoaded( fieldId, () => {
+		builder.fieldLoading.whenLogicSettingsLoaded( fieldId, onlyLogicFieldId => {
 			materializeAllFieldSettings( prepareLoadedFieldMarkup );
 			const fieldIds = [];
 			const rows = builderPage.querySelectorAll( '.frm_logic_row' );
@@ -226,6 +226,9 @@ module.exports = function createConditionalLogic( {
 				}
 
 				const logicId = row.id.split( '_' )[ 2 ];
+				if ( onlyLogicFieldId && logicId !== onlyLogicFieldId ) {
+					continue;
+				}
 				const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
 
 				let optionMatches;

@@ -1,7 +1,7 @@
 const { UNRENDERED_FIELD_SELECTOR } = require( '../fieldPreviewSelectors' );
 const { queueFieldPreview, renderFieldPreviewNow } = require( '../fieldPreviewQueue' );
 const { addFieldSettingsMetadata, cacheFieldSettings } = require( '../deferredFieldSettings' );
-const { observeFieldSettings, startFieldSettingsQueue, waitForAwaitedFieldSettings, whenFieldSettingsLoaded } = require( '../fieldSettingsLoader' );
+const { isFieldSettingsPending, observeFieldSettings, startFieldSettingsQueue, waitForAwaitedFieldSettings, whenFieldSettingsLoaded } = require( '../fieldSettingsLoader' );
 const { renderFieldPreviews, getFieldsWithLogicOn, PENDING_PREVIEW_CLASS } = require( '../fieldPreviews' );
 const { processFieldLoadBatch } = require( '../fieldLoadBatch' );
 const { getFieldLoadBatch } = require( '../fieldLoadWeights' );
@@ -41,6 +41,7 @@ module.exports = function createFieldLoading( {
 
 	// Fields whose settings failed to load during the last save attempt.
 	const fieldsFailedOnSave = new Set();
+	const pendingLogicUpdates = new Map();
 
 	let placeholderSpinnerObserver;
 
@@ -373,8 +374,36 @@ module.exports = function createFieldLoading( {
 	 * @return {void}
 	 */
 	function whenLogicSettingsLoaded( fieldId, update ) {
+		const logicFieldIds = getFieldsWithLogicOn( fieldId ).map( String );
 		// Saving waits for these, and they move into the save form when they arrive. See handleLoadedFieldSettings.
-		whenFieldSettingsLoaded( getFieldsWithLogicOn( fieldId ), fieldsAwaitingSettings, update );
+		whenFieldSettingsLoaded( logicFieldIds, fieldsAwaitingSettings, () => {
+			update();
+			// A field whose settings failed to load still has the old logic, so change it again once they arrive.
+			logicFieldIds.filter( isFieldSettingsPending ).forEach( logicFieldId => {
+				const updates = pendingLogicUpdates.get( logicFieldId ) || [];
+				updates.push( update );
+				pendingLogicUpdates.set( logicFieldId, updates );
+			} );
+		} );
+	}
+
+	/**
+	 * Apply the logic changes made while these fields' settings failed to load.
+	 *
+	 * @since x.x
+	 * @param {string[]} fieldIds The fields whose settings were just cached.
+	 * @return {void}
+	 */
+	function runPendingLogicUpdates( fieldIds ) {
+		fieldIds.forEach( fieldId => {
+			const updates = pendingLogicUpdates.get( fieldId );
+			if ( ! updates ) {
+				return;
+			}
+
+			pendingLogicUpdates.delete( fieldId );
+			updates.forEach( update => update( fieldId ) );
+		} );
 	}
 
 	/**
@@ -437,6 +466,8 @@ module.exports = function createFieldLoading( {
 
 			moveFieldSettings( ensureFieldSettings( fieldId ) );
 		} );
+
+		runPendingLogicUpdates( fieldIds );
 	}
 
 	/**

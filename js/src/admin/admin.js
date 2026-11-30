@@ -55,7 +55,7 @@ window.frmAdminBuildJS = function() {
 		popAllProductFields,
 		popCalcFields,
 		popProductFields,
-	} = require( './calculationFields' )( { ensureFieldSettings } );
+	} = require( './calculationFields' )( { builderScreen, ensureFieldSettings } );
 	const {
 		adjustConditionalLogicOptionOrders,
 		fillDropdownOpts,

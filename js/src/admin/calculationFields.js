@@ -1,4 +1,4 @@
-module.exports = function createCalculationFields( { ensureFieldSettings } ) {
+module.exports = function createCalculationFields( { builderScreen, ensureFieldSettings } ) {
 	const { a, span, tag } = frmDom;
 
 	function isCalcBoxType( box, listClass ) {
@@ -47,10 +47,11 @@ module.exports = function createCalculationFields( { ensureFieldSettings } ) {
 	/**
 	 * Populates the calculation field list.
 	 *
-	 * @param {HTMLElement} element The calculation box element.
-	 * @param {boolean}     force   Whether to force the refresh.
+	 * @param {HTMLElement} element        The calculation box element.
+	 * @param {boolean}     force          Whether to force the refresh.
+	 * @param {boolean}     settingsLoaded Whether pending field settings have arrived.
 	 */
-	function popCalcFields( element, force ) {
+	function popCalcFields( element, force, settingsLoaded = false ) {
 		const settingsBox = jQuery( element ).closest( '.frm-single-settings' );
 		const calc = settingsBox.find( '.frm-calc-field' );
 
@@ -86,6 +87,7 @@ module.exports = function createCalculationFields( { ensureFieldSettings } ) {
 		const fields = wp.hooks.applyFilters( 'frm_calc_field_list', getFieldList(), { box, codeList, isSummary } );
 		const list = document.getElementById( `frm-calc-list-${ fieldId }` );
 		list.innerHTML = '';
+		const checkedFieldIds = [];
 
 		for ( let i = 0; i < fields.length; i++ ) {
 			if ( fields[ i ].fieldId === fieldId ) {
@@ -93,9 +95,15 @@ module.exports = function createCalculationFields( { ensureFieldSettings } ) {
 				continue;
 			}
 
-			if ( exclude?.includes( fields[ i ].fieldType ) ||
-				( excludedOpts.length && hasExcludedOption( fields[ i ], excludedOpts ) ) ) {
+			if ( exclude?.includes( fields[ i ].fieldType ) ) {
 				continue;
+			}
+
+			if ( excludedOpts.length ) {
+				checkedFieldIds.push( fields[ i ].fieldId );
+				if ( hasExcludedOption( fields[ i ], excludedOpts ) ) {
+					continue;
+				}
 			}
 
 			addCalcFieldLiToList( list, fieldId, fields[ i ].fieldId, fields[ i ].fieldName, fields[ i ].fieldType );
@@ -104,6 +112,15 @@ module.exports = function createCalculationFields( { ensureFieldSettings } ) {
 				// The summary field list is a list of fields to exclude, not a list of shortcodes, so field parts don't belong in it.
 				addFieldPartShortcodes( fields[ i ], fieldId, list );
 			}
+		}
+
+		if ( ! settingsLoaded ) {
+			// Fields whose settings haven't loaded can't be checked for excluded options yet.
+			builderScreen?.refreshWhenFieldSettingsLoad( checkedFieldIds, () => {
+				if ( element.isConnected ) {
+					popCalcFields( element, force, true );
+				}
+			} );
 		}
 	}
 
