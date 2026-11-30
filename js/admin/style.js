@@ -1298,11 +1298,7 @@
 			defaultValues = JSON.parse( defaultValues );
 		}
 
-		for ( const key in defaultValues ) {
-			if ( ! Object.prototype.hasOwnProperty.call( defaultValues, key ) ) {
-				continue;
-			}
-
+		for ( const key of Object.keys( defaultValues ) ) {
 			let targetInput = document.querySelector( `input[name$="[${ key }]"], select[name$="[${ key }]"]` );
 			if ( ! targetInput ) {
 				continue;

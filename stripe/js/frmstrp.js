@@ -1001,7 +1001,7 @@
 	 */
 	function getLayout() {
 		const settings = getStripeSettings()[ 0 ];
-		return ( Object.prototype.hasOwnProperty.call( settings, 'layout' ) && settings.layout ) || 'tabs';
+		return settings.layout || 'tabs';
 	}
 
 	/**

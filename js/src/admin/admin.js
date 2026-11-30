@@ -435,11 +435,7 @@ window.frmAdminBuildJS = function() {
 		const dataAtts = link.dataset;
 
 		if ( continueButton ) {
-			for ( const i in continueButton.dataset ) {
-				if ( ! Object.prototype.hasOwnProperty.call( continueButton.dataset, i ) ) {
-					continue;
-				}
-
+			for ( const i of Object.keys( continueButton.dataset ) ) {
 				continueButton.removeAttribute( `data-${ i }` );
 			}
 
@@ -4183,7 +4179,7 @@ window.frmAdminBuildJS = function() {
 				stack.push( formulaArray[ i ] );
 				continue;
 			}
-			if ( Object.prototype.hasOwnProperty.call( closing, formulaArray[ i ] ) ) {
+			if ( formulaArray[ i ] in closing ) {
 				top = stack.pop();
 				if ( top !== closing[ formulaArray[ i ] ] ) {
 					hasUnmatchedClosing = true;
@@ -6778,15 +6774,11 @@ window.frmAdminBuildJS = function() {
 	function optionTextAlreadyExists( input ) {
 		const fieldId = jQuery( input ).closest( '.frm-single-settings' ).attr( 'data-fid' );
 		const optionInputs = jQuery( input ).closest( 'ul' ).get( 0 ).querySelectorAll( `.field_${ fieldId }_option` );
-		let index;
 		let optionInput;
 
-		for ( index in optionInputs ) {
-			if ( Object.prototype.hasOwnProperty.call( optionInputs, index ) ) {
-				optionInput = optionInputs[ index ];
-				if ( optionInput.id !== input.id && optionInput.value === input.value && optionInput.getAttribute( 'data-duplicate' ) !== 'true' ) {
-					return true;
-				}
+		for ( optionInput of optionInputs ) {
+			if ( optionInput.id !== input.id && optionInput.value === input.value && optionInput.getAttribute( 'data-duplicate' ) !== 'true' ) {
+				return true;
 			}
 		}
 
@@ -6893,7 +6885,6 @@ window.frmAdminBuildJS = function() {
 	}
 
 	function onOptionTextBlur() {
-		let fieldIndex;
 		let settingId;
 		let setting;
 
@@ -6976,12 +6967,9 @@ window.frmAdminBuildJS = function() {
 				}
 			}
 
-			for ( fieldIndex in fieldIds ) {
-				if ( Object.prototype.hasOwnProperty.call( fieldIds, fieldIndex ) ) {
-					settingId = fieldIds[ fieldIndex ];
-					setting = document.getElementById( `frm-single-settings-${ settingId }` );
-					moveFieldSettings( setting );
-				}
+			for ( settingId of fieldIds ) {
+				setting = document.getElementById( `frm-single-settings-${ settingId }` );
+				moveFieldSettings( setting );
 			}
 		} );
 	}
