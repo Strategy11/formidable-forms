@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const builder = fs.readFileSync( new URL( '../../js/src/admin/admin.js', import.meta.url ), 'utf8' );
+const builder = fs.readFileSync( new URL( '../../js/src/admin/builder/dragDrop.js', import.meta.url ), 'utf8' );
 
 test( 'the builder reserves distinct orders and follows the server response', () => {
 	const functions = [ 'reserveFieldOrder', 'syncFieldOrderWithResponse' ].map( name => {
