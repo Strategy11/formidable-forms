@@ -2,12 +2,52 @@
 
 /**
  * @group entries
+ *
+ * @covers FrmEntryMeta
  */
+#[\PHPUnit\Framework\Attributes\Group( 'entries' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmEntryMeta::class )]
 class test_FrmEntryMeta extends FrmUnitTest {
 
 	/**
-	 * @covers FrmEntryMeta::update_entry_metas
+	 * Integrations can restore source whitespace while ordinary fields retain trimming.
 	 */
+	public function test_add_entry_meta_filter_receives_original_source() {
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$field_id = $this->factory->field->create( array( 'form_id' => $form_id ) );
+		$source   = "\n\tcode sample\n\n";
+
+		add_filter( 'frm_add_entry_meta', array( $this, 'restore_original_source' ), 10, 2 );
+
+		try {
+			$meta_id = FrmEntryMeta::add_entry_meta( $entry_id, $field_id, '', $source );
+			$this->assertNotFalse( $meta_id, 'The filtered metadata should be stored.' );
+			$this->assertSame( $source, FrmEntryMeta::get_entry_meta_by_field( $entry_id, $field_id ), 'The filter should preserve exact leading and trailing whitespace.' );
+		} finally {
+			remove_filter( 'frm_add_entry_meta', array( $this, 'restore_original_source' ) );
+		}
+
+		$field_id = $this->factory->field->create( array( 'form_id' => $form_id ) );
+		FrmEntryMeta::add_entry_meta( $entry_id, $field_id, '', $source );
+		$this->assertSame( trim( $source ), FrmEntryMeta::get_entry_meta_by_field( $entry_id, $field_id ), 'Ordinary metadata should retain its existing trimming behavior.' );
+	}
+
+	/**
+	 * Restore source after checking the prepared and original hook arguments.
+	 *
+	 * @param array  $values Prepared metadata columns.
+	 * @param string $source Original source before trimming.
+	 *
+	 * @return array
+	 */
+	public function restore_original_source( $values, $source ) {
+		$this->assertSame( "\n\tcode sample\n\n", $source, 'The second hook argument should contain the original source.' );
+		$this->assertSame( trim( $source ), $values['meta_value'], 'The first hook argument should retain the prepared value.' );
+		$values['meta_value'] = $source;
+		return $values;
+	}
+
 	public function test_update_entry_metas() {
 		$form       = $this->factory->form->create_and_get();
 		$field_id   = $this->factory->field->create(
@@ -87,7 +127,7 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	 * The packing has to follow the field that was passed, otherwise the argument is being
 	 * ignored and the second lookup is back.
 	 *
-	 * @covers FrmEntryMeta::set_value_before_save
+	 * @see FrmEntryMeta::set_value_before_save
 	 */
 	public function test_set_value_before_save_packs_with_the_field_that_was_passed() {
 		list( , $text_field_id ) = $this->create_text_and_number_fields();
@@ -117,8 +157,8 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	 * called with four arguments from dozens of places across the add-ons, and those callers
 	 * ship on their own release cycles.
 	 *
-	 * @covers FrmEntryMeta::add_entry_meta
-	 * @covers FrmEntryMeta::update_entry_meta
+	 * @see FrmEntryMeta::add_entry_meta
+	 * @see FrmEntryMeta::update_entry_meta
 	 */
 	public function test_entry_meta_writers_still_accept_four_arguments() {
 		foreach ( array( 'add_entry_meta', 'update_entry_meta' ) as $method ) {
@@ -141,7 +181,7 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	 * Packing two field types in one call proves each value is packed with its own field, rather
 	 * than one iteration's field leaking into the next.
 	 *
-	 * @covers FrmEntryMeta::update_entry_metas
+	 * @see FrmEntryMeta::update_entry_metas
 	 */
 	public function test_update_entry_metas_packs_each_existing_value_with_its_own_field() {
 		list( $form, $text_field_id, $number_field_id ) = $this->create_text_and_number_fields();
@@ -164,7 +204,7 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	 * The same has to hold on the insert path, which runs for any field that has no row on the
 	 * entry yet. That is every field on a later page of a multi-page form.
 	 *
-	 * @covers FrmEntryMeta::update_entry_metas
+	 * @see FrmEntryMeta::update_entry_metas
 	 */
 	public function test_update_entry_metas_packs_each_new_value_with_its_own_field() {
 		$form = $this->factory->form->create_and_get();
@@ -215,7 +255,7 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	 * writers is the one resolved from that key. A mix of both keying styles in one call has to
 	 * still pack every value with the right field.
 	 *
-	 * @covers FrmEntryMeta::update_entry_metas
+	 * @see FrmEntryMeta::update_entry_metas
 	 */
 	public function test_update_entry_metas_packs_values_keyed_by_field_key_with_the_resolved_field() {
 		list( $form, $text_field_id, $number_field_id ) = $this->create_text_and_number_fields();
@@ -238,8 +278,187 @@ class test_FrmEntryMeta extends FrmUnitTest {
 	}
 
 	/**
-	 * @covers FrmEntryMeta::should_join_fields_table
+	 * Saving a draft on every page turn submits every field again. A value that has not changed
+	 * should not be written again, and should not fire the meta change hooks, while a changed
+	 * value in the same save is still written.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/2048
+	 * @see FrmEntryMeta::update_entry_metas
 	 */
+	public function test_update_entry_metas_skips_unchanged_values() {
+		$form              = $this->factory->form->create_and_get();
+		$text_field_id     = $this->factory->field->create(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'text',
+			)
+		);
+		$checkbox_field_id = $this->factory->field->create(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'checkbox',
+				'options' => array( 'Red', 'Blue', 'Green' ),
+			)
+		);
+		$changed_field_id  = $this->factory->field->create(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'text',
+			)
+		);
+
+		$values   = array(
+			// Multibyte text checks that the hash computed in SQL matches the one computed in PHP.
+			$text_field_id     => 'Unchanged café 日本',
+			$checkbox_field_id => array( 'Red', 'Green' ),
+			$changed_field_id  => 'Before',
+		);
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id'   => $form->id,
+				'item_meta' => $values,
+			)
+		);
+
+		$values[ $changed_field_id ] = 'After';
+		$writes                      = $this->update_entry_metas_and_track_writes( $entry_id, $values );
+
+		$this->assertSame( array( (int) $changed_field_id ), $writes['changed_fields'], 'Only the changed field should fire the meta change hook.' );
+		$this->assertCount( 1, $writes['updates'], 'Only the changed value should be written.' );
+		$this->assertSame( 'Unchanged café 日本', FrmEntryMeta::get_entry_meta_by_field( $entry_id, $text_field_id ) );
+		$this->assertSame( array( 'Red', 'Green' ), FrmEntryMeta::get_entry_meta_by_field( $entry_id, $checkbox_field_id ) );
+		$this->assertSame( 'After', FrmEntryMeta::get_entry_meta_by_field( $entry_id, $changed_field_id ) );
+		$this->assertSame( array( (int) $text_field_id, (int) $checkbox_field_id ), $writes['unchanged_fields'], 'Each skipped value should fire the unchanged hook.' );
+
+		$writes = $this->update_entry_metas_and_track_writes( $entry_id, $values );
+
+		$this->assertSame( array(), $writes['updates'], 'Saving the same values again should not write anything.' );
+		$this->assertSame( array(), $writes['changed_fields'], 'Saving the same values again should not fire the meta change hook.' );
+	}
+
+	/**
+	 * The comparison has to use the value after the update filter runs, so a filter that changes
+	 * the value still gets it written even when the submitted value matches the stored one.
+	 *
+	 * @see FrmEntryMeta::update_entry_metas
+	 */
+	public function test_update_entry_metas_compares_the_filtered_value() {
+		$form     = $this->factory->form->create_and_get();
+		$field_id = $this->factory->field->create(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'text',
+			)
+		);
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id'   => $form->id,
+				'item_meta' => array( $field_id => 'Same' ),
+			)
+		);
+
+		$filter = function ( $values ) {
+			$values['meta_value'] .= ' (filtered)';
+			return $values;
+		};
+		add_filter( 'frm_update_entry_meta', $filter );
+
+		try {
+			$writes = $this->update_entry_metas_and_track_writes( $entry_id, array( $field_id => 'Same' ) );
+		} finally {
+			remove_filter( 'frm_update_entry_meta', $filter );
+		}
+
+		$this->assertCount( 1, $writes['updates'], 'A value changed by the filter should be written.' );
+		$this->assertSame( 'Same (filtered)', FrmEntryMeta::get_entry_meta_by_field( $entry_id, $field_id ) );
+	}
+
+	/**
+	 * A field with more than one stored row has no single previous value to compare with, so it
+	 * is always written. The update then brings every row to the submitted value.
+	 *
+	 * @see FrmEntryMeta::get_stored_meta_hashes
+	 */
+	public function test_update_entry_metas_always_writes_a_field_with_duplicate_rows() {
+		global $wpdb;
+
+		$form     = $this->factory->form->create_and_get();
+		$field_id = $this->factory->field->create(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'text',
+			)
+		);
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id'   => $form->id,
+				'item_meta' => array( $field_id => 'Same' ),
+			)
+		);
+
+		$wpdb->insert(
+			$wpdb->prefix . 'frm_item_metas',
+			array(
+				'item_id'    => $entry_id,
+				'field_id'   => $field_id,
+				'meta_value' => 'Stale duplicate',
+				'created_at' => current_time( 'mysql', 1 ),
+			)
+		);
+
+		$writes = $this->update_entry_metas_and_track_writes( $entry_id, array( $field_id => 'Same' ) );
+
+		$this->assertCount( 1, $writes['updates'], 'A field with duplicate rows should be written.' );
+
+		$stored = $wpdb->get_col( $wpdb->prepare( 'SELECT meta_value FROM %i WHERE item_id = %d AND field_id = %d', $wpdb->prefix . 'frm_item_metas', $entry_id, $field_id ) );
+		$this->assertSame( array( 'Same', 'Same' ), $stored, 'Every row for the field should hold the submitted value.' );
+	}
+
+	/**
+	 * Run update_entry_metas() and record the meta UPDATE queries and meta change hooks it runs.
+	 *
+	 * @param int   $entry_id Entry ID.
+	 * @param array $values   Values indexed by field ID.
+	 *
+	 * @return array{updates: string[], changed_fields: int[]}
+	 */
+	private function update_entry_metas_and_track_writes( $entry_id, $values ) {
+		global $wpdb;
+
+		$writes          = array(
+			'updates'          => array(),
+			'changed_fields'   => array(),
+			'unchanged_fields' => array(),
+		);
+		$table           = $wpdb->prefix . 'frm_item_metas';
+		$track_query     = function ( $query ) use ( &$writes, $table ) {
+			if ( str_starts_with( ltrim( $query ), 'UPDATE `' . $table . '`' ) ) {
+				$writes['updates'][] = $query;
+			}
+			return $query;
+		};
+		$track_changes   = function ( $changed_entry_id, $field_id ) use ( &$writes ) {
+			$writes['changed_fields'][] = (int) $field_id;
+		};
+		$track_unchanged = function ( $unchanged_entry_id, $field_id ) use ( &$writes ) {
+			$writes['unchanged_fields'][] = (int) $field_id;
+		};
+
+		add_filter( 'query', $track_query );
+		add_action( 'frm_after_entry_meta_change', $track_changes, 10, 2 );
+		add_action( 'frm_entry_meta_unchanged', $track_unchanged, 10, 2 );
+
+		try {
+			FrmEntryMeta::update_entry_metas( $entry_id, $values );
+		} finally {
+			remove_filter( 'query', $track_query );
+			remove_action( 'frm_after_entry_meta_change', $track_changes, 10 );
+			remove_action( 'frm_entry_meta_unchanged', $track_unchanged, 10 );
+		}
+
+		return $writes;
+	}
+
 	public function test_should_join_fields_table() {
 		$where = 'fi.form_id=123';
 		$this->assertFalse( $this->run_private_method( array( 'FrmEntryMeta', 'should_join_fields_table' ), array( &$where ) ) );
@@ -269,9 +488,6 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertSame( array( 'e.form_id' => 456 ), $where );
 	}
 
-	/**
-	 * @covers FrmEntryMeta::delete_entry_meta
-	 */
 	public function test_delete_entry_meta() {
 		$form     = $this->factory->form->create_and_get();
 		$field_id = $this->factory->field->create(
@@ -293,9 +509,6 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertNull( FrmEntryMeta::get_entry_meta_by_field( $entry_id, $field_id ) );
 	}
 
-	/**
-	 * @covers FrmEntryMeta::get_entry_metas_for_field
-	 */
 	public function test_get_entry_metas_for_field() {
 		$form     = $this->factory->form->create_and_get();
 		$field_id = $this->factory->field->create(
@@ -320,9 +533,6 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertContains( 'Meta value to find', $values );
 	}
 
-	/**
-	 * @covers FrmEntryMeta::search_entry_metas
-	 */
 	public function test_search_entry_metas() {
 		$form     = $this->factory->form->create_and_get();
 		$field_id = $this->factory->field->create(

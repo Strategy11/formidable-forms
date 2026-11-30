@@ -34,7 +34,12 @@ export default [
 			'js/onboarding-wizard.js',
 			'js/addons-page.js',
 			'js/formidable_styles.js',
+			'js/formidable-color-picker.js',
 			'js/formidable_admin.js',
+			'js/formidable_builder.js',
+			'js/formidable-form-settings.js',
+			'js/formidable-global-settings.js',
+			'js/formidable-import-export.js',
 			'js/bootstrap-multiselect.js',
 			'js/formidable-settings-components.js',
 			'js/formidable-web-components.js',
@@ -68,7 +73,6 @@ export default [
 				sourceType: 'module',
 				babelOptions: {
 					presets: ['@babel/preset-env', '@babel/preset-react'],
-					plugins: ['@babel/plugin-syntax-jsx'],
 				},
 				ecmaFeatures: {
 					jsx: true,
@@ -113,6 +117,8 @@ export default [
 			},
 			react: {
 				pragma: 'wp',
+				// React is a WordPress global (wp.element), not an npm dependency, so tell the plugin which version to lint for.
+				version: '16.14',
 			},
 		},
 		rules: {
@@ -441,6 +447,13 @@ export default [
 					'fadeIn', 'fadeOut', 'fadeTo', 'fadeToggle',
 				],
 			} ],
+		},
+	},
+	{
+		files: [ 'tests/js/style-live-preview.test.mjs', 'tests/js/paypalBootstrap.test.mjs', 'tests/js/inlineSubmitAlignment.test.mjs', 'tests/js/squareVerifyBuyer.test.mjs', 'tests/js/invisibleRecaptcha.test.mjs', 'tests/js/productFieldChange.test.mjs' ],
+		rules: {
+			// The harnesses execute only checked-in scripts.
+			'sonarjs/code-eval': 'off',
 		},
 	},
 ];

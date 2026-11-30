@@ -2,6 +2,8 @@
 
 class FrmUnitTest extends WP_UnitTestCase {
 
+	use FrmPHPUnitCompatibility;
+
 	/**
 	 * Track if an install has happened to avoid installing too often.
 	 *
@@ -40,6 +42,20 @@ class FrmUnitTest extends WP_UnitTestCase {
 	}
 
 	public static function wpTearDownAfterClass() {
+	}
+
+	/**
+	 * Keep WordPress deprecation assertions working after PHPUnit 9.
+	 *
+	 * @return void
+	 */
+	public function expectDeprecated() {
+		if ( version_compare( \PHPUnit\Runner\Version::id(), '10.0', '<' ) ) {
+			parent::expectDeprecated();
+			return;
+		}
+
+		$this->set_up_deprecation_expectations();
 	}
 
 	public function setUp(): void {
@@ -108,9 +124,6 @@ class FrmUnitTest extends WP_UnitTestCase {
 		}
 	}
 
-	/**
-	 * @covers FrmAppController::install()
-	 */
 	public static function frm_install() {
 		if ( ! defined( 'WP_IMPORTING' ) ) {
 			// Set this to false so all our tests won't be done with this active
@@ -620,38 +633,29 @@ class FrmUnitTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	protected function create_users() {
-		$has_user = get_user_by( 'email', 'admin@mail.com' );
+		$roles = array(
+			'admin'      => 'administrator',
+			'editor'     => 'editor',
+			'subscriber' => 'subscriber',
+		);
 
-		if ( $has_user ) {
-			return;
+		foreach ( $roles as $login => $role ) {
+			// The WP test install already creates the admin user, and the factory
+			// throws when a login is taken, so only add the users that are missing.
+			if ( username_exists( $login ) ) {
+				continue;
+			}
+
+			$user_id = $this->factory->user->create_object(
+				array(
+					'user_login' => $login,
+					'user_email' => $login . '@mail.com',
+					'user_pass'  => $login,
+					'role'       => $role,
+				)
+			);
+			$this->assertNotEmpty( $user_id );
 		}
-
-		$admin_args = array(
-			'user_login' => 'admin',
-			'user_email' => 'admin@mail.com',
-			'user_pass'  => 'admin',
-			'role'       => 'administrator',
-		);
-		$admin      = $this->factory->user->create_object( $admin_args );
-		$this->assertNotEmpty( $admin );
-
-		$editor_args = array(
-			'user_login' => 'editor',
-			'user_email' => 'editor@mail.com',
-			'user_pass'  => 'editor',
-			'role'       => 'editor',
-		);
-		$editor      = $this->factory->user->create_object( $editor_args );
-		$this->assertNotEmpty( $editor );
-
-		$subscriber_args = array(
-			'user_login' => 'subscriber',
-			'user_email' => 'subscriber@mail.com',
-			'user_pass'  => 'subscriber',
-			'role'       => 'subscriber',
-		);
-		$subscriber      = $this->factory->user->create_object( $subscriber_args );
-		$this->assertNotEmpty( $subscriber );
 	}
 
 	/**
@@ -687,7 +691,7 @@ class FrmUnitTest extends WP_UnitTestCase {
 	protected function set_private_property( $object, $property, $value ) {
 		$p = $this->get_accessible_property( $object, $property );
 
-		if ( ! is_object( $object ) && ! is_null( $object ) ) {
+		if ( ! is_object( $object ) && null !== $object ) {
 			// Avoid passing a non-object, non-null value to setValue.
 			// Otherwise a ReflectionProperty::setValue() with a 1st argument which is not null or an object message will get logged.
 			$object = null;
@@ -731,11 +735,38 @@ class FrmUnitTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Assert that every <aside> tag in some rendered HTML has a non-empty aria-label.
+	 * <aside> carries an implicit role="complementary", which the IBM Equal Access
+	 * checker flags as unlabelled complementary content otherwise (aria_complementary_labelled).
+	 *
+	 * @since 7.0
+	 *
+	 * @param string $html
+	 * @param int    $expected_count Required so an empty/short match list fails loudly instead of
+	 *                               passing vacuously (assertNotContains passes on an empty array).
+	 *
+	 * @return void
+	 */
+	protected function assert_complementary_landmarks_are_labelled( $html, $expected_count ) {
+		preg_match_all( '/<aside\b[^>]*>/', $html, $matches );
+		$this->assertCount( $expected_count, $matches[0], 'Unexpected number of <aside> elements' );
+
+		$labels = array();
+
+		foreach ( $matches[0] as $aside_tag ) {
+			preg_match( '/aria-label="([^"]*)"/', $aside_tag, $label_match );
+			$labels[] = $label_match[1] ?? '';
+		}
+
+		$this->assertNotContains( '', $labels, 'Every complementary landmark needs a non-empty accessible name' );
+	}
+
+	/**
 	 * Assert that none of the given HTML element ids appears more than once in some
 	 * rendered HTML (aria_id_unique — a duplicate id breaks any ARIA property that
 	 * references it, since the reference can no longer resolve to a single element).
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $html
 	 * @param array  $ids
@@ -753,7 +784,7 @@ class FrmUnitTest extends WP_UnitTestCase {
 	 * Assert that every <form> tag in some rendered HTML has a non-empty aria-label,
 	 * and that no two forms share the same one (aria_landmark_name_unique).
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param string $html
 	 * @param int    $expected_count Required so an empty/short match list fails loudly instead of
@@ -775,5 +806,31 @@ class FrmUnitTest extends WP_UnitTestCase {
 
 		$this->assertNotContains( '', $labels, 'Every form landmark needs a non-empty accessible name' );
 		$this->assertSame( array_unique( $labels ), $labels, 'Form landmarks must have distinct accessible names' );
+	}
+
+	/**
+	 * Assert that a checkbox-type input's wrapping <label> does not also carry a
+	 * `for` attribute -- the wrap alone already associates label and input, so a
+	 * redundant `for`/id pair makes Safari VoiceOver announce the label twice
+	 * (label_name_visible / duplicate association).
+	 *
+	 * @since 7.0
+	 *
+	 * @param string $html
+	 * @param string $field_description Used only in the failure message, e.g. "checkbox option" or "GDPR".
+	 *
+	 * @return void
+	 */
+	protected function assert_label_wraps_input_without_for( $html, $field_description ) {
+		$this->assertMatchesRegularExpression(
+			'/<label[^>]*>\s*<input type="checkbox"/',
+			$html,
+			"Expected the {$field_description} label to wrap the checkbox input"
+		);
+		$this->assertDoesNotMatchRegularExpression(
+			'/<label[^>]*\sfor="[^"]*"[^>]*>\s*<input type="checkbox"/',
+			$html,
+			"The {$field_description} label should not also carry a for attribute when it already wraps the input -- Safari VoiceOver double-announces it"
+		);
 	}
 }
