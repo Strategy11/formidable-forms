@@ -28,5 +28,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<strong class="frm-builder-outline-empty-title"></strong>
 		<span class="frm-builder-outline-empty-text"></span>
 	</div>
-	<p class="screen-reader-text frm-builder-outline-status" aria-live="polite"></p>
+	<p class="screen-reader-text frm-builder-outline-status" role="status" aria-live="polite" aria-atomic="true"></p>
 </div>
