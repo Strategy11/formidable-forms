@@ -195,4 +195,46 @@ class test_FrmAppController extends FrmUnitTest {
 			$this->assertContains( $wpdb->prefix . $table, $tables, $table . ' is not dropped with the site.' );
 		}
 	}
+
+	/**
+	 * The currency list is only built for the Global Settings page, the only page with the currency selector.
+	 *
+	 * @covers FrmAppController::admin_js
+	 * @covers FrmAppController::enqueue_global_settings_scripts
+	 *
+	 * @return void
+	 */
+	public function test_currencies_are_only_localized_on_global_settings() {
+		$this->set_admin_screen();
+		$saved_page = $_GET['page'] ?? null;
+
+		try {
+			foreach ( array(
+				''                    => false,
+				'formidable'          => false,
+				'formidable-settings' => true,
+			) as $page => $expected ) {
+				// Start from a fresh registration so data from an earlier call does not carry over.
+				wp_deregister_script( 'formidable_settings' );
+				$_GET['page'] = $page;
+
+				FrmAppController::admin_js();
+
+				$data = (string) wp_scripts()->get_data( 'formidable_settings', 'data' );
+
+				if ( $expected ) {
+					$this->assertStringContainsString( 'var frmSettings', $data, 'The currency list is missing on the Global Settings page.' );
+					$this->assertStringContainsString( '"USD"', $data );
+				} else {
+					$this->assertStringNotContainsString( 'frmSettings', $data, 'The currency list was localized on the "' . $page . '" page.' );
+				}
+			}
+		} finally {
+			if ( null === $saved_page ) {
+				unset( $_GET['page'] );
+			} else {
+				$_GET['page'] = $saved_page;
+			}
+		}
+	}
 }
