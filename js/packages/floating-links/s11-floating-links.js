@@ -128,7 +128,7 @@ class S11FloatingLinks {
 	updateSlideInCtaUtm( slideIn ) {
 		slideIn.querySelectorAll( 'a[href]' ).forEach(
 			anchor => {
-				if ( '#' === anchor.href ) {
+				if ( '#' === anchor.getAttribute( 'href' ) ) {
 					return;
 				}
 

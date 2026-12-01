@@ -42,6 +42,20 @@ class test_FrmAddonsController extends FrmUnitTest {
 			ob_start();
 			FrmAddonsController::open_upgrade_submenu_in_new_tab();
 			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without access to the menu.' );
+
+			// An administrator without frm_view_forms (has activate_plugins only).
+			wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without frm_view_forms.' );
+
+			// An editor with frm_view_forms (lacks activate_plugins).
+			$editor = $this->factory->user->create_and_get( array( 'role' => 'editor' ) );
+			$editor->add_cap( 'frm_view_forms' );
+			wp_set_current_user( $editor->ID );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without activate_plugins.' );
 		} finally {
 			remove_filter( 'frm_pro_installed', '__return_false', 99 );
 			wp_set_current_user( $previous_user );
