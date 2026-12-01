@@ -9,11 +9,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Every style is printed from the same template, so most of its rules only differ from
  * another style's rules by the style class. Rules with identical declarations are printed
  * once with :is() listing the style classes, which keeps the specificity of a single class.
- * Each style keeps the original order of its own rules, so the cascade inside a style does
- * not change. Rules that are not scoped to a style keep their original order, and only the
- * last copy of a rule that is printed more than once is kept. When a style's CSS has a rule
- * for another style's class, none of that other style's rules are combined, so they keep
- * their order with that rule.
+ * Only the stylesheet sent to browsers is merged. Other output, like the CSS the PDF add-on
+ * renders, which does not support :is(), is printed unchanged.
+ *
+ * Each style keeps the original order of its own rules, so the cascade inside a style does not
+ * change. A rule that is not scoped to its style, like `.frm_form_submit_style` or a style's
+ * custom CSS such as `.frm_forms .frm_primary_label`, can apply to forms with any style, so no
+ * later rule that could compete with it in the cascade (same specificity and importance, and a
+ * related property) is moved ahead of it. Only the last copy of a rule that is printed more than
+ * once is kept. When a style's CSS has a rule for another style's class, none of that other
+ * style's rules are combined, so they keep their order with that rule.
  *
  * @since x.x
  */
@@ -39,6 +44,20 @@ class FrmStyleCssMerger {
 	 * @var array<array{class: string, css: string}>
 	 */
 	private $blocks = array();
+
+	/**
+	 * @var bool
+	 */
+	private $enabled;
+
+	/**
+	 * @since x.x
+	 *
+	 * @param bool $enabled False to print every style's CSS unchanged, like for output that is not sent to a browser.
+	 */
+	public function __construct( $enabled = true ) {
+		$this->enabled = $enabled;
+	}
 
 	/**
 	 * @since x.x
@@ -70,7 +89,7 @@ class FrmStyleCssMerger {
 		 *
 		 * @param bool $merge True to combine rules with identical declarations.
 		 */
-		if ( count( $this->blocks ) < 2 || ! apply_filters( 'frm_merge_style_css', true ) ) {
+		if ( ! $this->enabled || count( $this->blocks ) < 2 || ! apply_filters( 'frm_merge_style_css', true ) ) {
 			return $original;
 		}
 
@@ -245,10 +264,12 @@ class FrmStyleCssMerger {
 		$keyed       = array();
 		$occurrences = array();
 
-		foreach ( $rules as $rule ) {
+		foreach ( self::split_mixed_selector_lists( $rules, $pattern ) as $rule ) {
 			$selector = preg_replace( $pattern, self::PLACEHOLDER, $rule['selector'] );
 			// A style class inside a quoted attribute value is text to match, not the style class.
-			$scoped = $mergeable && $rule['mergeable'] && str_contains( $selector, self::PLACEHOLDER ) && ! strpbrk( $rule['selector'], '"\'' );
+			// One inside :not() would change meaning, since :not(:is(.a,.b)) excludes both classes.
+			$scoped = $mergeable && $rule['mergeable'] && str_contains( $selector, self::PLACEHOLDER )
+			&& ! self::has_quoted_match( $rule['selector'], $pattern ) && ! self::negates_placeholder( $selector );
 			$key    = implode( "\x01", $rule['context'] ) . "\x02" . $selector;
 
 			if ( ! $scoped ) {
@@ -263,9 +284,112 @@ class FrmStyleCssMerger {
 			$rule['class']    = $style_class;
 			$rule['scoped']   = $scoped;
 			$keyed[ $key ]    = $rule;
-		}
+		}//end foreach
 
 		return $keyed;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param string $selector The original selector.
+	 * @param string $pattern  Matches the style class.
+	 *
+	 * @return bool True when the style class appears inside a quoted attribute value, like [data-k=".frm_style_x"].
+	 */
+	private static function has_quoted_match( $selector, $pattern ) {
+		if ( ! strpbrk( $selector, '"\'' ) ) {
+			return false;
+		}
+
+		preg_match_all( '/"[^"]*"|\'[^\']*\'/', $selector, $strings );
+
+		foreach ( $strings[0] as $string ) {
+			if ( preg_match( $pattern, $string ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param string $selector A selector with the placeholder standing in for the style class.
+	 *
+	 * @return bool True when the placeholder is inside a :not() argument.
+	 */
+	private static function negates_placeholder( $selector ) {
+		$offset = 0;
+
+		while ( false !== ( $start = stripos( $selector, ':not(', $offset ) ) ) {
+			$depth  = 0;
+			$length = strlen( $selector );
+
+			for ( $i = $start + 4; $i < $length; $i++ ) {
+				if ( '(' === $selector[ $i ] ) {
+					++$depth;
+				} elseif ( ')' === $selector[ $i ] && 0 === --$depth ) {
+					break;
+				}
+			}
+
+			if ( str_contains( substr( $selector, $start, $i - $start ), self::PLACEHOLDER ) ) {
+				return true;
+			}
+
+			$offset = $start + 5;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Splits a selector list that mixes selectors for the style with selectors for every form,
+	 * like `.frm_style_x input[type=submit], .frm_form_submit_style`, into two rules with the same
+	 * declarations. Only the first half can be combined with other styles. The second half stays
+	 * with its own style, so the style printed last still sets its values, as it did before.
+	 *
+	 * @since x.x
+	 *
+	 * @param array  $rules   Parsed rules.
+	 * @param string $pattern Matches the style class.
+	 *
+	 * @return array
+	 */
+	private static function split_mixed_selector_lists( $rules, $pattern ) {
+		$split = array();
+
+		foreach ( $rules as $rule ) {
+			$parts = FrmCssSelectorHelper::split_selector_list( $rule['selector'] );
+
+			if ( count( $parts ) < 2 ) {
+				$split[] = $rule;
+				continue;
+			}
+
+			$scoped   = array();
+			$unscoped = array();
+
+			foreach ( $parts as $part ) {
+				if ( preg_match( $pattern, $part ) ) {
+					$scoped[] = $part;
+				} else {
+					$unscoped[] = $part;
+				}
+			}
+
+			if ( ! $scoped || ! $unscoped ) {
+				$split[] = $rule;
+				continue;
+			}
+
+			$split[] = array_merge( $rule, array( 'selector' => implode( ',', $scoped ) ) );
+			$split[] = array_merge( $rule, array( 'selector' => implode( ',', $unscoped ) ) );
+		}//end foreach
+
+		return $split;
 	}
 
 	/**
@@ -273,7 +397,8 @@ class FrmStyleCssMerger {
 	 *
 	 * Each style is lined up with the order built from the styles before it. A rule that
 	 * would have to move to share a position is renamed so it stays with its own style.
-	 * Rules that are not scoped to a style also keep their order across styles.
+	 * No rule is placed ahead of an earlier rule that is not scoped to its own style, like
+	 * custom CSS or `.frm_form_submit_style`, when the two could compete in the cascade.
 	 *
 	 * @since x.x
 	 *
@@ -285,25 +410,21 @@ class FrmStyleCssMerger {
 		/**
 		 * @var array<int, string> $order
 		 */
-		$order         = array();
-		$last_unscoped = null;
+		$order = array();
+		// Rules not scoped to their style printed so far, grouped by the properties they set.
+		$unscoped_rules = array();
 
 		foreach ( $sequences as $index => $rules ) {
 			$positions = array_flip( $order );
-			$shared    = array();
+			$rules     = self::rekey_behind_barriers( $rules, $positions, $unscoped_rules );
+			$keep      = self::longest_increasing( self::get_shared_positions( $rules, $positions, $unscoped_rules ) );
+			$cursor    = -1;
+			$renamed   = array();
 
 			foreach ( $rules as $key => $rule ) {
-				if ( $rule['scoped'] && isset( $positions[ $key ] ) ) {
-					$shared[ $key ] = $positions[ $key ];
-				}
-			}
+				$barrier = self::get_barrier( $rule, $positions, $unscoped_rules );
 
-			$keep    = self::longest_increasing( $shared );
-			$cursor  = -1;
-			$renamed = array();
-
-			foreach ( $rules as $key => $rule ) {
-				if ( isset( $keep[ $key ] ) && $positions[ $key ] > $cursor ) {
+				if ( isset( $keep[ $key ] ) && $positions[ $key ] > max( $cursor, $barrier ) ) {
 					$cursor          = $positions[ $key ];
 					$renamed[ $key ] = $rule;
 					continue;
@@ -313,9 +434,7 @@ class FrmStyleCssMerger {
 					$key .= "\x05" . $index;
 				}
 
-				if ( ! $rule['scoped'] && null !== $last_unscoped ) {
-					$cursor = max( $cursor, $positions[ $last_unscoped ] );
-				}
+				$cursor = max( $cursor, $barrier );
 
 				array_splice( $order, $cursor + 1, 0, array( $key ) );
 				$positions = array_flip( $order );
@@ -323,7 +442,7 @@ class FrmStyleCssMerger {
 				$renamed[ $key ] = $rule;
 
 				if ( ! $rule['scoped'] ) {
-					$last_unscoped = $key;
+					self::add_unscoped_rule( $unscoped_rules, $key, $rule );
 				}
 			}//end foreach
 
@@ -331,6 +450,204 @@ class FrmStyleCssMerger {
 		}//end foreach
 
 		return $order;
+	}
+
+	/**
+	 * Gives a rule that is already printed before its barrier a key of its own after it. The styles
+	 * printed after the same barrier get the same key, so they can still be combined with each other.
+	 *
+	 * @since x.x
+	 *
+	 * @param array<string, array>                                                        $rules          Rules keyed by rule key, in order.
+	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules printed so far.
+	 *
+	 * @return array<string, array>
+	 */
+	private static function rekey_behind_barriers( $rules, $positions, $unscoped_rules ) {
+		if ( ! $unscoped_rules ) {
+			return $rules;
+		}
+
+		$rekeyed = array();
+
+		foreach ( $rules as $key => $rule ) {
+			$barrier = self::get_barrier( $rule, $positions, $unscoped_rules );
+
+			if ( isset( $positions[ $key ] ) && $positions[ $key ] <= $barrier ) {
+				$key .= "\x09" . $barrier;
+			}
+
+			$rekeyed[ $key ] = $rule;
+		}
+
+		return $rekeyed;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param array<string, array>                                                        $rules          Rules keyed by rule key, in order.
+	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules printed so far.
+	 *
+	 * @return array<string, int> Positions of the scoped rules that can share a place after their barrier.
+	 */
+	private static function get_shared_positions( $rules, $positions, $unscoped_rules ) {
+		$shared = array();
+
+		foreach ( $rules as $key => $rule ) {
+			if ( $rule['scoped'] && isset( $positions[ $key ] ) && $positions[ $key ] > self::get_barrier( $rule, $positions, $unscoped_rules ) ) {
+				$shared[ $key ] = $positions[ $key ];
+			}
+		}
+
+		return $shared;
+	}
+
+	/**
+	 * Finds the last earlier rule, not scoped to its style, that a rule could compete with.
+	 *
+	 * Two rules only depend on their order when they can match the same element, set the same
+	 * property, and have the same specificity and importance. Otherwise the cascade picks the same
+	 * winner in any order, so the rule can still be combined with rules printed before it.
+	 *
+	 * @since x.x
+	 *
+	 * @param array                                                                       $rule           The rule being placed.
+	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules printed so far, grouped by property and importance.
+	 *
+	 * @return int The position of that rule, or -1.
+	 */
+	private static function get_barrier( $rule, $positions, $unscoped_rules ) {
+		if ( ! $unscoped_rules ) {
+			return -1;
+		}
+
+		$signature = self::get_signature( $rule );
+		$barrier   = -1;
+
+		foreach ( array_keys( $signature['properties'] ) as $group ) {
+			list( $property, $important ) = explode( '|', $group );
+
+			$candidates = 'all' === $property ? self::flatten_unscoped_rules( $unscoped_rules, $important ) : array_merge(
+				$unscoped_rules[ $group ] ?? array(),
+				$unscoped_rules[ 'all|' . $important ] ?? array()
+			);
+
+			foreach ( $candidates as $earlier ) {
+				if ( $positions[ $earlier['key'] ] > $barrier && self::specificities_overlap( $signature['specificities'], $earlier['specificities'] ) ) {
+					$barrier = $positions[ $earlier['key'] ];
+				}
+			}
+		}
+
+		return $barrier;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules grouped by property and importance.
+	 * @param string                                                                      $important      '1' for !important declarations, '0' for normal ones.
+	 *
+	 * @return array
+	 */
+	private static function flatten_unscoped_rules( $unscoped_rules, $important ) {
+		$flat = array();
+
+		foreach ( $unscoped_rules as $group => $rules ) {
+			if ( str_ends_with( $group, '|' . $important ) ) {
+				$flat = array_merge( $flat, $rules );
+			}
+		}
+
+		return $flat;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules grouped by property and importance. Updated.
+	 * @param string                                                                      $key            The rule's key in the order.
+	 * @param array                                                                       $rule           A rule that is not scoped to its style.
+	 *
+	 * @return void
+	 */
+	private static function add_unscoped_rule( &$unscoped_rules, $key, $rule ) {
+		$signature = self::get_signature( $rule );
+
+		foreach ( array_keys( $signature['properties'] ) as $group ) {
+			$unscoped_rules[ $group ][] = array(
+				'key'           => $key,
+				'specificities' => $signature['specificities'],
+			);
+		}
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param array<string> $first
+	 * @param array<string> $second
+	 *
+	 * @return bool True when the two selector lists could have the same specificity.
+	 */
+	private static function specificities_overlap( $first, $second ) {
+		if ( in_array( '*', $first, true ) || in_array( '*', $second, true ) ) {
+			return true;
+		}
+
+		return (bool) array_intersect( $first, $second );
+	}
+
+	/**
+	 * The specificities of a rule's selectors, and the property families it sets.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $rule A parsed rule with selector and body.
+	 *
+	 * @return array{specificities: array<string>, properties: array<string, true>} Properties are keyed by family and importance, like "margin|0".
+	 */
+	private static function get_signature( $rule ) {
+		/**
+		 * @var array<string, array{specificities: array<string>, properties: array<string, true>}> $cache
+		 */
+		static $cache = array();
+
+		$cache_key = $rule['selector'] . '{' . $rule['body'];
+
+		if ( isset( $cache[ $cache_key ] ) ) {
+			return $cache[ $cache_key ];
+		}
+
+		$specificities = array();
+
+		foreach ( FrmCssSelectorHelper::split_selector_list( $rule['selector'] ) as $selector ) {
+			$specificities[] = FrmCssSelectorHelper::get_specificity( $selector );
+		}
+
+		$properties = array();
+
+		foreach ( FrmCssSelectorHelper::split_declarations( $rule['body'] ) as $declaration ) {
+			$colon = strpos( $declaration, ':' );
+
+			if ( false === $colon ) {
+				continue;
+			}
+
+			$important = false !== stripos( $declaration, '!important' ) ? '1' : '0';
+			$properties[ FrmCssSelectorHelper::get_property_family( substr( $declaration, 0, $colon ) ) . '|' . $important ] = true;
+		}
+
+		$cache[ $cache_key ] = array(
+			'specificities' => array_values( array_unique( $specificities ) ),
+			'properties'    => $properties,
+		);
+
+		return $cache[ $cache_key ];
 	}
 
 	/**
@@ -407,7 +724,7 @@ class FrmStyleCssMerger {
 			}
 
 			foreach ( $groups as $body => $group ) {
-				$selector  = str_replace( self::PLACEHOLDER, self::class_selector( $group['classes'] ), $group['selector'] );
+				$selector  = self::class_selector( $group['selector'], $group['classes'] );
 				$entries[] = array(
 					'context' => $group['context'],
 					'rule'    => $selector . '{' . $body . '}',
@@ -452,21 +769,19 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * Matches any of the style classes. :is() takes the specificity of a single class,
-	 * so the merged rule keeps the specificity of each original rule.
+	 * Puts the style classes in place of the placeholder. :is() takes the specificity of a
+	 * single class, so the merged rule keeps the specificity of each original rule.
 	 *
 	 * @since x.x
 	 *
-	 * @param array<string> $classes Style classes with the leading dot.
+	 * @param string        $selector The selector, with the placeholder standing in for the style class.
+	 * @param array<string> $classes  Style classes with the leading dot.
 	 *
 	 * @return string
 	 */
-	private static function class_selector( $classes ) {
-		if ( 1 === count( $classes ) ) {
-			return reset( $classes );
-		}
-
-		return ':is(' . implode( ',', $classes ) . ')';
+	private static function class_selector( $selector, $classes ) {
+		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
+		return str_replace( self::PLACEHOLDER, $replacement, $selector );
 	}
 
 	/**
