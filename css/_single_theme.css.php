@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die( 'You are not allowed to call this page directly.' );
 }
 
-$settings = FrmStylesHelper::get_settings_for_output( $style );
+$settings = FrmStylesHelper::get_settings_for_output( $style, $saved_styles_only ?? false );
 extract( $settings ); // phpcs:ignore WordPress.PHP.DontExtract
 $style_class = $settings['style_class'];
 

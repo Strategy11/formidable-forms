@@ -440,7 +440,7 @@ class FrmMigrate {
 			return;
 		}
 
-		$migrations = array( 16, 11, 16, 17, 23, 25, 86, 90, 97, 98, 101, 104, 105, 107 );
+		$migrations = array( 16, 11, 16, 17, 23, 25, 86, 90, 97, 98, 101, 104, 105, 107, 108 );
 
 		foreach ( $migrations as $migration ) {
 			if ( FrmAppHelper::$db_version < $migration || $old_db_version >= $migration ) {
@@ -476,6 +476,7 @@ class FrmMigrate {
 		delete_option( 'frm-usage-uuid' );
 		delete_option( 'frm_inbox' );
 		delete_option( 'frmpro_css' );
+		delete_option( 'frm_saved_css_hash' );
 		delete_option( FrmOnboardingWizardController::REDIRECT_STATUS_OPTION );
 		delete_option( FrmEmailSummaryHelper::$option_name );
 
@@ -535,6 +536,20 @@ class FrmMigrate {
 		if ( FrmSquareLiteConnectHelper::get_merchant_id( 'live' ) ) {
 			FrmSquareLiteConnectHelper::get_location_id( true, 'live' );
 		}
+	}
+
+	/**
+	 * Replace the duplicate compiled stylesheet with its refill fingerprint.
+	 *
+	 * @return void
+	 */
+	private function migrate_to_108() {
+		$css = get_option( 'frmpro_css' );
+
+		if ( is_string( $css ) && '' !== $css ) {
+			add_option( 'frm_saved_css_hash', hash( 'sha256', $css ), '', false );
+		}
+		delete_option( 'frmpro_css' );
 	}
 
 	/**
