@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
+// Provides the global wp.i18n, so it must be imported before the module that reads it.
+import './wpI18nGlobal.mjs';
 import { formatBulkOptionLabel } from '../../js/src/admin/optionGroups.js';
 
 const builder = fs.readFileSync( new URL( '../../js/src/admin/builder/fieldPreview.js', import.meta.url ), 'utf8' );
