@@ -298,23 +298,6 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
-	 * When the transient has expired, the saved CSS should come from the option instead of being rebuilt.
-	 *
-	 * @covers FrmStylesController::get_saved_css
-	 */
-	public function test_get_saved_css_falls_back_to_option() {
-		set_transient( 'frmpro_css', '.from-transient{}', MONTH_IN_SECONDS );
-		update_option( 'frmpro_css', '.from-option{}', false );
-		$this->assertSame( '.from-transient{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
-
-		delete_transient( 'frmpro_css' );
-		$this->assertSame( '.from-option{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
-
-		delete_option( 'frmpro_css' );
-		$this->assertFalse( $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
-	}
-
-	/**
 	 * The saved CSS is only cacheable when the request is versioned by the current last style update.
 	 *
 	 * @covers FrmStylesController::should_cache_saved_css
@@ -350,11 +333,9 @@ class test_FrmStylesController extends FrmUnitTest {
 	public function test_get_saved_css_cache_headers() {
 		$method = array( 'FrmStylesController', 'get_saved_css_cache_headers' );
 		update_option( 'frm_last_style_update', '20260102030405' );
-		set_transient( 'frmpro_css', '.from-transient{}', MONTH_IN_SECONDS );
-		update_option( 'frmpro_css', '.from-option{}', false );
 
 		$_GET['ver'] = '20260102030405';
-		$headers     = $this->run_private_method( $method );
+		$headers     = $this->run_private_method( $method, array( true ) );
 
 		$this->assertSame( 'private, max-age=' . DAY_IN_SECONDS, $headers['Cache-Control'] ?? '' );
 		$expires = strtotime( $headers['Expires'] ?? '' );
@@ -362,15 +343,12 @@ class test_FrmStylesController extends FrmUnitTest {
 		$this->assertEqualsWithDelta( time() + DAY_IN_SECONDS, $expires, 5 );
 
 		$_GET['ver'] = '20250101000000';
-		$this->assertSame( array(), $this->run_private_method( $method ), 'An older version should not be cached.' );
+		$this->assertSame( array(), $this->run_private_method( $method, array( true ) ), 'An older version should not be cached.' );
 
 		$_GET['ver'] = '20260102030405';
-		delete_transient( 'frmpro_css' );
-		$this->assertSame( '.from-option{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
-		$this->assertSame( array(), $this->run_private_method( $method ), 'The option fallback should not be cached.' );
+		$this->assertSame( array(), $this->run_private_method( $method, array( false ) ), 'CSS refilled or rebuilt after a transient miss should not be cached.' );
 
 		unset( $_GET['ver'] );
-		delete_option( 'frmpro_css' );
 	}
 
 	/**

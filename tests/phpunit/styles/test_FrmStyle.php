@@ -370,7 +370,7 @@ class test_FrmStyle extends FrmUnitTest {
 	 */
 	public function test_save_settings_updates_version_after_css() {
 		set_transient( 'frmpro_css', '.stale{}', MONTH_IN_SECONDS );
-		update_option( 'frmpro_css', '.stale{}', false );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', '.stale{}' ), false );
 
 		$saved_css = array();
 		$record    = function ( $value ) use ( &$saved_css ) {
@@ -381,7 +381,7 @@ class test_FrmStyle extends FrmUnitTest {
 
 			$saved_css = array(
 				'transient' => get_transient( 'frmpro_css' ),
-				'option'    => get_option( 'frmpro_css' ),
+				'hash'      => get_option( 'frm_saved_css_hash' ),
 			);
 			return $value;
 		};
@@ -393,7 +393,7 @@ class test_FrmStyle extends FrmUnitTest {
 		$this->assertNotEmpty( $saved_css, 'The version was not updated.' );
 		$this->assertNotSame( '.stale{}', $saved_css['transient'], 'The version was updated before the CSS transient.' );
 		$this->assertSame( get_transient( 'frmpro_css' ), $saved_css['transient'] );
-		$this->assertNotSame( '.stale{}', $saved_css['option'], 'The version was updated before the CSS option.' );
+		$this->assertSame( hash( 'sha256', $saved_css['transient'] ), $saved_css['hash'], 'The version was updated before the refill hash.' );
 	}
 
 	/**

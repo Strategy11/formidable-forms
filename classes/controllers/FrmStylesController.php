@@ -1202,8 +1202,8 @@ class FrmStylesController {
 	 * @return void
 	 */
 	public static function load_saved_css() {
-		self::maybe_send_saved_css_cache_headers();
-		$css = self::get_saved_css();
+		$css = get_transient( 'frmpro_css' );
+		self::maybe_send_saved_css_cache_headers( false !== $css );
 		// Read by custom_theme.css.php.
 		$merge_style_rules = true;
 
@@ -1239,35 +1239,18 @@ class FrmStylesController {
 	}
 
 	/**
-	 * Get the saved CSS for every style.
-	 *
-	 * @since x.x
-	 *
-	 * @return false|string False when the CSS has not been saved and needs to be generated.
-	 */
-	private static function get_saved_css() {
-		$css = get_transient( 'frmpro_css' );
-
-		if ( $css ) {
-			return $css;
-		}
-
-		// The transient expires, but the option is saved with it and does not.
-		// Fall back to it so the CSS for every style is not rebuilt on each request.
-		return get_option( 'frmpro_css' );
-	}
-
-	/**
 	 * Let the browser cache the saved CSS when the request is versioned by the last style update.
 	 * Saving a style changes that version, so the URL changes and the cached copy is no longer used.
 	 * Requests without a matching version keep the no-cache headers sent by admin-ajax.php.
 	 *
 	 * @since x.x
 	 *
+	 * @param bool $from_transient Whether the CSS was read from the transient.
+	 *
 	 * @return void
 	 */
-	private static function maybe_send_saved_css_cache_headers() {
-		$headers = self::get_saved_css_cache_headers();
+	private static function maybe_send_saved_css_cache_headers( $from_transient ) {
+		$headers = self::get_saved_css_cache_headers( $from_transient );
 
 		if ( ! $headers || headers_sent() ) {
 			return;
@@ -1282,15 +1265,17 @@ class FrmStylesController {
 
 	/**
 	 * Get the headers that let the browser cache the saved CSS.
-	 * Only the transient is cached. The option fallback is served while the transient is expired
-	 * or a style save is rebuilding it, so it is not kept by the browser.
+	 * Only a transient hit is cached. When the transient is empty the CSS is refilled or rebuilt,
+	 * and a refill whose hash does not match the last save is not the saved CSS, so it is not kept by the browser.
 	 *
 	 * @since x.x
 	 *
+	 * @param bool $from_transient Whether the CSS was read from the transient.
+	 *
 	 * @return array<string, string> Header values keyed by name. Empty when the CSS should not be cached.
 	 */
-	private static function get_saved_css_cache_headers() {
-		if ( ! self::should_cache_saved_css() || ! get_transient( 'frmpro_css' ) ) {
+	private static function get_saved_css_cache_headers( $from_transient ) {
+		if ( ! $from_transient || ! self::should_cache_saved_css() ) {
 			return array();
 		}
 
