@@ -813,7 +813,7 @@ module.exports = function createFieldPreview( {
 		}
 
 		const container = document.getElementById( `frm_field_${ fieldId }_opts` );
-		const conflicts = Array.from( container.querySelectorAll( 'input[type="text"]' ) ).filter(
+		const conflicts = Array.from( container.querySelectorAll( 'input[type="text"]:not(.frm-option-group-name)' ) ).filter(
 			input => input.id !== targetInput.id &&
 				areValuesSeparate === input.name.endsWith( '[value]' ) &&
 				input.value === targetInput.value
