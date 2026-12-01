@@ -144,10 +144,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		add_filter( 'frm_pro_installed', '__return_true' );
 
 		try {
-			$css = $this->run_private_method(
-				array( new FrmStyle(), 'get_css_content' ),
-				array( FrmAppHelper::plugin_path() . '/css/custom_theme.css.php' )
-			);
+			$css = FrmStyleCssCache::compile( new FrmStyle() );
 		} finally {
 			remove_filter( 'frm_pro_installed', '__return_true' );
 		}

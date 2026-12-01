@@ -1184,6 +1184,13 @@ class FrmStylesController {
 	public static function load_saved_css() {
 		$css = get_transient( 'frmpro_css' );
 
+		if ( false === $css ) {
+			$css = FrmStyleCssCache::maybe_refill();
+		}
+
+		// Read by custom_theme.css.php.
+		$saved_styles_only = true;
+
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
 		$output = ob_get_clean();

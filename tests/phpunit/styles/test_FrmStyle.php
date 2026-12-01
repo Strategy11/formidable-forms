@@ -322,10 +322,7 @@ class test_FrmStyle extends FrmUnitTest {
 	 * @see https://github.com/Strategy11/formidable-pro/issues/6894
 	 */
 	public function test_generated_css_aligns_inline_submit_with_inputs() {
-		$css             = $this->run_private_method(
-			array( new FrmStyle(), 'get_css_content' ),
-			array( FrmAppHelper::plugin_path() . '/css/custom_theme.css.php' )
-		);
+		$css             = FrmStyleCssCache::compile( new FrmStyle() );
 		$submit_selector = '.with_frm_style.frm_inline_top .frm_submit.frm_flex,.with_frm_style .frm_submit.frm_flex.frm_inline_submit';
 
 		\PHPUnit\Framework\Assert::assertStringContainsString( $submit_selector . ' {align-items: flex-start;align-content: flex-start;row-gap: 0;}', $css );

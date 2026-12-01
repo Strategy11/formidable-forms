@@ -455,11 +455,11 @@ class FrmStyle {
 
 		$this->clear_cache();
 
-		$css         = $this->get_css_content( $filename );
+		$css         = FrmStyleCssCache::compile( $this );
 		$create_file = new FrmCreateFile( self::get_create_style_file_args() );
 		$create_file->create_file( $css );
 
-		update_option( 'frmpro_css', $css, false );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', $css ), false );
 		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
 	}
 
@@ -528,23 +528,6 @@ class FrmStyle {
 	 */
 	private static function target_css_plugin_dir() {
 		return FrmAppHelper::plugin_path() . '/css';
-	}
-
-	/**
-	 * @param string $filename
-	 *
-	 * @return string
-	 */
-	private function get_css_content( $filename ) {
-		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
-		$saving    = true;
-		$frm_style = $this;
-
-		ob_start();
-		include $filename;
-		$css .= preg_replace( '/\/\*(.|\s)*?\*\//', '', str_replace( array( "\r\n", "\r", "\n", "\t", '    ' ), '', ob_get_clean() ) );
-
-		return FrmStylesController::replace_relative_url( $css );
 	}
 
 	/**

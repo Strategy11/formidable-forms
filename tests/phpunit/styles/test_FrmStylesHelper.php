@@ -38,6 +38,8 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		$expected = 'frm_style_test.with_frm_style';
 		$this->assertSame( $expected, $settings['style_class'] );
 		$this->assertSame( '#000000', $settings['fieldset_color'] );
+		$saved = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( 'frm_style_' . $style->post_name . '.with_frm_style', $saved['style_class'] );
 	}
 
 	/**
@@ -52,6 +54,48 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		$settings     = FrmStylesHelper::get_settings_for_output( $style );
 		$css_contains = substr_count( $compiled_css, '}.frm_forms.' . $settings['style_class'] . '{' );
 		$this->assertSame( 1, $css_contains, 'Multiple or no occurrences of style found' );
+	}
+
+	public function test_refill_only_caches_the_saved_stylesheet_on_an_ordinary_get() {
+		$style   = new FrmStyle();
+		$request = array( $_GET, $_POST, $_SERVER );
+
+		try {
+			$_GET                      = array( 'action' => 'frmpro_css' );
+			$_POST                     = array();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$style->save_settings();
+			$saved = get_transient( 'frmpro_css' );
+			$this->assertNotEmpty( $saved );
+			delete_transient( 'frmpro_css' );
+
+			$_POST = array(
+				'action'            => 'frm_change_styling',
+				'frm_style_setting' => array(),
+			);
+			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$_POST = array();
+
+			foreach ( array( 'api', 'flat', 'frm_scope_custom_css' ) as $variant ) {
+				$_GET[ $variant ] = '1';
+				$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+				unset( $_GET[ $variant ] );
+			}
+
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$this->assertFalse( get_transient( 'frmpro_css' ) );
+			$this->assertSame( $saved, FrmStyleCssCache::maybe_refill() );
+			$this->assertSame( $saved, get_transient( 'frmpro_css' ) );
+
+			delete_transient( 'frmpro_css' );
+			update_option( 'frm_saved_css_hash', 'different' );
+			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$this->assertFalse( get_transient( 'frmpro_css' ) );
+		} finally {
+			list( $_GET, $_POST, $_SERVER ) = $request;
+		}
 	}
 
 	public function test_hex2rgb() {
