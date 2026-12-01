@@ -85,24 +85,14 @@ class FrmStyle {
 	 * @return array<int|WP_Error>
 	 */
 	public function update( $id = 'default' ) {
-		$all_instances    = $this->get_all();
-		$css_scope_helper = new FrmCssScopeHelper();
-
-		if ( ! $id ) {
-			$all_instances[] = (array) $this->get_new();
-		}
-
 		$action_ids = array();
+		$style      = $this->get_style_for_update( $id );
 
-		foreach ( $all_instances as $new_instance ) {
-			$new_instance = (array) $new_instance;
-			$this->id     = $new_instance['ID'];
-
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, Universal.Operators.StrictComparisons
-			if ( $id != $this->id || ! $_POST || ! isset( $_POST['frm_style_setting'] ) ) {
-				// Don't continue if not saving this style.
-				continue;
-			}
+		// The nonce is checked by FrmStylesController::save_style.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $style && isset( $_POST['frm_style_setting'] ) ) {
+			$new_instance     = (array) $style;
+			$css_scope_helper = new FrmCssScopeHelper();
 
 			// Custom CSS is no longer used from the default style, but it is still checked if the Global Setting is missing.
 			// Preserve the previous value in case Custom CSS has not been saved as a Global Setting yet.
@@ -153,11 +143,34 @@ class FrmStyle {
 
 			$new_instance['post_content'] = FrmStylesHelper::update_base_font_size( $new_instance['post_content'], $this->get_defaults() );
 			$action_ids[]                 = $this->save( $new_instance );
-		}//end foreach
+		}//end if
 
 		$this->save_settings();
 
 		return $action_ids;
+	}
+
+	/**
+	 * @param int|string $id The submitted style ID, or an empty value for a new style.
+	 * @return stdClass|WP_Post|null
+	 */
+	private function get_style_for_update( $id ) {
+		if ( ! $id ) {
+			return $this->get_new();
+		}
+
+		if ( ! preg_match( '/^[0-9]+$/D', (string) $id ) || (int) $id < 1 ) {
+			return null;
+		}
+
+		$this->id = (int) $id;
+		$post     = get_post( $this->id );
+		if ( ! $post || FrmStylesController::$post_type !== $post->post_type || 'publish' !== $post->post_status ) {
+			return null;
+		}
+
+		$post->post_content = FrmAppHelper::maybe_json_decode( $post->post_content );
+		return $post;
 	}
 
 	/**
@@ -539,6 +552,8 @@ class FrmStyle {
 		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
 		$saving    = true;
 		$frm_style = $this;
+		// Read by custom_theme.css.php.
+		$merge_style_rules = true;
 
 		ob_start();
 		include $filename;

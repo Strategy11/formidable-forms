@@ -85,13 +85,7 @@ class FrmCreateFile {
 			return;
 		}
 
-		$dirs_exist = true;
-
-		// Create the directories if need be.
-		$this->create_directories( $dirs_exist );
-
-		// Only write the file if the folders exist.
-		if ( ! $dirs_exist ) {
+		if ( '' !== $this->folder_name && ! $this->create_directories() ) {
 			return;
 		}
 
@@ -187,22 +181,31 @@ class FrmCreateFile {
 	}
 
 	/**
-	 * @param true $dirs_exist
-	 *
-	 * @return void
+	 * @return bool
 	 */
-	private function create_directories( &$dirs_exist ) {
+	private function create_directories() {
 		global $wp_filesystem;
 
-		foreach ( $this->get_needed_dirs() as $_dir ) {
-			// Only check to see if the Dir exists upon creation failure. Less I/O this way.
-			if ( $wp_filesystem->mkdir( $_dir, $this->chmod_dir ) ) {
-				$index_path = $_dir . '/index.php';
-				$wp_filesystem->put_contents( $index_path, "<?php\n// Silence is golden.\n?>", $this->chmod_file );
-			} else {
-				$dirs_exist = $wp_filesystem->is_dir( $_dir );
+		$dirs   = $this->get_needed_dirs();
+		$target = end( $dirs );
+		if ( $wp_filesystem->is_dir( $target ) ) {
+			return true;
+		}
+
+		foreach ( $dirs as $dir ) {
+			if ( $dir !== $target && $wp_filesystem->is_dir( $dir ) ) {
+				continue;
+			}
+
+			if ( $wp_filesystem->mkdir( $dir, $this->chmod_dir ) ) {
+				$wp_filesystem->put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n?>", $this->chmod_file );
+			} elseif ( ! $wp_filesystem->is_dir( $dir ) ) {
+				// Another request may have created the directory since we checked.
+				return false;
 			}
 		}
+
+		return true;
 	}
 
 	/**
