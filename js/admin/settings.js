@@ -201,6 +201,73 @@
 		}, interval );
 	}
 
+	/**
+	 * Replace the manual skill download with one that shows the latest skill release.
+	 *
+	 * The release is read from GitHub, so the settings page asks for it the first
+	 * time the MCP tab is shown instead of while every tab renders. Until then, and
+	 * if the request fails, the download shows what it shows without a release.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function loadMcpSkillRelease() {
+		const manualSkill = document.getElementById( 'frm_mcp_manual_skill' );
+		if ( ! manualSkill?.dataset.releasePending ) {
+			return;
+		}
+
+		// Once per page view, however often the tab is opened.
+		delete manualSkill.dataset.releasePending;
+
+		frmDom.ajax.doJsonPost( 'mcp_skill_release', new FormData() ).then( response => {
+			const template = frmDom.tag( 'template' );
+			// Markup rendered and escaped by the mcp-manual-skill.php view.
+			template.innerHTML = response.html;
+			const updated = template.content.firstElementChild;
+			if ( ! updated ) {
+				return;
+			}
+
+			if ( manualSkill.open ) {
+				// Keep it open if it was opened while the release loaded.
+				updated.open = true;
+			}
+			manualSkill.replaceWith( updated );
+		} ).catch( () => {
+			// The download works without the release, so it stays as rendered.
+		} );
+	}
+
+	/**
+	 * Load the skill release the first time the MCP panel is shown.
+	 *
+	 * The panel is visible on load when the page opens on the MCP tab. Otherwise the
+	 * panel's own attributes are watched, so any way of showing it counts, not only
+	 * a click on the MCP tab link.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} panel The MCP settings tab panel.
+	 * @return {void}
+	 */
+	function loadMcpSkillReleaseWhenShown( panel ) {
+		const isShown = () => 'none' !== window.getComputedStyle( panel ).display;
+		if ( isShown() ) {
+			loadMcpSkillRelease();
+			return;
+		}
+
+		const observer = new MutationObserver( () => {
+			if ( isShown() ) {
+				observer.disconnect();
+				loadMcpSkillRelease();
+			}
+		} );
+		observer.observe( panel, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
+	}
+
 	function handleClickChooseEmailStyle( e ) {
 		const styleEls = document.querySelectorAll( '.frm-email-style' );
 		styleEls.forEach( el => {
@@ -314,6 +381,11 @@
 		options.getBoundingClientRect(); // Reflow, so the animation starts again.
 		options.classList.add( 'frm-mcp-reveal' );
 	} );
+
+	const mcpPanel = document.getElementById( 'frm_mcp_manual_skill' )?.closest( '.tabs-panel' );
+	if ( mcpPanel ) {
+		loadMcpSkillReleaseWhenShown( mcpPanel );
+	}
 
 	// Listen on the group so the prompt follows the selection. pageshow also
 	// covers a page restored from the back/forward cache.
