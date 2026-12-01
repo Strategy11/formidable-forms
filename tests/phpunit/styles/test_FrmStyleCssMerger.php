@@ -214,6 +214,52 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertStringContainsString( ':is(.frm_style_a,.frm_style_b) .frm_primary_label{color:blue;}', $merger->get_css() );
 	}
 
+	public function test_later_styles_do_not_merge_ahead_of_a_shorthand_custom_rule() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a .frm_primary_label{line-height:1.3;} .frm_forms .frm_primary_label{font:12px Arial;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b .frm_primary_label{line-height:1.3;}' );
+
+		// The font shorthand resets line-height, so style b's line-height must stay after it to win.
+		$expected  = ".frm_style_a .frm_primary_label{line-height:1.3;}\n.frm_forms .frm_primary_label{font:12px Arial;}\n";
+		$expected .= ".frm_style_b .frm_primary_label{line-height:1.3;}\n";
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	/**
+	 * @dataProvider competing_properties_provider
+	 *
+	 * @param string $custom_property The property set by the custom rule that is not scoped to a style.
+	 * @param string $style_property  The property each style sets.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'competing_properties_provider' )]
+	public function test_later_styles_do_not_merge_ahead_of_a_competing_alias( $custom_property, $style_property ) {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a .x{' . $style_property . ':1px;} .frm_forms .x{' . $custom_property . ':2px;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b .x{' . $style_property . ':1px;}' );
+
+		$css = $merger->get_css();
+
+		$this->assertStringNotContainsString( ':is(', $css );
+		$this->assertStringEndsWith( '.frm_style_b .x{' . $style_property . ':1px;}' . "\n", $css );
+	}
+
+	/**
+	 * @return array<string, array<string>>
+	 */
+	public static function competing_properties_provider() {
+		return array(
+			'inline-size and width'    => array( 'inline-size', 'width' ),
+			'inset and left'           => array( 'inset-inline-start', 'left' ),
+			'gap and row-gap'          => array( 'gap', 'row-gap' ),
+			'columns and column-count' => array( 'columns', 'column-count' ),
+			'place and align'          => array( 'place-items', 'align-items' ),
+			'white-space and wrap'     => array( 'white-space', 'text-wrap-mode' ),
+			'overflow-wrap and alias'  => array( 'overflow-wrap', 'word-wrap' ),
+			'break and page-break'     => array( 'break-before', 'page-break-before' ),
+		);
+	}
+
 	public function test_custom_css_scoped_to_its_style_is_merged() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a .x{color:blue;} .frm_repeat_buttons .frm_style_a .frm_button{color:red;}' );

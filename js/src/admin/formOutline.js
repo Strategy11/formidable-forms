@@ -1,5 +1,5 @@
 import { renderFieldPreviewNow } from './fieldPreviewQueue';
-import { buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
+import { announceStatus, buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
 
 // The runtime wp.i18n, not a bundled copy, so the translations WordPress loads apply.
 const { __, _n, sprintf } = wp.i18n;
@@ -82,7 +82,7 @@ export function initFormOutline() {
 	const announce = message => {
 		if ( outlineStatus !== message ) {
 			outlineStatus = message;
-			status.textContent = message;
+			announceStatus( status, message );
 		}
 	};
 
