@@ -1055,7 +1055,7 @@ class FrmXMLHelper {
 	 * @param array $post     Imported post values.
 	 * @param array $imported IDs and statuses from the import.
 	 *
-	 * @return int|false
+	 * @return false|int
 	 */
 	private static function save_imported_post( &$post, $imported ) {
 		$post_id = false;
