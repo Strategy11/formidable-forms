@@ -401,6 +401,11 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 	 * @param {HTMLElement} contextElement The context element that triggered the insertion.
 	 */
 	function insertFormLogicRow( id, contextElement ) {
+		const insert = wp.hooks.applyFilters( 'frm_insert_action_logic_row', fallbackInsertFormLogicRow );
+		insert( id, contextElement, { getNewRowId, triggerLogicRowEvent } );
+	}
+
+	function fallbackInsertFormLogicRow( id, contextElement ) {
 		const type = jQuery( contextElement ).closest( '.frm_form_action_settings' ).find( '.frm_action_name' ).val();
 		const formId = document.getElementById( 'form_id' ).value;
 		const logicRowsContainer = document.getElementById( `frm_logic_row_${ id }` );

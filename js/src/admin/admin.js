@@ -2960,7 +2960,12 @@ window.frmCheckAllLevel = ( checked, n, level ) => {
 	$kids.children( `input[name^="${ n }"]` ).prop( 'checked', Boolean( checked ) );
 };
 
-window.frmGetFieldValues = ( fieldId, cur, rowNumber, fieldType, htmlName, callback ) => {
+window.frmGetFieldValues = ( ...args ) => {
+	const load = wp.hooks.applyFilters( 'frm_load_conditional_logic_values', fallbackLoadLogicValues );
+	load( ...args );
+};
+
+function fallbackLoadLogicValues( fieldId, cur, rowNumber, fieldType, htmlName, callback ) {
 	if ( ! fieldId ) {
 		return;
 	}
@@ -2979,4 +2984,4 @@ window.frmGetFieldValues = ( fieldId, cur, rowNumber, fieldType, htmlName, callb
 			}
 		}
 	} );
-};
+}
