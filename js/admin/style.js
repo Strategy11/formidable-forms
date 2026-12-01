@@ -1963,7 +1963,7 @@
 		}
 
 		document.getElementById( 'frm_style_preview' ).querySelectorAll( '.frm_form_field.frm-default-label-position, #frm_sample_form .frm_form_field' ).forEach( container => {
-			const input = container.querySelector( ':scope > input, :scope > select, :scope > textarea' ); // Fields that support floating label should have a directly child input/textarea/select.
+			const input = 'inside' === value ? container.querySelector( ':scope > input, :scope > select, :scope > textarea' ) : null;
 			const shouldForceTopStyling = 'inside' === value && ( ! input || 'hidden' === input.type ); // We do not want file upload to use floating labels, or inline datepickers, which both use hidden inputs.
 			const currentValue = shouldForceTopStyling ? 'top' : value;
 
