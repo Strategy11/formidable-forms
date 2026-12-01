@@ -43,6 +43,7 @@ class FrmStyleCssCache {
 		$saving = true;
 		// Read by custom_theme.css.php.
 		$saved_styles_only = true;
+		$merge_style_rules = true;
 
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';

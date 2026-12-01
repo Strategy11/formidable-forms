@@ -1183,6 +1183,8 @@ class FrmStylesController {
 	 */
 	public static function load_saved_css() {
 		$css = get_transient( 'frmpro_css' );
+		// Read by custom_theme.css.php.
+		$merge_style_rules = true;
 
 		if ( false === $css ) {
 			$css = FrmStyleCssCache::maybe_refill();
