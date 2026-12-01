@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 // Provides the global wp.i18n, so it must be imported before the module that reads it.
 import './wpI18nGlobal.mjs';
-import { setupOptionGroups } from '../../js/src/admin/optionGroups.js';
+import { initOptionGroupLists, setupOptionGroups } from '../../js/src/admin/optionGroups.js';
 
 /**
  * A minimal stand-in for the DOM nodes the option group code touches.
@@ -15,6 +15,7 @@ class FakeElement {
 		this.children = [];
 		this.parentElement = null;
 		this.dataset = {};
+		this.attributes = {};
 		this.value = '';
 		this.classList = {
 			contains: name => this.classes.has( name ),
@@ -50,10 +51,18 @@ class FakeElement {
 		return this.classes.has( first.slice( 1 ) ) && not.every( part => ! this.classes.has( part.slice( 1, -1 ) ) );
 	}
 
+	/**
+	 * Supports "li" for a row, ".class", "#id" and comma separated lists of those.
+	 *
+	 * @param {string} selector
+	 * @return {FakeElement|null} The closest match.
+	 */
 	closest( selector ) {
+		const selectors = selector.split( ', ' );
 		let node = this;
 		while ( node ) {
-			if ( ( 'li' === selector && node.isRow ) || ( selector.startsWith( '.' ) && node.classes.has( selector.slice( 1 ) ) ) ) {
+			const current = node;
+			if ( selectors.some( one => ( 'li' === one && current.isRow ) || ( one.startsWith( '.' ) && current.classes.has( one.slice( 1 ) ) ) || ( one.startsWith( '#' ) && current.id === one.slice( 1 ) ) ) ) {
 				return node;
 			}
 			node = node.parentElement;
@@ -94,7 +103,17 @@ class FakeElement {
 
 	dispatchEvent() {}
 
-	setAttribute() {}
+	setAttribute( name, value ) {
+		this.attributes[ name ] = String( value );
+	}
+
+	getAttribute( name ) {
+		return this.attributes[ name ] ?? null;
+	}
+
+	removeAttribute( name ) {
+		delete this.attributes[ name ];
+	}
 }
 
 function makeRow( group ) {
@@ -121,22 +140,40 @@ const builder = {
 		listeners[ type ] = listener;
 	},
 };
+const checkbox = new FakeElement( [ 'frm-option-groups-enable' ] );
+checkbox.id = 'frm-option-groups-enable-5';
+checkbox.checked = true;
 const controls = {
-	'frm-option-groups-enable-5': { checked: true },
+	'frm-option-groups-enable-5': checkbox,
 	'frm-option-groups-add-5': { parentElement: { hidden: false } },
+	frm_field_5_opts: list,
 };
+const documentListeners = {};
+const confirmLinks = [];
 
 globalThis.document = {
-	addEventListener: () => {},
+	addEventListener: ( type, listener ) => {
+		documentListeners[ listener.name ] = listener;
+	},
 	getElementById: id => 'frm_builder_page' === id ? builder : controls[ id ],
 };
 globalThis.frmDom = {
 	tag: makeTag,
 	div: options => makeTag( 'div', options ),
 	svg: () => new FakeElement(),
-	setAttributes: () => {},
+	setAttributes: ( element, attributes ) => Object.entries( attributes ).forEach( ( [ name, value ] ) => element.setAttribute( name, value ) ),
 };
-globalThis.frmAdminBuild = { adjustConditionalLogicOptionOrders: () => {} };
+globalThis.frmAdminBuild = {
+	adjustConditionalLogicOptionOrders: () => {},
+	confirmLinkClick: link => confirmLinks.push( link ),
+};
+globalThis.MutationObserver = class {
+	observe() {}
+
+	takeRecords() {
+		return [];
+	}
+};
 
 setupOptionGroups();
 
@@ -146,6 +183,18 @@ function getGroups() {
 
 function startRows( groups ) {
 	list.adopt( groups.map( makeRow ) );
+}
+
+// The list only reacts to the "Option groups" checkbox once it has been set up.
+startRows( [ 'Veg' ] );
+initOptionGroupLists( { querySelectorAll: () => [ list ] } );
+
+/**
+ * Unchecks the "Option groups" checkbox the way a click would.
+ */
+function uncheckGroups() {
+	checkbox.checked = false;
+	listeners.change( { target: checkbox, stopPropagation: () => {} } );
 }
 
 /**
@@ -215,4 +264,51 @@ test( 'an empty group name keeps the saved name', () => {
 
 	assert.equal( nameInput.value, 'Fruit' );
 	assert.deepEqual( getGroups(), [ 'Veg', 'Fruit', 'Fruit' ] );
+} );
+
+test( 'each group name field has its own label', () => {
+	startRows( [ 'Veg', 'Fruit', 'Fruit' ] );
+	// A rename draws the headings.
+	typeGroupName( list.children[ 1 ], 'Fruits', [] );
+
+	const labelOf = row => {
+		const header = row.querySelector( ':scope > .frm-option-group-header' );
+		return header.querySelector( '.frm-option-group-name' ).getAttribute( 'aria-label' );
+	};
+	assert.equal( labelOf( list.children[ 0 ] ), 'Group 1 name' );
+	assert.equal( labelOf( list.children[ 1 ] ), 'Group 2 name' );
+} );
+
+test( 'turning groups off asks first, and cancelling keeps the group names', () => {
+	startRows( [ 'Veg', 'Fruit' ] );
+	confirmLinks.length = 0;
+
+	uncheckGroups();
+
+	assert.equal( confirmLinks.length, 1 );
+	assert.equal( confirmLinks[ 0 ].getAttribute( 'data-optiongroupsoff' ), '5' );
+	assert.ok( confirmLinks[ 0 ].getAttribute( 'data-frmverify' ) );
+	// Nothing changes until the modal is confirmed, and closing it does nothing.
+	assert.equal( checkbox.checked, true );
+	assert.deepEqual( getGroups(), [ 'Veg', 'Fruit' ] );
+} );
+
+test( 'confirming the modal turns groups off', () => {
+	startRows( [ 'Veg', 'Fruit' ] );
+	confirmLinks.length = 0;
+	uncheckGroups();
+
+	// The confirm modal copies the link's data attributes to its button.
+	const confirmButton = new FakeElement();
+	confirmButton.id = 'frm-confirmed-click';
+	confirmButton.setAttribute( 'data-optiongroupsoff', confirmLinks[ 0 ].getAttribute( 'data-optiongroupsoff' ) );
+	let prevented = false;
+	documentListeners.maybeTurnOffConfirmed( { target: confirmButton, preventDefault: () => {
+		prevented = true;
+	} } );
+
+	assert.ok( prevented );
+	assert.equal( checkbox.checked, false );
+	assert.deepEqual( getGroups(), [ '', '' ] );
+	assert.equal( confirmButton.getAttribute( 'data-optiongroupsoff' ), null );
 } );

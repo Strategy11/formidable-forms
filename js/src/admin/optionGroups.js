@@ -20,6 +20,8 @@ const { __, sprintf } = wp.i18n;
 const BULK_EDIT_MARKER = '##';
 const GROUP_INPUT_SELECTOR = ':scope > .frm-option-group-input';
 const ENABLED_CLASS = 'frm-option-groups-on';
+// Carried to the confirm modal's button, so its click knows which field to turn groups off for.
+const TURN_OFF_ATTRIBUTE = 'data-optiongroupsoff';
 
 const initializedLists = new WeakSet();
 const groupHeads = new WeakMap();
@@ -153,16 +155,14 @@ function optionsChanged( list ) {
 }
 
 /**
- * @param {HTMLElement[]} rows The rows in the group run.
+ * @param {HTMLElement[]} rows     The rows in the group run.
+ * @param {number}        position The group's place among the field's groups, starting at 1.
  * @return {HTMLElement} The heading shown at the top of a group block.
  */
-function buildGroupHeader( rows ) {
+function buildGroupHeader( rows, position ) {
 	const { div, tag, svg, setAttributes } = frmDom;
 	const nameInput = tag( 'input', { className: 'frm-option-group-name' } );
-	setAttributes( nameInput, {
-		type: 'text',
-		'aria-label': __( 'Group name', 'formidable' ),
-	} );
+	setAttributes( nameInput, { type: 'text' } );
 
 	const removeButton = tag( 'button', {
 		className: 'frm-option-group-remove',
@@ -180,7 +180,7 @@ function buildGroupHeader( rows ) {
 			removeButton,
 		],
 	} );
-	updateGroupHeader( header, rows );
+	updateGroupHeader( header, rows, position );
 
 	return header;
 }
@@ -191,11 +191,12 @@ function buildGroupHeader( rows ) {
  * Headings are updated in place rather than rebuilt, so a heading control that has focus, such as a
  * name that was just renamed with Enter or Tab, keeps it.
  *
- * @param {HTMLElement}   header The heading shown at the top of a group block.
- * @param {HTMLElement[]} rows   The rows in the group run.
+ * @param {HTMLElement}   header   The heading shown at the top of a group block.
+ * @param {HTMLElement[]} rows     The rows in the group run.
+ * @param {number}        position The group's place among the field's groups, starting at 1.
  * @return {void}
  */
-function updateGroupHeader( header, rows ) {
+function updateGroupHeader( header, rows, position ) {
 	const group = getGroup( rows[ 0 ] );
 	const nameInput = header.querySelector( '.frm-option-group-name' );
 
@@ -203,6 +204,16 @@ function updateGroupHeader( header, rows ) {
 	if ( nameInput.value !== group ) {
 		nameInput.value = group;
 	}
+
+	// Each name field needs its own label. The position stays the same while the name is typed.
+	nameInput.setAttribute(
+		'aria-label',
+		sprintf(
+			/* translators: %d: The group's position in the field, starting at 1. */
+			__( 'Group %d name', 'formidable' ),
+			position
+		)
+	);
 
 	header.querySelector( '.frm-option-group-remove' ).setAttribute(
 		'aria-label',
@@ -227,6 +238,7 @@ function render( list ) {
 	const runs = getRuns( list );
 	const groupedRuns = runs.filter( run => '' !== run.group );
 	list.classList.toggle( 'frm-option-groups-single', groupedRuns.length < 2 );
+	let position = 0;
 
 	runs.forEach( run => {
 		const { group, rows } = run;
@@ -246,12 +258,13 @@ function render( list ) {
 			return;
 		}
 
+		position++;
 		const header = rows[ 0 ].querySelector( ':scope > .frm-option-group-header' );
 		if ( header ) {
-			updateGroupHeader( header, rows );
+			updateGroupHeader( header, rows, position );
 			staleHeaders.delete( header );
 		} else {
-			rows[ 0 ].append( buildGroupHeader( rows ) );
+			rows[ 0 ].append( buildGroupHeader( rows, position ) );
 		}
 	} );
 
@@ -372,6 +385,47 @@ function setEnabled( list, enabled ) {
 
 	render( list );
 	optionsChanged( list );
+}
+
+/**
+ * Asks before turning grouping off, since that erases every group name. The checkbox stays on until
+ * the modal's confirm button is clicked, so cancelling leaves the groups as they were.
+ *
+ * @param {HTMLElement}      list     The option list.
+ * @param {HTMLInputElement} checkbox The "Option groups" checkbox that was just unchecked.
+ * @return {void}
+ */
+function confirmTurnOff( list, checkbox ) {
+	checkbox.checked = true;
+
+	const link = frmDom.tag( 'a' );
+	link.setAttribute( 'data-frmverify', __( 'Turning off option groups removes every group name. The options stay in the field.', 'formidable' ) );
+	link.setAttribute( 'data-frmverify-btn', 'frm-button-red' );
+	link.setAttribute( TURN_OFF_ATTRIBUTE, getFieldId( list ) );
+	frmAdminBuild.confirmLinkClick( link );
+}
+
+/**
+ * Turns grouping off once the confirm modal opened by confirmTurnOff() is confirmed.
+ *
+ * @param {MouseEvent} event The click event.
+ * @return {void}
+ */
+function maybeTurnOffConfirmed( event ) {
+	const button = event.target.closest?.( '#frm-confirmed-click' );
+	const fieldId = button?.getAttribute( TURN_OFF_ATTRIBUTE );
+	if ( ! fieldId ) {
+		return;
+	}
+
+	// The modal gives its button the link's missing href, so don't follow it.
+	event.preventDefault();
+	button.removeAttribute( TURN_OFF_ATTRIBUTE );
+
+	const list = document.getElementById( `frm_field_${ fieldId }_opts` );
+	if ( list && initializedLists.has( list ) ) {
+		setEnabled( list, false );
+	}
 }
 
 /**
@@ -726,6 +780,8 @@ export function setupOptionGroups() {
 
 	// Capture, because the builder stops the click from bubbling once the modal opens.
 	document.addEventListener( 'click', maybeShowBulkEditHint, true );
+	// The confirm modal sits outside the builder, and its buttons close it before a click bubbles.
+	document.addEventListener( 'click', maybeTurnOffConfirmed, true );
 
 	builder.addEventListener( 'click', handleClick );
 	builder.addEventListener( 'keydown', handleKeydown );
@@ -738,9 +794,16 @@ export function setupOptionGroups() {
 			// Turning groups on or off is the edit; the builder doesn't need to see the checkbox itself.
 			event.stopPropagation();
 			const list = findList( event.target );
-			if ( list && initializedLists.has( list ) ) {
-				setEnabled( list, event.target.checked );
+			if ( ! list || ! initializedLists.has( list ) ) {
+				return;
 			}
+
+			if ( ! event.target.checked && getGroupNames( list ).length > 0 ) {
+				confirmTurnOff( list, event.target );
+				return;
+			}
+
+			setEnabled( list, event.target.checked );
 		}
 	} );
 }
