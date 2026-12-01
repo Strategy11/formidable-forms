@@ -256,3 +256,17 @@ export function getNodeText( node, skip = () => false ) {
 	};
 	return read( node ).trim();
 }
+
+/**
+ * The outline redraws on every builder change, including each lazy-loaded batch of fields.
+ * Only touch the live region when its message changes, so screen readers don't repeat it.
+ *
+ * @param {HTMLElement} status  The live region.
+ * @param {string}      message The status to announce.
+ * @return {void}
+ */
+export function announceStatus( status, message ) {
+	if ( status.textContent !== message ) {
+		status.textContent = message;
+	}
+}
