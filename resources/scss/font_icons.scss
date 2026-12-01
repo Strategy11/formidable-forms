@@ -60,10 +60,12 @@ a.frm_icon_font:hover {
 	outline: none;
 }
 
-.frm_tooltip_icon::before {
+.frmfont.frm_tooltip_icon::before,
+.frm_icon_font.frm_tooltip_icon::before {
 	content: "\e611";
 }
 
-.frm_delete_icon::before {
+.frmfont.frm_delete_icon::before,
+.frm_icon_font.frm_delete_icon::before {
 	content: "\e610" !important;
 }
