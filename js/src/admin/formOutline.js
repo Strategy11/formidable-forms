@@ -69,22 +69,48 @@ export function initFormOutline() {
 	let jumpTimeout;
 	let jumpFrame;
 	let stopJumpSettle = () => {};
+	let outlineStatus = '';
 
 	/**
 	 * The outline redraws on every builder change, including each lazy-loaded batch of fields.
 	 * Only touch the live region when its message changes, so screen readers don't repeat it.
+	 * A jump announcement stays until the outline has something new to say.
 	 *
 	 * @param {string} message The status to announce.
 	 * @return {void}
 	 */
 	const announce = message => {
-		if ( status.textContent !== message ) {
+		if ( outlineStatus !== message ) {
+			outlineStatus = message;
 			status.textContent = message;
 		}
 	};
 
+	/**
+	 * Tell screen reader users where a jump went. Focus stays in the outline, so nothing else says so.
+	 *
+	 * @param {string} label The page, section or field jumped to.
+	 * @return {void}
+	 */
+	const announceJump = label => {
+		/* translators: %s: The name of the page, section or field. */
+		const message = sprintf( __( 'Jumped to %s', 'formidable' ), label );
+		// A live region doesn't repeat unchanged text, so a second jump to the same place adds an invisible space.
+		status.textContent = status.textContent === message ? `${ message }\u00A0` : message;
+	};
+
 	const getFieldDetails = field => {
 		if ( ! fieldDetails.has( field ) ) {
+			if ( field.classList.contains( 'frm_field_load_failed' ) ) {
+				// The placeholder never got a name, so keep the field listed under its ID.
+				const label = sprintf(
+					/* translators: %s: Field ID. */
+					__( 'Unable to load field (%s)', 'formidable' ),
+					field.dataset.fid
+				);
+				fieldDetails.set( field, { heading: '', text: '', label } );
+				return fieldDetails.get( field );
+			}
 			const pendingPreview = field.classList.contains( 'frm_field_preview_pending' );
 			const { heading, text } = pendingPreview
 				? { heading: '', text: field.querySelector( '.frm-deferred-settings-meta input[id^="frm_name_"]' )?.value.trim() || '' }
@@ -109,7 +135,8 @@ export function initFormOutline() {
 		}
 		// A placeholder has no data-type until its batch arrives, but data-ftype still tells a page break apart.
 		const type = field.dataset.type || field.dataset.ftype;
-		const placeholder = field.classList.contains( 'frm_field_loading' );
+		// A field that failed to load stays a placeholder for good, so list it rather than wait for it.
+		const placeholder = field.matches( LOADING_FIELD_SELECTOR );
 		// Deferred previews keep the key in their metadata, loaded settings in the Field Options input.
 		const key = document.getElementById( `field_options_field_key_${ field.dataset.fid }` )?.value || '';
 		return { id: field.dataset.fid, type, heading, text, label, key, sectionId: sectionIds[ 0 ] || '', sectionIds, placeholder, element: field };
@@ -415,6 +442,7 @@ export function initFormOutline() {
 		if ( ! field ) {
 			return;
 		}
+		announceJump( button.title );
 		const expandedPage = expandCollapsedPage( pageContainer );
 
 		let ancestor = field.parentElement.closest( '.frm-section-collapsed' );
