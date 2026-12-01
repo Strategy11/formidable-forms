@@ -18,7 +18,7 @@ class test_FrmAddonsController extends FrmUnitTest {
 	 */
 	public function test_open_upgrade_submenu_in_new_tab() {
 		$previous_user = get_current_user_id();
-		$admin = $this->factory->user->create_and_get( array( 'role' => 'administrator' ) );
+		$admin         = $this->factory->user->create_and_get( array( 'role' => 'administrator' ) );
 		$admin->add_cap( 'frm_view_forms' );
 		wp_set_current_user( $admin->ID );
 		add_filter( 'frm_pro_installed', '__return_false', 99 );
