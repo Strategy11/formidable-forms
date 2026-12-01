@@ -1183,6 +1183,16 @@ class FrmStylesController {
 		// Read by custom_theme.css.php.
 		$merge_style_rules = true;
 
+		// When $css is set (a transient hit or a refill, even one whose hash did not match),
+		// custom_theme.css.php echoes it and exits, so the frm_saved_css filter below does not run.
+		// This is accepted. Formidable API only filters &api=1 requests, and maybe_refill() skips those.
+		if ( false === $css ) {
+			$css = FrmStyleCssCache::maybe_refill();
+		}
+
+		// Read by custom_theme.css.php.
+		$saved_styles_only = true;
+
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
 		$output = ob_get_clean();
