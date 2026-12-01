@@ -12,6 +12,7 @@ namespace Formidable\Sniffs\CodeAnalysis;
 
 use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Files\File;
+use PHP_CodeSniffer\Util\Tokens;
 
 /**
  * Prefers `! empty( A ) ? C : B` over `empty( A ) ? B : C`.
@@ -44,11 +45,11 @@ class PreferNotEmptyTernarySniff implements Sniff {
 	public function process( File $phpcsFile, $stackPtr ) {
 		$tokens = $phpcsFile->getTokens();
 
-		// Check if this empty() is NOT preceded by a negation (!).
-		$prevToken = $phpcsFile->findPrevious( T_WHITESPACE, $stackPtr - 1, null, true );
+		// The empty() call must be the whole ternary condition. After `! `, `&&`, `.`, `??`, a cast or a
+		// comparison, the condition is a larger expression, and negating only empty() would change it.
+		$prevToken = $phpcsFile->findPrevious( Tokens::$emptyTokens, $stackPtr - 1, null, true );
 
-		if ( false !== $prevToken && $tokens[ $prevToken ]['code'] === T_BOOLEAN_NOT ) {
-			// This is ! empty(), not what we're looking for.
+		if ( false !== $prevToken && ! $this->startsExpression( $tokens[ $prevToken ]['code'] ) ) {
 			return;
 		}
 
@@ -138,6 +139,49 @@ class PreferNotEmptyTernarySniff implements Sniff {
 	}
 
 	/**
+	 * Checks if an expression starts right after a token, so nothing before it binds to the ternary condition.
+	 *
+	 * The ternary has lower precedence than every operator except assignment, `and`, `or`, `xor`,
+	 * `yield`, `print` and `throw`. After an unparenthesized `:` of another ternary, PHP 7 groups
+	 * the left side as the condition, so that position is excluded too.
+	 *
+	 * @param int|string $code The code of the token before the expression.
+	 *
+	 * @return bool
+	 */
+	private function startsExpression( $code ) {
+		if ( isset( Tokens::$assignmentTokens[ $code ] ) ) {
+			return true;
+		}
+
+		$starts = array(
+			T_OPEN_TAG,
+			T_OPEN_TAG_WITH_ECHO,
+			T_SEMICOLON,
+			T_OPEN_CURLY_BRACKET,
+			T_CLOSE_CURLY_BRACKET,
+			T_COLON,
+			T_OPEN_PARENTHESIS,
+			T_OPEN_SHORT_ARRAY,
+			T_OPEN_SQUARE_BRACKET,
+			T_COMMA,
+			T_DOUBLE_ARROW,
+			T_RETURN,
+			T_ECHO,
+			T_PRINT,
+			T_INLINE_THEN,
+		);
+
+		foreach ( array( 'T_FN_ARROW', 'T_YIELD', 'T_THROW' ) as $constant ) {
+			if ( defined( $constant ) ) {
+				$starts[] = constant( $constant );
+			}
+		}
+
+		return in_array( $code, $starts, true );
+	}
+
+	/**
 	 * Find the colon operator for a ternary, handling nested ternaries.
 	 *
 	 * @param File $phpcsFile The file being scanned.
@@ -202,23 +246,25 @@ class PreferNotEmptyTernarySniff implements Sniff {
 	 * @return false|int
 	 */
 	private function findTernaryEnd( File $phpcsFile, $start ) {
-		$tokens     = $phpcsFile->getTokens();
-		$parenDepth = 0;
-		$end        = false;
+		$tokens  = $phpcsFile->getTokens();
+		$depth   = 0;
+		$end     = false;
+		$openers = array( T_OPEN_PARENTHESIS, T_OPEN_SQUARE_BRACKET, T_OPEN_SHORT_ARRAY );
+		$closers = array( T_CLOSE_PARENTHESIS, T_CLOSE_SQUARE_BRACKET, T_CLOSE_SHORT_ARRAY );
 
 		for ( $i = $start; $i < count( $tokens ); $i++ ) {
 			$code = $tokens[ $i ]['code'];
 
-			// Track parentheses.
-			if ( $code === T_OPEN_PARENTHESIS ) {
+			// Track parentheses and brackets.
+			if ( in_array( $code, $openers, true ) ) {
 				$end = $i;
-				++$parenDepth;
+				++$depth;
 				continue;
 			}
 
-			if ( $code === T_CLOSE_PARENTHESIS ) {
-				if ( $parenDepth > 0 ) {
-					--$parenDepth;
+			if ( in_array( $code, $closers, true ) ) {
+				if ( $depth > 0 ) {
+					--$depth;
 					$end = $i;
 					continue;
 				}
@@ -227,16 +273,22 @@ class PreferNotEmptyTernarySniff implements Sniff {
 				return $end;
 			}
 
-			// Only process at the same parenthesis level.
-			if ( $parenDepth > 0 ) {
+			// Only process at the same nesting level.
+			if ( $depth > 0 ) {
 				if ( $code !== T_WHITESPACE ) {
 					$end = $i;
 				}
 				continue;
 			}
 
-			// Stop at statement terminators or operators that end the ternary.
-			if ( in_array( $code, array( T_SEMICOLON, T_CLOSE_TAG, T_COMMA, T_INLINE_THEN, T_INLINE_ELSE ), true ) ) {
+			// `a ? b : c ? d : e` groups as `( a ? b : c ) ? d : e` in PHP 7, so swapping b and c is unsafe.
+			if ( T_INLINE_THEN === $code ) {
+				return false;
+			}
+
+			// Stop at statement terminators or operators that end the ternary. `and`, `or` and `xor`
+			// bind looser than the ternary, so they end the else part too.
+			if ( in_array( $code, array( T_SEMICOLON, T_CLOSE_TAG, T_COMMA, T_INLINE_ELSE, T_LOGICAL_AND, T_LOGICAL_OR, T_LOGICAL_XOR ), true ) ) {
 				return $end;
 			}
 
@@ -315,20 +367,22 @@ class PreferNotEmptyTernarySniff implements Sniff {
 		$thenEnd   = $phpcsFile->findPrevious( T_WHITESPACE, $colonOperator - 1, $ternaryOperator, true );
 
 		if ( false !== $thenStart && false !== $thenEnd ) {
-			for ( $i = $thenStart; $i <= $thenEnd; $i++ ) {
+			$fixer->replaceToken( $thenStart, $elseContent['raw'] );
+
+			for ( $i = $thenStart + 1; $i <= $thenEnd; $i++ ) {
 				$fixer->replaceToken( $i, '' );
 			}
-			$fixer->addContent( $thenStart - 1, ' ' . $elseContent['raw'] . ' ' );
 		}
 
 		// Replace the "else" part (C) with B.
 		$elseStart = $phpcsFile->findNext( T_WHITESPACE, $colonOperator + 1, $ternaryEnd + 1, true );
 
 		if ( false !== $elseStart ) {
-			for ( $i = $elseStart; $i <= $ternaryEnd; $i++ ) {
+			$fixer->replaceToken( $elseStart, $thenContent['raw'] );
+
+			for ( $i = $elseStart + 1; $i <= $ternaryEnd; $i++ ) {
 				$fixer->replaceToken( $i, '' );
 			}
-			$fixer->addContent( $elseStart - 1, ' ' . $thenContent['raw'] );
 		}
 
 		$fixer->endChangeset();

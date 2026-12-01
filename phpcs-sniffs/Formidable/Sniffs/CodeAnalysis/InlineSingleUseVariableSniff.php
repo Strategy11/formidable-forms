@@ -10,6 +10,7 @@
  * 2. The function name is as descriptive as the variable name.
  * 3. The function call expression is not 20+ characters longer than the variable name.
  * 4. The function scope has no include/require statements (variable could be used in a view).
+ * 5. The usage is in the next statement and nothing runs before it, so the call still runs at the same point.
  *
  * @package Formidable\Sniffs
  */
@@ -18,6 +19,7 @@ namespace Formidable\Sniffs\CodeAnalysis;
 
 use PHP_CodeSniffer\Sniffs\Sniff;
 use PHP_CodeSniffer\Files\File;
+use PHP_CodeSniffer\Util\Tokens;
 
 /**
  * Detects single-use variables assigned from a function call that can be inlined.
@@ -158,6 +160,11 @@ class InlineSingleUseVariableSniff implements Sniff {
 
 		// Skip if the variable is used in a complex assignment context (e.g., $var .= or $var[]).
 		if ( $this->isComplexUsage( $phpcsFile, $tokens, $usagePtr ) ) {
+			return;
+		}
+
+		// Inlining moves the call to the usage site. Skip when code runs in between, or the usage may not run.
+		if ( ! $this->canMoveCallToUsage( $phpcsFile, $tokens, $assignmentEnd, $usagePtr ) ) {
 			return;
 		}
 
@@ -467,6 +474,63 @@ class InlineSingleUseVariableSniff implements Sniff {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Checks if moving the call from its assignment to the usage keeps when, and whether, it runs.
+	 *
+	 * The usage must be in the statement right after the assignment, so no other statement runs between
+	 * them, and nothing in that statement may run before the usage: a completed call or group, `new`,
+	 * `++` or `--`. A usage after `&&`, `||`, `??`, `and`, `or`, `xor` or a ternary branch may be skipped,
+	 * so the call would no longer always run. Calls such as ob_get_level() or time() return a
+	 * different value once other code has run.
+	 *
+	 * @param File  $phpcsFile     The file being scanned.
+	 * @param array $tokens        The token stack.
+	 * @param int   $assignmentEnd Semicolon ending the assignment.
+	 * @param int   $usagePtr      Token position where the variable is used.
+	 *
+	 * @return bool
+	 */
+	private function canMoveCallToUsage( File $phpcsFile, array $tokens, $assignmentEnd, $usagePtr ) {
+		$statementStart = $phpcsFile->findNext( Tokens::$emptyTokens, $assignmentEnd + 1, null, true );
+
+		if ( false === $statementStart ) {
+			return false;
+		}
+
+		$blocking = array(
+			T_SEMICOLON,
+			T_OPEN_CURLY_BRACKET,
+			T_CLOSE_CURLY_BRACKET,
+			T_COLON,
+			T_INLINE_THEN,
+			T_INLINE_ELSE,
+			T_BOOLEAN_AND,
+			T_BOOLEAN_OR,
+			T_LOGICAL_AND,
+			T_LOGICAL_OR,
+			T_LOGICAL_XOR,
+			T_COALESCE,
+			T_NEW,
+			T_INC,
+			T_DEC,
+		);
+
+		for ( $i = $statementStart; $i < $usagePtr; $i++ ) {
+			$code = $tokens[ $i ]['code'];
+
+			if ( in_array( $code, $blocking, true ) ) {
+				return false;
+			}
+
+			// A call or group that closes before the usage runs first.
+			if ( T_OPEN_PARENTHESIS === $code && isset( $tokens[ $i ]['parenthesis_closer'] ) && $tokens[ $i ]['parenthesis_closer'] < $usagePtr ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
