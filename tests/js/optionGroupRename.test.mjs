@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+// Provides the global wp.i18n, so it must be imported before the module that reads it.
+import './wpI18nGlobal.mjs';
 import { setupOptionGroups } from '../../js/src/admin/optionGroups.js';
 
 /**
@@ -59,10 +61,27 @@ class FakeElement {
 		return null;
 	}
 
+	/**
+	 * Supports ".class" for any descendant and ":scope > .class" for a direct child.
+	 *
+	 * @param {string} selector
+	 * @return {FakeElement|null} The first match.
+	 */
 	querySelector( selector ) {
-		if ( ':scope > .frm-option-group-input' === selector ) {
-			return this.children.find( child => child.classes.has( 'frm-option-group-input' ) ) ?? null;
+		const directOnly = selector.startsWith( ':scope > ' );
+		const className = selector.replace( ':scope > ', '' ).slice( 1 );
+
+		for ( const child of this.children ) {
+			if ( child.classes.has( className ) ) {
+				return child;
+			}
+
+			const nested = directOnly ? null : child.querySelector( selector );
+			if ( nested ) {
+				return nested;
+			}
 		}
+
 		return null;
 	}
 
@@ -167,6 +186,22 @@ test( 'renaming a group to its neighbour name and beyond renames only that group
 	typeGroupName( list.children[ 1 ], 'VegX', [] );
 
 	assert.deepEqual( getGroups(), [ 'Veg', 'VegX', 'VegX' ] );
+} );
+
+test( 'renaming a group keeps its heading, so the focused name field stays in the page', () => {
+	startRows( [ 'Veg', 'Fruit', 'Fruit' ] );
+	// The first rename draws the headings.
+	typeGroupName( list.children[ 1 ], 'Fruits', [] );
+	const header = list.children[ 1 ].querySelector( ':scope > .frm-option-group-header' );
+	const nameInput = header.querySelector( '.frm-option-group-name' );
+
+	nameInput.value = 'Berries';
+	listeners.change( { target: nameInput } );
+
+	assert.deepEqual( getGroups(), [ 'Veg', 'Berries', 'Berries' ] );
+	assert.equal( list.children[ 1 ].querySelector( ':scope > .frm-option-group-header' ), header );
+	assert.equal( nameInput.parentElement, header );
+	assert.equal( nameInput.dataset.group, 'Berries' );
 } );
 
 test( 'an empty group name keeps the saved name', () => {
