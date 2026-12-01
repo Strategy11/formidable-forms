@@ -1327,6 +1327,8 @@ class FrmStylesController {
 	 */
 	public static function load_saved_css() {
 		$css = get_transient( 'frmpro_css' );
+		// Read by custom_theme.css.php.
+		$merge_style_rules = true;
 
 		if ( FrmAppHelper::simple_get( 'frm_scope_custom_css' ) ) {
 			// The styler loads the full stylesheet on every visit, so let the browser keep it.
