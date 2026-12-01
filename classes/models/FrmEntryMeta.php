@@ -123,14 +123,14 @@ class FrmEntryMeta {
 	 * @param int           $field_id       Field ID.
 	 * @param array|string  $meta_value     The value to save, before it is prepared for the database.
 	 * @param stdClass|null $field          The field $field_id belongs to, when the caller already has it loaded.
-	 * @param string|null   $previous_hash  The MD5 hash of the value currently stored in the database, or null when it is unknown.
+	 * @param string|null   $previous_hash  The SHA-256 hash of the value currently stored in the database, or null when it is unknown.
 	 *
 	 * @return bool|int The number of updated rows, 0 when the stored value already matches, or false on failure.
 	 */
 	private static function update_entry_meta_if_changed( $entry_id, $field_id, $meta_value, $field, $previous_hash ) {
 		$meta_value = self::prepare_meta_value_for_update( $entry_id, $field_id, $meta_value, $field );
 
-		if ( is_string( $meta_value ) && null !== $previous_hash && md5( $meta_value ) === $previous_hash ) {
+		if ( is_string( $meta_value ) && null !== $previous_hash && hash( 'sha256', $meta_value ) === $previous_hash ) {
 			// Writing the same value again would only cost a query and trigger the meta change hooks.
 			/**
 			 * Fires when an entry meta update is skipped because the stored value already matches.
@@ -333,7 +333,7 @@ class FrmEntryMeta {
 	}
 
 	/**
-	 * Get an MD5 hash of each stored meta value for an entry, indexed by field ID.
+	 * Get a SHA-256 hash of each stored meta value for an entry, indexed by field ID.
 	 *
 	 * Reads the database directly instead of the object cache, because a stale cached value
 	 * could cause a changed value to be skipped. The hash is computed in SQL so large stored
@@ -350,7 +350,7 @@ class FrmEntryMeta {
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT field_id, MD5(meta_value) AS meta_hash FROM %i WHERE item_id = %d AND field_id != 0',
+				'SELECT field_id, SHA2(meta_value, 256) AS meta_hash FROM %i WHERE item_id = %d AND field_id != 0',
 				$wpdb->prefix . 'frm_item_metas',
 				$entry_id
 			)

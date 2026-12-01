@@ -1552,7 +1552,7 @@ class FrmField {
 			$parts[] = $field->id . ':' . $field->form_id;
 		}
 
-		return md5( implode( ',', $parts ) );
+		return hash( 'sha256', implode( ',', $parts ) );
 	}
 
 	/**
