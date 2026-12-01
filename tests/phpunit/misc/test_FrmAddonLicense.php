@@ -796,4 +796,91 @@ class test_FrmAddonLicense extends FrmUnitTest {
 			'server error'     => array( self::raw_response( 'Server down', 500 ) ),
 		);
 	}
+
+	/**
+	 * Boosts run on the Pro license, so one the license does not cover has no saved
+	 * key to read. Other add-ons still read theirs.
+	 *
+	 * @see FrmAddon::get_license
+	 *
+	 * @dataProvider saved_key_lookup_provider
+	 *
+	 * @param bool   $is_boost Whether the add-on is a Boost.
+	 * @param string $expected The license get_license should return.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'saved_key_lookup_provider' )]
+	public function test_get_license_reads_saved_key_only_for_add_ons( $is_boost, $expected ) {
+		$addon = $this->get_addon( 'SAVED-LICENSE-KEY', array( 'maybe_get_pro_license' ) );
+		$addon->method( 'maybe_get_pro_license' )->willReturn( false );
+		$addon->is_boost = $is_boost;
+
+		$this->assertSame( $expected, $addon->get_license() );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function saved_key_lookup_provider() {
+		return array(
+			'add-on' => array( false, 'SAVED-LICENSE-KEY' ),
+			'boost'  => array( true, '' ),
+		);
+	}
+
+	/**
+	 * The add-ons feed marks Boosts, including ones the license does not cover.
+	 *
+	 * @see FrmAddon::get_api_info
+	 *
+	 * @dataProvider feed_boost_flag_provider
+	 *
+	 * @param array $feed_entry The feed entry for the add-on.
+	 * @param bool  $expected   Whether the add-on should be flagged as a Boost.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'feed_boost_flag_provider' )]
+	public function test_get_api_info_flags_boosts_from_feed( $feed_entry, $expected ) {
+		$api = new FrmFormApi( 'SAVED-LICENSE-KEY' );
+		$api->reset_cached();
+
+		$feed = static function ( $preempt, $args, $url ) use ( $feed_entry ) {
+			if ( ! str_contains( $url, '/s11edd/v1/updates/' ) ) {
+				return $preempt;
+			}
+
+			return self::json_response( array( 12345 => $feed_entry ) );
+		};
+		add_filter( 'pre_http_request', $feed, 10, 3 );
+
+		try {
+			$addon = $this->get_addon();
+			$this->run_private_method( array( $addon, 'get_api_info' ), array( 'SAVED-LICENSE-KEY' ) );
+
+			$this->assertSame( $expected, $addon->is_boost );
+		} finally {
+			remove_filter( 'pre_http_request', $feed, 10 );
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function feed_boost_flag_provider() {
+		return array(
+			'boost not on the account' => array(
+				array(
+					'title'    => 'License Test',
+					'is_boost' => true,
+				),
+				true,
+			),
+			'add-on'                   => array(
+				array(
+					'title'   => 'License Test',
+					'package' => 'https://example.com/license-test.zip',
+				),
+				false,
+			),
+		);
+	}
 }
