@@ -1204,6 +1204,8 @@ class FrmStylesController {
 	public static function load_saved_css() {
 		self::maybe_send_saved_css_cache_headers();
 		$css = self::get_saved_css();
+		// Read by custom_theme.css.php.
+		$merge_style_rules = true;
 
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
