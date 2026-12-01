@@ -207,13 +207,17 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	<?php if ( ! empty( $font ) ) { ?>
 		font-family:<?php FrmAppHelper::kses_echo( $font ); ?>;
 	<?php } ?>
-	font-size:<?php echo esc_html( $submit_font_size . $important ); ?>;
+	<?php
+	// These use CSS variables so the styler preview can update them without new CSS from the server.
+	// The fallback values are for .frm_form_submit_style when it is used outside of a styled form.
+	?>
+	font-size:var(--submit-font-size,<?php echo esc_html( $submit_font_size ); ?>)<?php echo esc_html( $important ); ?>;
 	height:<?php echo esc_html( $submit_height . $important ); ?>;
 	line-height:normal<?php echo esc_html( $important ); ?>;
 	text-align:center;
 	background:
 	<?php
-	echo esc_html( $submit_bg_color );
+	echo esc_html( 'var(--submit-bg-color,' . $submit_bg_color . ')' );
 
 	if ( $submit_bg_img ) {
 		echo esc_html( ' url(' . $submit_bg_img . ')' );
@@ -224,14 +228,14 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	<?php if ( '' !== $submit_border_width ) : ?>
 	border-width:<?php echo esc_html( $submit_border_width ); ?>;
 	<?php endif; ?>
-	border-color: <?php echo esc_html( $submit_border_color . $important ); ?>;
+	border-color:var(--submit-border-color,<?php echo esc_html( $submit_border_color ); ?>)<?php echo esc_html( $important ); ?>;
 	border-style:solid;
-	color:<?php echo esc_html( $submit_text_color . $important ); ?>;
+	color:var(--submit-text-color,<?php echo esc_html( $submit_text_color ); ?>)<?php echo esc_html( $important ); ?>;
 	cursor:pointer;
-	font-weight:<?php echo esc_html( $submit_weight . $important ); ?>;
-	border-radius:<?php echo esc_html( $submit_border_radius . $important ); ?>;
+	font-weight:var(--submit-weight,<?php echo esc_html( $submit_weight ); ?>)<?php echo esc_html( $important ); ?>;
+	border-radius:var(--submit-border-radius,<?php echo esc_html( $submit_border_radius ); ?>)<?php echo esc_html( $important ); ?>;
 	text-shadow:none;
-	padding:<?php echo esc_html( $submit_padding . $important ); ?>;
+	padding:var(--submit-padding,<?php echo esc_html( $submit_padding ); ?>)<?php echo esc_html( $important ); ?>;
 	box-sizing:border-box;
 	<?php if ( ! empty( $submit_shadow_color ) ) { ?>
 	box-shadow:0 1px 1px <?php echo esc_html( $submit_shadow_color ); ?>;
