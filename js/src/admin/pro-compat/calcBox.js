@@ -168,10 +168,26 @@ function extractExcludedOptions( exclude ) {
 	return opts;
 }
 
-function hasExcludedOption( field, excludedOpts ) {
-	frmAdminBuild.ensureFieldSettings( field.fieldId );
+function hasExcludedOption( field, excludedOpts, checkedFieldIds ) {
 	let hasOption = false;
+	let settingsRead = false;
 	for ( let i = 0; i < excludedOpts.length; i++ ) {
+		// Saved logic is known from page data, so a summary field's list doesn't load every field's settings.
+		const pendingLogic = '[hide_field][]' === excludedOpts[ i ] ? frmAdminBuild.pendingFieldHasLogic( field.fieldId ) : undefined;
+		if ( undefined !== pendingLogic ) {
+			if ( pendingLogic ) {
+				hasOption = true;
+				break;
+			}
+			continue;
+		}
+
+		if ( ! settingsRead ) {
+			settingsRead = true;
+			checkedFieldIds.push( field.fieldId );
+			frmAdminBuild.ensureFieldSettings( field.fieldId );
+		}
+
 		const inputs = document.getElementsByName( getFieldOptionInputName( excludedOpts[ i ], field.fieldId ) );
 		// 2nd condition checks that there's at least one non-empty value
 		if ( inputs.length && jQuery( inputs[ 0 ] ).val() ) {
@@ -243,8 +259,7 @@ function popCalcFields( element, force, settingsLoaded = false ) {
 		}
 
 		if ( excludedOpts.length ) {
-			checkedFieldIds.push( fields[ i ].fieldId );
-			if ( hasExcludedOption( fields[ i ], excludedOpts ) ) {
+			if ( hasExcludedOption( fields[ i ], excludedOpts, checkedFieldIds ) ) {
 				continue;
 			}
 		}

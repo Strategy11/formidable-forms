@@ -127,11 +127,8 @@ window.frmAdminBuildJS = function() {
 		popProductFields,
 	} = require( './calculationFields' )();
 
-	function adjustConditionalLogicOptionOrders( fieldId, type ) {
-		return callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId, type );
-	}
-
 	const {
+		adjustConditionalLogicOptionOrders,
 		fillDropdownOpts,
 		getImageLabel,
 		getMultipleOpts,
@@ -139,7 +136,7 @@ window.frmAdminBuildJS = function() {
 		purifyHtml,
 		showingLabelWithImage,
 		usingSeparateValues,
-	} = require( './fieldChoices' )( { ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } );
+	} = require( './fieldChoices' )( { callBuilderFeature, ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } );
 	const {
 		initModal,
 		initUpgradeModal,
@@ -2932,6 +2929,7 @@ window.frmAdminBuildJS = function() {
 		ensureFieldPreview( fieldId ) {
 			return builderScreen?.renderFieldPreviewNow( fieldId ) ?? null;
 		},
+		pendingFieldHasLogic: builderScreen?.pendingFieldHasLogic,
 		refreshWhenFieldSettingsLoad: builderScreen?.refreshWhenFieldSettingsLoad,
 		registerBuilderFeature,
 		hasBuilderFeature,

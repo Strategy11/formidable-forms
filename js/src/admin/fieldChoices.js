@@ -1,5 +1,14 @@
-module.exports = function createFieldChoices( { ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } ) {
+module.exports = function createFieldChoices( { callBuilderFeature, ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } ) {
 	const { div, img, tag } = frmDom;
+
+	function adjustConditionalLogicOptionOrders( fieldId, type ) {
+		const update = () => callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId, type );
+		if ( builderScreen ) {
+			builderScreen.whenLogicSettingsLoaded( fieldId, update );
+		} else {
+			update();
+		}
+	}
 
 	function fillDropdownOpts( field, atts ) {
 		if ( ! field ) {
@@ -286,6 +295,7 @@ module.exports = function createFieldChoices( { ensureFieldSettings, frmAdminJs,
 	}
 
 	return {
+		adjustConditionalLogicOptionOrders,
 		fillDropdownOpts,
 		getImageLabel,
 		getMultipleOpts,

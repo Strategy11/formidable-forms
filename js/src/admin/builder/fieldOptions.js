@@ -504,8 +504,6 @@ module.exports = function createFieldOptions( {
 	 * Delete a field option.
 	 */
 	function deleteFieldOption() {
-		// Pro's frm_before_delete_field_option handler edits the logic rows that use this field.
-		materializeLogicFieldSettings( this.getAttribute( 'data-fid' ), prepareLoadedFieldMarkup );
 		const parentLi = this.parentNode;
 		const parentUl = parentLi.parentNode;
 
@@ -522,7 +520,12 @@ module.exports = function createFieldOptions( {
 		const fieldId = this.getAttribute( 'data-fid' );
 
 		jQuery( parentLi ).fadeOut( 'fast', function() {
-			wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			// Logic that uses this choice may be in settings that haven't loaded. Remove the choice from it once they have.
+			// This runs right away when they are all loaded, so the option is still in the list.
+			builder.fieldLoading.whenLogicSettingsLoaded( fieldId, () => {
+				materializeLogicFieldSettings( fieldId, prepareLoadedFieldMarkup );
+				wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			} );
 			jQuery( parentLi ).remove();
 
 			const hasOther = jQuery( parentUl ).find( '.frm_other_option' );

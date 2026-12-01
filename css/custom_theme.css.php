@@ -26,7 +26,7 @@ if ( ! $pro_is_installed && $default_style ) {
 	$styles = array( $default_style->ID => $default_style );
 }
 
-$defaults      = FrmStylesHelper::get_settings_for_output( $default_style );
+$defaults      = FrmStylesHelper::get_settings_for_output( $default_style, $saved_styles_only ?? false );
 $important     = ! empty( $defaults['important_style'] ) ? ' !important' : '';
 $use_chosen_js = FrmStylesHelper::use_chosen_js();
 
