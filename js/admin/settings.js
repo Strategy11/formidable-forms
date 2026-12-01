@@ -240,6 +240,34 @@
 		} );
 	}
 
+	/**
+	 * Load the skill release the first time the MCP panel is shown.
+	 *
+	 * The panel is visible on load when the page opens on the MCP tab. Otherwise the
+	 * panel's own attributes are watched, so any way of showing it counts, not only
+	 * a click on the MCP tab link.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} panel The MCP settings tab panel.
+	 * @return {void}
+	 */
+	function loadMcpSkillReleaseWhenShown( panel ) {
+		const isShown = () => 'none' !== window.getComputedStyle( panel ).display;
+		if ( isShown() ) {
+			loadMcpSkillRelease();
+			return;
+		}
+
+		const observer = new MutationObserver( () => {
+			if ( isShown() ) {
+				observer.disconnect();
+				loadMcpSkillRelease();
+			}
+		} );
+		observer.observe( panel, { attributes: true, attributeFilter: [ 'class', 'style' ] } );
+	}
+
 	function handleClickChooseEmailStyle( e ) {
 		const styleEls = document.querySelectorAll( '.frm-email-style' );
 		styleEls.forEach( el => {
@@ -354,13 +382,9 @@
 		options.classList.add( 'frm-mcp-reveal' );
 	} );
 
-	// The panel is shown on load when the page opens on the MCP tab. Otherwise
-	// the release loads on the first click of that tab.
 	const mcpPanel = document.getElementById( 'frm_mcp_manual_skill' )?.closest( '.tabs-panel' );
-	if ( mcpPanel?.classList.contains( 'frm_block' ) ) {
-		loadMcpSkillRelease();
-	} else if ( mcpPanel ) {
-		document.querySelector( `.frm-category-tabs a[href="#${ mcpPanel.id }"]` )?.addEventListener( 'click', loadMcpSkillRelease, { once: true } );
+	if ( mcpPanel ) {
+		loadMcpSkillReleaseWhenShown( mcpPanel );
 	}
 
 	// Listen on the group so the prompt follows the selection. pageshow also
