@@ -57,6 +57,16 @@ class FrmAddon {
 	public $is_parent_licence = false;
 
 	/**
+	 * Boosts are added to a customer account and run on the Pro license, so they never
+	 * have a license key of their own. Set from the add-ons feed, or by the Boost itself.
+	 *
+	 * @since x.x
+	 *
+	 * @var bool
+	 */
+	public $is_boost = false;
+
+	/**
 	 * @var bool
 	 */
 	public $needs_license = true;
@@ -550,6 +560,11 @@ class FrmAddon {
 			return $license;
 		}
 
+		if ( $this->is_boost ) {
+			// A Boost the Pro license does not cover has no saved key to fall back on.
+			return '';
+		}
+
 		$license = trim( get_option( $this->option_name . 'key' ) );
 
 		return $license ? $license : $this->activate_defined_license();
@@ -909,6 +924,10 @@ class FrmAddon {
 	protected function get_api_info( $license ) {
 		$api   = new FrmFormApi( $license );
 		$addon = $api->get_addon_for_license( $this );
+
+		if ( is_array( $addon ) && FrmAddonsHelper::is_boost( $addon ) ) {
+			$this->is_boost = true;
+		}
 
 		// If there is no download url, this license does not apply to the addon
 		if ( isset( $addon['package'] ) ) {
