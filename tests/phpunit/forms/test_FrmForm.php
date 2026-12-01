@@ -50,6 +50,69 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( $before->field_options, $after->field_options );
 	}
 
+	public function test_settings_save_only_updates_fields_with_changed_custom_html() {
+		$this->set_current_user_to_1();
+
+		$form_id   = $this->factory->form->create();
+		$unchanged = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$changed   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$html      = '<div id="frm_field_[id]_container">[input]</div>';
+		$values    = array(
+			'options'       => array(),
+			'field_options' => array(
+				// Posted values are slashed, like they are in $_POST.
+				'custom_html_' . $unchanged->id => wp_slash( $html ),
+				'custom_html_' . $changed->id   => wp_slash( $html ),
+			),
+		);
+
+		$field_ids = array( $unchanged->id, $changed->id );
+
+		// The first save stores the posted HTML for both fields.
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$values['field_options'][ 'custom_html_' . $changed->id ] = wp_slash( '<div class="changed">[input]</div>' );
+
+		$updates = did_action( 'frm_field_updated' );
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$this->assertSame( 1, did_action( 'frm_field_updated' ) - $updates, 'Only the field whose custom HTML changed should be updated.' );
+		$this->assertSame( $html, FrmField::getOne( $unchanged->id )->field_options['custom_html'], 'The unchanged field should keep its custom HTML.' );
+		$this->assertSame(
+			'<div class="changed">[input]</div>',
+			FrmField::getOne( $changed->id )->field_options['custom_html'],
+			'The changed field should store the new custom HTML.'
+		);
+	}
+
+	/**
+	 * Run the settings page step of FrmForm::update_fields() for each field.
+	 *
+	 * The test bootstrap defines WP_IMPORTING, and with it defined update_fields() also runs the
+	 * builder update for every field. That hides the settings page step, so it is called directly.
+	 *
+	 * @param array $values    The posted form settings.
+	 * @param array $field_ids The IDs of the fields to save.
+	 *
+	 * @return void
+	 */
+	private function save_settings_page_html( $values, $field_ids ) {
+		foreach ( $field_ids as $field_id ) {
+			$field = FrmField::getOne( $field_id );
+			$this->run_private_method( array( 'FrmForm', 'get_settings_page_html' ), array( $values, &$field ) );
+		}
+	}
+
 	public function test_settings_page_save_keeps_posted_item_meta() {
 		$form_id  = $this->factory->form->create();
 		$existing = $this->factory->field->create_and_get(

@@ -621,7 +621,7 @@ class FrmForm {
 	 */
 	private static function get_settings_page_html( $values, &$field ) {
 		if ( isset( $values['field_options'][ 'custom_html_' . $field->id ] ) ) {
-			$prev_opts     = array();
+			$prev_opts     = $field->field_options;
 			$fallback_html = $field->field_options['custom_html'] ?? FrmFieldsHelper::get_default_html( $field->type );
 
 			$field->field_options['custom_html'] = $values['field_options'][ 'custom_html_' . $field->id ] ?? $fallback_html;
@@ -635,8 +635,9 @@ class FrmForm {
 
 		$field->field_options = apply_filters( 'frm_update_form_field_options', $field->field_options, $field, $values );
 
+		// The posted values are still slashed, but the field was read unslashed. Compare them the same way.
 		// phpcs:ignore Universal.Operators.StrictComparisons
-		if ( $prev_opts != $field->field_options ) {
+		if ( $prev_opts != wp_unslash( $field->field_options ) ) {
 			FrmField::update( $field->id, array( 'field_options' => $field->field_options ) );
 		}
 	}

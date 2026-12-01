@@ -1190,7 +1190,8 @@ BEFORE_HTML;
 			return;
 		}
 
-		$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		// Most forms never need an end section, so its values are only built when one is created.
+		$end_section_values = null;
 		$open               = false;
 		$prev_order         = false;
 		$add_order          = 0;
@@ -1210,13 +1211,13 @@ BEFORE_HTML;
 			switch ( $field->type ) {
 				case 'divider':
 					// Create an end section if open.
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 
 					// Mark it open for the next end section.
 					$open = true;
 					break;
 				case 'break':
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 					break;
 				case 'end_divider':
 					if ( ! $open ) {
@@ -1234,7 +1235,37 @@ BEFORE_HTML;
 			unset( $field );
 		}//end foreach
 
-		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $last_field );
+		self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $last_field );
+	}
+
+	/**
+	 * Create an end section when one is open, building the new field's values the first time one is needed.
+	 *
+	 * Building the values runs queries for the next field order and a unique field key, so they are skipped
+	 * on the usual form that has no open section.
+	 *
+	 * @since x.x
+	 *
+	 * @param object     $form               The form being loaded in the builder.
+	 * @param array|null $end_section_values The values for a new end section, or null until they are first needed.
+	 * @param bool       $open               Whether a section is open and needs to be closed.
+	 * @param bool       $reset_fields       Set to true when the fields need to be loaded again.
+	 * @param int        $add_order          How far to move the fields that come after this one.
+	 * @param object     $field              The field the end section goes after.
+	 * @param string     $move               'move' to bump the order of $field past the new end section.
+	 *
+	 * @return void
+	 */
+	private static function maybe_create_end_section_for_form( $form, &$end_section_values, &$open, &$reset_fields, &$add_order, $field, $move = 'no' ) {
+		if ( ! $open ) {
+			return;
+		}
+
+		if ( null === $end_section_values ) {
+			$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		}
+
+		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, $move );
 	}
 
 	/**
