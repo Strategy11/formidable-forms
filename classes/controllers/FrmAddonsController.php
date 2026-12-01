@@ -37,6 +37,7 @@ class FrmAddonsController {
 	public static function load_admin_hooks() {
 		add_action( 'admin_menu', self::class . '::menu', 100 );
 		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
+		add_action( 'admin_footer', self::class . '::open_upgrade_submenu_in_new_tab' );
 
 		if ( ! FrmAppHelper::is_admin_page( 'formidable-addons' ) ) {
 			return;
@@ -90,6 +91,24 @@ class FrmAddonsController {
 	private static function get_js_variables() {
 		return array(
 			'proIsIncluded' => FrmAppHelper::pro_is_included(),
+		);
+	}
+
+	/**
+	 * WordPress can't set a link target on a submenu item, so the Upgrade link is updated in the browser.
+	 * This runs on every admin page since the Formidable menu shows everywhere.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function open_upgrade_submenu_in_new_tab() {
+		if ( FrmAppHelper::pro_is_installed() || ! current_user_can( 'frm_view_forms' ) || ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+
+		wp_print_inline_script_tag(
+			'document.querySelectorAll( \'#adminmenu a[href$="page=formidable-pro-upgrade"]\' ).forEach( function( link ) { link.target = "_blank"; link.rel = "noopener"; } );'
 		);
 	}
 

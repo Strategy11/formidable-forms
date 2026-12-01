@@ -139,6 +139,8 @@ class S11FloatingLinks {
 
 				urlObj.search = searchParams.toString();
 				anchor.href = urlObj.toString();
+				anchor.target = '_blank';
+				anchor.rel = 'noopener';
 			}
 		);
 	}

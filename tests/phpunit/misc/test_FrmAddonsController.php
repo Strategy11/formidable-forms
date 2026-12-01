@@ -9,6 +9,45 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmAddonsController::class )]
 class test_FrmAddonsController extends FrmUnitTest {
 
+	/**
+	 * The Upgrade submenu link opens in a new tab on any admin page while Pro is not installed.
+	 *
+	 * @covers FrmAddonsController::open_upgrade_submenu_in_new_tab
+	 *
+	 * @return void
+	 */
+	public function test_open_upgrade_submenu_in_new_tab() {
+		$previous_user = get_current_user_id();
+		$admin = $this->factory->user->create_and_get( array( 'role' => 'administrator' ) );
+		$admin->add_cap( 'frm_view_forms' );
+		wp_set_current_user( $admin->ID );
+		add_filter( 'frm_pro_installed', '__return_false', 99 );
+
+		try {
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$output = ob_get_clean();
+
+			$this->assertStringContainsString( 'page=formidable-pro-upgrade', $output );
+			$this->assertStringContainsString( '"_blank"', $output );
+			$this->assertStringContainsString( '"noopener"', $output );
+
+			add_filter( 'frm_pro_installed', '__return_true', 100 );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed while Pro is installed.' );
+			remove_filter( 'frm_pro_installed', '__return_true', 100 );
+
+			wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without access to the menu.' );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_false', 99 );
+			wp_set_current_user( $previous_user );
+		}
+	}
+
 	public function test_url_is_allowed() {
 		add_filter( 'frm_allowed_external_urls', '__return_empty_array' );
 		$allowed_download_urls = $this->run_private_method( array( 'FrmAddonsController', 'allowed_external_urls' ) );
