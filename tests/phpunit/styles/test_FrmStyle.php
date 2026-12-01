@@ -347,4 +347,152 @@ class test_FrmStyle extends FrmUnitTest {
 		$this->assertGreaterThanOrEqual( (int) $before, (int) $version );
 		$this->assertLessThanOrEqual( (int) $after, (int) $version );
 	}
+
+	/**
+	 * Saving an existing style changes only that style, and does not load the style list before saving.
+	 *
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_saves_only_the_submitted_style() {
+		$frm_style      = new FrmStyle();
+		$style_id       = $frm_style->save( (array) $frm_style->get_new() );
+		$other_style_id = $frm_style->save( (array) $frm_style->get_new() );
+		$other_before   = $this->get_style_snapshot( $other_style_id );
+
+		$style_list_queries  = 0;
+		$queries_before_save = null;
+		$count_style_lists   = function ( $query ) use ( &$style_list_queries ) {
+			if ( FrmStylesController::$post_type === $query->get( 'post_type' ) ) {
+				++$style_list_queries;
+			}
+		};
+		$snapshot_on_save    = function () use ( &$style_list_queries, &$queries_before_save ) {
+			if ( null === $queries_before_save ) {
+				$queries_before_save = $style_list_queries;
+			}
+		};
+		add_action( 'pre_get_posts', $count_style_lists );
+		add_action( 'save_post_' . FrmStylesController::$post_type, $snapshot_on_save );
+		wp_cache_flush();
+
+		$_POST['frm_style_setting'] = array(
+			'post_title'   => 'Edited style',
+			'post_content' => array( 'text_color' => '123456' ),
+		);
+		$ids                        = $frm_style->update( $style_id );
+		unset( $_POST['frm_style_setting'] );
+		remove_action( 'pre_get_posts', $count_style_lists );
+		remove_action( 'save_post_' . FrmStylesController::$post_type, $snapshot_on_save );
+
+		$this->assertSame( array( $style_id ), $ids );
+		$this->assertSame( 0, $queries_before_save, 'The style list should not be queried before the edited style is saved.' );
+
+		$saved = ( new FrmStyle( $style_id ) )->get_one();
+		$this->assertSame( 'Edited style', $saved->post_title );
+		$this->assertSame( '123456', $saved->post_content['text_color'] );
+		$this->assertSame( $other_before, $this->get_style_snapshot( $other_style_id ) );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_with_empty_id_creates_a_new_style() {
+		$frm_style = new FrmStyle();
+		$before    = $this->count_published_styles();
+
+		$_POST['frm_style_setting'] = array(
+			'post_title'   => 'Created on save',
+			'post_content' => array(),
+		);
+		$ids                        = $frm_style->update( '' );
+		unset( $_POST['frm_style_setting'] );
+
+		$this->assertCount( 1, $ids );
+		$this->assertIsInt( $ids[0] );
+		$this->assertSame( $before + 1, $this->count_published_styles() );
+		$this->assertSame( 'Created on save', get_post( $ids[0] )->post_title );
+		$this->assertSame( FrmStylesController::$post_type, get_post( $ids[0] )->post_type );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_ignores_ids_that_are_not_published_styles() {
+		$frm_style   = new FrmStyle();
+		$style_id    = $frm_style->save( (array) $frm_style->get_new() );
+		$draft_id    = wp_insert_post(
+			array(
+				'post_type'    => FrmStylesController::$post_type,
+				'post_status'  => 'draft',
+				'post_title'   => 'Draft style',
+				'post_content' => FrmAppHelper::prepare_and_encode( $frm_style->get_defaults() ),
+			)
+		);
+		$post_id     = $this->factory->post->create( array( 'post_title' => 'Regular post' ) );
+		$watched     = array( $style_id, $draft_id, $post_id );
+		$before      = array_map( array( $this, 'get_style_snapshot' ), $watched );
+		$styles      = $this->count_published_styles();
+		$invalid_ids = array( $draft_id, $post_id, 999999, 'default', $style_id . 'abc', '-5' );
+
+		foreach ( $invalid_ids as $invalid_id ) {
+			$_POST['frm_style_setting'] = array(
+				'post_title'   => 'Should not be saved',
+				'post_content' => array(),
+			);
+			$ids                        = $frm_style->update( $invalid_id );
+			unset( $_POST['frm_style_setting'] );
+
+			$this->assertSame( array(), $ids, 'ID ' . $invalid_id . ' should not be saved.' );
+		}
+
+		$this->assertSame( $before, array_map( array( $this, 'get_style_snapshot' ), $watched ) );
+		$this->assertSame( $styles, $this->count_published_styles() );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_without_style_settings_saves_nothing() {
+		$frm_style = new FrmStyle();
+		$style_id  = $frm_style->save( (array) $frm_style->get_new() );
+		$before    = $this->get_style_snapshot( $style_id );
+
+		unset( $_POST['frm_style_setting'] );
+
+		$this->assertSame( array(), $frm_style->update( $style_id ) );
+		$this->assertSame( $before, $this->get_style_snapshot( $style_id ) );
+	}
+
+	/**
+	 * @param int $post_id
+	 *
+	 * @return array
+	 */
+	private function get_style_snapshot( $post_id ) {
+		clean_post_cache( $post_id );
+		$post = get_post( $post_id );
+
+		return array(
+			'post_title'   => $post->post_title,
+			'post_content' => $post->post_content,
+			'post_status'  => $post->post_status,
+			'post_type'    => $post->post_type,
+		);
+	}
+
+	/**
+	 * @return int
+	 */
+	private function count_published_styles() {
+		return count(
+			get_posts(
+				array(
+					'post_type'   => FrmStylesController::$post_type,
+					'post_status' => 'publish',
+					'numberposts' => 999,
+					'fields'      => 'ids',
+				)
+			)
+		);
+	}
 }

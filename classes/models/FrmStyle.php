@@ -152,6 +152,7 @@ class FrmStyle {
 
 	/**
 	 * @param int|string $id The submitted style ID, or an empty value for a new style.
+	 *
 	 * @return stdClass|WP_Post|null
 	 */
 	private function get_style_for_update( $id ) {
@@ -165,6 +166,7 @@ class FrmStyle {
 
 		$this->id = (int) $id;
 		$post     = get_post( $this->id );
+
 		if ( ! $post || FrmStylesController::$post_type !== $post->post_type || 'publish' !== $post->post_status ) {
 			return null;
 		}
@@ -552,8 +554,6 @@ class FrmStyle {
 		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
 		$saving    = true;
 		$frm_style = $this;
-		// Read by custom_theme.css.php.
-		$merge_style_rules = true;
 
 		ob_start();
 		include $filename;
