@@ -20,6 +20,13 @@ class Akismet {
 	public static $response = array( array(), 'Thanks for making the web a better place.' );
 
 	/**
+	 * Runs during each request, to change data while the report is in flight.
+	 *
+	 * @var callable|null
+	 */
+	public static $during_request;
+
+	/**
 	 * @param string $request The query string sent to Akismet.
 	 * @param string $path    The API path, like submit-spam.
 	 *
@@ -30,6 +37,10 @@ class Akismet {
 			'request' => $request,
 			'path'    => $path,
 		);
+
+		if ( is_callable( self::$during_request ) ) {
+			call_user_func( self::$during_request );
+		}
 
 		return self::$response;
 	}

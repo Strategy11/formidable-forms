@@ -316,6 +316,50 @@ class test_FrmAkismetFeedback extends FrmUnitTest {
 	}
 
 	/**
+	 * A change another moderator saves while the Akismet request runs is kept when the report is saved.
+	 *
+	 * @runInSeparateProcess
+	 *
+	 * @preserveGlobalState disabled
+	 *
+	 * @return void
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_report_keeps_concurrent_changes() {
+		global $wpdb;
+
+		$entry_id = $this->set_up_active_akismet();
+
+		// The other moderator's request saves to the database, but cannot clear this request's entry cache.
+		Akismet::$during_request = static function () use ( $wpdb, $entry_id ) {
+			$wpdb->update(
+				$wpdb->prefix . 'frm_items',
+				array(
+					'description' => wp_json_encode(
+						array(
+							'browser'        => 'Spam Bot 1.0',
+							'spam_source'    => 'manual',
+							'spam_marked_at' => '2026-01-01 00:00:00',
+						)
+					),
+				),
+				array( 'id' => $entry_id )
+			);
+		};
+
+		$this->assertTrue( FrmSpamEntriesHelper::report_to_akismet( $entry_id, 'spam' ) );
+
+		FrmEntry::clear_cache();
+		$description = FrmEntry::getOne( $entry_id )->description;
+		FrmAppHelper::unserialize_or_decode( $description );
+
+		$this->assertSame( 'spam', $description['akismet_report'] ?? '' );
+		$this->assertSame( 'manual', $description['spam_source'] ?? '' );
+		$this->assertSame( '2026-01-01 00:00:00', $description['spam_marked_at'] ?? '' );
+	}
+
+	/**
 	 * An entry saved without an IP address is not sent, and the moderator is told why.
 	 *
 	 * @runInSeparateProcess

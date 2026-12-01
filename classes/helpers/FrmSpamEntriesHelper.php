@@ -807,6 +807,9 @@ class FrmSpamEntriesHelper {
 	 *
 	 * @since x.x
 	 *
+	 * The description is read again from the database, since the Akismet request can take a few seconds and
+	 * another moderator may change the entry meanwhile. The entry cache would still hold the earlier copy.
+	 *
 	 * @param object $entry The reported entry.
 	 * @param string $type  Either spam or ham.
 	 *
@@ -815,7 +818,7 @@ class FrmSpamEntriesHelper {
 	private static function save_akismet_report( $entry, $type ) {
 		global $wpdb;
 
-		$description = $entry->description;
+		$description = $wpdb->get_var( $wpdb->prepare( 'SELECT description FROM %i WHERE id = %d', $wpdb->prefix . 'frm_items', $entry->id ) );
 		FrmAppHelper::unserialize_or_decode( $description );
 
 		if ( ! is_array( $description ) ) {
