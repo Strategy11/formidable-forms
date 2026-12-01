@@ -744,7 +744,12 @@ module.exports = function createFieldOptions( {
 		const fieldId = this.getAttribute( 'data-fid' );
 
 		jQuery( parentLi ).fadeOut( 'fast', function() {
-			wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			// Logic that uses this choice may be in settings that haven't loaded. Remove the choice from it once they have.
+			// This runs right away when they are all loaded, so the option is still in the list.
+			builder.fieldLoading.whenLogicSettingsLoaded( fieldId, () => {
+				materializeAllFieldSettings( prepareLoadedFieldMarkup );
+				wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			} );
 			jQuery( parentLi ).remove();
 
 			const hasOther = jQuery( parentUl ).find( '.frm_other_option' );
