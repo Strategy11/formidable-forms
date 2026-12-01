@@ -332,6 +332,15 @@ class FrmXMLController {
 		);
 		$export_format = apply_filters( 'frm_export_formats', $export_format );
 
+		// A spam filter can vary by individual form, so retain per-form counts when one is registered.
+		$entry_counts = null;
+
+		if ( $forms && ! has_filter( 'frm_exclude_spam_entries' ) ) {
+			$count_where  = FrmSpamEntriesHelper::exclude_spam( array( 'form_id' => wp_list_pluck( $forms, 'id' ) ), '' );
+			$counts       = FrmDb::get_results( 'frm_items', $count_where, 'form_id, COUNT(*) AS total', array( 'group_by' => 'form_id' ) );
+			$entry_counts = wp_list_pluck( $counts, 'total', 'form_id' );
+		}
+
 		include FrmAppHelper::plugin_path() . '/classes/views/xml/import_form.php';
 	}
 
