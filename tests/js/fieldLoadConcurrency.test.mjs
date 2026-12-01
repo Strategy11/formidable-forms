@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
-import { createRequire, registerHooks } from 'node:module';
+import { createRequire, register } from 'node:module';
 import { test } from 'node:test';
 
 const require = createRequire( import.meta.url );
 
 // The source imports its siblings without an extension, the way webpack resolves them.
-// The module under test uses require(), so this needs the synchronous hook.
-registerHooks( {
-	resolve( specifier, context, next ) {
-		if ( specifier.startsWith( './' ) && ! /\.[cm]?js$/.test( specifier ) ) {
-			return next( `${ specifier }.js`, context );
-		}
-		return next( specifier, context );
+register( `data:text/javascript,${ encodeURIComponent( `
+export async function resolve( specifier, context, next ) {
+	if ( specifier.startsWith( './' ) && ! /\\.[cm]?js$/.test( specifier ) ) {
+		return next( specifier + '.js', context );
 	}
-} );
+	return next( specifier, context );
+}
+` ) }` );
 
 // Each frm_load_field request waits until the test settles it.
 const requests = [];
@@ -55,6 +54,14 @@ globalThis.document = {
 globalThis.jQuery = {
 	ajax: options => requests.push( options )
 };
+
+// The module under test require()s its siblings. Import them through the hook above and hand
+// require() the loaded modules, so this does not depend on the synchronous registerHooks().
+const siblings = [ 'fieldPreviewSelectors', 'fieldPreviewQueue', 'deferredFieldSettings', 'fieldSettingsLoader', 'fieldPreviews', 'fieldLoadBatch', 'fieldLoadWeights' ];
+for ( const sibling of siblings ) {
+	const filename = require.resolve( `../../js/src/admin/${ sibling }.js` );
+	require.cache[ filename ] = { id: filename, filename, loaded: true, exports: await import( filename ) };
+}
 
 const createFieldLoading = require( '../../js/src/admin/builder/fieldLoading.js' );
 
