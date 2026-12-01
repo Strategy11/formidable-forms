@@ -89,12 +89,32 @@ class test_FrmStylesHelper extends FrmUnitTest {
 			$this->assertSame( $saved, FrmStyleCssCache::maybe_refill() );
 			$this->assertSame( $saved, get_transient( 'frmpro_css' ) );
 
+			// A hash mismatch returns the compiled CSS so the request can reuse it, without caching it.
 			delete_transient( 'frmpro_css' );
 			update_option( 'frm_saved_css_hash', 'different' );
-			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$this->assertSame( $saved, FrmStyleCssCache::maybe_refill() );
 			$this->assertFalse( get_transient( 'frmpro_css' ) );
 		} finally {
 			list( $_GET, $_POST, $_SERVER ) = $request;
+		}
+	}
+
+	public function test_compile_ignores_posted_preview_settings() {
+		$post = $_POST;
+
+		try {
+			$_POST = array(
+				'action'            => 'frm_change_styling',
+				'frm_style_setting' => array(
+					'post_content' => array( 'font' => 'FrmPreviewOnlyFont' ),
+				),
+			);
+			$this->assertTrue( FrmStylesHelper::previewing_style() );
+
+			$css = FrmStyleCssCache::compile( new FrmStyle() );
+			$this->assertStringNotContainsString( 'FrmPreviewOnlyFont', $css );
+		} finally {
+			$_POST = $post;
 		}
 	}
 

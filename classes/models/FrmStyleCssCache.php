@@ -8,7 +8,10 @@ class FrmStyleCssCache {
 	/**
 	 * Refill only the ordinary stylesheet and only with bytes from the last style save.
 	 *
-	 * @return false|string
+	 * When the compiled CSS does not match the saved hash, it is still returned so the
+	 * request can output it without compiling the stylesheet a second time.
+	 *
+	 * @return false|string False when nothing was compiled.
 	 */
 	public static function maybe_refill() {
 		if ( 'GET' !== FrmAppHelper::get_server_value( 'REQUEST_METHOD' ) || FrmStylesHelper::previewing_style() || array_diff( array_keys( $_GET ), array( 'action', 'ver' ) ) ) {
@@ -23,11 +26,10 @@ class FrmStyleCssCache {
 
 		$css = self::compile( new FrmStyle() );
 
-		if ( hash( 'sha256', $css ) !== $hash ) {
-			return false;
+		if ( hash( 'sha256', $css ) === $hash ) {
+			set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
 		}
 
-		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
 		return $css;
 	}
 
