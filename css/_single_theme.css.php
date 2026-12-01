@@ -19,9 +19,9 @@ $pro_is_installed = $pro_is_installed ?? FrmAppHelper::pro_is_installed();
 <?php
 FrmStylesHelper::output_vars( $settings, $defaults );
 if ( ! $submit_style && ! empty( $font ) ) {
-	?>
-	--frm-submit-font-family:var(--font);
-<?php } ?>
+	echo '--frm-submit-font-family:var(--font);';
+}
+?>
 }
 
 .frm_forms.<?php echo esc_html( $style_class ); ?>{
