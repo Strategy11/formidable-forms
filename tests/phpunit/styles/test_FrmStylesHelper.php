@@ -316,6 +316,8 @@ class test_FrmStylesHelper extends FrmUnitTest {
 
 		$this->assertContains( 'title_color', $settings );
 		$this->assertContains( 'fieldset_bg_color', $settings );
+		$this->assertContains( 'submit_bg_color', $settings );
+		$this->assertContains( 'submit_text_color', $settings );
 		$this->assertSame( array_values( array_unique( $settings ) ), $settings );
 
 		// Pro versions that are still supported use these directly in their CSS templates.
@@ -359,6 +361,45 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		add_filter( 'frm_style_live_preview_settings', '__return_null' );
 		$this->assertSame( array(), FrmStylesHelper::get_live_preview_settings() );
 		remove_filter( 'frm_style_live_preview_settings', '__return_null' );
+	}
+
+	/**
+	 * The styler preview updates the live submit button settings with CSS variables only,
+	 * so the submit button rule must read them from CSS variables.
+	 */
+	public function test_submit_button_rule_uses_css_vars() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+
+		$post_content['submit_bg_color']   = '123456';
+		$post_content['submit_text_color'] = '654321';
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style    = '';
+		$defaults = array();
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/\.frm_form_submit_style\s*\{([^}]*)\}/', $css, $matches ), 'The submit button rule is missing' );
+		$rule = preg_replace( '/\s+/', '', $matches[1] );
+
+		$this->assertStringContainsString( 'background:var(--submit-bg-color,#123456)', $rule );
+		$this->assertStringContainsString( 'color:var(--submit-text-color,#654321)', $rule );
+
+		$live_settings = FrmStylesHelper::get_live_preview_settings();
+
+		foreach ( array( 'font-size', 'border-color', 'font-weight', 'border-radius', 'padding' ) as $property ) {
+			$this->assertSame( 1, preg_match( '/(?:^|;)' . $property . ':var\(--(submit-[a-z-]+),/', $rule, $var_match ), $property . ' does not use a CSS variable' );
+			$this->assertContains( str_replace( '-', '_', $var_match[1] ), $live_settings );
+		}
 	}
 
 	/**
