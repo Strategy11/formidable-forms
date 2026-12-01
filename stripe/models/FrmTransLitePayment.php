@@ -129,13 +129,18 @@ class FrmTransLitePayment extends FrmTransLiteDb {
 			$where['status'] = 'complete';
 		}
 
-		$payments = FrmDb::get_results( $this->table_name, $where, 'action_id,amount' );
+		$payments = FrmDb::get_results(
+			$this->table_name,
+			$where,
+			'action_id, SUM(amount) AS amount, COUNT(*) AS payment_count',
+			array( 'group_by' => 'action_id' )
+		);
 
 		if ( ! $payments ) {
 			return $data;
 		}
 
-		$data['count'] = count( $payments );
+		$data['count'] = (int) array_sum( wp_list_pluck( $payments, 'payment_count' ) );
 		$data['total'] = $this->get_payment_total_data( $payments );
 
 		return $data;

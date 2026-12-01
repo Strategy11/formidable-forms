@@ -28,7 +28,7 @@ $classname = 'frm-counter-card-wrapper frm-flex-box';
 							<?php foreach ( $counter['items'] as $item ) : ?>
 								<b>
 									<?php echo esc_html( $item['counter_label']['symbol_left'] ); ?>
-									<span class="frm-counter" data-type="<?php echo esc_attr( $counter['type'] ); ?>" data-locale="<?php echo esc_attr( get_locale() ); ?>" data-counter="<?php echo (int) $item['counter']; ?>"><?php echo (int) $item['counter']; ?></span>
+									<span class="frm-counter" data-type="<?php echo esc_attr( $counter['type'] ); ?>" data-locale="<?php echo esc_attr( get_locale() ); ?>" data-counter="<?php echo (int) $item['counter']; ?>"><?php echo esc_html( number_format_i18n( (int) $item['counter'], 2 ) ); ?></span>
 									<?php echo esc_html( $item['counter_label']['symbol_right'] ); ?>
 								</b>
 							<?php endforeach; ?>

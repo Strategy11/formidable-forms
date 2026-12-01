@@ -1,10 +1,5 @@
-/**
- * External dependencies
- */
-import { frmAnimate } from 'core/utils';
-
 import { frmTabsNavigator } from './components/tabs/class-tabs-navigator';
-import { frmCounter } from './components/class-counter';
+
 class frmDashboard {
 	constructor() {
 		this.options = {
@@ -17,15 +12,11 @@ class frmDashboard {
 				}
 			}
 		};
-		this.widgetsAnimate = new frmAnimate( document.querySelectorAll( '.frm-dashboard-widget' ), 'cascade' );
 	}
 
 	init() {
 		this.initInbox();
-		this.initCounters();
 		this.initCloseWelcomeBanner();
-
-		this.widgetsAnimate.cascadeFadeIn();
 	}
 
 	initInbox() {
@@ -36,11 +27,6 @@ class frmDashboard {
 		subscribeButton.addEventListener( 'click', () => {
 			this.saveSubscribedEmail( userEmailInput.value ).then();
 		} );
-	}
-
-	initCounters() {
-		const counters = document.querySelectorAll( '.frm-counter' );
-		counters.forEach( counter => new frmCounter( counter ) );
 	}
 
 	initCloseWelcomeBanner() {
