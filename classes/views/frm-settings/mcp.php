@@ -19,6 +19,7 @@
  * @var string      $connection_text Whether an assistant has connected, in words.
  * @var array       $connection_prompts Prompts for each AI client to finish setup.
  * @var string      $skill_status    Escaped release summary HTML.
+ * @var bool        $release_pending Whether the latest skill release still has to be read, once the MCP tab is shown.
  * @var array       $docs_urls       MCP documentation URLs for this page.
  */
 
@@ -294,24 +295,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				// to say, so the message settings.js writes into it is announced.
 				?>
 				<p id="frm_mcp_connection_status" class="frm-mcp-connection-status" role="status" aria-live="polite"><?php echo $env_created ? esc_html( $connection_text ) : ''; ?></p>
-				<details class="frm-mcp-disclosure frm-mcp-manual-skill"<?php echo $skill_is_stale ? ' open' : ''; ?>>
-					<summary>
-						<svg class="frmsvg frm-mcp-disclosure-chevron" aria-hidden="true" focusable="false"><use href="#frm_arrowdown6_icon"></use></svg>
-						<?php esc_html_e( 'Install the skill manually', 'formidable' ); ?>
-						<?php if ( $skill_is_stale ) { ?>
-							<span class="frm-meta-tag frm-orange-tag"><?php esc_html_e( 'Update available', 'formidable' ); ?></span>
-						<?php } ?>
-					</summary>
-					<p class="frm-mcp-manual-skill-row">
-						<a href="<?php echo esc_url( $skill_url ); ?>" class="button frm-button-secondary frm-button-sm frm-with-icon">
-							<?php FrmAppHelper::icon_by_class( 'frmfont frm_file_download_icon', array( 'aria-hidden' => 'true' ) ); ?>
-							<?php echo $skill_is_stale ? esc_html__( 'Download the skill update', 'formidable' ) : esc_html__( 'Download the skill', 'formidable' ); ?>
-						</a>
-						<?php if ( $skill_status ) { ?>
-							<span class="frm-mcp-note"><?php echo wp_kses_post( $skill_status ); ?></span>
-						<?php } ?>
-					</p>
-				</details>
+				<?php require FrmAppHelper::plugin_path() . '/classes/views/frm-settings/mcp-manual-skill.php'; ?>
 			</div>
 		</li>
 	</ol>
