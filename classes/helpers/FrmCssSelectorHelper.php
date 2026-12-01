@@ -65,7 +65,9 @@ class FrmCssSelectorHelper {
 
 	/**
 	 * Groups properties that affect each other, like border and border-top-color or margin-left and
-	 * margin-inline-start, by their first word. Custom properties are compared by their full name.
+	 * margin-inline-start, by their first word. Shorthands and aliases that do not share a first word
+	 * with the properties they set, like font and line-height or inset and left, get the same family.
+	 * Custom properties are compared by their full name.
 	 *
 	 * @since x.x
 	 *
@@ -82,7 +84,43 @@ class FrmCssSelectorHelper {
 
 		$property = (string) preg_replace( '/^-[a-z]+-/', '', $property );
 
-		return explode( '-', $property )[0];
+		$aliases = array(
+			'line-height'     => 'font',
+			'row-gap'         => 'gap',
+			'column-gap'      => 'gap',
+			'grid-gap'        => 'gap',
+			'grid-row-gap'    => 'gap',
+			'grid-column-gap' => 'gap',
+			'column-count'    => 'columns',
+			'column-width'    => 'columns',
+			'top'             => 'inset',
+			'right'           => 'inset',
+			'bottom'          => 'inset',
+			'left'            => 'inset',
+			'width'           => 'size',
+			'height'          => 'size',
+			'inline-size'     => 'size',
+			'block-size'      => 'size',
+			'word-wrap'       => 'overflow',
+			'text-wrap'       => 'white',
+			'text-wrap-mode'  => 'white',
+			'text-wrap-style' => 'white',
+		);
+
+		if ( isset( $aliases[ $property ] ) ) {
+			return $aliases[ $property ];
+		}
+
+		$family = explode( '-', $property )[0];
+
+		// The place shorthands set align and justify properties. page-break is the old name for break.
+		$first_word_aliases = array(
+			'align'   => 'place',
+			'justify' => 'place',
+			'page'    => 'break',
+		);
+
+		return $first_word_aliases[ $family ] ?? $family;
 	}
 
 	/**
