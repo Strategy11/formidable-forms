@@ -1618,7 +1618,7 @@ class FrmField {
 	 * @param string                                                   $inc_embed  'include' to keep fields from embedded forms.
 	 * @param string                                                   $inc_repeat 'include' to keep fields in repeaters.
 	 *
-	 * @return array
+	 * @return stdClass[]
 	 */
 	private static function filter_cached_fields( $cache, $inc_embed, $inc_repeat ) {
 		$skip = 0;
