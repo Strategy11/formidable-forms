@@ -292,17 +292,42 @@ class test_FrmMigrate extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmMigrate::migrate_to_108
-	 */
 	public function test_migrate_to_108() {
+		global $wpdb;
+
+		$css = '.with_frm_style{color:#000;}';
+		update_option( 'frmpro_css', $css, false );
+		delete_option( 'frm_saved_css_hash' );
+
+		$frmdb = new FrmMigrate();
+		$this->run_private_method( array( $frmdb, 'migrate_to_108' ), array() );
+
+		$this->assertFalse( get_option( 'frmpro_css' ) );
+		$this->assertSame( hash( 'sha256', $css ), get_option( 'frm_saved_css_hash' ) );
+
+		$autoload = $wpdb->get_var( $wpdb->prepare( 'SELECT autoload FROM %i WHERE option_name = %s', $wpdb->options, 'frm_saved_css_hash' ) );
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+
+		// Nothing to fingerprint when the old option is empty.
+		delete_option( 'frm_saved_css_hash' );
+		update_option( 'frmpro_css', '', false );
+		$this->run_private_method( array( $frmdb, 'migrate_to_108' ), array() );
+
+		$this->assertFalse( get_option( 'frmpro_css' ) );
+		$this->assertFalse( get_option( 'frm_saved_css_hash' ) );
+	}
+
+	/**
+	 * @covers FrmMigrate::migrate_to_109
+	 */
+	public function test_migrate_to_109() {
 		update_option( 'frm_strp_connect_account_id_live', 'acct_live' );
 		delete_option( 'frm_strp_connect_site_url_live' );
 		delete_option( 'frm_strp_connect_account_id_test' );
 		delete_option( 'frm_strp_connect_site_url_test' );
 
 		$frmdb = new FrmMigrate();
-		$this->run_private_method( array( $frmdb, 'migrate_to_108' ), array() );
+		$this->run_private_method( array( $frmdb, 'migrate_to_109' ), array() );
 
 		$this->assertNotEmpty( get_option( 'frm_strp_connect_site_url_live' ), 'An existing Stripe connection should get the current site URL.' );
 		$this->assertFalse( get_option( 'frm_strp_connect_site_url_test' ), 'A mode with no Stripe connection should not get a site URL.' );

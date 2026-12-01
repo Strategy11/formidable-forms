@@ -476,6 +476,7 @@ class FrmMigrate {
 		delete_option( 'frm-usage-uuid' );
 		delete_option( 'frm_inbox' );
 		delete_option( 'frmpro_css' );
+		delete_option( 'frm_saved_css_hash' );
 		delete_option( FrmOnboardingWizardController::REDIRECT_STATUS_OPTION );
 		delete_option( FrmEmailSummaryHelper::$option_name );
 
@@ -538,6 +539,21 @@ class FrmMigrate {
 	}
 
 	/**
+	 * Replace the duplicate compiled stylesheet with its refill fingerprint.
+	 *
+	 * @return void
+	 */
+	private function migrate_to_108() {
+		$css = get_option( 'frmpro_css' );
+
+		if ( is_string( $css ) && '' !== $css ) {
+			add_option( 'frm_saved_css_hash', hash( 'sha256', $css ), '', false );
+		}
+
+		delete_option( 'frmpro_css' );
+	}
+
+	/**
 	 * Drop the autoloaded options that tracked the last Connect verify attempt.
 	 *
 	 * The verify endpoints no longer rate limit by timestamp, so these rows are unused.
@@ -561,7 +577,7 @@ class FrmMigrate {
 	 *
 	 * @return void
 	 */
-	private function migrate_to_108() {
+	private function migrate_to_109() {
 		FrmStrpLiteConnectHelper::save_missing_connected_site_urls();
 	}
 

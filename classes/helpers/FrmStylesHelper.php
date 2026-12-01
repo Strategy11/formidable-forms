@@ -728,11 +728,12 @@ class FrmStylesHelper {
 	 * @since 2.3
 	 *
 	 * @param WP_Post $style
+	 * @param bool    $saved_styles_only Whether to bypass request-based preview settings.
 	 *
 	 * @return array
 	 */
-	public static function get_settings_for_output( $style ) {
-		if ( self::previewing_style() ) {
+	public static function get_settings_for_output( $style, $saved_styles_only = false ) {
+		if ( ! $saved_styles_only && self::previewing_style() ) {
 			$frm_style = new FrmStyle();
 
 			if ( isset( $_POST['frm_style_setting'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
