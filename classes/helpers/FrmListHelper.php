@@ -663,8 +663,8 @@ class FrmListHelper {
 			$total_pages_before = '<span class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</span><span id="table-paging" class="paging-input">';
 		} else {
 			$html_current_page = sprintf(
-				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d' aria-describedby='table-paging' />",
-				'<label for="current-page-selector" class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</label>',
+				"<input class='current-page' id='current-page-selector' type='text' name='paged' aria-label='%s' value='%s' size='%d' aria-describedby='table-paging' />",
+				esc_attr__( 'Current Page', 'formidable' ),
 				$current,
 				strlen( $total_pages )
 			);
