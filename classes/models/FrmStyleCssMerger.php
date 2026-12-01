@@ -235,7 +235,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * Removes the same whitespace FrmStyle::get_css_content() removes from the saved file.
+	 * Removes the same whitespace FrmStyleCssCache::compile() removes from the saved file.
 	 *
 	 * @since x.x
 	 *
