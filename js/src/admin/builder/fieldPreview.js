@@ -310,6 +310,7 @@ module.exports = function createFieldPreview( {
 		if ( val === 'form' ) {
 			$showForms.style.display = 'inline';
 			builder.dragDrop.empty( $showFields );
+			builder.conditionalLogic.updateOrderFieldSelection( id, [] );
 		} else {
 			$showFields.style.display = 'none';
 			$showForms.style.display = 'none';
@@ -880,7 +881,8 @@ module.exports = function createFieldPreview( {
 					const $selectedFields = jQuery( `#frm_show_selected_fields_${ fieldId }` );
 					$selectedFields.toggleClass( 'frm6', ! msg.includes( 'frm-inline-message' ) );
 					$selectedFields.html( msg ).show();
-					const sourceSelect = $selectedFields.get( 0 ).querySelector( 'select' );
+					const container = $selectedFields.get( 0 );
+					const sourceSelect = container ? container.querySelector( 'select' ) : null;
 					builder.conditionalLogic.updateOrderFieldSelection( fieldId, sourceSelect ? sourceSelect.options : [] );
 				}
 			} );
