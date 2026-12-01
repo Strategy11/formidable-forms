@@ -12,6 +12,7 @@ const { renderDropdownPreview } = require( './fieldPreview' );
 
 // Fields that are still waiting for their preview, either over ajax or from page data.
 const { UNRENDERED_FIELD_SELECTOR } = require( './fieldPreviewSelectors' );
+const { maybeCollapseSettings } = require( './collapsibleSettings' );
 
 require( './license' );
 
@@ -2902,6 +2903,7 @@ window.frmAdminBuildJS = function() {
 		fillDropdownOpts,
 		showSaveAndReloadModal,
 		confirmLinkClick,
+		maybeCollapseSettings,
 	};
 };
 

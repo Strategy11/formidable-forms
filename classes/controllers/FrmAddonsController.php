@@ -21,6 +21,15 @@ class FrmAddonsController {
 	protected static $plugin;
 
 	/**
+	 * The last list prepared by get_prepared_api_addons(), with the state it was built from.
+	 *
+	 * @since x.x
+	 *
+	 * @var array
+	 */
+	private static $prepared_addons = array();
+
+	/**
 	 * @since 6.15
 	 *
 	 * @return void
@@ -1057,8 +1066,7 @@ class FrmAddonsController {
 	 * @return array|false
 	 */
 	public static function get_addon( $plugin ) {
-		$addons = self::get_api_addons();
-		self::prepare_addons( $addons );
+		$addons = self::get_prepared_api_addons();
 
 		foreach ( $addons as $addon ) {
 			$slug = explode( '/', $addon['plugin'] );
@@ -1069,6 +1077,43 @@ class FrmAddonsController {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Get the API add-ons after prepare_addons(), reusing the prepared list within a request.
+	 *
+	 * Preparing the list checks the install and activation status of every add-on and builds
+	 * its links, and get_addon() runs once per action icon and upgrade button on a page. The
+	 * reuse is keyed on everything the prepared data depends on: the API list, the current user,
+	 * and the installed and active plugins. So an add-on installed, activated or deactivated
+	 * earlier in the same request is picked up on the next call instead of being masked.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	private static function get_prepared_api_addons() {
+		$addons = self::get_api_addons();
+		$state  = array(
+			'addons'  => $addons,
+			'user'    => get_current_user_id(),
+			'plugins' => array_keys( self::get_plugins() ),
+			'active'  => get_option( 'active_plugins' ),
+			'network' => is_multisite() ? get_site_option( 'active_sitewide_plugins' ) : array(),
+		);
+
+		if ( self::$prepared_addons && self::$prepared_addons['state'] === $state ) {
+			return self::$prepared_addons['prepared'];
+		}
+
+		self::prepare_addons( $addons );
+
+		self::$prepared_addons = array(
+			'state'    => $state,
+			'prepared' => $addons,
+		);
+
+		return $addons;
 	}
 
 	/**
