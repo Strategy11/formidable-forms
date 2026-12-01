@@ -343,6 +343,37 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * Cache headers are only sent for the current version, and only when the CSS comes from the transient.
+	 *
+	 * @covers FrmStylesController::get_saved_css_cache_headers
+	 */
+	public function test_get_saved_css_cache_headers() {
+		$method = array( 'FrmStylesController', 'get_saved_css_cache_headers' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+		set_transient( 'frmpro_css', '.from-transient{}', MONTH_IN_SECONDS );
+		update_option( 'frmpro_css', '.from-option{}', false );
+
+		$_GET['ver'] = '20260102030405';
+		$headers     = $this->run_private_method( $method );
+
+		$this->assertSame( 'private, max-age=' . DAY_IN_SECONDS, $headers['Cache-Control'] ?? '' );
+		$expires = strtotime( $headers['Expires'] ?? '' );
+		$this->assertNotFalse( $expires, 'The Expires header is not a valid date.' );
+		$this->assertEqualsWithDelta( time() + DAY_IN_SECONDS, $expires, 5 );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertSame( array(), $this->run_private_method( $method ), 'An older version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		delete_transient( 'frmpro_css' );
+		$this->assertSame( '.from-option{}', $this->run_private_method( array( 'FrmStylesController', 'get_saved_css' ) ) );
+		$this->assertSame( array(), $this->run_private_method( $method ), 'The option fallback should not be cached.' );
+
+		unset( $_GET['ver'] );
+		delete_option( 'frmpro_css' );
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function submit_style_toggle_provider() {

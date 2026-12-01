@@ -447,9 +447,10 @@ class FrmStyle {
 	 */
 	public function save_settings() {
 		$filename = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
-		update_option( 'frm_last_style_update', self::get_next_css_version() );
+		$version  = self::get_next_css_version();
 
 		if ( ! is_file( $filename ) ) {
+			update_option( 'frm_last_style_update', $version );
 			return;
 		}
 
@@ -461,6 +462,9 @@ class FrmStyle {
 
 		update_option( 'frmpro_css', $css, false );
 		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
+
+		// Update the version last, so a request for the new version can only get the new CSS.
+		update_option( 'frm_last_style_update', $version );
 	}
 
 	/**
@@ -475,11 +479,7 @@ class FrmStyle {
 		$version      = gmdate( 'YmdHis' );
 		$last_version = (int) get_option( 'frm_last_style_update' );
 
-		if ( $last_version >= (int) $version ) {
-			return (string) ( $last_version + 1 );
-		}
-
-		return $version;
+		return $last_version >= (int) $version ? (string) ( $last_version + 1 ) : $version;
 	}
 
 	/**

@@ -341,13 +341,12 @@ class test_FrmStyle extends FrmUnitTest {
 		$previous = (int) get_option( 'frm_last_style_update' );
 		$before   = gmdate( 'YmdHis' );
 		( new FrmStyle() )->save_settings();
-		$after   = gmdate( 'YmdHis' );
 		$version = get_option( 'frm_last_style_update' );
 
 		$this->assertMatchesRegularExpression( '/^\d{14}$/', $version );
 		$this->assertGreaterThanOrEqual( (int) $before, (int) $version );
-		// A save in the same second as the previous one moves the version one past it.
-		$this->assertLessThanOrEqual( max( (int) $after, $previous + 1 ), (int) $version );
+		// The version is the current time, or past the previous version after a save in the same second.
+		$this->assertGreaterThan( $previous, (int) $version );
 	}
 
 	/**
@@ -366,5 +365,37 @@ class test_FrmStyle extends FrmUnitTest {
 
 		$this->assertGreaterThan( (int) $first, (int) $second, 'A save in the same second should still change the version.' );
 		$this->assertGreaterThan( (int) $second, (int) $third, 'Every save should change the version.' );
+	}
+
+	/**
+	 * The browser caches the saved CSS under its version, so the version must only change
+	 * once the new CSS is saved. Otherwise a request for the new version can get the old CSS.
+	 */
+	public function test_save_settings_updates_version_after_css() {
+		set_transient( 'frmpro_css', '.stale{}', MONTH_IN_SECONDS );
+		update_option( 'frmpro_css', '.stale{}', false );
+
+		$saved_css = array();
+		$record    = function ( $value ) use ( &$saved_css ) {
+			if ( $saved_css ) {
+				// Only the first write matters. A later one cannot undo a request that already got the old CSS.
+				return $value;
+			}
+
+			$saved_css = array(
+				'transient' => get_transient( 'frmpro_css' ),
+				'option'    => get_option( 'frmpro_css' ),
+			);
+			return $value;
+		};
+		add_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		( new FrmStyle() )->save_settings();
+		remove_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		$this->assertNotEmpty( $saved_css, 'The version was not updated.' );
+		$this->assertNotSame( '.stale{}', $saved_css['transient'], 'The version was updated before the CSS transient.' );
+		$this->assertSame( get_transient( 'frmpro_css' ), $saved_css['transient'] );
+		$this->assertNotSame( '.stale{}', $saved_css['option'], 'The version was updated before the CSS option.' );
 	}
 }

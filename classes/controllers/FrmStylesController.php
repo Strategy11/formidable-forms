@@ -1202,6 +1202,7 @@ class FrmStylesController {
 	 * @return void
 	 */
 	public static function load_saved_css() {
+		self::maybe_send_saved_css_cache_headers();
 		$css = self::get_saved_css();
 
 		ob_start();
@@ -1236,14 +1237,11 @@ class FrmStylesController {
 		$css = get_transient( 'frmpro_css' );
 
 		if ( $css ) {
-			self::maybe_send_saved_css_cache_headers();
 			return $css;
 		}
 
 		// The transient expires, but the option is saved with it and does not.
 		// Fall back to it so the CSS for every style is not rebuilt on each request.
-		// The option is not sent with cache headers because a style save deletes the transient
-		// and updates the version before the option, so it may still hold the previous CSS.
 		return get_option( 'frmpro_css' );
 	}
 
@@ -1257,13 +1255,37 @@ class FrmStylesController {
 	 * @return void
 	 */
 	private static function maybe_send_saved_css_cache_headers() {
-		if ( ! self::should_cache_saved_css() || headers_sent() ) {
+		$headers = self::get_saved_css_cache_headers();
+
+		if ( ! $headers || headers_sent() ) {
 			return;
 		}
 
 		header_remove( 'Pragma' );
-		header( 'Cache-Control: private, max-age=' . DAY_IN_SECONDS );
-		header( 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + DAY_IN_SECONDS ) . ' GMT' );
+
+		foreach ( $headers as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+	}
+
+	/**
+	 * Get the headers that let the browser cache the saved CSS.
+	 * Only the transient is cached. The option fallback is served while the transient is expired
+	 * or a style save is rebuilding it, so it is not kept by the browser.
+	 *
+	 * @since x.x
+	 *
+	 * @return array<string, string> Header values keyed by name. Empty when the CSS should not be cached.
+	 */
+	private static function get_saved_css_cache_headers() {
+		if ( ! self::should_cache_saved_css() || ! get_transient( 'frmpro_css' ) ) {
+			return array();
+		}
+
+		return array(
+			'Cache-Control' => 'private, max-age=' . DAY_IN_SECONDS,
+			'Expires'       => gmdate( 'D, d M Y H:i:s', time() + DAY_IN_SECONDS ) . ' GMT',
+		);
 	}
 
 	/**
