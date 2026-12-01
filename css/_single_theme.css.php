@@ -16,7 +16,12 @@ $use_chosen_js    = $use_chosen_js ?? FrmStylesHelper::use_chosen_js();
 $pro_is_installed = $pro_is_installed ?? FrmAppHelper::pro_is_installed();
 ?>
 .<?php echo esc_html( $style_class ); ?>{
-<?php FrmStylesHelper::output_vars( $settings, $defaults ); ?>
+<?php
+FrmStylesHelper::output_vars( $settings, $defaults );
+if ( ! $submit_style && ! empty( $font ) ) {
+	?>
+	--frm-submit-font-family:var(--font);
+<?php } ?>
 }
 
 .frm_forms.<?php echo esc_html( $style_class ); ?>{
@@ -210,7 +215,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 .frm_form_submit_style {
 	width:var(--submit-width,<?php echo esc_html( '' === $submit_width ? 'auto' : $submit_width ); ?>)<?php echo esc_html( $important ); ?>;
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:var(--font,<?php FrmAppHelper::kses_echo( $font ); ?>);
+		font-family:var(--frm-submit-font-family,<?php FrmAppHelper::kses_echo( $font ); ?>);
 	<?php } ?>
 	<?php
 	// These use CSS variables so the styler preview can update them without new CSS from the server.
