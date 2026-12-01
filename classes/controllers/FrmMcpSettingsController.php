@@ -58,6 +58,7 @@ class FrmMcpSettingsController {
 		add_filter( 'frm_add_settings_section', 'FrmMcpSettingsController::add_settings_section' );
 		add_action( 'frm_store_settings', 'FrmMcpController::reset' );
 		add_action( 'admin_post_' . self::SKILL_DOWNLOAD_ACTION, 'FrmMcpSettingsController::download_skill' );
+		add_action( 'wp_ajax_frm_mcp_skill_release', 'FrmMcpSettingsController::ajax_skill_release' );
 	}
 
 	/**
@@ -144,14 +145,19 @@ class FrmMcpSettingsController {
 			FrmMcpCompat::load_adapter();
 		}
 
+		// Every settings tab renders on one load, so the release is never read from
+		// GitHub here. When nothing is cached, settings.js asks for it over AJAX the
+		// first time the MCP tab is shown.
+		$skill_release   = self::get_cached_skill_release();
+		$release_pending = null === $skill_release;
+		$skill_state     = self::get_manual_skill_state( $release_pending ? false : $skill_release );
+
 		$connections        = FrmMcpCompat::is_usable() ? FrmMcpConnection::get_connections() : null;
 		$blocked_reason     = $mcp_enabled ? FrmMcpCompat::unsupported_reason() : '';
 		$is_inherited       = self::inherited_from_api_addon();
 		$skill_url          = self::get_skill_download_url();
-		$skill_release      = self::get_skill_release();
-		$skill_download     = self::get_skill_download();
-		$skill_is_stale     = self::skill_update_available( $skill_release, $skill_download );
-		$skill_status       = self::get_skill_status( $skill_release, $skill_download, $skill_is_stale );
+		$skill_is_stale     = $skill_state['is_stale'];
+		$skill_status       = $skill_state['status'];
 		$skill_passwords    = FrmMcpSkillEnvController::get_passwords( get_current_user_id() );
 		$env_available      = self::can_create_env_file();
 		$env_created        = (bool) $skill_passwords;
@@ -164,6 +170,53 @@ class FrmMcpSettingsController {
 		$connection_prompts = self::get_connection_prompts();
 
 		require FrmAppHelper::plugin_path() . '/classes/views/frm-settings/mcp.php';
+	}
+
+	/**
+	 * Send the manual skill download, updated with the latest skill release.
+	 *
+	 * The settings page asks for this the first time the MCP tab is shown, when
+	 * no release was cached yet, so the GitHub request is not made while every
+	 * other settings tab renders.
+	 *
+	 * @since x.x
+	 * @see action hook wp_ajax_frm_mcp_skill_release
+	 *
+	 * @return void
+	 */
+	public static function ajax_skill_release() {
+		FrmAppHelper::permission_check( 'frm_change_settings' );
+		check_ajax_referer( 'frm_ajax', 'nonce' );
+
+		$skill_url       = self::get_skill_download_url();
+		$release_pending = false;
+		$skill_state     = self::get_manual_skill_state( self::get_skill_release() );
+		$skill_is_stale  = $skill_state['is_stale'];
+		$skill_status    = $skill_state['status'];
+
+		ob_start();
+		require FrmAppHelper::plugin_path() . '/classes/views/frm-settings/mcp-manual-skill.php';
+
+		wp_send_json_success( array( 'html' => ob_get_clean() ) );
+	}
+
+	/**
+	 * Get what the manual skill download shows for a release.
+	 *
+	 * @since x.x
+	 *
+	 * @param array|false $release The latest skill release, or false when it is not known.
+	 *
+	 * @return array{is_stale: bool, status: string}
+	 */
+	private static function get_manual_skill_state( $release ) {
+		$download = self::get_skill_download();
+		$is_stale = self::skill_update_available( $release, $download );
+
+		return array(
+			'is_stale' => $is_stale,
+			'status'   => self::get_skill_status( $release, $download, $is_stale ),
+		);
 	}
 
 	/**
@@ -581,12 +634,10 @@ class FrmMcpSettingsController {
 	 * @return array|false Version, publish date, and release page URL, or false when the release cannot be read.
 	 */
 	private static function get_skill_release( $refresh = false ) {
-		$cached = get_transient( self::SKILL_RELEASE_TRANSIENT );
-		// An empty array is the cached failure, and false is nothing cached at all.
-		$cached = is_array( $cached ) ? $cached : null;
+		$cached = self::get_cached_skill_release();
 
 		if ( ! $refresh && null !== $cached ) {
-			return array() === $cached ? false : $cached;
+			return $cached;
 		}
 
 		$release = self::fetch_skill_release();
@@ -605,6 +656,24 @@ class FrmMcpSettingsController {
 		set_transient( self::SKILL_RELEASE_TRANSIENT, $release, HOUR_IN_SECONDS );
 
 		return $release;
+	}
+
+	/**
+	 * Get the skill release cached by get_skill_release(), without reading GitHub.
+	 *
+	 * @since x.x
+	 *
+	 * @return array|false|null The cached release, false for a cached failure, or null when nothing is cached.
+	 */
+	private static function get_cached_skill_release() {
+		$cached = get_transient( self::SKILL_RELEASE_TRANSIENT );
+
+		if ( ! is_array( $cached ) ) {
+			return null;
+		}
+
+		// An empty array is the cached failure.
+		return array() === $cached ? false : $cached;
 	}
 
 	/**
