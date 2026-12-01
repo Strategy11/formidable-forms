@@ -17,7 +17,7 @@ class FrmAppHelper {
 	 *
 	 * @var float
 	 */
-	public static $font_version = 7;
+	public static $font_version = 8;
 
 	/**
 	 * @var bool
