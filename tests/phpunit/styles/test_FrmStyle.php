@@ -398,4 +398,26 @@ class test_FrmStyle extends FrmUnitTest {
 		$this->assertSame( get_transient( 'frmpro_css' ), $saved_css['transient'] );
 		$this->assertNotSame( '.stale{}', $saved_css['option'], 'The version was updated before the CSS option.' );
 	}
+
+	/**
+	 * Without the CSS template there is no CSS to save, but the version still changes
+	 * so a stylesheet URL never keeps a version the browser may have cached.
+	 */
+	public function test_save_settings_updates_version_without_css_template() {
+		$template = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
+		$moved    = $template . '.bak';
+		$previous = gmdate( 'YmdHis' );
+
+		update_option( 'frm_last_style_update', $previous );
+		$this->assertTrue( rename( $template, $moved ) ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+
+		try {
+			( new FrmStyle() )->save_settings();
+		} finally {
+			rename( $moved, $template ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+		}
+
+		$this->assertFileExists( $template );
+		$this->assertGreaterThan( (int) $previous, (int) get_option( 'frm_last_style_update' ) );
+	}
 }
