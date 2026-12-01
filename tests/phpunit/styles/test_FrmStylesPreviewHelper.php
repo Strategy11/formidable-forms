@@ -27,9 +27,9 @@ class test_FrmStylesPreviewHelper extends FrmUnitTest {
 		$default  = $this->get_style_object( $style_id + 1 );
 		$helper   = new FrmStylesPreviewHelper( 0 );
 
+		$this->assertSame( array(), $helper->get_warnings_for_styler_preview( $style, $default, 'list' ), 'The warning only applies to the edit view.' );
 		$this->assertCount( 1, $helper->get_warnings_for_styler_preview( $style, $default, 'edit' ), 'The warning should show the first time.' );
 		$this->assertSame( array(), $helper->get_warnings_for_styler_preview( $style, $default, 'edit' ), 'The warning should only show once.' );
-		$this->assertSame( array(), $helper->get_warnings_for_styler_preview( $style, $default, 'list' ), 'The warning only applies to the edit view.' );
 	}
 
 	/**
