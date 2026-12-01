@@ -320,22 +320,51 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		$this->assertContains( 'submit_text_color', $settings );
 		$this->assertSame( array_values( array_unique( $settings ) ), $settings );
 
-		// Pro versions that are still supported use these directly in their CSS templates.
+		// The Lite templates output these only as CSS variables, or skip them when they are empty.
+		$lite_settings = array(
+			'description_color',
+			'description_margin',
+			'check_label_color',
+			'width',
+			'font',
+			'border_color',
+			'submit_width',
+		);
+
+		foreach ( $lite_settings as $key ) {
+			$this->assertContains( $key, $settings );
+		}
+
+		// Without Pro, the settings only the Pro templates use directly can update with JavaScript too.
 		$used_directly_by_pro = array(
 			'font_size',
 			'label_color',
+			'text_color',
 			'field_pad',
-			'collapse_pos',
+			'field_height',
+			'field_border_width',
 			'error_text',
-			'success_text_color',
-			'section_border_color',
-			'progress_border_color',
-			'progress_size',
 		);
 
 		foreach ( $used_directly_by_pro as $key ) {
+			$this->assertContains( $key, $settings );
+		}
+
+		// Lite still uses these directly, or only in a calculation.
+		$used_directly_by_lite = array(
+			'direction',
+			'submit_margin',
+			'submit_bg_img',
+			'collapse_pos',
+			'progress_border_color',
+		);
+
+		foreach ( $used_directly_by_lite as $key ) {
 			$this->assertNotContains( $key, $settings );
 		}
+
+		// Pro versions before 7.0.1 output style CSS without filtering this list, so the settings they use directly need the server.
+		$this->assert_live_preview_settings_without_pro_filter( array_merge( $used_directly_by_pro, array( 'border_color_active' ) ), $lite_settings );
 
 		$filter = function ( $settings ) {
 			$settings   = array_diff( $settings, array( 'title_color' ) );
@@ -361,6 +390,35 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		add_filter( 'frm_style_live_preview_settings', '__return_null' );
 		$this->assertSame( array(), FrmStylesHelper::get_live_preview_settings() );
 		remove_filter( 'frm_style_live_preview_settings', '__return_null' );
+	}
+
+	/**
+	 * Check the live preview settings when an older Pro version outputs style CSS without the frm_style_live_preview_settings filter.
+	 *
+	 * @param array<string> $excluded Settings that need new CSS from the server.
+	 * @param array<string> $included Settings that still update with JavaScript.
+	 *
+	 * @return void
+	 */
+	private function assert_live_preview_settings_without_pro_filter( $excluded, $included ) {
+		$callback = 'FrmProStylesController::output_single_style';
+
+		if ( has_action( 'frm_output_single_style', $callback ) ) {
+			// Pro is active in this test run, and it adds the filter.
+			return;
+		}
+
+		add_action( 'frm_output_single_style', $callback );
+		$settings = FrmStylesHelper::get_live_preview_settings();
+		remove_action( 'frm_output_single_style', $callback );
+
+		foreach ( $excluded as $key ) {
+			$this->assertNotContains( $key, $settings );
+		}
+
+		foreach ( $included as $key ) {
+			$this->assertContains( $key, $settings );
+		}
 	}
 
 	/**

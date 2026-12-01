@@ -851,10 +851,12 @@ class FrmStylesHelper {
 	/**
 	 * Get the style settings that the styler preview can update with JavaScript, without requesting new CSS.
 	 * A setting only belongs here when its value is output as a CSS variable and nothing else.
-	 * Settings used directly in a CSS template (in a condition, a calculation, or a raw value) need the server.
-	 * This includes the templates from Pro versions that are still supported, so those settings are left out until Pro outputs them only as CSS variables.
+	 * Settings used directly in a CSS template (in a calculation or a raw value) need the server.
+	 * A template may still check if a setting is empty, since the preview requests new CSS when a value is or was empty.
+	 * This includes the templates from Pro versions that are still supported, so the settings Pro uses directly are only added when Pro can remove them again.
 	 *
 	 * @since 7.1
+	 * @since x.x Added the settings the Lite templates now output only as CSS variables.
 	 *
 	 * @return array<string>
 	 */
@@ -920,7 +922,38 @@ class FrmStylesHelper {
 			'success_border_color',
 			'success_font_size',
 			'progress_border_size',
+			'font',
+			'width',
+			'description_font_size',
+			'description_color',
+			'description_weight',
+			'description_style',
+			'description_align',
+			'description_margin',
+			'field_width',
+			'field_margin',
+			'border_color',
+			'border_radius',
+			'border_width_error',
+			'check_label_color',
+			'check_weight',
+			'check_font_size',
+			'submit_width',
+			'submit_height',
+			'submit_border_width',
+			'submit_shadow_color',
 		);
+
+		$pro_outputs_style = has_action( 'frm_output_single_style', 'FrmProStylesController::output_single_style' );
+
+		if ( ! $pro_outputs_style ) {
+			$settings = array_merge( $settings, self::get_live_preview_settings_without_pro() );
+		}
+
+		// Pro 7.0.1 and later remove the settings their templates use directly with the filter below.
+		if ( ! $pro_outputs_style || has_filter( 'frm_style_live_preview_settings', 'FrmProStylesController::live_preview_settings' ) ) {
+			$settings = array_merge( $settings, self::get_live_preview_settings_filtered_by_pro() );
+		}
 
 		/**
 		 * Filter the style settings that the styler preview can update with JavaScript.
@@ -935,6 +968,41 @@ class FrmStylesHelper {
 
 		// A callback may not return an array.
 		return is_array( $settings ) ? array_values( array_unique( array_filter( $settings, 'is_string' ) ) ) : array();
+	}
+
+	/**
+	 * Get the style settings that every Pro version uses directly in its style template.
+	 * Lite only uses these in CSS variables, so the preview updates them with JavaScript when Pro is not active.
+	 *
+	 * @since x.x
+	 *
+	 * @return array<string>
+	 */
+	private static function get_live_preview_settings_without_pro() {
+		return array(
+			'field_height',
+			'field_border_width',
+		);
+	}
+
+	/**
+	 * Get the style settings that Pro versions before 7.0.1 use directly in their style template.
+	 * Pro 7.0.1 and later remove the ones they still use directly with the frm_style_live_preview_settings filter.
+	 *
+	 * @since x.x
+	 *
+	 * @return array<string>
+	 */
+	private static function get_live_preview_settings_filtered_by_pro() {
+		return array(
+			'font_size',
+			'label_color',
+			'text_color',
+			'border_color_active',
+			'field_pad',
+			'error_text',
+			'success_text_color',
+		);
 	}
 
 	/**

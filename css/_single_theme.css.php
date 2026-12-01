@@ -55,28 +55,28 @@ $pro_is_installed = $pro_is_installed ?? FrmAppHelper::pro_is_installed();
 .<?php echo esc_html( $style_class ); ?> .frm_error,
 .<?php echo esc_html( $style_class ); ?> .frm_pro_max_limit_desc{
 	<?php if ( ! empty( $description_margin ) ) { ?>
-		margin:<?php echo esc_html( $description_margin . $important ); ?>;
+		margin:var(--description-margin)<?php echo esc_html( $important ); ?>;
 	<?php } else { ?>
 		margin-top: 6px;
 	<?php } ?>
 	padding:0;
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:<?php FrmAppHelper::kses_echo( $font . $important ); ?>;
+		font-family:var(--font)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $description_font_size ) ) { ?>
-		font-size:<?php echo esc_html( $description_font_size . $important ); ?>;
+		font-size:var(--description-font-size)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $description_color ) ) { ?>
-		color:<?php echo esc_html( $description_color . $important ); ?>;
+		color:var(--description-color)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $description_weight ) ) { ?>
-		font-weight:<?php echo esc_html( $description_weight . $important ); ?>;
+		font-weight:var(--description-weight)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $description_align ) ) { ?>
-		text-align:<?php echo esc_html( $description_align . $important ); ?>;
+		text-align:var(--description-align)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $description_style ) ) { ?>
-		font-style:<?php echo esc_html( $description_style . $important ); ?>;
+		font-style:var(--description-style)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	max-width:100%;
 }
@@ -103,11 +103,11 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 <?php } ?>
 
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_left_container{
-	grid-template-columns: <?php echo esc_html( $width ); ?> auto;
+	grid-template-columns: var(--width) auto;
 }
 
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_right_container{
-	grid-template-columns: auto <?php echo esc_html( $width ); ?>;
+	grid-template-columns: auto var(--width);
 }
 
 .<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_data_container,
@@ -128,16 +128,16 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 <?php if ( $pro_is_installed ) : ?>
 .<?php echo esc_html( $style_class ); ?> .frm_scale label{
 	<?php if ( ! empty( $check_weight ) ) { ?>
-		font-weight:<?php echo esc_html( $check_weight . $important ); ?>;
+		font-weight:var(--check-weight)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:<?php FrmAppHelper::kses_echo( $font . $important ); ?>;
+		font-family:var(--font)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $check_font_size ) ) { ?>
-		font-size:<?php echo esc_html( $check_font_size . $important ); ?>;
+		font-size:var(--check-font-size)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 	<?php if ( ! empty( $check_label_color ) ) { ?>
-		color:<?php echo esc_html( $check_label_color . $important ); ?>;
+		color:var(--check-label-color)<?php echo esc_html( $important ); ?>;
 	<?php } ?>
 }
 <?php endif; ?>
@@ -183,6 +183,10 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	outline: none;
 	<?php } else { ?>
 	box-shadow:0px 0px 5px 0px rgba(<?php echo esc_html( FrmStylesHelper::hex2rgb( $border_color_active ) ); ?>, 0.6);
+		<?php
+	// The same glow from the CSS variable, so the styler preview can update it. Browsers without color-mix() keep the line above.
+		?>
+	box-shadow:0px 0px 5px 0px color-mix(in srgb, var(--border-color-active) 60%, transparent);
 	<?php } ?>
 }
 
@@ -191,6 +195,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	-webkit-box-shadow: none<?php echo esc_html( $important ); ?>;
 	<?php } else { ?>
 	-webkit-box-shadow: 0px 0px 5px 0px rgba(<?php echo esc_html( FrmStylesHelper::hex2rgb( $border_color_active ) ); ?>, 0.6);
+	-webkit-box-shadow: 0px 0px 5px 0px color-mix(in srgb, var(--border-color-active) 60%, transparent);
 	<?php } ?>
 }
 
@@ -203,16 +208,16 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 .<?php echo esc_html( $style_class ); ?> .frm_submit input[type=button],
 .<?php echo esc_html( $style_class ); ?> .frm_submit button,
 .frm_form_submit_style {
-	width:<?php echo esc_html( ( $submit_width == '' ? 'auto' : $submit_width ) . $important ); // phpcs:ignore Universal.Operators.StrictComparisons ?>;
+	width:var(--submit-width,<?php echo esc_html( '' === $submit_width ? 'auto' : $submit_width ); ?>)<?php echo esc_html( $important ); ?>;
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:<?php FrmAppHelper::kses_echo( $font ); ?>;
+		font-family:var(--font,<?php FrmAppHelper::kses_echo( $font ); ?>);
 	<?php } ?>
 	<?php
 	// These use CSS variables so the styler preview can update them without new CSS from the server.
 	// The fallback values are for .frm_form_submit_style when it is used outside of a styled form.
 	?>
 	font-size:var(--submit-font-size,<?php echo esc_html( $submit_font_size ); ?>)<?php echo esc_html( $important ); ?>;
-	height:<?php echo esc_html( $submit_height . $important ); ?>;
+	height:var(--submit-height,<?php echo esc_html( $submit_height ); ?>)<?php echo esc_html( $important ); ?>;
 	line-height:normal<?php echo esc_html( $important ); ?>;
 	text-align:center;
 	background:
@@ -226,7 +231,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	?>
 	;
 	<?php if ( '' !== $submit_border_width ) : ?>
-	border-width:<?php echo esc_html( $submit_border_width ); ?>;
+	border-width:var(--submit-border-width,<?php echo esc_html( $submit_border_width ); ?>);
 	<?php endif; ?>
 	border-color:var(--submit-border-color,<?php echo esc_html( $submit_border_color ); ?>)<?php echo esc_html( $important ); ?>;
 	border-style:solid;
@@ -238,7 +243,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	padding:var(--submit-padding,<?php echo esc_html( $submit_padding ); ?>)<?php echo esc_html( $important ); ?>;
 	box-sizing:border-box;
 	<?php if ( ! empty( $submit_shadow_color ) ) { ?>
-	box-shadow:0 1px 1px <?php echo esc_html( $submit_shadow_color ); ?>;
+	box-shadow:0 1px 1px var(--submit-shadow-color,<?php echo esc_html( $submit_shadow_color ); ?>);
 	<?php } ?>
 	margin:<?php echo esc_html( $submit_margin ); ?>;
 	<?php
@@ -331,7 +336,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 .<?php echo esc_html( $style_class ); ?> .frm_submit.frm_inline_submit::before {
 	content:"before";
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:<?php FrmAppHelper::kses_echo( $font ); ?>;
+		font-family:var(--font);
 	<?php } ?>
 	font-size:var(--font-size)<?php echo esc_html( $important ); ?>;
 	color:var(--label-color)<?php echo esc_html( $important ); ?>;
@@ -356,7 +361,7 @@ if ( class_exists( 'FrmCptController' ) ) :
 	?>
 .<?php echo esc_html( $style_class ); ?> #frm_field_cptch_number_container{
 	<?php if ( ! empty( $font ) ) { ?>
-		font-family:<?php FrmAppHelper::kses_echo( $font ); ?>;
+		font-family:var(--font);
 	<?php } ?>
 	font-size:var(--font-size)<?php echo esc_html( $important ); ?>;
 	color:var(--label-color)<?php echo esc_html( $important ); ?>;
@@ -481,7 +486,7 @@ endif;
 
 <?php if ( $pro_is_installed ) { ?>
 .<?php echo esc_html( $style_class ); ?> #frm_loading .progress-striped .progress-bar{
-	background-image:linear-gradient(45deg, <?php echo esc_html( $border_color ); ?> 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, <?php echo esc_html( $border_color ); ?> 50%, <?php echo esc_html( $border_color ); ?> 75%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0));
+	background-image:linear-gradient(45deg, var(--border-color) 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, var(--border-color) 50%, var(--border-color) 75%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0));
 }
 
 .<?php echo esc_html( $style_class ); ?> #frm_loading .progress-bar{
@@ -493,7 +498,7 @@ endif;
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total_big textarea,
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total input,
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total textarea{
-	color: <?php echo esc_html( $text_color . $important ); ?>;
+	color: var(--text-color)<?php echo esc_html( $important ); ?>;
 	background-color:transparent<?php echo esc_html( $important ); ?>;
 	border:none<?php echo esc_html( $important ); ?>;
 	display:inline<?php echo esc_html( $important ); ?>;
