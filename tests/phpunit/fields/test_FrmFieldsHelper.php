@@ -234,6 +234,48 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmFieldsHelper::get_all_draft_field_ids
+	 */
+	public function test_get_all_draft_field_ids() {
+		$form_id       = $this->factory->form->create();
+		$child_form_id = $this->factory->form->create( array( 'parent_form_id' => $form_id ) );
+		$draft_options = array( 'draft' => 1 );
+
+		$this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$draft_field_id       = $this->factory->field->create(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+		$child_draft_field_id = $this->factory->field->create(
+			array(
+				'form_id'       => $child_form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+
+		// The builder loads every field before it prints the draft field ids.
+		FrmField::get_all_for_form( $form_id );
+
+		$queries_before  = get_num_queries();
+		$draft_field_ids = FrmFieldsHelper::get_all_draft_field_ids( $form_id );
+		$queries_used    = get_num_queries() - $queries_before;
+		$draft_field_ids = array_map( 'intval', $draft_field_ids );
+
+		sort( $draft_field_ids );
+		$this->assertSame( array( $draft_field_id, $child_draft_field_id ), $draft_field_ids, 'Drafts in the form and its repeaters should be listed.' );
+		$this->assertSame( 0, $queries_used, 'The fields the builder already loaded should be reused.' );
+	}
+
+	/**
 	 * Test the "sep" option for checkbox field shortcodes.
 	 *
 	 * @see FrmFieldsHelper::replace_content_shortcodes
