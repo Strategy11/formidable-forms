@@ -329,29 +329,20 @@ class FrmSettingsController {
 			unset( $sections[ $key ] );
 		}
 
-		uksort( self::$removed_payments_sections, array( self::class, 'payment_sections_sort_callback' ) );
-	}
+		uksort(
+			self::$removed_payments_sections,
+			static function ( $a, $b ) {
+				$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
+				$first_key  = array_search( $a, $order, true );
+				$second_key = array_search( $b, $order, true );
 
-	/**
-	 * Sort the payments sections (PayPal, Square, Stripe, Authorize.Net)
-	 *
-	 * @since 6.22.1
-	 *
-	 * @param string $a
-	 * @param string $b
-	 *
-	 * @return int
-	 */
-	private static function payment_sections_sort_callback( $a, $b ) {
-		$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
-		$first_key  = array_search( $a, $order, true );
-		$second_key = array_search( $b, $order, true );
+				if ( false === $first_key || false === $second_key ) {
+					return 0;
+				}
 
-		if ( false === $first_key || false === $second_key ) {
-			return 0;
-		}
-
-		return $first_key - $second_key;
+				return $first_key - $second_key;
+			}
+		);
 	}
 
 	/**

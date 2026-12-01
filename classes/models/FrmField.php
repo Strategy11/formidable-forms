@@ -493,6 +493,22 @@ class FrmField {
 	}
 
 	/**
+	 * Serialize array values before inserting a field.
+	 *
+	 * @param array $new_values Field values to store.
+	 *
+	 * @return void
+	 */
+	private static function serialize_new_field_values( &$new_values ) {
+		foreach ( $new_values as $k => $v ) {
+			if ( is_array( $v ) ) {
+				$new_values[ $k ] = $k === 'default_value' ? FrmAppHelper::maybe_json_encode( $v ) : serialize( $v );
+			}
+			unset( $k, $v );
+		}
+	}
+
+	/**
 	 * Create a field.
 	 *
 	 * @param array $values
@@ -547,12 +563,7 @@ class FrmField {
 
 		self::preserve_format_option_backslashes( $new_values );
 
-		foreach ( $new_values as $k => $v ) {
-			if ( is_array( $v ) ) {
-				$new_values[ $k ] = $k === 'default_value' ? FrmAppHelper::maybe_json_encode( $v ) : serialize( $v );
-			}
-			unset( $k, $v );
-		}
+		self::serialize_new_field_values( $new_values );
 
 		$query_results = $wpdb->insert( $wpdb->prefix . 'frm_fields', $new_values );
 
@@ -807,6 +818,32 @@ class FrmField {
 	}
 
 	/**
+	 * Prepare updated field options and defaults for storage.
+	 *
+	 * @param array $values Field values to store.
+	 *
+	 * @return void
+	 */
+	private static function serialize_updated_field_options( &$values ) {
+		// Serialize array values
+		foreach ( array( 'field_options', 'options' ) as $opt ) {
+			if ( ! isset( $values[ $opt ] ) || ! is_array( $values[ $opt ] ) ) {
+				continue;
+			}
+
+			if ( 'field_options' === $opt ) {
+				$values[ $opt ] = self::maybe_filter_options( $values[ $opt ] );
+			}
+
+			$values[ $opt ] = serialize( $values[ $opt ] );
+		}
+
+		if ( isset( $values['default_value'] ) && is_array( $values['default_value'] ) ) {
+			$values['default_value'] = json_encode( $values['default_value'] );
+		}
+	}
+
+	/**
 	 * @param int|string $id
 	 * @param array      $values
 	 *
@@ -853,22 +890,7 @@ class FrmField {
 			return false;
 		}
 
-		// Serialize array values
-		foreach ( array( 'field_options', 'options' ) as $opt ) {
-			if ( ! isset( $values[ $opt ] ) || ! is_array( $values[ $opt ] ) ) {
-				continue;
-			}
-
-			if ( 'field_options' === $opt ) {
-				$values[ $opt ] = self::maybe_filter_options( $values[ $opt ] );
-			}
-
-			$values[ $opt ] = serialize( $values[ $opt ] );
-		}
-
-		if ( isset( $values['default_value'] ) && is_array( $values['default_value'] ) ) {
-			$values['default_value'] = json_encode( $values['default_value'] );
-		}
+		self::serialize_updated_field_options( $values );
 
 		$previous_form_id = 0;
 
