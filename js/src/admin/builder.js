@@ -2,6 +2,7 @@ const { initBuilderPreviewSync } = require( './builderPreviewSync' );
 const { getSettingKey } = require( './livePreview' );
 const { createFieldReadiness, getFieldPreviewBody } = require( './fieldReadiness' );
 const { createRefreshFieldPreview } = require( './refreshFieldPreview' );
+const { setupOptionGroups, refreshOptionGroups } = require( './optionGroups' );
 const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
 const { forgetFieldSettings, materializeFieldSettings, materializeLogicFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
@@ -176,6 +177,7 @@ function createBuilder( shared ) {
 
 			document.querySelectorAll( '.field_type_list > li:not(.frm_show_upgrade):not(.frm_show_update)' ).forEach( builder.dragDrop.makeDraggable );
 			initFieldListHoverPill();
+			setupOptionGroups();
 			initFormOutline();
 			initFieldSizePreview();
 
@@ -364,6 +366,7 @@ function createBuilder( shared ) {
 				},
 				success( html ) {
 					document.getElementById( `frm_field_${ fieldId }_opts` ).innerHTML = html;
+					refreshOptionGroups( fieldId );
 					wp.hooks.doAction( 'frm_after_bulk_edit_opts', fieldId );
 					builder.fieldPreview.resetDisplayedOpts( fieldId );
 

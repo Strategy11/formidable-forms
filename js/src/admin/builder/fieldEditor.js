@@ -1,4 +1,5 @@
 const { syncHtmlFieldPreview } = require( '../builderPreviewSync' );
+const { initOptionGroupLists } = require( '../optionGroups' );
 const { renderFieldPreviewNow } = require( '../fieldPreviewQueue' );
 const { syncFieldOrder, confirmFieldOrderSaved } = require( '../fieldOrder' );
 
@@ -510,6 +511,7 @@ module.exports = function createFieldEditor( {
 			);
 		}
 
+		initOptionGroupLists( singleField );
 		wp.hooks.doAction( 'frmShowedFieldSettings', obj, singleField );
 		maybeAddShortcodesModalTriggerIcon( fieldType, singleField );
 
