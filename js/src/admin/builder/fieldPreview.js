@@ -1,3 +1,5 @@
+const { addSlideAnimationCssVars, maybeCollapseSettings } = require( '../collapsibleSettings' );
+
 module.exports = function createFieldPreview( {
 	callBuilderFeature,
 	fillDropdownOpts,
@@ -13,44 +15,6 @@ module.exports = function createFieldPreview( {
 }, builder ) {
 	const { tag, div } = frmDom;
 	const { __, sprintf } = wp.i18n;
-
-	function maybeCollapseSettings() {
-		/*jshint validthis:true */
-
-		// Restore animation that may have been disabled by showFieldOptions.
-		if ( this.nextElementSibling ) {
-			this.nextElementSibling.style.animation = '';
-		}
-
-		this.classList.toggle( 'frm-collapsed' );
-
-		// Toggles the "aria-expanded" attribute
-		const expanded = this.getAttribute( 'aria-expanded' ) === 'true' || false;
-		this.setAttribute( 'aria-expanded', ! expanded );
-
-		addSlideAnimationCssVars( this.nextElementSibling );
-	}
-
-	/**
-	 * Add slide animation CSS variables to the element
-	 *
-	 * @param {HTMLElement} element The element to add CSS variables to
-	 * @return {void}
-	 */
-	function addSlideAnimationCssVars( element ) {
-		if ( ! element ) {
-			return;
-		}
-
-		let height = element.scrollHeight;
-		if ( height <= 0 ) {
-			return;
-		}
-
-		height += 250;
-		element.style.setProperty( '--slide-height', `${ height }px` );
-		element.style.setProperty( '--slide-time', `${ Math.ceil( height * 0.8 ) }ms` );
-	}
 
 	function clickLabel() {
 		if ( ! this.id ) {
@@ -151,7 +115,7 @@ module.exports = function createFieldPreview( {
 	function maybeUpdateFormatInput( event ) {
 		const formatElement = event.target;
 		const type = formatElement.value;
-		const fieldId = formatElement.dataset.fieldId;
+		const { fieldId } = formatElement.dataset;
 
 		if ( formatElement.classList.contains( 'frm_phone_type_dropdown' ) ) {
 			const autocompleteElement = document.getElementById( `field_options_autocomplete_${ fieldId }` );
