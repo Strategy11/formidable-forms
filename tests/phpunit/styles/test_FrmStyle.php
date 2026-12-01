@@ -432,7 +432,10 @@ class test_FrmStyle extends FrmUnitTest {
 		$watched     = array( $style_id, $draft_id, $post_id );
 		$before      = array_map( array( $this, 'get_style_snapshot' ), $watched );
 		$styles      = $this->count_published_styles();
-		$invalid_ids = array( $draft_id, $post_id, 999999, 'default', $style_id . 'abc', '-5' );
+		$invalid_ids = array( $draft_id, $post_id, 999999, 'default', $style_id . 'abc', '-5', '00' );
+
+		// get_post( 0 ) falls back to the global post, so '00' would load this style without the ID check.
+		$GLOBALS['post'] = get_post( $style_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		foreach ( $invalid_ids as $invalid_id ) {
 			$_POST['frm_style_setting'] = array(
@@ -444,6 +447,8 @@ class test_FrmStyle extends FrmUnitTest {
 
 			$this->assertSame( array(), $ids, 'ID ' . $invalid_id . ' should not be saved.' );
 		}
+
+		unset( $GLOBALS['post'] );
 
 		$this->assertSame( $before, array_map( array( $this, 'get_style_snapshot' ), $watched ) );
 		$this->assertSame( $styles, $this->count_published_styles() );
