@@ -153,28 +153,15 @@ class FrmSettingsController {
 			),
 		);
 
-		if ( apply_filters( 'frm_include_addon_page', false ) ) {
-			// If no addons need a license, skip this page
-			$show_licenses    = false;
-			$installed_addons = apply_filters( 'frm_installed_addons', array() );
-
-			foreach ( $installed_addons as $installed_addon ) {
-				if ( ! $installed_addon->is_parent_licence && $installed_addon->plugin_name !== 'Formidable Pro' && $installed_addon->needs_license ) {
-					$show_licenses = true;
-					break;
-				}
-			}
-
-			if ( $show_licenses ) {
-				$sections['licenses'] = array(
-					'class'    => 'FrmAddonsController',
-					'function' => 'license_settings',
-					'name'     => __( 'Plugin Licenses', 'formidable' ),
-					'icon'     => 'frmfont frm_key_icon',
-					'ajax'     => true,
-				);
-			}
-		}//end if
+		if ( apply_filters( 'frm_include_addon_page', false ) && FrmAddonsController::get_plugins_for_license_settings() ) {
+			$sections['licenses'] = array(
+				'class'    => 'FrmAddonsController',
+				'function' => 'license_settings',
+				'name'     => __( 'Plugin Licenses', 'formidable' ),
+				'icon'     => 'frmfont frm_key_icon',
+				'ajax'     => true,
+			);
+		}
 
 		/**
 		 * @param array<array> $sections

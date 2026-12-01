@@ -438,7 +438,7 @@ class FrmAddonsController {
 	 * @return void
 	 */
 	public static function license_settings() {
-		$plugins = apply_filters( 'frm_installed_addons', array() );
+		$plugins = self::get_plugins_for_license_settings();
 
 		if ( ! $plugins ) {
 			esc_html_e( 'There are no plugins on your site that require a license', 'formidable' );
@@ -448,6 +448,25 @@ class FrmAddonsController {
 		ksort( $plugins );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/addons/settings.php';
+	}
+
+	/**
+	 * Gets installed add-ons that accept a separate license key.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	public static function get_plugins_for_license_settings() {
+		$plugins = apply_filters( 'frm_installed_addons', array() );
+		foreach ( $plugins as $slug => $plugin ) {
+			$is_pro = 'formidable_pro' === $slug || 'Formidable Pro' === $plugin->plugin_name;
+			if ( $is_pro || $plugin->is_parent_licence || ! $plugin->needs_license || ! empty( $plugin->is_boost ) ) {
+				unset( $plugins[ $slug ] );
+			}
+		}
+
+		return $plugins;
 	}
 
 	/**
