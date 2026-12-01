@@ -1,5 +1,5 @@
 import { renderFieldPreviewNow } from './fieldPreviewQueue';
-import { buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
+import { announceStatus, buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
 
 // The runtime wp.i18n, not a bundled copy, so the translations WordPress loads apply.
 const { __, _n, sprintf } = wp.i18n;
@@ -70,18 +70,7 @@ export function initFormOutline() {
 	let jumpFrame;
 	let stopJumpSettle = () => {};
 
-	/**
-	 * The outline redraws on every builder change, including each lazy-loaded batch of fields.
-	 * Only touch the live region when its message changes, so screen readers don't repeat it.
-	 *
-	 * @param {string} message The status to announce.
-	 * @return {void}
-	 */
-	const announce = message => {
-		if ( status.textContent !== message ) {
-			status.textContent = message;
-		}
-	};
+	const announce = message => announceStatus( status, message );
 
 	const getFieldDetails = field => {
 		if ( ! fieldDetails.has( field ) ) {

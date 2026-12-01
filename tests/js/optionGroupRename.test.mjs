@@ -216,3 +216,64 @@ test( 'an empty group name keeps the saved name', () => {
 	assert.equal( nameInput.value, 'Fruit' );
 	assert.deepEqual( getGroups(), [ 'Veg', 'Fruit', 'Fruit' ] );
 } );
+
+/**
+ * @param {string}      key    The key that was pressed.
+ * @param {FakeElement} target The focused element.
+ * @return {Object} The event, with how often preventDefault ran.
+ */
+function pressKey( key, target ) {
+	const event = {
+		key,
+		target,
+		prevented: 0,
+		preventDefault() {
+			this.prevented++;
+		},
+	};
+	listeners.keydown( event );
+	return event;
+}
+
+test( 'Enter in a group name commits it with a change event and keeps the builder form from submitting', () => {
+	startRows( [ 'Veg', 'Fruit', 'Fruit' ] );
+	const nameInput = new FakeElement( [ 'frm-option-group-name' ] );
+	nameInput.dataset.group = 'Fruit';
+	nameInput.value = 'Berries';
+	list.children[ 1 ].append( nameInput );
+	const dispatched = [];
+	nameInput.dispatchEvent = event => {
+		dispatched.push( event );
+		listeners.change( { target: nameInput } );
+	};
+
+	const event = pressKey( 'Enter', nameInput );
+
+	assert.equal( event.prevented, 1 );
+	assert.equal( dispatched.length, 1 );
+	assert.equal( dispatched[ 0 ].type, 'change' );
+	assert.equal( dispatched[ 0 ].bubbles, true );
+	assert.deepEqual( getGroups(), [ 'Veg', 'Berries', 'Berries' ] );
+} );
+
+test( 'Space on the Add Group link clicks it instead of scrolling the page', () => {
+	const addLink = new FakeElement( [ 'frm-option-groups-add' ] );
+	let clicks = 0;
+	addLink.click = () => clicks++;
+
+	const event = pressKey( ' ', addLink );
+
+	assert.equal( event.prevented, 1 );
+	assert.equal( clicks, 1 );
+} );
+
+test( 'other keys on the Add Group link are left alone', () => {
+	const addLink = new FakeElement( [ 'frm-option-groups-add' ] );
+	let clicks = 0;
+	addLink.click = () => clicks++;
+
+	const event = pressKey( 'a', addLink );
+
+	assert.equal( event.prevented, 0 );
+	assert.equal( clicks, 0 );
+} );
