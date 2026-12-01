@@ -201,6 +201,7 @@ module.exports = function createFieldLoading( {
 			const field = document.getElementById( `frm_field_id_${ fieldId }` );
 			if ( field?.classList.contains( 'frm_field_loading' ) ) {
 				placeholderSpinnerObserver?.unobserve( field );
+				field.classList.add( 'frm_field_load_failed' );
 				field.textContent = __( 'Unable to load field.', 'formidable' );
 			}
 		} );
