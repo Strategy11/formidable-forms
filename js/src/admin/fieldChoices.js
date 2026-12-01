@@ -21,6 +21,22 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 	}
 
 	function adjustConditionalLogicOptionOrders( fieldId, type ) {
+		if ( builderScreen ) {
+			// Logic that uses this field may be in settings that haven't loaded. Reorder it once they have.
+			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type ) );
+			return;
+		}
+		reorderConditionalLogicOptions( fieldId, type );
+	}
+
+	/**
+	 * Match the order of the values offered in the conditional logic that uses a field to its choices.
+	 *
+	 * @param {number} fieldId The field whose choices changed.
+	 * @param {string} type    The field type, passed to the frm_conditional_logic_field_options filter.
+	 * @return {void}
+	 */
+	function reorderConditionalLogicOptions( fieldId, type ) {
 		builderScreen?.materializeAllFieldSettings( prepareLoadedFieldMarkup );
 		const rows = builderPage.querySelectorAll( '.frm_logic_row' );
 		const rowLength = rows.length;
