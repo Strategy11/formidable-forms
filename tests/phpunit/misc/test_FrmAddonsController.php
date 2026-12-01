@@ -116,6 +116,81 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * A change of current user in the request rebuilds the activate link for the new user's capabilities.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_follows_a_change_of_current_user() {
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		$admin_id       = $this->set_user_by_role( 'administrator' );
+		$subscriber_id  = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		if ( is_multisite() ) {
+			grant_super_admin( $admin_id );
+		}
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file, $subscriber_id ) {
+					// Installed but not active, so only a user who can activate plugins gets a link.
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					$this->assertNotEmpty( FrmAddonsController::get_addon( 'signature' )['activate_url'] );
+
+					wp_set_current_user( $subscriber_id );
+					$this->assertSame( '', FrmAddonsController::get_addon( 'signature' )['activate_url'], 'The administrator activate link was reused for a subscriber.' );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+
+			if ( is_multisite() ) {
+				revoke_super_admin( $admin_id );
+			}
+		}
+	}
+
+	/**
+	 * A network activation earlier in the request is picked up on the next get_addon() call.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_picks_up_a_network_activation_in_the_same_request() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network activation only exists on multisite. Run with WP_MULTISITE=1.' );
+		}
+
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		$network_active = get_site_option( 'active_sitewide_plugins' );
+		$admin_id       = $this->set_user_by_role( 'administrator' );
+		grant_super_admin( $admin_id );
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file ) {
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					$this->assertSame( 'installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Network activated. The site's own active_plugins list does not change.
+					update_site_option( 'active_sitewide_plugins', array( $plugin_file => time() ) );
+					$this->assertSame( 'active', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+			update_site_option( 'active_sitewide_plugins', $network_active );
+			revoke_super_admin( $admin_id );
+		}
+	}
+
+	/**
 	 * Serve a fixed add-on list from the API for the length of the callback.
 	 *
 	 * @param callable $callback The assertions to run while the list is served.
