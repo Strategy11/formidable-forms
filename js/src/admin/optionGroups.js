@@ -1,7 +1,7 @@
 /**
  * WordPress dependencies
  */
-import { __, sprintf } from '@wordpress/i18n';
+const { __, sprintf } = wp.i18n;
 
 /**
  * Option groups for dropdown fields in the form builder.
@@ -158,16 +158,11 @@ function optionsChanged( list ) {
  */
 function buildGroupHeader( rows ) {
 	const { div, tag, svg, setAttributes } = frmDom;
-	const group = getGroup( rows[ 0 ] );
-	const nameInput = tag( 'input', {
-		className: 'frm-option-group-name',
-		data: { group },
-	} );
+	const nameInput = tag( 'input', { className: 'frm-option-group-name' } );
 	setAttributes( nameInput, {
 		type: 'text',
 		'aria-label': __( 'Group name', 'formidable' ),
 	} );
-	nameInput.value = group;
 
 	const removeButton = tag( 'button', {
 		className: 'frm-option-group-remove',
@@ -175,21 +170,48 @@ function buildGroupHeader( rows ) {
 	} );
 	setAttributes( removeButton, {
 		type: 'button',
-		title: __( 'Remove group. Its options move to the group above.', 'formidable' ),
-		'aria-label': sprintf(
-			/* translators: %s: Option group name. */
-			__( 'Remove group %s', 'formidable' ),
-			group
-		),
+		title: __( 'Remove group. Its options join the group above, or the group below when it is the first group.', 'formidable' ),
 	} );
 
-	return div( {
+	const header = div( {
 		className: 'frm-option-group-header',
 		children: [
 			nameInput,
 			removeButton,
 		],
 	} );
+	updateGroupHeader( header, rows );
+
+	return header;
+}
+
+/**
+ * Points an existing heading at the group its row now starts.
+ *
+ * Headings are updated in place rather than rebuilt, so a heading control that has focus, such as a
+ * name that was just renamed with Enter or Tab, keeps it.
+ *
+ * @param {HTMLElement}   header The heading shown at the top of a group block.
+ * @param {HTMLElement[]} rows   The rows in the group run.
+ * @return {void}
+ */
+function updateGroupHeader( header, rows ) {
+	const group = getGroup( rows[ 0 ] );
+	const nameInput = header.querySelector( '.frm-option-group-name' );
+
+	nameInput.dataset.group = group;
+	if ( nameInput.value !== group ) {
+		nameInput.value = group;
+	}
+
+	header.querySelector( '.frm-option-group-remove' ).setAttribute(
+		'aria-label',
+		sprintf(
+			/* translators: %s: Option group name. */
+			__( 'Remove group %s', 'formidable' ),
+			group
+		)
+	);
 }
 
 /**
@@ -200,7 +222,7 @@ function buildGroupHeader( rows ) {
  */
 function render( list ) {
 	const enabled = isEnabled( list );
-	list.querySelectorAll( ':scope > li > .frm-option-group-header' ).forEach( header => header.remove() );
+	const staleHeaders = new Set( list.querySelectorAll( ':scope > li > .frm-option-group-header' ) );
 
 	const runs = getRuns( list );
 	const groupedRuns = runs.filter( run => '' !== run.group );
@@ -220,11 +242,20 @@ function render( list ) {
 			row.classList.toggle( 'frm-option-group-last', inGroup && rows.length - 1 === index );
 		} );
 
-		if ( inGroup ) {
+		if ( ! inGroup ) {
+			return;
+		}
+
+		const header = rows[ 0 ].querySelector( ':scope > .frm-option-group-header' );
+		if ( header ) {
+			updateGroupHeader( header, rows );
+			staleHeaders.delete( header );
+		} else {
 			rows[ 0 ].append( buildGroupHeader( rows ) );
 		}
 	} );
 
+	staleHeaders.forEach( header => header.remove() );
 	syncControls( list );
 }
 
@@ -672,9 +703,13 @@ function handleKeydown( event ) {
 	const { target } = event;
 
 	if ( 'Enter' === event.key && target.matches( '.frm-option-group-name' ) ) {
-		// Don't submit the builder form.
+		// Don't submit the builder form. Commit the name without moving focus away from it.
 		event.preventDefault();
-		target.blur();
+		target.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	} else if ( ' ' === event.key && target.matches( '.frm-option-groups-add' ) ) {
+		// A link with role="button" must also respond to Space. Without this the page scrolls instead.
+		event.preventDefault();
+		target.click();
 	}
 }
 
