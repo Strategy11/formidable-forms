@@ -10,14 +10,14 @@ class FrmAppHelper {
 	 *
 	 * @var int
 	 */
-	public static $db_version = 107;
+	public static $db_version = 108;
 
 	/**
 	 * Used by the API add-on.
 	 *
 	 * @var float
 	 */
-	public static $font_version = 7;
+	public static $font_version = 8;
 
 	/**
 	 * @var bool
