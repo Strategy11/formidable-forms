@@ -761,7 +761,8 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
-$style_css_merger = new FrmStyleCssMerger();
+// Only the stylesheet sent to browsers is merged. The PDF add-on includes this file too, and its renderer doesn't support :is().
+$style_css_merger = new FrmStyleCssMerger( ! empty( $merge_style_rules ) );
 
 foreach ( $styles as $style ) {
 	ob_start();

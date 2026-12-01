@@ -1,6 +1,8 @@
-import { __, _n, sprintf } from '@wordpress/i18n';
 import { renderFieldPreviewNow } from './fieldPreviewQueue';
-import { buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
+import { announceStatus, buildOutline, getCurrentPageIndex, getFieldNaming, getNodeText, groupPages, throttle } from './formOutlineModel';
+
+// The runtime wp.i18n, not a bundled copy, so the translations WordPress loads apply.
+const { __, _n, sprintf } = wp.i18n;
 
 const RENDER_DELAY = 100;
 // togglePage() in admin.js animates the first rows for 150 ms.
@@ -67,6 +69,8 @@ export function initFormOutline() {
 	let jumpTimeout;
 	let jumpFrame;
 	let stopJumpSettle = () => {};
+
+	const announce = message => announceStatus( status, message );
 
 	const getFieldDetails = field => {
 		if ( ! fieldDetails.has( field ) ) {
@@ -174,18 +178,18 @@ export function initFormOutline() {
 			emptyText.textContent = __( 'Fields you add to this form will show up here, so you can jump to any of them.', 'formidable' );
 		}
 		if ( query === '' && loading ) {
-			status.textContent = __( 'Loading fields…', 'formidable' );
+			announce( __( 'Loading fields…', 'formidable' ) );
 			return;
 		}
 		if ( query === '' ) {
-			status.textContent = sprintf( _n( '%d page', '%d pages', pages.length, 'formidable' ), pages.length );
+			announce( sprintf( _n( '%d page', '%d pages', pages.length, 'formidable' ), pages.length ) );
 			return;
 		}
 		if ( resultCount === 0 ) {
-			status.textContent = __( 'No pages or fields found.', 'formidable' );
+			announce( __( 'No pages or fields found.', 'formidable' ) );
 			return;
 		}
-		status.textContent = sprintf( _n( '%d matching result found.', '%d matching results found.', resultCount, 'formidable' ), resultCount );
+		announce( sprintf( _n( '%d matching result found.', '%d matching results found.', resultCount, 'formidable' ), resultCount ) );
 	};
 
 	const queueRender = throttle( () => {

@@ -65,16 +65,17 @@ status "Installing dependencies..."
 npm install
 # npm install can replace a symlinked node_modules, so forget any npm path bash cached from it.
 hash -r
+# Add-ons build with Lite's webpack config and loaders and minimize with Lite's closure compiler,
+# so Lite needs its dependencies before the build. Lite's lock file needs --legacy-peer-deps.
+if [ ! -x "$lite_dir/node_modules/.bin/google-closure-compiler" ]; then
+	status "Installing Lite dependencies for the build and the JS minimizer..."
+	( cd "$lite_dir" && npm ci --legacy-peer-deps )
+fi
 status "Generating build..."
 # Drop the webpack cache so the release is built from scratch. Every add-on runs this script,
 # and not every build script accepts a --no-cache flag, so the cache is removed instead.
 rm -rf node_modules/.cache/webpack
 npm run build
-# Add-ons minimize with Lite's closure compiler, so make sure Lite has its dependencies.
-if [ ! -x "$lite_dir/node_modules/.bin/google-closure-compiler" ]; then
-	status "Installing Lite dependencies for the JS minimizer..."
-	( cd "$lite_dir" && npm ci )
-fi
 status "Minimizing JS..."
 npm run minimize
 

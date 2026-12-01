@@ -539,6 +539,8 @@ class FrmStyle {
 		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
 		$saving    = true;
 		$frm_style = $this;
+		// Read by custom_theme.css.php.
+		$merge_style_rules = true;
 
 		ob_start();
 		include $filename;
