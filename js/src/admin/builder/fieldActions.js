@@ -62,12 +62,18 @@ module.exports = function createFieldActions( {
 		}
 
 		const formId = builder.state.thisFormId;
+		const data = builder.dragDrop.getInsertNewFieldArgs( fieldType, 0, formId, hasBreak );
+		// Hold the field's place now, so fields clicked quickly land in click order and not in the order their responses arrive.
+		const slot = reserveNewFieldSlot();
 		jQuery.ajax( {
 			type: 'POST',
 			url: ajaxurl,
-			data: builder.dragDrop.getInsertNewFieldArgs( fieldType, 0, formId, hasBreak ),
+			data,
 			success( msg ) {
-				handleAddFieldClickResponse( msg );
+				if ( ! builder.dragDrop.checkMsgForFieldId( msg ) ) {
+					slot.remove();
+				}
+				handleAddFieldClickResponse( msg, slot );
 
 				const fieldId = builder.dragDrop.checkMsgForFieldId( msg );
 				if ( fieldId ) {
@@ -89,9 +95,39 @@ module.exports = function createFieldActions( {
 					} );
 				}
 			},
-			error: builder.dragDrop.handleInsertFieldError
+			error( jqXHR, textStatus, errorThrown ) {
+				slot.remove();
+				builder.dragDrop.handleInsertFieldError( jqXHR, textStatus, errorThrown );
+			}
 		} );
 		return false;
+	}
+
+	/**
+	 * Add a loading row where a clicked field will go, at the end of the form above the submit button.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Object} jQuery object of the row that holds the field's place.
+	 */
+	function reserveNewFieldSlot() {
+		const slot = wrapFieldLi( tag( 'li', { className: 'frm-wait frmbutton_loadingnow' } ) );
+		placeNewFieldRow( slot );
+		return slot;
+	}
+
+	/**
+	 * @param {Object} row jQuery object of the row to add at the end of the form, above the submit button.
+	 * @return {void}
+	 */
+	function placeNewFieldRow( row ) {
+		const submitField = $newFields[ 0 ].querySelector( '.edit_field_type_submit' );
+
+		if ( ! submitField ) {
+			$newFields.append( row );
+		} else {
+			jQuery( submitField.closest( '.frm_field_box:not(.form-field)' ) ).before( row );
+		}
 	}
 
 	function showLimitModal() {
@@ -113,15 +149,19 @@ module.exports = function createFieldActions( {
 		}
 	}
 
-	function handleAddFieldClickResponse( msg ) {
+	/**
+	 * @param {string} msg  The new field's HTML.
+	 * @param {Object} slot Optional jQuery object of the loading row reserved for the field when it was clicked.
+	 * @return {void}
+	 */
+	function handleAddFieldClickResponse( msg, slot ) {
 		builder.state.formEditorContainer.classList.add( 'frm-has-fields' );
 		const replaceWith = wrapFieldLi( msg );
-		const submitField = $newFields[ 0 ].querySelector( '.edit_field_type_submit' );
 
-		if ( ! submitField ) {
-			$newFields.append( replaceWith );
+		if ( slot?.get( 0 )?.isConnected ) {
+			slot.replaceWith( replaceWith );
 		} else {
-			jQuery( submitField.closest( '.frm_field_box:not(.form-field)' ) ).before( replaceWith );
+			placeNewFieldRow( replaceWith );
 		}
 
 		afterAddField( msg, true );
