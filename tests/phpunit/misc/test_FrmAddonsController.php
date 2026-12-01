@@ -33,4 +33,215 @@ class test_FrmAddonsController extends FrmUnitTest {
 			$this->assertFalse( $allowed );
 		}
 	}
+
+	/**
+	 * The prepared add-on list is built once and reused by later get_addon() calls.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_reuses_the_prepared_list() {
+		$prepared = 0;
+		$count    = static function ( $affiliate ) use ( &$prepared ) {
+			++$prepared;
+			return $affiliate;
+		};
+
+		$this->with_api_addons(
+			function () use ( &$prepared, $count ) {
+				// prepare_addons() reads the affiliate id for every add-on link it builds.
+				add_filter( 'frm_affiliate_id', $count );
+
+				try {
+					$this->assertSame( 'formidable-signature/signature.php', FrmAddonsController::get_addon( 'signature' )['plugin'] );
+					$after_first = $prepared;
+					$this->assertGreaterThan( 0, $after_first );
+
+					$this->assertSame( 'formidable-api/formidable-api.php', FrmAddonsController::get_addon( 'api' )['plugin'] );
+					$this->assertSame( 'formidable-signature/signature.php', FrmAddonsController::get_addon( 'signature' )['plugin'] );
+					$this->assertFalse( FrmAddonsController::get_addon( 'missing' ) );
+					$this->assertSame( $after_first, $prepared, 'The add-on list was prepared again on a later get_addon() call.' );
+				} finally {
+					remove_filter( 'frm_affiliate_id', $count );
+				}
+			}
+		);
+	}
+
+	/**
+	 * An add-on installed or activated earlier in the request is not reported with a stale status.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_picks_up_an_install_or_activation_in_the_same_request() {
+		$this->set_user_by_role( 'administrator' );
+
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		// The test bootstrap pins active_plugins with a pre_option filter, so update_option() would not change it.
+		$active_plugins = $GLOBALS['wp_tests_options']['active_plugins'];
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file ) {
+					wp_cache_set( 'plugins', array( '' => array() ), 'plugins' );
+					$this->assertSame( 'not-installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Installed but not active. Only the installed plugins change here.
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					$this->assertSame( 'installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Activated.
+					$GLOBALS['wp_tests_options']['active_plugins'] = array( $plugin_file );
+					$this->assertSame( 'active', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+			$GLOBALS['wp_tests_options']['active_plugins'] = $active_plugins;
+
+			if ( is_multisite() ) {
+				revoke_super_admin( get_current_user_id() );
+			}
+		}
+	}
+
+	/**
+	 * A change of current user in the request rebuilds the activate link for the new user's capabilities.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_follows_a_change_of_current_user() {
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		$admin_id       = $this->set_user_by_role( 'administrator' );
+		$subscriber_id  = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+
+		if ( is_multisite() ) {
+			grant_super_admin( $admin_id );
+		}
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file, $subscriber_id ) {
+					// Installed but not active, so only a user who can activate plugins gets a link.
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					$this->assertNotEmpty( FrmAddonsController::get_addon( 'signature' )['activate_url'] );
+
+					wp_set_current_user( $subscriber_id );
+					$this->assertSame( '', FrmAddonsController::get_addon( 'signature' )['activate_url'], 'The administrator activate link was reused for a subscriber.' );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+
+			if ( is_multisite() ) {
+				revoke_super_admin( $admin_id );
+			}
+		}
+	}
+
+	/**
+	 * A network activation earlier in the request is picked up on the next get_addon() call.
+	 *
+	 * @covers FrmAddonsController::get_addon
+	 * @covers FrmAddonsController::get_prepared_api_addons
+	 *
+	 * @return void
+	 */
+	public function test_get_addon_picks_up_a_network_activation_in_the_same_request() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Network activation only exists on multisite. Run with WP_MULTISITE=1.' );
+		}
+
+		$plugin_file    = 'formidable-signature/signature.php';
+		$cached_plugins = wp_cache_get( 'plugins', 'plugins' );
+		$network_active = get_site_option( 'active_sitewide_plugins' );
+		$admin_id       = $this->set_user_by_role( 'administrator' );
+		grant_super_admin( $admin_id );
+
+		try {
+			$this->with_api_addons(
+				function () use ( $plugin_file ) {
+					wp_cache_set( 'plugins', array( '' => array( $plugin_file => array( 'Name' => 'Formidable Signature' ) ) ), 'plugins' );
+					$this->assertSame( 'installed', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+
+					// Network activated. The site's own active_plugins list does not change.
+					update_site_option( 'active_sitewide_plugins', array( $plugin_file => time() ) );
+					$this->assertSame( 'active', FrmAddonsController::get_addon( 'signature' )['status']['type'] );
+				}
+			);
+		} finally {
+			wp_cache_set( 'plugins', $cached_plugins, 'plugins' );
+			update_site_option( 'active_sitewide_plugins', $network_active );
+			revoke_super_admin( $admin_id );
+		}
+	}
+
+	/**
+	 * Serve a fixed add-on list from the API for the length of the callback.
+	 *
+	 * @param callable $callback The assertions to run while the list is served.
+	 *
+	 * @return void
+	 */
+	private function with_api_addons( $callback ) {
+		$feed = array(
+			'1' => array(
+				'title'   => 'Signature',
+				'slug'    => 'signature',
+				'plugin'  => 'formidable-signature/signature.php',
+				'excerpt' => 'Add a signature.',
+			),
+			'2' => array(
+				'title'   => 'Form Rest API',
+				'slug'    => 'formidable-api',
+				'plugin'  => 'formidable-api/formidable-api.php',
+				'excerpt' => 'Send entries to other sites.',
+			),
+		);
+		$api  = new FrmFormApi();
+		$api->reset_cached();
+		$this->reset_prepared_addons();
+
+		$request = static function () use ( $feed ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( $feed ),
+				'headers'  => array(),
+			);
+		};
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			$callback();
+		} finally {
+			remove_filter( 'pre_http_request', $request );
+			$api->reset_cached();
+			$this->reset_prepared_addons();
+		}
+	}
+
+	/**
+	 * Forget the add-on list prepared by an earlier call, so each test starts from the API list.
+	 *
+	 * @return void
+	 */
+	private function reset_prepared_addons() {
+		if ( property_exists( 'FrmAddonsController', 'prepared_addons' ) ) {
+			$this->set_private_property( 'FrmAddonsController', 'prepared_addons', array() );
+		}
+	}
 }
