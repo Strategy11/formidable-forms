@@ -6,6 +6,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmSettingsController {
 
 	/**
+	 * The most posts the page autocomplete returns for one search.
+	 *
+	 * @since x.x
+	 *
+	 * @var int
+	 */
+	const PAGE_SEARCH_LIMIT = 25;
+
+	/**
 	 * Icon for the API section, used whether the add-on is active or only a placeholder.
 	 *
 	 * @since 6.35
@@ -600,7 +609,9 @@ class FrmSettingsController {
 	 * Find published posts for the page autocomplete by title or ID.
 	 *
 	 * A trailing " (ID: n)" is removed from the term so a prefilled label can be
-	 * edited, and an all-digit term also matches the post ID.
+	 * edited, and an all-digit term also matches the post ID. Any trailing
+	 * parenthetical is removed, closed or not, so a translated or partly deleted
+	 * suffix works too. That only ever widens the title search.
 	 *
 	 * @since x.x
 	 *
@@ -612,7 +623,7 @@ class FrmSettingsController {
 	public static function get_page_search_results( $term, $post_type ) {
 		global $wpdb;
 
-		$term  = trim( (string) preg_replace( '/\s+\((?:I(?:D(?::\s*\d*)?)?)?\)?\s*$/', '', $term ) );
+		$term  = trim( (string) preg_replace( '/\s+\([^()]*\)?\s*$/u', '', $term ) );
 		$where = array(
 			'post_status' => 'publish',
 			'post_type'   => $post_type,
@@ -629,11 +640,16 @@ class FrmSettingsController {
 		}
 
 		$atts = array(
-			'limit'    => 25,
+			'limit'    => self::PAGE_SEARCH_LIMIT,
 			'order_by' => 'post_title',
 		);
 
-		$pages   = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+		$pages = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+
+		if ( preg_match( '/^\d+$/', $term ) ) {
+			$pages = self::put_exact_id_match_first( $pages, (int) $term, $post_type );
+		}
+
 		$results = array();
 
 		foreach ( $pages as $page ) {
@@ -644,6 +660,43 @@ class FrmSettingsController {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * Results are sorted by title and limited, so titles containing the digits can push the post
+	 * with that exact ID off the list. Move it to the top.
+	 *
+	 * @since x.x
+	 *
+	 * @param object[] $pages     Matching posts with ID and post_title.
+	 * @param int      $post_id   The ID that was searched for.
+	 * @param string   $post_type Post type being searched.
+	 *
+	 * @return object[]
+	 */
+	private static function put_exact_id_match_first( $pages, $post_id, $post_type ) {
+		foreach ( $pages as $index => $page ) {
+			if ( (int) $page->ID === $post_id ) {
+				unset( $pages[ $index ] );
+				array_unshift( $pages, $page );
+				return $pages;
+			}
+		}
+
+		if ( count( $pages ) < self::PAGE_SEARCH_LIMIT ) {
+			// Everything that matched is already here, so the ID did not match a published post of this type.
+			return $pages;
+		}
+
+		$post = get_post( $post_id );
+
+		if ( ! $post || 'publish' !== $post->post_status || $post->post_type !== $post_type ) {
+			return $pages;
+		}
+
+		array_unshift( $pages, $post );
+		array_pop( $pages );
+		return $pages;
 	}
 
 	/**
