@@ -34,7 +34,7 @@ class FrmField {
 	 *
 	 * @since x.x
 	 *
-	 * @var array<string, array{fields: array, sources: array<int, int>}>
+	 * @var array<string, array{fields: array<stdClass>, sources: array<int, int>}>
 	 */
 	private static $request_cache = array();
 
@@ -1478,7 +1478,7 @@ class FrmField {
 	 * @param int  $form_id Form ID.
 	 * @param bool $build   True to query and cache the fields when no cached list exists.
 	 *
-	 * @return array{fields: array, sources: array<int, int>}|false False when there is no cached list and it was not built.
+	 * @return array{fields: array<stdClass>, sources: array<int, int>}|false False when there is no cached list and it was not built.
 	 */
 	private static function get_cached_fields( $form_id, $build ) {
 		// The current blog is part of the key, since a switch_to_blog() call can reuse a form ID.
@@ -1565,7 +1565,7 @@ class FrmField {
 	 *
 	 * @param int $form_id Form ID.
 	 *
-	 * @return array{fields: array, sources: array<int, int>} Sources are keyed by position and skip fields from the form itself.
+	 * @return array{fields: array<stdClass>, sources: array<int, int>} Sources are keyed by position and skip fields from the form itself.
 	 */
 	private static function query_fields_for_cache( $form_id ) {
 		self::$use_cache = false;
@@ -1614,9 +1614,9 @@ class FrmField {
 	 *
 	 * @since x.x
 	 *
-	 * @param array{fields: array, sources: array<int, int>} $cache      The cached list.
-	 * @param string                                         $inc_embed  'include' to keep fields from embedded forms.
-	 * @param string                                         $inc_repeat 'include' to keep fields in repeaters.
+	 * @param array{fields: array<stdClass>, sources: array<int, int>} $cache      The cached list.
+	 * @param string                                                   $inc_embed  'include' to keep fields from embedded forms.
+	 * @param string                                                   $inc_repeat 'include' to keep fields in repeaters.
 	 *
 	 * @return array
 	 */

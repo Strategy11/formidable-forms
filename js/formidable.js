@@ -3171,7 +3171,7 @@ function frmFrontFormJS() {
 
 			if ( classList.includes( 'frm_ajax_submit' ) ) {
 				const fileInputs = object.querySelectorAll( 'input[type="file"]' );
-				hasFileFields = Array.from( fileInputs ).filter( input => !! input.value ).length;
+				hasFileFields = Array.from( fileInputs ).filter( input => input.value ).length;
 				if ( hasFileFields < 1 ) {
 					const actionInput = object.querySelector( 'input[name="frm_action"]' );
 					const action = actionInput ? actionInput.value : '';
@@ -3393,13 +3393,10 @@ function frmCaptcha( captchaSelector ) {
 		return;
 	}
 
-	let c;
 	const captchas = document.querySelectorAll( captchaSelector );
-	const cl = captchas.length;
-	for ( c = 0; c < cl; c++ ) {
-		const closestForm = captchas[ c ].closest( 'form' );
+	for ( const captcha of captchas ) {
+		const closestForm = captcha.closest( 'form' );
 		const formIsVisible = closestForm && closestForm.offsetParent !== null;
-		const captcha = captchas[ c ];
 		if ( ! formIsVisible ) {
 			// If the form is not visible, try again later in 400ms.
 			// This fixes issues where the form fades visible on page load.
