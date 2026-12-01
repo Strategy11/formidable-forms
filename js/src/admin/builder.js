@@ -1,9 +1,11 @@
+const { setupOptionGroups, refreshOptionGroups } = require( './optionGroups' );
 const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
 const { forgetFieldSettings, materializeFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
 const { whenFieldSettingsLoaded, queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
 const { hydrateFieldPreviews } = require( './fieldPreviews' );
 const { initBuilderSections } = require( './builderSections' );
+const { initFormOutline } = require( './formOutline' );
 const { initFieldListHoverPill } = require( './fieldListHoverPill' );
 const { initFieldSizePreview } = require( './fieldSizePreview' );
 const { hydrateFieldPlaceholders } = require( './fieldPlaceholders' );
@@ -132,6 +134,8 @@ function createBuilder( shared ) {
 			document.querySelectorAll( '.field_type_list > li:not(.frm_show_upgrade):not(.frm_show_update)' ).forEach( builder.dragDrop.makeDraggable );
 			initFieldListHoverPill();
 			initBuilderSections( fieldsContainer );
+			setupOptionGroups();
+			initFormOutline();
 			initFieldSizePreview();
 
 			jQuery( 'ul.field_type_list, .field_type_list li, ul.frm_code_list, .frm_code_list li, .frm_code_list li a, #frm_adv_info #category-tabs li, #frm_adv_info #category-tabs li a' ).disableSelection();
@@ -352,6 +356,7 @@ function createBuilder( shared ) {
 				},
 				success( html ) {
 					document.getElementById( `frm_field_${ fieldId }_opts` ).innerHTML = html;
+					refreshOptionGroups( fieldId );
 					wp.hooks.doAction( 'frm_after_bulk_edit_opts', fieldId );
 					builder.fieldPreview.resetDisplayedOpts( fieldId );
 
