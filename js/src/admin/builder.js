@@ -3,7 +3,7 @@ const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
 const { forgetFieldSettings, materializeFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
 const { whenFieldSettingsLoaded, queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
-const { hydrateFieldPreviews } = require( './fieldPreviews' );
+const { hydrateFieldPreviews, hasSavedLogic } = require( './fieldPreviews' );
 const { initFormOutline } = require( './formOutline' );
 const { initFieldListHoverPill } = require( './fieldListHoverPill' );
 const { initFieldSizePreview } = require( './fieldSizePreview' );
@@ -372,19 +372,50 @@ function createBuilder( shared ) {
 		handleAddFieldClickResponse: builder.fieldActions.handleAddFieldClickResponse,
 		syncAfterDragAndDrop: builder.dragDrop.syncAfterDragAndDrop,
 		maybeCollapseSettings: builder.fieldPreview.maybeCollapseSettings,
+		whenLogicSettingsLoaded: builder.fieldLoading.whenLogicSettingsLoaded,
 	};
 }
 
 wp.hooks.addFilter( 'frmAdminBuilder', 'formidable', () => {
 	const fieldsAwaitingSettings = new Set();
+	let whenLogicLoaded = null;
 	return {
+		/**
+		 * Run a change to the conditional logic that points at a field once those panels have loaded.
+		 *
+		 * @since x.x
+		 * @param {string}   fieldId The field whose choices changed.
+		 * @param {Function} update  Reads and changes the loaded logic rows.
+		 * @return {void}
+		 */
+		whenLogicSettingsLoaded( fieldId, update ) {
+			if ( whenLogicLoaded ) {
+				whenLogicLoaded( fieldId, update );
+			} else {
+				update();
+			}
+		},
 		refreshWhenFieldSettingsLoad( fieldIds, refresh ) {
 			const pendingFieldIds = fieldIds.map( String ).filter( isFieldSettingsPending );
 			if ( pendingFieldIds.length ) {
 				whenFieldSettingsLoaded( pendingFieldIds, fieldsAwaitingSettings, refresh );
 			}
 		},
-		createBuilder: shared => createBuilder( { ...shared, fieldsAwaitingSettings } ),
+		createBuilder( shared ) {
+			const built = createBuilder( { ...shared, fieldsAwaitingSettings } );
+			whenLogicLoaded = built.whenLogicSettingsLoaded;
+			return built;
+		},
+		/**
+		 * Whether a field has saved conditional logic, when that can be told without its settings panel.
+		 *
+		 * @since x.x
+		 * @param {string} fieldId Numeric field ID.
+		 * @return {boolean|undefined} Undefined when the panel has loaded, so its inputs are the answer.
+		 */
+		pendingFieldHasLogic( fieldId ) {
+			return isFieldSettingsPending( String( fieldId ) ) ? hasSavedLogic( fieldId ) : undefined;
+		},
 		renderFieldPreviewNow,
 		materializeAllFieldSettings,
 		ensureFieldSettings( fieldId, prepareLoadedFieldMarkup ) {

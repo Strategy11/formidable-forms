@@ -25,10 +25,32 @@ module.exports = function createCalculationFields( { builderScreen, ensureFieldS
 		return opts;
 	}
 
-	function hasExcludedOption( field, excludedOpts ) {
-		ensureFieldSettings( field.fieldId );
+	/**
+	 * @param {Object}   field           The field from getFieldList().
+	 * @param {string[]} excludedOpts    Field options, like [hide_field][], that exclude a field when set.
+	 * @param {string[]} checkedFieldIds Gets the ids of the fields whose settings were read.
+	 * @return {boolean} True when the field has one of the options set.
+	 */
+	function hasExcludedOption( field, excludedOpts, checkedFieldIds ) {
 		let hasOption = false;
+		let settingsRead = false;
 		for ( let i = 0; i < excludedOpts.length; i++ ) {
+			// Saved logic is known from page data, so a summary field's list doesn't load every field's settings.
+			const pendingLogic = '[hide_field][]' === excludedOpts[ i ] ? builderScreen?.pendingFieldHasLogic( field.fieldId ) : undefined;
+			if ( undefined !== pendingLogic ) {
+				if ( pendingLogic ) {
+					hasOption = true;
+					break;
+				}
+				continue;
+			}
+
+			if ( ! settingsRead ) {
+				settingsRead = true;
+				checkedFieldIds.push( field.fieldId );
+				ensureFieldSettings( field.fieldId );
+			}
+
 			const inputs = document.getElementsByName( getFieldOptionInputName( excludedOpts[ i ], field.fieldId ) );
 			// 2nd condition checks that there's at least one non-empty value
 			if ( inputs.length && jQuery( inputs[ 0 ] ).val() ) {
@@ -99,11 +121,8 @@ module.exports = function createCalculationFields( { builderScreen, ensureFieldS
 				continue;
 			}
 
-			if ( excludedOpts.length ) {
-				checkedFieldIds.push( fields[ i ].fieldId );
-				if ( hasExcludedOption( fields[ i ], excludedOpts ) ) {
-					continue;
-				}
+			if ( excludedOpts.length && hasExcludedOption( fields[ i ], excludedOpts, checkedFieldIds ) ) {
+				continue;
 			}
 
 			addCalcFieldLiToList( list, fieldId, fields[ i ].fieldId, fields[ i ].fieldName, fields[ i ].fieldType );
