@@ -11,11 +11,6 @@
 	font-size: inherit;
 }
 
-.misc-pub-revisions.frm_icon_font,
-.misc-pub-revisions.frm_icon_font:hover {
-	color: inherit;
-}
-
 .postbox.frm_with_icons .inside {
 	padding: 0;
 	margin: 0;
@@ -73,14 +68,6 @@ span.frm_action_icon {
 
 a.frm_action_icon:hover {
 	text-decoration: none;
-}
-
-.frm_action_icon.frm_error_icon::before {
-	content: "\e608";
-}
-
-.frm_inactive_icon.frm_action_icon.frm_error_icon::before {
-	content: "\e606";
 }
 
 .frm-field-action-icons {

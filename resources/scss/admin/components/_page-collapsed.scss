@@ -42,11 +42,6 @@
 	color: currentColor;
 }
 
-.frm-collapsed i::before,
-.frm-page-collapsed .frm_arrowdown6_icon::before {
-	content: "\e913";
-}
-
 .frm-collapse-section svg {
 	fill: var(--primary-color);
 	transition: transform 0.2s ease-out, fill 0.2s ease-out;

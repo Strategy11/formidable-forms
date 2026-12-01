@@ -4,7 +4,7 @@
 
 @font-face {
 	font-family: "s11-fp";
-	src: url("../fonts/s11-fp.woff?v=7") format("woff");
+	src: url("../fonts/s11-fp.woff?v=8") format("woff");
 	font-weight: 400;
 	font-style: normal;
 }
@@ -32,17 +32,8 @@
 	font-size: 18px;
 }
 
-i.frmfont,
-i.frm_icon_font {
-	font-style: normal;
-	font-variant: normal;
-	speak: none;
-}
-
 .frmfont::before,
-select.frmfont,
-.frm_icon_font::before,
-select.frm_icon_font {
+.frm_icon_font::before {
 	font-family: "s11-fp" !important;
 	text-align: center;
 }
@@ -69,18 +60,10 @@ a.frm_icon_font:hover {
 	outline: none;
 }
 
-.frm_trigger .frm_icon_font {
-	padding: 0 5px;
-}
-
 .frm_tooltip_icon::before {
 	content: "\e611";
 }
 
 .frm_delete_icon::before {
 	content: "\e610" !important;
-}
-
-.frm_arrowdown6_icon::before {
-	content: "\e62a";
 }
