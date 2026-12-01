@@ -70,12 +70,12 @@ module.exports = function createFieldActions( {
 			url: ajaxurl,
 			data,
 			success( msg ) {
-				if ( ! builder.dragDrop.checkMsgForFieldId( msg ) ) {
+				const fieldId = builder.dragDrop.checkMsgForFieldId( msg );
+				if ( ! fieldId ) {
 					slot.remove();
 				}
 				handleAddFieldClickResponse( msg, slot );
 
-				const fieldId = builder.dragDrop.checkMsgForFieldId( msg );
 				if ( fieldId ) {
 					/**
 					 * Fires after a field is added.
