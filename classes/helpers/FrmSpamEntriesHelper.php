@@ -805,10 +805,10 @@ class FrmSpamEntriesHelper {
 	/**
 	 * Remember the last report sent to Akismet, so an entry reported as spam can later be reported as not spam.
 	 *
-	 * @since x.x
-	 *
 	 * The description is read again from the database, since the Akismet request can take a few seconds and
 	 * another moderator may change the entry meanwhile. The entry cache would still hold the earlier copy.
+	 *
+	 * @since x.x
 	 *
 	 * @param object $entry The reported entry.
 	 * @param string $type  Either spam or ham.
