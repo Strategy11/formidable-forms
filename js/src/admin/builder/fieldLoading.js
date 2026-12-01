@@ -140,7 +140,7 @@ module.exports = function createFieldLoading( {
 			return;
 		}
 
-		++builder.state.activeFieldLoadRequestsldLoadRequests;
+		++builder.state.activeFieldLoadRequests;
 		fieldLoadStarted = true;
 
 		jQuery.ajax( {
@@ -185,7 +185,7 @@ module.exports = function createFieldLoading( {
 	 * @return {void}
 	 */
 	function completeFieldLoadRequest() {
-		--builder.state.activeFieldLoadRequestsldLoadRequests;
+		--builder.state.activeFieldLoadRequests;
 		fillFieldLoadQueue();
 	}
 
