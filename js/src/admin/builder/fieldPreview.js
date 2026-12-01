@@ -310,7 +310,7 @@ module.exports = function createFieldPreview( {
 		if ( val === 'form' ) {
 			$showForms.style.display = 'inline';
 			builder.dragDrop.empty( $showFields );
-			builder.conditionalLogic.updateOrderFieldSelection( id, [] );
+			wp.hooks.doAction( 'frm_builder_source_fields_changed', id, [] );
 		} else {
 			$showFields.style.display = 'none';
 			$showForms.style.display = 'none';
@@ -883,7 +883,7 @@ module.exports = function createFieldPreview( {
 					$selectedFields.html( msg ).show();
 					const container = $selectedFields.get( 0 );
 					const sourceSelect = container ? container.querySelector( 'select' ) : null;
-					builder.conditionalLogic.updateOrderFieldSelection( fieldId, sourceSelect ? sourceSelect.options : [] );
+					wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldId, sourceSelect ? sourceSelect.options : [] );
 				}
 			} );
 		}

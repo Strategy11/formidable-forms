@@ -304,7 +304,7 @@ module.exports = function createConditionalLogic( {
 
 		if ( this.value === '' ) {
 			fieldSelect.options.length = 1;
-			updateOrderFieldSelection( fieldID, [] );
+			wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldID, [] );
 		} else {
 			const formID = this.value;
 			jQuery.ajax( {
@@ -317,33 +317,10 @@ module.exports = function createConditionalLogic( {
 				},
 				success( fields ) {
 					fieldSelect.innerHTML = fields;
-					updateOrderFieldSelection( fieldID, fieldSelect.options );
+					wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldID, fieldSelect.options );
 				}
 			} );
 		}
-	}
-
-	/**
-	 * Refresh the source fields available for ordering linked choices.
-	 *
-	 * @param {string|number}               fieldId The linked choice field ID.
-	 * @param {HTMLOptionsCollection|Array} options Source field options.
-	 * @return {void}
-	 */
-	function updateOrderFieldSelection( fieldId, options ) {
-		const orderSelect = document.getElementById( `frm_order_field_${ fieldId }` );
-		if ( ! orderSelect ) {
-			return;
-		}
-
-		orderSelect.options.length = 1;
-		const newOptions = Array.from( options ).filter( option => option.value ).map( option => {
-			const copy = option.cloneNode( true );
-			copy.selected = false;
-			copy.removeAttribute( 'selected' );
-			return copy;
-		} );
-		orderSelect.append( ...newOptions );
 	}
 
 	// Clear the Watch Fields option when Lookup field switches to "Text" option
@@ -380,7 +357,6 @@ module.exports = function createConditionalLogic( {
 	}
 
 	return {
-		updateOrderFieldSelection,
 		addFieldLogicRow,
 		addWatchLookupRow,
 		maybeClearWatchFields,
