@@ -20,7 +20,6 @@
 }
 
 .frm-dashboard-container .frm-dashboard-widget {
-	opacity: 0;
 	position: relative;
 	flex-direction: column;
 	padding-left: var(--gap-md);
