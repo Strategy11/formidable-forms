@@ -96,7 +96,7 @@ class FrmWelcomeTourController {
 		self::$checklist = self::get_checklist();
 
 		if (
-			self::is_tour_completed() && ( ! empty( self::$checklist['completed_seen'] ) || ! self::get_current_form_id() )
+			( self::is_tour_completed() && ( ! empty( self::$checklist['completed_seen'] ) || ! self::get_current_form_id() ) )
 			|| ! empty( self::$checklist['dismissed'] )
 		) {
 			return false;
@@ -230,9 +230,11 @@ class FrmWelcomeTourController {
 				);
 				break;
 			case 'add-fields':
+				// Open below the tab. Beside it, the tip covers the Field Options and Outline tabs.
 				$spotlight_data = array(
 					'target'        => '.frm-settings-panel .frm-tabs-navs li.frm-active',
-					'left-position' => '140px',
+					'left-position' => 'middle',
+					'placement'     => 'bottom',
 				);
 				break;
 			case 'style-form':
