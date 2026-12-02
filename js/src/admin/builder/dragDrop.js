@@ -499,7 +499,7 @@ module.exports = function createDragDrop( {
 		return droppable;
 	}
 
-	function handleFieldDrop( _, ui ) {
+	async function handleFieldDrop( _, ui ) {
 		if ( ! builder.state.dragState.dragging ) {
 			// dragState.dragging is set to true on drag start.
 			// The deactivate event gets called for every droppable. This check to make sure it happens once.
@@ -527,12 +527,24 @@ module.exports = function createDragDrop( {
 		if ( draggable.classList.contains( 'frm-new-field' ) ) {
 			insertNewFieldByDragging( draggable.id );
 		} else {
+			if ( previousSection !== newSection ) {
+				try {
+					const moved = await updateFieldAfterMovingBetweenSections( jQuery( draggable ), previousSection, getSectionForFieldPlacement( jQuery( placeholder ) ) );
+					if ( ! moved ) {
+						placeholder.remove();
+						ui.helper.remove();
+						return;
+					}
+				} catch {
+					placeholder.remove();
+					ui.helper.remove();
+					infoModal( __( 'Unable to move the field.', 'formidable' ) );
+					return;
+				}
+			}
 			moveFieldThatAlreadyExists( draggable, placeholder );
 			maybeMakeFieldGroupDraggableAfterDragging( placeholder.parentElement );
 		}
-
-		const previousSectionId = previousSection ? parseInt( previousSection.closest( '.edit_field_type_divider' ).getAttribute( 'data-fid' ) ) : 0;
-		const newSectionId = newSection ? parseInt( newSection.closest( '.edit_field_type_divider' ).getAttribute( 'data-fid' ) ) : 0;
 
 		placeholder.remove();
 		ui.helper.remove();
@@ -540,10 +552,6 @@ module.exports = function createDragDrop( {
 		const $previousContainerFields = $previousFieldContainer.length ? getFieldsInRow( $previousFieldContainer ) : [];
 		maybeUpdatePreviousFieldContainerAfterDrop( $previousFieldContainer, $previousContainerFields );
 		maybeUpdateDraggableClassAfterDrop( draggable, $previousContainerFields );
-
-		if ( previousSectionId !== newSectionId ) {
-			updateFieldAfterMovingBetweenSections( jQuery( draggable ), previousSection );
-		}
 
 		builder.state.debouncedSyncAfterDragAndDrop();
 	}
@@ -917,38 +925,69 @@ module.exports = function createDragDrop( {
 	 * @param {Object} previousSection
 	 * @return {void}
 	 */
-	function updateFieldAfterMovingBetweenSections( currentItem, previousSection ) {
-		if ( ! currentItem.hasClass( 'form-field' ) ) {
-			// currentItem is a field group. Call for children recursively.
-			getFieldsInRow( jQuery( currentItem.get( 0 ).firstChild ) ).each(
-				function() {
-					updateFieldAfterMovingBetweenSections( jQuery( this ), previousSection );
-				}
-			);
-			return;
-		}
-
-		const fieldId = currentItem.attr( 'id' ).replace( 'frm_field_id_', '' );
-		const section = getSectionForFieldPlacement( currentItem );
+	async function updateFieldAfterMovingBetweenSections( currentItem, previousSection, section ) {
 		const formId = getFormIdForFieldPlacement( section );
 		const sectionId = getSectionIdForFieldPlacement( section );
-		const previousFormId = previousSection ? getFormIdForFieldPlacement( jQuery( previousSection.parentNode ) ) : 0;
+		const previousFormId = previousSection ? getFormIdForFieldPlacement( jQuery( previousSection.parentNode ) ) : builder.state.thisFormId;
+		const fields = currentItem.hasClass( 'form-field' ) ? currentItem : getFieldsInRow( jQuery( currentItem.get( 0 ).firstChild ) );
+		let confirmed = false;
 
-		jQuery.ajax( {
-			type: 'POST',
-			url: ajaxurl,
-			data: {
+		// Confirm the whole row before sending any of its fields across forms.
+		if ( fields.length > 1 && String( previousFormId ) !== String( formId ) ) {
+			confirmed = await confirmRepeaterMove();
+			if ( ! confirmed ) {
+				return false;
+			}
+		}
+
+		for ( const field of fields.get() ) {
+			const fieldId = field.dataset.fid;
+			const data = {
 				action: 'frm_update_field_after_move',
 				form_id: formId,
 				field: fieldId,
 				section_id: sectionId,
-				previous_form_id: previousFormId,
+				previous_form_id: previousSection ? previousFormId : 0,
+				confirm: confirmed ? 1 : 0,
 				nonce: frmGlobal.nonce
-			},
-			success() {
-				toggleSectionHolder();
-				updateInSectionValue( fieldId, sectionId );
+			};
+			let response = await jQuery.post( ajaxurl, data );
+			if ( ! confirmed && response?.success === false && response.data?.action === 'confirm' ) {
+				confirmed = await confirmRepeaterMove();
+				if ( ! confirmed ) {
+					return false;
+				}
+				response = await jQuery.post( ajaxurl, { ...data, confirm: 1 } );
 			}
+			if ( response?.success === false ) {
+				throw new Error( 'Field move failed' );
+			}
+			updateInSectionValue( fieldId, sectionId );
+		}
+		toggleSectionHolder();
+		return true;
+	}
+
+	function confirmRepeaterMove() {
+		return new Promise( resolve => {
+			const confirm = frmDom.modal.footerButton( { text: __( 'Confirm', 'formidable' ), buttonType: 'primary', noDismiss: true } );
+			const cancel = frmDom.modal.footerButton( { text: __( 'Cancel', 'formidable' ), buttonType: 'cancel' } );
+			const modal = frmDom.modal.maybeCreateModal( 'frm_confirm_move_repeater_field', {
+				title: __( 'Are you sure you want to move this field?', 'formidable' ),
+				content: div( { text: __( 'When a field is moved to or from a repeater, its existing entries will no longer be associated with it.', 'formidable' ) } ),
+				footer: div( { children: [ cancel, confirm ] } )
+			} );
+			const $modal = jQuery( modal );
+			confirm.addEventListener( 'click', () => {
+				resolve( true );
+				$modal.dialog( 'close' );
+			} );
+			cancel.addEventListener( 'click', () => $modal.dialog( 'close' ) );
+			$modal.one( 'dialogclose', () => {
+				resolve( false );
+				$modal.dialog( 'destroy' );
+				modal.remove();
+			} );
 		} );
 	}
 
