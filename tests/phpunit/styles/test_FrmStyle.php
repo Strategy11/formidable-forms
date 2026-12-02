@@ -335,14 +335,87 @@ class test_FrmStyle extends FrmUnitTest {
 	 * never collide (e.g. 1 Jan 10:59 and 11 Jan 00:59 both produced "111059").
 	 */
 	public function test_save_settings_stores_padded_timestamp_version() {
-		$before = gmdate( 'YmdHis' );
+		$previous = (int) get_option( 'frm_last_style_update' );
+		$before   = gmdate( 'YmdHis' );
 		( new FrmStyle() )->save_settings();
-		$after   = gmdate( 'YmdHis' );
 		$version = get_option( 'frm_last_style_update' );
 
 		$this->assertMatchesRegularExpression( '/^\d{14}$/', $version );
 		$this->assertGreaterThanOrEqual( (int) $before, (int) $version );
-		$this->assertLessThanOrEqual( (int) $after, (int) $version );
+		// The version is the current time, or past the previous version after a save in the same second.
+		$this->assertGreaterThan( $previous, (int) $version );
+	}
+
+	/**
+	 * The saved CSS is cached by the browser under its version, so two saves in the same
+	 * second must not share a version.
+	 */
+	public function test_save_settings_changes_version_on_every_save() {
+		$style = new FrmStyle();
+
+		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
+		$first = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$second = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$third = get_option( 'frm_last_style_update' );
+
+		$this->assertGreaterThan( (int) $first, (int) $second, 'A save in the same second should still change the version.' );
+		$this->assertGreaterThan( (int) $second, (int) $third, 'Every save should change the version.' );
+	}
+
+	/**
+	 * The browser caches the saved CSS under its version, so the version must only change
+	 * once the new CSS is saved. Otherwise a request for the new version can get the old CSS.
+	 */
+	public function test_save_settings_updates_version_after_css() {
+		set_transient( 'frmpro_css', '.stale{}', MONTH_IN_SECONDS );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', '.stale{}' ), false );
+
+		$saved_css = array();
+		$record    = function ( $value ) use ( &$saved_css ) {
+			if ( $saved_css ) {
+				// Only the first write matters. A later one cannot undo a request that already got the old CSS.
+				return $value;
+			}
+
+			$saved_css = array(
+				'transient' => get_transient( 'frmpro_css' ),
+				'hash'      => get_option( 'frm_saved_css_hash' ),
+			);
+			return $value;
+		};
+		add_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		( new FrmStyle() )->save_settings();
+		remove_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		$this->assertNotEmpty( $saved_css, 'The version was not updated.' );
+		$this->assertNotSame( '.stale{}', $saved_css['transient'], 'The version was updated before the CSS transient.' );
+		$this->assertSame( get_transient( 'frmpro_css' ), $saved_css['transient'] );
+		$this->assertSame( hash( 'sha256', $saved_css['transient'] ), $saved_css['hash'], 'The version was updated before the refill hash.' );
+	}
+
+	/**
+	 * Without the CSS template there is no CSS to save, but the version still changes
+	 * so a stylesheet URL never keeps a version the browser may have cached.
+	 */
+	public function test_save_settings_updates_version_without_css_template() {
+		$template = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
+		$moved    = $template . '.bak';
+		$previous = gmdate( 'YmdHis' );
+
+		update_option( 'frm_last_style_update', $previous );
+		$this->assertTrue( rename( $template, $moved ) ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+
+		try {
+			( new FrmStyle() )->save_settings();
+		} finally {
+			rename( $moved, $template ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+		}
+
+		$this->assertFileExists( $template );
+		$this->assertGreaterThan( (int) $previous, (int) get_option( 'frm_last_style_update' ) );
 	}
 
 	/**
