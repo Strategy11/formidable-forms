@@ -549,6 +549,7 @@ class FrmMigrate {
 		if ( is_string( $css ) && '' !== $css ) {
 			add_option( 'frm_saved_css_hash', hash( 'sha256', $css ), '', false );
 		}
+
 		delete_option( 'frmpro_css' );
 	}
 
