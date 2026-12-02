@@ -43,3 +43,11 @@ function keep_ternary_use( $flag ) {
 	$level = get_level();
 	return $flag ? 1 : $level;
 }
+
+function keep_while_condition( $i ) {
+	$total = get_total_items();
+	while ( $i < $total ) {
+		$i++;
+	}
+	return $i;
+}

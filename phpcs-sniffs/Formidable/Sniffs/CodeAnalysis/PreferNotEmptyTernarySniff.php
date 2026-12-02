@@ -142,8 +142,9 @@ class PreferNotEmptyTernarySniff implements Sniff {
 	 * Checks if an expression starts right after a token, so nothing before it binds to the ternary condition.
 	 *
 	 * The ternary has lower precedence than every operator except assignment, `and`, `or`, `xor`,
-	 * `yield`, `print` and `throw`. After an unparenthesized `:` of another ternary, PHP 7 groups
-	 * the left side as the condition, so that position is excluded too.
+	 * `yield`, `print` and `throw`. `T_COLON` covers `case X:` and `else:`. The `:` of another
+	 * ternary is a separate token, `T_INLINE_ELSE`, and is left out: there PHP 7 groups the left
+	 * side as the condition.
 	 *
 	 * @param int|string $code The code of the token before the expression.
 	 *

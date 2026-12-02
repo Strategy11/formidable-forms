@@ -446,6 +446,8 @@ class InlineSingleUseVariableSniff implements Sniff {
 	/**
 	 * Check if the variable is assigned outside a loop but used inside one.
 	 *
+	 * A `while` condition counts as inside the loop, since it is evaluated on every iteration.
+	 *
 	 * @param array $tokens      The token stack.
 	 * @param int   $assignPtr   The assignment token position.
 	 * @param int   $usagePtr    The usage token position.
@@ -454,6 +456,14 @@ class InlineSingleUseVariableSniff implements Sniff {
 	 */
 	private function isUsedInsideLoop( array $tokens, $assignPtr, $usagePtr ) {
 		$loopTokens = array( T_FOR, T_FOREACH, T_WHILE, T_DO );
+
+		if ( isset( $tokens[ $usagePtr ]['nested_parenthesis'] ) ) {
+			foreach ( array_keys( $tokens[ $usagePtr ]['nested_parenthesis'] ) as $opener ) {
+				if ( isset( $tokens[ $opener ]['parenthesis_owner'] ) && T_WHILE === $tokens[ $tokens[ $opener ]['parenthesis_owner'] ]['code'] ) {
+					return true;
+				}
+			}
+		}
 
 		for ( $i = $assignPtr + 1; $i < $usagePtr; $i++ ) {
 			if ( ! in_array( $tokens[ $i ]['code'], $loopTokens, true ) ) {
