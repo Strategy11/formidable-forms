@@ -9,7 +9,10 @@ const source = readFileSync( new URL( '../../js/admin/style.js', import.meta.url
 const ast = parseSync( source, { configFile: false, babelrc: false } );
 const styler = ast.program.body[ 0 ].expression.callee.body.body;
 const editor = styler.find( node => node.type === 'FunctionDeclaration' && node.id.name === 'initEditPage' );
-const names = [ 'canUpdateLive', 'usesBaseFontSize', 'isSafeLiveValue', 'isIncompleteHexColor', 'updatePreview', 'changeStyling' ];
+const names = [
+	'canUpdateLive', 'usesBaseFontSize', 'isSafeLiveValue', 'isIncompleteHexColor', 'updatePreview', 'changeStyling',
+	'switchesTemplateBranch', 'usesFieldShapeValue', 'getCssVarNames'
+];
 const functions = names.map( name => {
 	const declaration = editor.body.body.find(
 		node => node.type === 'FunctionDeclaration' && node.id.name === name
@@ -26,11 +29,15 @@ const functions = names.map( name => {
  * @return {Object} The production decision functions.
  */
 function loadDecisions() {
-	return runInNewContext( `${ functions }\n({ canUpdateLive, isSafeLiveValue })`, {
+	return runInNewContext( `${ functions }\n({ canUpdateLive, isSafeLiveValue, getCssVarNames })`, {
 		livePreview: {
-			settings: new Set( [ 'title_color', 'field_font_size', 'title_size' ] ),
+			settings: new Set( [
+				'title_color', 'field_font_size', 'title_size', 'field_height', 'submit_width', 'submit_height',
+				'border_radius', 'field_border_width', 'border_width_error'
+			] ),
 			baseFontSizeSettings: new Set( [ 'field_font_size', 'title_size' ] )
-		}
+		},
+		getCssVarName: key => `--${ key.replace( /_/g, '-' ) }`
 	} );
 }
 
@@ -69,6 +76,7 @@ function loadPreview() {
 		setSelectPlaceholderColor: () => {},
 		getStyleSettingValues: () => preview.values,
 		getCssVarName: key => key,
+		getCssVarNames: key => [ key ],
 		prepareLiveValue: ( key, value ) => value,
 		renderLiveVars: () => preview.renders++,
 		debouncedChangeStyling: () => preview.requests++,
@@ -142,12 +150,58 @@ test( 'values changed by server sanitization require server CSS', () => {
 
 test( 'only allowlisted settings with safe submitted values update live', () => {
 	const { canUpdateLive } = loadDecisions();
-	assert.equal( canUpdateLive( 'title_color', { title_color: '#abc' } ), true );
-	assert.equal( canUpdateLive( 'style_name', { style_name: 'Example' } ), false );
-	assert.equal( canUpdateLive( 'custom_setting', { custom_setting: '12px' } ), false );
-	assert.equal( canUpdateLive( 'title_color', {} ), false );
-	assert.equal( canUpdateLive( 'title_color', { title_color: '' } ), false );
-	assert.equal( canUpdateLive( 'title_color', { title_color: 'red; color: blue' } ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: '#abc' }, { title_color: '#000' } ), true );
+	assert.equal( canUpdateLive( 'style_name', { style_name: 'Example' }, { style_name: 'Old' } ), false );
+	assert.equal( canUpdateLive( 'custom_setting', { custom_setting: '12px' }, { custom_setting: '10px' } ), false );
+	assert.equal( canUpdateLive( 'title_color', {}, { title_color: '#000' } ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: '' }, { title_color: '#000' } ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: 'red; color: blue' }, { title_color: '#000' } ), false );
+} );
+
+test( 'a change to or from an empty value requires server CSS', () => {
+	const { canUpdateLive } = loadDecisions();
+	assert.equal( canUpdateLive( 'title_color', { title_color: '#abc' }, { title_color: '' } ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: '#abc' }, {} ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: '' }, { title_color: '#abc' } ), false );
+	assert.equal( canUpdateLive( 'title_color', { title_color: '#abc' }, { title_color: '#def' } ), true );
+} );
+
+test( 'auto heights and widths require server CSS because the template switches branches', () => {
+	const { canUpdateLive } = loadDecisions();
+	for ( const key of [ 'field_height', 'submit_width', 'submit_height' ] ) {
+		assert.equal( canUpdateLive( key, { [ key ]: 'auto' }, { [ key ]: '32px' } ), false, `${ key } to auto` );
+		assert.equal( canUpdateLive( key, { [ key ]: ' auto ' }, { [ key ]: '32px' } ), false, `${ key } to padded auto` );
+		assert.equal( canUpdateLive( key, { [ key ]: '40px' }, { [ key ]: 'auto' } ), false, `${ key } from auto` );
+		assert.equal( canUpdateLive( key, { [ key ]: '40px' }, { [ key ]: '32px' } ), true, `${ key } between sizes` );
+	}
+	assert.equal( canUpdateLive( 'title_color', { title_color: 'auto' }, { title_color: '#abc' } ), true );
+} );
+
+test( 'settings the field shape overrides require server CSS', () => {
+	const { canUpdateLive } = loadDecisions();
+	const check = ( key, shape ) => canUpdateLive(
+		key,
+		{ [ key ]: '5px', field_shape_type: shape },
+		{ [ key ]: '4px', field_shape_type: shape }
+	);
+	for ( const shape of [ 'circle', 'regular', 'underline' ] ) {
+		assert.equal( check( 'border_radius', shape ), false, `border_radius with ${ shape }` );
+	}
+	assert.equal( check( 'border_radius', 'rounded_corner' ), true );
+	assert.equal( check( 'border_radius', '' ), true );
+	for ( const key of [ 'field_border_width', 'border_width_error' ] ) {
+		assert.equal( check( key, 'underline' ), false, `${ key } with underline` );
+		assert.equal( check( key, 'circle' ), true, `${ key } with circle` );
+		assert.equal( check( key, '' ), true, `${ key } without a shape` );
+	}
+} );
+
+test( 'field width also sets the auto width variable unless automatic width is on', () => {
+	const { getCssVarNames } = loadDecisions();
+	assert.deepEqual( [ ...getCssVarNames( 'field_width', { auto_width: '0' } ) ], [ '--field-width', '--auto-width' ] );
+	assert.deepEqual( [ ...getCssVarNames( 'field_width', {} ) ], [ '--field-width', '--auto-width' ] );
+	assert.deepEqual( [ ...getCssVarNames( 'field_width', { auto_width: '1' } ) ], [ '--field-width' ] );
+	assert.deepEqual( [ ...getCssVarNames( 'title_color', { auto_width: '0' } ) ], [ '--title-color' ] );
 } );
 
 test( 'scaled font sizes require server CSS when base font size is enabled', () => {
@@ -160,23 +214,21 @@ test( 'scaled font sizes require server CSS when base font size is enabled', () 
 			title_size: '24px',
 			title_color: '#abc'
 		};
-		assert.equal( canUpdateLive( 'field_font_size', values ), false );
-		assert.equal( canUpdateLive( 'title_size', values ), false );
-		assert.equal( canUpdateLive( 'title_color', values ), true );
+		assert.equal( canUpdateLive( 'field_font_size', values, values ), false );
+		assert.equal( canUpdateLive( 'title_size', values, values ), false );
+		assert.equal( canUpdateLive( 'title_color', values, values ), true );
 	}
 } );
 
 test( 'font sizes update live when base font size is absent or disabled', () => {
 	const { canUpdateLive } = loadDecisions();
 	for ( const baseFontSize of [ undefined, '', '0' ] ) {
-		assert.equal( canUpdateLive( 'field_font_size', {
-			field_font_size: '20px', base_font_size: baseFontSize, use_base_font_size: '1'
-		} ), true );
+		const values = { field_font_size: '20px', base_font_size: baseFontSize, use_base_font_size: '1' };
+		assert.equal( canUpdateLive( 'field_font_size', values, values ), true );
 	}
 	for ( const useBaseFontSize of [ undefined, '', '0', 'false' ] ) {
-		assert.equal( canUpdateLive( 'field_font_size', {
-			field_font_size: '20px', base_font_size: '16px', use_base_font_size: useBaseFontSize
-		} ), true );
+		const values = { field_font_size: '20px', base_font_size: '16px', use_base_font_size: useBaseFontSize };
+		assert.equal( canUpdateLive( 'field_font_size', values, values ), true );
 	}
 } );
 
@@ -204,9 +256,16 @@ test( 'clearing a color or leaving a partial hex color still updates the preview
 	preview.update( false, true );
 	assert.equal( preview.requests, 1 );
 
+	// A color set after an empty value needs the server, since the template skips some rules for empty values.
+	preview.values = { title_color: '#34' };
+	preview.update();
+	assert.equal( preview.requests, 2 );
+	assert.equal( preview.vars.has( 'title_color' ), false );
+
 	preview.values = { title_color: '#12' };
 	preview.update();
 	assert.equal( preview.vars.get( 'title_color' ).value, '#12' );
+	assert.equal( preview.requests, 2 );
 } );
 
 test( 'a failed styling request makes the next change send every setting again', () => {
@@ -221,7 +280,13 @@ test( 'a failed styling request makes the next change send every setting again',
 	preview.values = { title_color: '#abc', custom_setting: '70px' };
 	preview.update();
 	assert.equal( preview.requests, 2 );
-	assert.equal( preview.vars.get( 'title_color' ).value, '#abc' );
+	// The previous values are unknown after a failure, so the server CSS shows this change.
+	assert.equal( preview.vars.has( 'title_color' ), false );
+
+	preview.values = { title_color: '#def', custom_setting: '70px' };
+	preview.update();
+	assert.equal( preview.requests, 2 );
+	assert.equal( preview.vars.get( 'title_color' ).value, '#def' );
 } );
 
 test( 'outdated styling responses cannot overwrite a newer preview', () => {
