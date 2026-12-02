@@ -561,6 +561,159 @@ export default class frmSliderComponent {
 		return items;
 	}
 
+	initSlidersPositionInsideWebComponent() {
+		this.sliderElements.forEach( ( element, index ) => {
+			this.initSliderWidth( element, index );
+		} );
+	}
+
+	/**
+	 * Initializes the position of sliders when a accordion section is opened.
+	 */
+	initSlidersPosition() {
+		const emailSettings = document.querySelector( '.email_settings' );
+		if ( emailSettings ) {
+			this.initSlidersWidth( emailSettings );
+			return;
+		}
+
+		const accordionitems = document.querySelectorAll( '#frm_style_sidebar .accordion-section h3' );
+		const quickSettings = document.querySelector( '.frm-quick-settings' );
+		const openedAccordion = document.querySelector( '.accordion-section.open' );
+
+		// Detect if upload background image upload has triggered and initialize the "Image Opacity" slider width.
+		wp.hooks.addAction( 'frm_pro_on_bg_image_upload', 'formidable', event => {
+			const imageBackgroundOpacitySlider = event.closest( '.accordion-section-content' ).querySelector( '#frm-bg-image-opacity-slider' );
+			this.initSlidersWidth( imageBackgroundOpacitySlider );
+		} );
+
+		// init the sliders width from "Quick Settings" page.
+		if ( quickSettings ) {
+			this.initSlidersWidth( quickSettings );
+		}
+
+		// Init the sliders width in opened accordion section from "Advanced Settings" page.
+		if ( openedAccordion ) {
+			this.initSlidersWidth( openedAccordion );
+		}
+
+		// init the sliders width everytime when an accordion section is opened from "Advanced Settings" page.
+		accordionitems.forEach( item => {
+			item.addEventListener( 'click', event => {
+				this.initSlidersWidth( event.target.closest( '.accordion-section' ) );
+			} );
+		} );
+
+		this.initSliderPositionOnFieldShapeChange();
+	}
+
+	/**
+	 * Initializes the width of "Corner Radius" slider that is dynamically is displayed on "Field Shape" option change from "Quick Settings".
+	 *
+	 * @return {void}
+	 */
+	initSliderPositionOnFieldShapeChange() {
+		const fieldShapeType = document.querySelector( '.frm-style-component.frm-field-shape' );
+
+		if ( ! fieldShapeType ) {
+			return;
+		}
+
+		const radioButtons = fieldShapeType.querySelectorAll( 'input[type="radio"]' );
+		radioButtons.forEach( radio => {
+			radio.addEventListener( 'change', event => {
+				if ( event.target.checked && 'rounded-corner' === event.target.value ) {
+					const slider = document.querySelector( 'div[data-frm-element="field-shape-corner-radius"] .frm-slider-component' );
+					this.initSliderWidth( slider );
+				}
+			} );
+		} );
+	}
+
+	/**
+	 * Initializes the width of sliders within a given section.
+	 *
+	 * @param {HTMLElement} section - The section containing the sliders.
+	 * @return {void}
+	 */
+	initSlidersWidth( section ) {
+		const sliders = section.querySelectorAll( '.frm-slider-component' );
+		sliders.forEach( slider => {
+			setTimeout( () => {
+				this.initSliderWidth( slider );
+			}, 100 );
+		} );
+	}
+
+	/**
+	 * Initializes the width of a slider.
+	 *
+	 * @param {HTMLElement} slider      - The slider element.
+	 * @param {number}      sliderIndex - The index of the slider.
+	 * @return {void}
+	 */
+	initSliderWidth( slider, sliderIndex = null ) {
+		if ( slider.classList.contains( 'frm-disabled' ) ) {
+			return;
+		}
+		const index = sliderIndex !== null ? sliderIndex : this.getSliderIndex( slider );
+		const sliderWidth = slider.querySelector( '.frm-slider' ).offsetWidth - this.sliderBulletWidth;
+		const value = parseInt( slider.querySelector( '.frm-slider-value input[type="text"]' ).value, 10 );
+		const unit = slider.querySelector( 'select' ).value;
+		const { steps } = this.options[ index ];
+		let deltaX = Math.ceil( ( value / this.options[ index ].maxValue ) * sliderWidth );
+
+		if ( '%' === unit ) {
+			deltaX = Math.round( sliderWidth * value / 100 );
+		} else if ( steps && steps.length > 0 ) {
+			deltaX = frmSliderComponent.calculateDeltaXFromSteps( value, steps, sliderWidth );
+		}
+
+		slider.querySelector( '.frm-slider-active-track' ).style.width = `${ deltaX }px`;
+		this.options[ index ].translateX = deltaX;
+		this.options[ index ].value = value + unit;
+	}
+
+	/**
+	 * Calculates the deltaX position based on a value and steps array.
+	 *
+	 * @param {number} value       - The current value.
+	 * @param {Array}  steps       - Array of step values.
+	 * @param {number} sliderWidth - The width of the slider.
+	 * @return {number} - The calculated deltaX position.
+	 */
+	static calculateDeltaXFromSteps( value, steps, sliderWidth ) {
+		const stepIndex = steps.indexOf( value );
+		if ( -1 === stepIndex ) {
+			// If value not in steps, find closest and use its position
+			const closestValue = frmSliderComponent.snapToStep( value, steps );
+			const closestIndex = steps.indexOf( closestValue );
+			return Math.round( ( closestIndex / ( steps.length - 1 ) ) * sliderWidth );
+		}
+		return Math.round( ( stepIndex / ( steps.length - 1 ) ) * sliderWidth );
+	}
+
+	/**
+	 * Initializes the width of child sliders.
+	 *
+	 * @param {HTMLElement} slider - The parent slider element.
+	 * @param {number}      width  - The width to set for the child sliders.
+	 * @param {number}      index  - The starting index for the child sliders.
+	 * @param {number}      value  - The value to set for the child sliders.
+	 */
+	initChildSlidersWidth( slider, width, index, value ) {
+		if ( ! slider.classList.contains( 'frm-has-independent-fields' ) && ! slider.classList.contains( 'frm-has-multiple-values' ) ) {
+			return;
+		}
+		const childSliders = slider.classList.contains( 'frm-has-independent-fields' ) ? slider.querySelectorAll( '.frm-independent-slider-field' ) : this.getSliderGroupItems( slider );
+
+		childSliders.forEach( ( item, childIndex ) => {
+			item.querySelector( '.frm-slider-active-track' ).style.width = `${ width }px`;
+			this.options[ index + childIndex + 1 ].translateX = width;
+			this.options[ index + childIndex + 1 ].value = value;
+		} );
+	}
+
 	/**
 	 * Returns the index of the specified slider element.
 	 *
