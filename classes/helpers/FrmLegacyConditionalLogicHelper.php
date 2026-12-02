@@ -6,6 +6,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Compatibility for callers of the field comparison API when Pro does not provide it.
+ *
+ * This is Lite's copy of FrmProConditionalLogicHelper, kept for sites running a Pro version without that class.
+ * A fix to either copy needs the other too. Deprecate this class once the minimum supported Pro version provides it.
+ *
+ * @since x.x
  */
 class FrmLegacyConditionalLogicHelper {
 

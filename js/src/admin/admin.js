@@ -13,6 +13,7 @@ const { renderDropdownPreview } = require( './fieldPreview' );
 // Fields that are still waiting for their preview, either over ajax or from page data.
 const { UNRENDERED_FIELD_SELECTOR } = require( './fieldPreviewSelectors' );
 const { maybeCollapseSettings } = require( './collapsibleSettings' );
+const { getFieldValues: getLogicFieldValues } = require( './legacyLogicValues' );
 
 require( './license' );
 
@@ -2960,28 +2961,4 @@ window.frmCheckAllLevel = ( checked, n, level ) => {
 	$kids.children( `input[name^="${ n }"]` ).prop( 'checked', Boolean( checked ) );
 };
 
-window.frmGetFieldValues = ( ...args ) => {
-	const load = wp.hooks.applyFilters( 'frm_load_conditional_logic_values', fallbackLoadLogicValues );
-	load( ...args );
-};
-
-function fallbackLoadLogicValues( fieldId, cur, rowNumber, fieldType, htmlName, callback ) {
-	if ( ! fieldId ) {
-		return;
-	}
-
-	// Send the row's comparison, so the value input can match it.
-	const comparison = document.querySelector( `#frm_logic_${ cur }_${ rowNumber } [name*="hide_field_cond"]` )?.value ?? '';
-
-	jQuery.ajax( {
-		type: 'POST', url: ajaxurl,
-		data: `action=frm_get_field_values&current_field=${ cur }&field_id=${ encodeURIComponent( fieldId ) }&name=${ htmlName }&t=${ fieldType }&form_action=${ jQuery( 'input[name="frm_action"]' ).val() }&comparison=${ encodeURIComponent( comparison ) }&nonce=${ frmGlobal.nonce }`,
-		success( msg ) {
-			document.getElementById( `frm_show_selected_values_${ cur }_${ rowNumber }` ).innerHTML = msg;
-
-			if ( 'function' === typeof callback ) {
-				callback();
-			}
-		}
-	} );
-}
+window.frmGetFieldValues = getLogicFieldValues;

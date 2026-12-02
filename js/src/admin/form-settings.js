@@ -405,6 +405,13 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 		insert( id, contextElement, { getNewRowId, triggerLogicRowEvent } );
 	}
 
+	/**
+	 * Lite's copy for sites whose Pro does not filter frm_insert_action_logic_row yet. Pro keeps its own copy,
+	 * so a fix to one needs the other too. Deprecate this once the minimum supported Pro version provides the filter.
+	 *
+	 * @param {number}      id             The ID of the form action.
+	 * @param {HTMLElement} contextElement The context element that triggered the insertion.
+	 */
 	function fallbackInsertFormLogicRow( id, contextElement ) {
 		const type = jQuery( contextElement ).closest( '.frm_form_action_settings' ).find( '.frm_action_name' ).val();
 		const formId = document.getElementById( 'form_id' ).value;

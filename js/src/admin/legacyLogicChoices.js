@@ -18,6 +18,17 @@ function getNewConditionalLogicOption( fieldId, expectedOption, getChoiceNewValu
 	return { newValue: expectedOption, newLabel: expectedOption };
 }
 
+/**
+ * Reorder the conditional logic values that use a field once its logic settings have loaded.
+ *
+ * Lite's copy for sites whose Pro does not filter frm_reorder_conditional_logic_options yet. Pro keeps its own copy,
+ * so a fix to one needs the other too. Deprecate this once the minimum supported Pro version provides the filter.
+ *
+ * @param {number} fieldId The field whose choices changed.
+ * @param {string} type    The field type.
+ * @param {Object} context Builder helpers for resolving choices and loading settings.
+ * @return {void}
+ */
 function reorder( fieldId, type, context ) {
 	const { builderScreen } = context;
 	if ( builderScreen ) {

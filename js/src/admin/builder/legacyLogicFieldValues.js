@@ -1,3 +1,12 @@
+/**
+ * Render the value input for a conditional logic rule after its field is chosen.
+ *
+ * Lite's copy for sites whose Pro does not filter frm_render_conditional_logic_field_values yet. Pro keeps its own copy,
+ * so a fix to one needs the other too. Deprecate this once the minimum supported Pro version provides the filter.
+ *
+ * @param {Function} fillDropdownOpts Fills a select with a field's choices.
+ * @return {void}
+ */
 function getFieldValues( fillDropdownOpts ) {
 	/*jshint validthis:true */
 	let isTaxonomy;

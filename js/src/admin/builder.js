@@ -65,22 +65,10 @@ function createBuilder( shared ) {
 	builder.fieldActions = require( './builder/fieldActions' )( shared, builder );
 	builder.fieldOptions = require( './builder/fieldOptions' )( shared, builder );
 	builder.fieldGroups = require( './builder/fieldGroups' )( shared, builder );
-	const fallbackLogic = require( './builder/conditionalLogic' )( shared, builder );
-	let logicFactory;
-	let logicHandlers = fallbackLogic;
-
-	// Resolve at event time because Pro can load after Lite binds its listeners.
-	builder.conditionalLogic = {};
-	for ( const method of Object.keys( fallbackLogic ) ) {
-		builder.conditionalLogic[ method ] = function( ...args ) {
-			const factory = wp.hooks.applyFilters( 'frm_builder_conditional_logic_factory', null );
-			if ( factory !== logicFactory ) {
-				logicFactory = factory;
-				logicHandlers = factory ? { ...fallbackLogic, ...factory( shared, builder, materializeAllFieldSettings ) } : fallbackLogic;
-			}
-			return logicHandlers[ method ].apply( this, args );
-		};
-	}
+	builder.conditionalLogic = require( './builder/conditionalLogicHandlers' )(
+		require( './builder/conditionalLogic' )( shared, builder ),
+		factory => factory( shared, builder, materializeAllFieldSettings )
+	);
 	builder.fieldPreview = require( './builder/fieldPreview' )( shared, builder );
 	builder.fieldEditor = require( './builder/fieldEditor' )( shared, builder );
 
