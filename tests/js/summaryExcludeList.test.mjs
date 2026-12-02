@@ -61,10 +61,18 @@ const builderScreen = {
 	refreshWhenFieldSettingsLoad: fieldIds => refreshed.push( ...fieldIds.filter( fieldId => fieldId in pendingLogic ) )
 };
 
-const { popCalcFields } = require( '../../js/src/admin/calculationFields.js' )( {
-	builderScreen,
-	ensureFieldSettings: fieldId => ensured.push( fieldId )
-} );
+let popCalcFields;
+globalThis.frm_admin_js = {};
+globalThis.frmAdminBuild = {
+	...builderScreen,
+	getFieldList: require( '../../js/src/admin/calculationFields.js' )().getFieldList,
+	ensureFieldSettings: fieldId => ensured.push( fieldId ),
+	registerBuilderFeature( name, feature ) {
+		popCalcFields = feature.popCalcFields;
+	}
+};
+const { registerCalcBox } = await import( '../../js/src/admin/pro-compat/calcBox.js' );
+registerCalcBox();
 
 test( 'a summary field list reads saved logic from page data instead of loading every field', () => {
 	popCalcFields( box, true );

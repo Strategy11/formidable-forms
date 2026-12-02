@@ -36,6 +36,7 @@ export default [
 			'js/formidable_styles.js',
 			'js/formidable-color-picker.js',
 			'js/formidable_admin.js',
+			'js/formidable_admin_pro_compat.js',
 			'js/formidable_builder.js',
 			'js/formidable-form-settings.js',
 			'js/formidable-global-settings.js',

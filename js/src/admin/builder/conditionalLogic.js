@@ -1,85 +1,9 @@
-const { materializeAllFieldSettings } = require( '../deferredFieldSettings' );
 module.exports = function createConditionalLogic( {
-	builderPage,
+	callBuilderFeature,
 	frmAdminJs,
-	getAppendedLogicRow,
 	getChoiceNewValueAndLabel,
-	getFieldList,
-	getNewRowId,
-	moveFieldSettings,
-	prepareLoadedFieldMarkup,
-	triggerLogicRowEvent,
 }, builder ) {
 	const optionMap = {};
-
-	function addFieldLogicRow() {
-		/*jshint validthis:true */
-		const trigger = this;
-		const id = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		const formId = builder.state.thisFormId;
-		const logicRows = document.getElementById( `frm_logic_row_${ id }` ).querySelectorAll( '.frm_logic_row' );
-		jQuery.ajax( {
-			type: 'POST',
-			url: ajaxurl,
-			data: {
-				action: 'frm_add_logic_row',
-				form_id: formId,
-				field_id: id,
-				nonce: frmGlobal.nonce,
-				meta_name: getNewRowId( logicRows, `frm_logic_${ id }_` ),
-				fields: getFieldList()
-			},
-			success( html ) {
-				jQuery( document.getElementById( `logic_${ id }` ) ).fadeOut( 'fast', function() {
-					const logicRow = document.getElementById( `frm_logic_row_${ id }` );
-					logicRow.insertAdjacentHTML( 'beforeend', html );
-
-					const newRow = getAppendedLogicRow( logicRow );
-					const logicRowText = newRow?.querySelector( '.frm-logic-rule-text' );
-					if ( logicRowText ) {
-						logicRowText.textContent = logicRow.dataset.ruleText;
-					}
-
-					const logicRows = logicRow.closest( '.frm_logic_rows' );
-					logicRows.style.height = 'auto';
-					jQuery( logicRows ).fadeIn( 'fast' );
-
-					if ( newRow ) {
-						triggerLogicRowEvent( 'frm_logic_row_added', newRow, logicRow, trigger );
-					}
-				} );
-			}
-		} );
-		return false;
-	}
-
-	function addWatchLookupRow() {
-		/*jshint validthis:true */
-		const id = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		const formId = builder.state.thisFormId;
-		const lookupBlockRows = document.getElementById( `frm_watch_lookup_block_${ id }` ).children;
-
-		jQuery.ajax( {
-			type: 'POST',
-			url: ajaxurl,
-			data: {
-				action: 'frm_add_watch_lookup_row',
-				form_id: formId,
-				field_id: id,
-				row_key: getNewRowId( lookupBlockRows, `frm_watch_lookup_${ id }_` ),
-				nonce: frmGlobal.nonce
-			},
-			success( newRow ) {
-				const watchRowBlock = jQuery( document.getElementById( `frm_watch_lookup_block_${ id }` ) );
-				watchRowBlock.append( newRow );
-				watchRowBlock.fadeIn( 'slow' );
-
-				// Show the "Watch Lookup Fields" label if it was hidden
-				document.getElementById( `frm_watch_lookup_label_${ id }` )?.classList.remove( 'frm-force-hidden' );
-			}
-		} );
-		return false;
-	}
 
 	function resetOptionTextDetails() {
 		jQuery( '.frm-single-settings ul input[type="text"][name^="field_options[options_"]' ).filter( '[data-value-on-load]' ).removeAttr( 'data-value-on-load' );
@@ -180,10 +104,6 @@ module.exports = function createConditionalLogic( {
 	}
 
 	function onOptionTextBlur() {
-		let fieldIndex;
-		let settingId;
-		let setting;
-
 		const { oldValue, oldLabel, newValue, newLabel } = getChoiceOldAndNewValues( this );
 
 		if ( oldValue === newValue && oldLabel === newLabel ) {
@@ -213,154 +133,20 @@ module.exports = function createConditionalLogic( {
 		}
 
 		builder.fieldLoading.whenLogicSettingsLoaded( fieldId, onlyLogicFieldId => {
-			materializeAllFieldSettings( prepareLoadedFieldMarkup );
-			const fieldIds = [];
-			const rows = builderPage.querySelectorAll( '.frm_logic_row' );
-			const rowLength = rows.length;
-			for ( let rowIndex = 0; rowIndex < rowLength; rowIndex++ ) {
-				const row = rows[ rowIndex ];
-				const opts = row.querySelector( '.frm_logic_field_opts' );
-
-				if ( opts.value !== fieldId ) {
-					continue;
-				}
-
-				const logicId = row.id.split( '_' )[ 2 ];
-				if ( onlyLogicFieldId && logicId !== onlyLogicFieldId ) {
-					continue;
-				}
-				const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
-
-				let optionMatches;
-				if ( '' === oldValue ) {
-					optionMatches = [];
-				} else {
-					optionMatches = valueSelect.querySelectorAll( `option[value="${ oldValue }"]` );
-				}
-
-				let option;
-				if ( ! optionMatches.length ) {
-					optionMatches = valueSelect.querySelectorAll( `option[value="${ newValue }"]` );
-
-					if ( ! optionMatches.length ) {
-						if ( ! singleSettingsContainer.querySelector( '.frm_toggle_sep_values' )?.checked ) {
-							option = searchSelectByText( valueSelect, oldValue ); // Find conditional logic option with oldValue
-						}
-
-						if ( ! option ) {
-							option = document.createElement( 'option' );
-							valueSelect.append( option );
-						}
-					}
-				}
-
-				if ( optionMatches.length ) {
-					option = optionMatches[ optionMatches.length - 1 ];
-				}
-
-				option.setAttribute( 'value', newValue );
-				option.textContent = newLabel;
-
-				if ( ! fieldIds.includes( logicId ) ) {
-					fieldIds.push( logicId );
-				}
-			}
-
-			for ( fieldIndex in fieldIds ) {
-				if ( Object.hasOwn( fieldIds, fieldIndex ) ) {
-					settingId = fieldIds[ fieldIndex ];
-					setting = document.getElementById( `frm-single-settings-${ settingId }` );
-					moveFieldSettings( setting );
-				}
-			}
+			callBuilderFeature( 'logic_option_sync', 'updateLogicRowsForChoiceEdit', {
+				fieldId,
+				oldValue,
+				newValue,
+				newLabel,
+				settingsContainer: singleSettingsContainer,
+				onlyLogicFieldId,
+			} );
 		} );
 	}
 
-	/**
-	 * Returns an option element that matches a string with its text content.
-	 *
-	 * @param {HTMLElement} selectElement The select element to search.
-	 * @param {string}      searchText    The text to search for.
-	 * @return {HTMLElement|null}               Matching option element or null.
-	 */
-	function searchSelectByText( selectElement, searchText ) {
-		const { options } = selectElement;
-
-		for ( let i = 0; i < options.length; i++ ) {
-			const option = options[ i ];
-			if ( searchText === option.textContent ) {
-				return option;
-			}
-		}
-
-		return null;
-	}
-
-	function updateGetValueFieldSelection() {
-		/*jshint validthis:true */
-		const fieldID = this.id.replace( 'get_values_form_', '' );
-		const fieldSelect = document.getElementById( `get_values_field_${ fieldID }` );
-		const fieldType = this.getAttribute( 'data-fieldtype' );
-
-		if ( this.value === '' ) {
-			fieldSelect.options.length = 1;
-		} else {
-			const formID = this.value;
-			jQuery.ajax( {
-				type: 'POST', url: ajaxurl,
-				data: {
-					action: 'frm_get_options_for_get_values_field',
-					form_id: formID,
-					field_type: fieldType,
-					nonce: frmGlobal.nonce
-				},
-				success( fields ) {
-					fieldSelect.innerHTML = fields;
-				}
-			} );
-		}
-	}
-
-	// Clear the Watch Fields option when Lookup field switches to "Text" option
-	function maybeClearWatchFields() {
-		/*jshint validthis:true */
-		let link;
-		let lookupBlock;
-		const fieldID = this.name.replace( 'field_options[data_type_', '' ).replace( ']', '' );
-
-		link = document.getElementById( `frm_add_watch_lookup_link_${ fieldID }` );
-		if ( ! link ) {
-			return;
-		}
-		link = link.parentNode;
-
-		if ( this.value === 'text' ) {
-			lookupBlock = document.getElementById( `frm_watch_lookup_block_${ fieldID }` );
-			if ( lookupBlock ) {
-				// Clear and hide the Watch Fields option
-				lookupBlock.innerHTML = '';
-				link.classList.add( 'frm_hidden' );
-
-				// Hide the Watch Fields row
-				link.previousElementSibling.style.display = 'none';
-				link.previousElementSibling.previousElementSibling.style.display = 'none';
-				link.previousElementSibling.previousElementSibling.previousElementSibling.style.display = 'none';
-			}
-		} else {
-			// Show the Watch Fields option
-			link.classList.remove( 'frm_hidden' );
-		}
-
-		builder.fieldOptions.toggleMultiSelect( fieldID, this.value );
-	}
-
 	return {
-		addFieldLogicRow,
-		addWatchLookupRow,
-		maybeClearWatchFields,
 		onOptionTextBlur,
 		onOptionTextFocus,
 		resetOptionTextDetails,
-		updateGetValueFieldSelection,
 	};
 };

@@ -1,8 +1,10 @@
+const { syncHtmlFieldPreview } = require( '../builderPreviewSync' );
 const { initOptionGroupLists } = require( '../optionGroups' );
 const { renderFieldPreviewNow } = require( '../fieldPreviewQueue' );
 const { syncFieldOrder, confirmFieldOrderSaved } = require( '../fieldOrder' );
 
 module.exports = function createFieldEditor( {
+	callBuilderFeature,
 	builderForm,
 	deselectFields,
 	ensureFieldSettings,
@@ -15,7 +17,6 @@ module.exports = function createFieldEditor( {
 	infoModal,
 	initiateMultiselect,
 	moveFieldSettings,
-	popCalcFields,
 	popProductFields,
 	preFormSave,
 	renumberPageBreaks,
@@ -237,7 +238,7 @@ module.exports = function createFieldEditor( {
 				box.setAttribute( 'data-fills', input.id.replace( '-proxy-input', '' ) );
 
 				if ( box.id.indexOf( 'frm-calc-box' ) === 0 ) {
-					popCalcFields( box, true );
+					callBuilderFeature( 'calc_box', 'popCalcFields', box, true );
 				}
 			}
 
@@ -602,6 +603,8 @@ module.exports = function createFieldEditor( {
 
 		editor.targetElm.value = editor.getContent();
 		jQuery( editor.targetElm ).trigger( 'change' );
+		// A jQuery trigger skips native listeners, so update the HTML field preview here.
+		syncHtmlFieldPreview( editor.targetElm );
 	}
 
 	function isTinyMceActive() {
@@ -682,26 +685,6 @@ module.exports = function createFieldEditor( {
 			cname.hide();
 		} else {
 			cname.show();
-		}
-	}
-
-	function maybeChangeEmbedFormMsg() {
-		const fieldId = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		let fieldItem = document.getElementById( `frm_field_id_${ fieldId }` );
-		if ( ! fieldItem || 'form' !== fieldItem.dataset.type ) {
-			return;
-		}
-
-		fieldItem = jQuery( fieldItem );
-
-		if ( this.options[ this.selectedIndex ].value ) {
-			fieldItem.find( '.frm-not-set' )[ 0 ].classList.add( 'frm_hidden' );
-			const embedMsg = fieldItem.find( '.frm-embed-message' );
-			embedMsg.html( embedMsg.data( 'embedmsg' ) + this.options[ this.selectedIndex ].text );
-			fieldItem.find( '.frm-embed-field-placeholder' )[ 0 ].classList.remove( 'frm_hidden' );
-		} else {
-			fieldItem.find( '.frm-not-set' )[ 0 ].classList.remove( 'frm_hidden' );
-			fieldItem.find( '.frm-embed-field-placeholder' )[ 0 ].classList.add( 'frm_hidden' );
 		}
 	}
 
@@ -1052,7 +1035,6 @@ module.exports = function createFieldEditor( {
 		handleShowPasswordLiveUpdate,
 		hideEmptyEle,
 		maybeAddSaveAndDragIcons,
-		maybeChangeEmbedFormMsg,
 		maybeShowInlineModal,
 		showFieldOptions,
 		showFormSaveFailed,
