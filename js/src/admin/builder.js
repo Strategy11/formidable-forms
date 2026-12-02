@@ -4,6 +4,8 @@ const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = r
 const { forgetFieldSettings, materializeFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
 const { whenFieldSettingsLoaded, queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
 const { hydrateFieldPreviews, hasSavedLogic } = require( './fieldPreviews' );
+const { initBuilderContext } = require( './builderContext' );
+const { initBuilderSections } = require( './builderSections' );
 const { initFormOutline } = require( './formOutline' );
 const { initFieldListHoverPill } = require( './fieldListHoverPill' );
 const { initFieldSizePreview } = require( './fieldSizePreview' );
@@ -132,6 +134,7 @@ function createBuilder( shared ) {
 
 			document.querySelectorAll( '.field_type_list > li:not(.frm_show_upgrade):not(.frm_show_update)' ).forEach( builder.dragDrop.makeDraggable );
 			initFieldListHoverPill();
+			initBuilderContext( fieldsContainer, initBuilderSections( fieldsContainer ) );
 			setupOptionGroups();
 			initFormOutline();
 			initFieldSizePreview();
