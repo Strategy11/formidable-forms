@@ -1528,9 +1528,10 @@
 				return;
 			}
 
+			const previousValues = livePreview.values;
 			livePreview.values = values;
 
-			const liveKeys = changedKeys.filter( key => canUpdateLive( key, values ) );
+			const liveKeys = changedKeys.filter( key => canUpdateLive( key, values, previousValues ) );
 			if ( liveKeys.length !== changedKeys.length ) {
 				debouncedChangeStyling();
 			}
@@ -1541,9 +1542,12 @@
 
 			livePreview.updateCount++;
 			liveKeys.forEach( key => {
-				livePreview.vars.set( getCssVarName( key ), {
-					value: prepareLiveValue( key, values[ key ] ),
-					updateCount: livePreview.updateCount
+				const value = prepareLiveValue( key, values[ key ] );
+				getCssVarNames( key, values ).forEach( name => {
+					livePreview.vars.set( name, {
+						value,
+						updateCount: livePreview.updateCount
+					} );
 				} );
 			} );
 			renderLiveVars();
@@ -1601,18 +1605,67 @@
 		 * Check if a setting can be updated without new CSS from the server.
 		 *
 		 * @since 7.1
+		 * @since x.x Added the previousValues parameter.
 		 *
-		 * @param {string} key    The setting key.
-		 * @param {Object} values All current setting values.
+		 * @param {string} key            The setting key.
+		 * @param {Object} values         All current setting values.
+		 * @param {Object} previousValues The setting values the preview reflected before this change.
 		 * @return {boolean} True if the CSS variable can be set with JavaScript.
 		 */
-		function canUpdateLive( key, values ) {
-			if ( ! livePreview.settings.has( key ) || ! isSafeLiveValue( values[ key ] ) ) {
+		function canUpdateLive( key, values, previousValues ) {
+			if ( ! livePreview.settings.has( key ) ) {
+				return false;
+			}
+
+			// The templates leave out some rules when a value is empty, so a change to or from an empty value needs the server.
+			if ( ! isSafeLiveValue( values[ key ] ) || ! isSafeLiveValue( previousValues[ key ] ) ) {
+				return false;
+			}
+
+			if ( switchesTemplateBranch( key, values[ key ] ) || switchesTemplateBranch( key, previousValues[ key ] ) ) {
+				return false;
+			}
+
+			if ( usesFieldShapeValue( key, values ) ) {
 				return false;
 			}
 
 			// The server scales these font sizes from the base font size when it is in use.
 			return ! livePreview.baseFontSizeSettings.has( key ) || ! usesBaseFontSize( values );
+		}
+
+		/**
+		 * The CSS templates add or skip rules when these settings are set to auto, so those values need the server.
+		 * This matches the checks for field_height, submit_width and submit_height in css/_single_theme.css.php.
+		 *
+		 * @since x.x
+		 *
+		 * @param {string} key   The setting key.
+		 * @param {string} value The setting value.
+		 * @return {boolean} True if the value changes which rules the template outputs.
+		 */
+		function switchesTemplateBranch( key, value ) {
+			const autoSettings = [ 'field_height', 'submit_width', 'submit_height' ];
+			return autoSettings.includes( key ) && 'auto' === value.trim();
+		}
+
+		/**
+		 * This matches the field shape overrides in FrmStylesHelper::css_var_prepare_value.
+		 *
+		 * @since x.x
+		 *
+		 * @param {string} key    The setting key.
+		 * @param {Object} values All current setting values.
+		 * @return {boolean} True if the server replaces the setting value because of the field shape.
+		 */
+		function usesFieldShapeValue( key, values ) {
+			const shape = values.field_shape_type;
+
+			if ( 'border_radius' === key ) {
+				return [ 'underline', 'regular', 'circle' ].includes( shape );
+			}
+
+			return [ 'field_border_width', 'border_width_error' ].includes( key ) && 'underline' === shape;
 		}
 
 		/**
@@ -1672,6 +1725,24 @@
 		 */
 		function getCssVarName( key ) {
 			return `--${ key.replace( /_/g, '-' ).replace( /[^a-zA-Z0-9_-]/g, '' ) }`;
+		}
+
+		/**
+		 * Get every CSS variable that a setting sets.
+		 * The auto width variable uses the field width unless automatic width is on, as in FrmStylesHelper::get_settings_for_output.
+		 *
+		 * @since x.x
+		 *
+		 * @param {string} key    The setting key.
+		 * @param {Object} values All current setting values.
+		 * @return {string[]} The CSS variable names.
+		 */
+		function getCssVarNames( key, values ) {
+			const names = [ getCssVarName( key ) ];
+			if ( 'field_width' === key && ( ! values.auto_width || '0' === values.auto_width ) ) {
+				names.push( getCssVarName( 'auto_width' ) );
+			}
+			return names;
 		}
 
 		/**
