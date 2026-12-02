@@ -462,9 +462,10 @@ class FrmStyle {
 	 */
 	public function save_settings() {
 		$filename = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
-		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
+		$version  = self::get_next_css_version();
 
 		if ( ! is_file( $filename ) ) {
+			update_option( 'frm_last_style_update', $version );
 			return;
 		}
 
@@ -476,6 +477,24 @@ class FrmStyle {
 
 		update_option( 'frm_saved_css_hash', hash( 'sha256', $css ), false );
 		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
+
+		// Update the version last, so a request for the new version can only get the new CSS.
+		update_option( 'frm_last_style_update', $version );
+	}
+
+	/**
+	 * Get a new version for the saved CSS. It is in the stylesheet URL, so it must change on every save
+	 * or a browser can keep its cached copy. A save in the same second as the last one moves it one past.
+	 *
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private static function get_next_css_version() {
+		$version      = gmdate( 'YmdHis' );
+		$last_version = (int) get_option( 'frm_last_style_update' );
+
+		return $last_version >= (int) $version ? (string) ( $last_version + 1 ) : $version;
 	}
 
 	/**
