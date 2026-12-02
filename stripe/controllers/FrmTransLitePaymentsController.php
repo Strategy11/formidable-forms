@@ -125,6 +125,27 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	}
 
 	/**
+	 * Show the refund link as a sidebar action, matching the Edit and Delete rows.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $payment
+	 *
+	 * @return void
+	 */
+	public static function show_refund_action( $payment ) {
+		$link = self::refund_link( $payment );
+
+		if ( ! preg_match( '/^\s*(<a\b[^>]*>).*<\/a>\s*$/is', $link, $matches ) ) {
+			return;
+		}
+
+		FrmTransLiteAppHelper::echo_confirmation_link( $matches[1] );
+		FrmAppHelper::icon_by_class( 'frmfont frm_back' );
+		echo '<span class="frm_link_label">' . esc_html__( 'Refund Payment', 'formidable' ) . '</span></a>';
+	}
+
+	/**
 	 * Show a link to a payment entry (unless it is deleted).
 	 *
 	 * @param object $payment
