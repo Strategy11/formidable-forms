@@ -345,7 +345,7 @@ class FrmAddonsController {
 	 * @return void
 	 */
 	protected static function organize_and_get_categories() {
-		unset( self::$categories['strategy11'] );
+		unset( self::$categories['strategy11'], self::$categories['add-on-category'] );
 		ksort( self::$categories );
 
 		$bottom_categories = array();
