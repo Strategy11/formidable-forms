@@ -144,7 +144,7 @@ class FrmStylesController {
 			wp_enqueue_style( 'formidable-color-picker' );
 		}
 
-		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_scoped_css_version() );
+		self::enqueue_saved_css();
 		self::enqueue_preview_theme_css();
 
 		$style = apply_filters( 'frm_style_head', false );
@@ -295,6 +295,13 @@ class FrmStylesController {
 		header_remove( 'Expires' );
 		header_remove( 'Pragma' );
 		header( 'Cache-Control: private, max-age=' . YEAR_IN_SECONDS . ', immutable' );
+	}
+
+	/**
+	 * Load the saved CSS for every style in the styler.
+	 */
+	private static function enqueue_saved_css() {
+		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_scoped_css_version() );
 	}
 
 	/**
@@ -929,6 +936,13 @@ class FrmStylesController {
 
 		$id = $frm_style->update( $post_id );
 
+		// The saved CSS was enqueued earlier on admin_init, before this save changed its version.
+		// Enqueue it again so the page shown after the save does not load the cached CSS from before it.
+		if ( wp_style_is( 'frm-custom-theme', 'registered' ) ) {
+			wp_deregister_style( 'frm-custom-theme' );
+			self::enqueue_saved_css();
+		}
+
 		if ( ! $post_id && $id ) {
 			self::maybe_redirect_after_save( $id );
 			// Set the post id to the new style so it will be loaded for editing.
@@ -1327,6 +1341,7 @@ class FrmStylesController {
 	 */
 	public static function load_saved_css() {
 		$css = get_transient( 'frmpro_css' );
+		self::maybe_send_saved_css_cache_headers( false !== $css );
 		// Read by custom_theme.css.php.
 		$merge_style_rules = true;
 
@@ -1364,6 +1379,70 @@ class FrmStylesController {
 		self::maybe_hide_sample_form_error_message();
 
 		wp_die();
+	}
+
+	/**
+	 * Let the browser cache the saved CSS when the request is versioned by the last style update.
+	 * Saving a style changes that version, so the URL changes and the cached copy is no longer used.
+	 * Requests without a matching version keep the no-cache headers sent by admin-ajax.php.
+	 *
+	 * @since x.x
+	 *
+	 * @param bool $from_transient Whether the CSS was read from the transient.
+	 *
+	 * @return void
+	 */
+	private static function maybe_send_saved_css_cache_headers( $from_transient ) {
+		$headers = self::get_saved_css_cache_headers( $from_transient );
+
+		if ( ! $headers || headers_sent() ) {
+			return;
+		}
+
+		header_remove( 'Pragma' );
+
+		foreach ( $headers as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+	}
+
+	/**
+	 * Get the headers that let the browser cache the saved CSS.
+	 * Only a transient hit is cached. When the transient is empty the CSS is refilled or rebuilt,
+	 * and a refill whose hash does not match the last save is not the saved CSS, so it is not kept by the browser.
+	 *
+	 * @since x.x
+	 *
+	 * @param bool $from_transient Whether the CSS was read from the transient.
+	 *
+	 * @return array<string, string> Header values keyed by name. Empty when the CSS should not be cached.
+	 */
+	private static function get_saved_css_cache_headers( $from_transient ) {
+		if ( ! $from_transient || ! self::should_cache_saved_css() ) {
+			return array();
+		}
+
+		return array(
+			'Cache-Control' => 'private, max-age=' . DAY_IN_SECONDS,
+			'Expires'       => gmdate( 'D, d M Y H:i:s', time() + DAY_IN_SECONDS ) . ' GMT',
+		);
+	}
+
+	/**
+	 * Check if the requested CSS version matches the last style update.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	private static function should_cache_saved_css() {
+		$last_update = get_option( 'frm_last_style_update' );
+
+		if ( ! $last_update ) {
+			return false;
+		}
+
+		return FrmAppHelper::simple_get( 'ver' ) === (string) $last_update;
 	}
 
 	/**
