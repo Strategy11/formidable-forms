@@ -201,6 +201,54 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Without Pro's comparison helper, both comparison methods use Lite's legacy helper.
+	 *
+	 * @covers FrmFieldsHelper::value_meets_condition
+	 * @covers FrmFieldsHelper::array_value_condition
+	 * @covers FrmLegacyConditionalLogicHelper::array_value_condition
+	 */
+	public function test_comparison_uses_legacy_helper_without_pro() {
+		if ( class_exists( 'FrmProConditionalLogicHelper' ) ) {
+			$this->markTestSkipped( 'This test requires a Pro version without FrmProConditionalLogicHelper.' );
+		}
+
+		$this->assertTrue( FrmFieldsHelper::value_meets_condition( ' a ', '==', 'a' ) );
+		$this->assertTrue( FrmFieldsHelper::array_value_condition( array( 'a', 'b' ), '==', 'b' ) );
+		$this->assertFalse( FrmFieldsHelper::array_value_condition( array( 'a', 'b' ), '!=', 'b' ) );
+		$this->assertTrue( FrmFieldsHelper::array_value_condition( array( 'apple' ), 'LIKE%', 'app' ) );
+	}
+
+	/**
+	 * When Pro provides its comparison helper, both comparison methods return its answers with the arguments unchanged.
+	 *
+	 * @runInSeparateProcess
+	 *
+	 * @preserveGlobalState disabled
+	 *
+	 * @covers FrmFieldsHelper::value_meets_condition
+	 * @covers FrmFieldsHelper::array_value_condition
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_comparison_delegates_to_pro_helper() {
+		if ( class_exists( 'FrmProConditionalLogicHelper' ) ) {
+			$this->markTestSkipped( 'This test defines its own FrmProConditionalLogicHelper.' );
+		}
+
+		require dirname( __DIR__ ) . '/fixtures/conditional-logic/pro-helper.php';
+
+		$this->assertFalse( FrmFieldsHelper::value_meets_condition( 'a', '==', 'a' ) );
+		$this->assertFalse( FrmFieldsHelper::array_value_condition( array( 'a' ), '==', 'a' ) );
+		$this->assertSame(
+			array(
+				array( 'value_meets_condition', 'a', '==', 'a' ),
+				array( 'array_value_condition', array( 'a' ), '==', 'a' ),
+			),
+			FrmProConditionalLogicHelper::$calls
+		);
+	}
+
+	/**
 	 * Covers FrmFieldsHelper::get_draft_field_results
 	 */
 	public function test_get_draft_field_results() {

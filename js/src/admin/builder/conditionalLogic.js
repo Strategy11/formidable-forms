@@ -304,6 +304,7 @@ module.exports = function createConditionalLogic( {
 
 		if ( this.value === '' ) {
 			fieldSelect.options.length = 1;
+			wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldID, [] );
 		} else {
 			const formID = this.value;
 			jQuery.ajax( {
@@ -316,6 +317,7 @@ module.exports = function createConditionalLogic( {
 				},
 				success( fields ) {
 					fieldSelect.innerHTML = fields;
+					wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldID, fieldSelect.options );
 				}
 			} );
 		}
