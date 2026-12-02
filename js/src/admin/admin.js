@@ -2587,7 +2587,7 @@ window.frmAdminBuildJS = function() {
 					if ( target.closest( '.dismiss' ) ) {
 						return;
 					}
-					window.location.href = saleBanner.getAttribute( 'data-url' );
+					window.open( saleBanner.getAttribute( 'data-url' ), '_blank', 'noopener' );
 				} );
 
 				if ( saleDismiss ) {
