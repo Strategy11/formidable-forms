@@ -803,9 +803,10 @@ module.exports = function createDragDrop( {
 				const children = [].slice.call( divider.children );
 				children.forEach(
 					function( child ) {
-						if ( 0 === child.children.length ) {
-							child.remove();
-						} else if ( 1 === child.children.length && 'ul' === child.firstElementChild.nodeName.toLowerCase() && 0 === child.firstElementChild.children.length ) {
+						if (
+							0 === child.children.length ||
+							( 1 === child.children.length && 'ul' === child.firstElementChild.nodeName.toLowerCase() && 0 === child.firstElementChild.children.length )
+						) {
 							child.remove();
 						}
 					}

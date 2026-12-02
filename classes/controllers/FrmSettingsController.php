@@ -325,31 +325,25 @@ class FrmSettingsController {
 			unset( $sections[ $key ] );
 		}
 
-		uksort( self::$removed_payments_sections, array( self::class, 'payment_sections_sort_callback' ) );
+		uksort(
+			self::$removed_payments_sections,
+			static function ( $a, $b ) {
+				$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
+				$first_key  = array_search( $a, $order, true );
+				$second_key = array_search( $b, $order, true );
+
+				if ( false === $first_key || false === $second_key ) {
+					return 0;
+				}
+
+				return $first_key - $second_key;
+			}
+		);
 	}
 
 	/**
-	 * Sort the payments sections (PayPal, Square, Stripe, Authorize.Net)
-	 *
-	 * @since 6.22.1
-	 *
-	 * @param string $a
-	 * @param string $b
-	 *
-	 * @return int
+	 * @return void
 	 */
-	private static function payment_sections_sort_callback( $a, $b ) {
-		$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
-		$first_key  = array_search( $a, $order, true );
-		$second_key = array_search( $b, $order, true );
-
-		if ( false === $first_key || false === $second_key ) {
-			return 0;
-		}
-
-		return $first_key - $second_key;
-	}
-
 	public static function load_settings_tab() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -567,6 +561,8 @@ class FrmSettingsController {
 	 * Dismiss upgrade notice at the bottom on the plugin settings pages.
 	 *
 	 * @since 3.04.02
+	 *
+	 * @return void
 	 */
 	public static function settings_cta_dismiss() {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -581,6 +577,8 @@ class FrmSettingsController {
 	 * Autocomplete page admin ajax endpoint
 	 *
 	 * @since 4.03.06
+	 *
+	 * @return void
 	 */
 	public static function page_search() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
