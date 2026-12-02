@@ -1165,6 +1165,12 @@ window.frmAdminBuildJS = function() {
 				field_id: fieldId,
 				nonce: frmGlobal.nonce
 			},
+			error( xhr ) {
+				const message = xhr.responseJSON?.data?.message;
+				if ( message ) {
+					infoModal( message );
+				}
+			},
 			success() {
 				builderScreen?.forgetField( fieldId );
 				const $thisField = jQuery( document.getElementById( `frm_field_id_${ fieldId }` ) );
