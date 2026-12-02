@@ -13,6 +13,13 @@ class FrmFormsListHelper extends FrmListHelper {
 	public $total_items = 0;
 
 	/**
+	 * Entry counts for forms on the current page.
+	 *
+	 * @var int[]
+	 */
+	private $entry_counts = array();
+
+	/**
 	 * @param array $args
 	 */
 	public function __construct( $args ) {
@@ -115,9 +122,21 @@ class FrmFormsListHelper extends FrmListHelper {
 			}
 		}//end if
 
-		$this->items       = FrmForm::getAll( $s_query, $orderby . ' ' . $order, $start . ',' . $per_page );
-		$total_items       = FrmDb::get_count( 'frm_forms', $s_query );
-		$this->total_items = $total_items;
+		$this->items        = FrmForm::getAll( $s_query, $orderby . ' ' . $order, $start . ',' . $per_page );
+		$total_items        = FrmDb::get_count( 'frm_forms', $s_query );
+		$this->total_items  = $total_items;
+		$this->entry_counts = array();
+
+		if ( $this->items && ! has_filter( 'frm_exclude_spam_entries' ) ) {
+			$form_ids           = wp_list_pluck( $this->items, 'id' );
+			$where              = FrmSpamEntriesHelper::exclude_spam( array( 'form_id' => $form_ids ), '' );
+			$counts             = FrmDb::get_results( 'frm_items', $where, 'form_id, COUNT(*) AS total', array( 'group_by' => 'form_id' ) );
+			$this->entry_counts = array_fill_keys( $form_ids, 0 );
+
+			foreach ( $counts as $count ) {
+				$this->entry_counts[ $count->form_id ] = (int) $count->total;
+			}
+		}
 
 		$this->set_pagination_args(
 			array(
@@ -361,7 +380,7 @@ class FrmFormsListHelper extends FrmListHelper {
 			);
 		}
 
-		$text = (int) FrmEntry::getRecordCount( $item->id );
+		$text = $this->entry_counts[ $item->id ] ?? (int) FrmEntry::getRecordCount( $item->id );
 		return current_user_can( 'frm_view_entries' ) ? '<a href="' . esc_url( admin_url( 'admin.php?page=formidable-entries&form=' . $item->id ) ) . '">' . $text . '</a>' : (string) $text; // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 	}
 

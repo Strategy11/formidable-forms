@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="frm-counter-card-wrapper frm-payments-placeholder">
-	<div class="frm-dashboard-widget frm-card-item frm-counter-card frm-animate">
+	<div class="frm-dashboard-widget frm-card-item frm-counter-card">
 		<div class="frm-flex-box frm-justify-between frm-items-center">
 			<div>
 				<h3><?php echo esc_html( $template['counters'][0]['heading'] ); ?></h3>

@@ -67,6 +67,101 @@ class test_FrmTransLitePayment extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmTransLitePayment::get_payments_stats
+	 */
+	public function test_get_payments_stats_counts_payments_in_same_action() {
+		$action_id = $this->create_payment_action( 'usd' );
+		$this->create_payments(
+			array(
+				array( $action_id, '10.00', 'complete' ),
+				array( $action_id, '15.50', 'complete' ),
+				array( $action_id, '99.00', 'pending' ),
+			)
+		);
+
+		$stats = ( new FrmTransLitePayment() )->get_payments_stats();
+
+		$this->assertSame( 2, $stats['count'], 'Each completed payment should be counted, not each action.' );
+		$this->assertSame( array( 'usd' => 25.5 ), $stats['total'] );
+	}
+
+	/**
+	 * @covers FrmTransLitePayment::get_payments_stats
+	 */
+	public function test_get_payments_stats_totals_each_currency() {
+		$usd_action = $this->create_payment_action( 'usd' );
+		$eur_action = $this->create_payment_action( 'eur' );
+		$this->create_payments(
+			array(
+				array( $usd_action, '10.00', 'complete' ),
+				array( $eur_action, '20.00', 'complete' ),
+				array( $eur_action, '5.25', 'complete' ),
+			)
+		);
+
+		$stats = ( new FrmTransLitePayment() )->get_payments_stats();
+		ksort( $stats['total'] );
+
+		$this->assertSame( 3, $stats['count'] );
+		$this->assertSame(
+			array(
+				'eur' => 25.25,
+				'usd' => 10.0,
+			),
+			$stats['total'],
+			'Totals from different actions should stay separate per currency.'
+		);
+	}
+
+	/**
+	 * @param string $currency The action currency.
+	 *
+	 * @return int
+	 */
+	private function create_payment_action( $currency ) {
+		$action_id = $this->factory->post->create(
+			array(
+				'post_type'    => FrmFormActionsController::$action_post_type,
+				'post_excerpt' => 'payment',
+				'post_status'  => 'publish',
+				'menu_order'   => $this->factory->form->create(),
+				'post_content' => wp_json_encode(
+					array(
+						'gateway'  => array( 'stripe' ),
+						'amount'   => '10',
+						'currency' => $currency,
+					)
+				),
+			)
+		);
+		FrmFormAction::clear_cache();
+		return $action_id;
+	}
+
+	/**
+	 * @param array $payments Each item holds the action ID, amount and status.
+	 *
+	 * @return void
+	 */
+	private function create_payments( $payments ) {
+		$payment = new FrmTransLitePayment();
+
+		foreach ( $payments as $values ) {
+			$payment->create(
+				array(
+					'receipt_id' => 'pi_test',
+					'item_id'    => 1,
+					'action_id'  => $values[0],
+					'amount'     => $values[1],
+					'status'     => $values[2],
+					'paysys'     => 'stripe',
+					'test'       => 0,
+				)
+			);
+		}
+	}
+
+	/**
 	 * @return array
 	 */
 	private function get_payment_values() {

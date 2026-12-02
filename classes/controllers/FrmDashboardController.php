@@ -80,7 +80,7 @@ class FrmDashboardController {
 		return new FrmDashboardHelper(
 			array(
 				'counters'           => array(
-					'counters' => self::view_args_counters( FrmForm::get_latest_form(), $counters_value ),
+					'counters' => self::view_args_counters( $counters_value['entries'] ? false : FrmForm::get_latest_form(), $counters_value ),
 				),
 				'license'            => array(),
 				'get_free_templates' => array(),
