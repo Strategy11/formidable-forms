@@ -2,7 +2,7 @@
  * Frm Button
  */
 
-.frm_button {
+.frm_button#{$outside-styler-preview} {
 	text-decoration: none;
 	border: 1px solid #eee;
 	padding: 5px;
@@ -15,8 +15,8 @@ a.frm_button:hover {
 	text-decoration: none !important;
 }
 
-.frm_button,
-.frm_button .frmsvg {
+.frm_button#{$outside-styler-preview},
+.frm_button .frmsvg#{$outside-styler-preview} {
 	width: 13px;
 	height: 13px;
 }

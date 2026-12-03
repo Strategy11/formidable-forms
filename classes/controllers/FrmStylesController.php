@@ -145,6 +145,7 @@ class FrmStylesController {
 		}
 
 		self::enqueue_saved_css();
+		self::enqueue_preview_theme_css();
 
 		$style = apply_filters( 'frm_style_head', false );
 
@@ -154,16 +155,153 @@ class FrmStylesController {
 	}
 
 	/**
-	 * Load the saved CSS for every style in the styler.
+	 * Version the styler's copy of the saved stylesheet by the last style save and the global
+	 * custom CSS, so the browser can keep it until either one changes.
+	 *
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private static function get_scoped_css_version() {
+		$last_update = get_option( 'frm_last_style_update' );
+		$custom_css  = self::get_custom_css();
+		$fingerprint = substr( hash( 'sha256', is_string( $custom_css ) ? $custom_css : '' ), 0, 12 );
+
+		return FrmAppHelper::plugin_version() . '-' . ( $last_update ? $last_update : '0' ) . '-' . $fingerprint;
+	}
+
+	/**
+	 * Style the styler preview with the active theme's front end CSS, scoped to the preview.
+	 *
+	 * Without this the preview inherits wp-admin typography, so a form that looks right on the
+	 * front end can look different in the styler.
 	 *
 	 * @since x.x
 	 *
 	 * @return void
 	 */
+	private static function enqueue_preview_theme_css() {
+		// Undo the wp-admin element styles inside the preview. The theme CSS depends on this so it loads after it and wins.
+		wp_enqueue_style( 'frm-styler-preview', FrmAppHelper::plugin_url() . '/css/admin/styler-preview.css', array( 'frm-custom-theme' ), FrmAppHelper::plugin_version() );
+
+		/**
+		 * Allow the active theme's CSS to be kept out of the Visual Styler preview.
+		 *
+		 * @since x.x
+		 *
+		 * @param bool $load_theme_css True to style the preview with the theme's front end CSS.
+		 */
+		if ( ! apply_filters( 'frm_styler_load_theme_css', true ) ) {
+			return;
+		}
+
+		$url = add_query_arg(
+			array(
+				'action' => 'frm_styler_theme_css',
+				'nonce'  => wp_create_nonce( 'frm_styler_theme_css' ),
+			),
+			admin_url( 'admin-ajax.php' )
+		);
+		wp_enqueue_style( 'frm-styler-theme-preview', $url, array( 'frm-styler-preview' ), FrmStylesThemeCssHelper::get_version() );
+	}
+
+	/**
+	 * Output the active theme's front end CSS, scoped to the styler preview.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function load_preview_theme_css() {
+		FrmAppHelper::permission_check( 'frm_change_settings' );
+		check_ajax_referer( 'frm_styler_theme_css', 'nonce' );
+
+		if ( ! apply_filters( 'frm_styler_load_theme_css', true ) ) {
+			wp_die( '', '', 403 );
+		}
+
+		$version   = FrmStylesThemeCssHelper::get_version();
+		$cache_key = 'frm_styler_theme_css_v2_' . hash( 'sha256', $version );
+		$css       = get_transient( $cache_key );
+
+		if ( ! is_string( $css ) ) {
+			$css       = FrmStylesThemeCssHelper::get_scoped_theme_css( '#frm_active_style_form, #frm_sample_form' );
+			$version   = FrmStylesThemeCssHelper::get_version();
+			$cache_key = 'frm_styler_theme_css_v2_' . hash( 'sha256', $version );
+
+			if ( '' !== $css ) {
+				// An empty result can come from a failed read, so it is not kept for a day.
+				set_transient( $cache_key, $css, DAY_IN_SECONDS );
+			}
+		}
+
+		if ( headers_sent() ) {
+			die();
+		}
+
+		header( 'Content-Type: text/css; charset=UTF-8' );
+		self::maybe_send_browser_cache_headers( $version );
+
+		echo self::strip_preview_theme_css_html( $css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML is stripped from the CSS.
+
+		// Not wp_die(). Its AJAX handler sends no-cache headers again, which would undo the cache headers above.
+		// css/custom_theme.css.php ends the saved stylesheet request the same way.
+		die();
+	}
+
+	/**
+	 * Strip tags while preserving compact CSS comparisons such as width<=600px.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $css Generated theme stylesheet.
+	 *
+	 * @return string
+	 */
+	private static function strip_preview_theme_css_html( $css ) {
+		$parts = preg_split( '/(<[=0-9.+-])/', $css, -1, PREG_SPLIT_DELIM_CAPTURE );
+
+		if ( false === $parts ) {
+			return strip_tags( $css );
+		}
+
+		foreach ( $parts as $index => $part ) {
+			if ( 0 === $index % 2 ) {
+				$parts[ $index ] = strip_tags( $part );
+			}
+		}
+
+		return implode( '', $parts );
+	}
+
+	/**
+	 * Let the browser keep a versioned stylesheet served from admin-ajax.php.
+	 *
+	 * WordPress sends no-cache headers from admin-ajax.php before any action runs. A stylesheet requested with
+	 * the current version in its URL can be cached anyway, since any change to its content also
+	 * changes the version, and with it the URL the page asks for.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $version The current version of the stylesheet.
+	 *
+	 * @return void
+	 */
+	private static function maybe_send_browser_cache_headers( $version ) {
+		if ( headers_sent() || FrmAppHelper::simple_get( 'ver' ) !== $version ) {
+			return;
+		}
+
+		header_remove( 'Expires' );
+		header_remove( 'Pragma' );
+		header( 'Cache-Control: private, max-age=' . YEAR_IN_SECONDS . ', immutable' );
+	}
+
+	/**
+	 * Load the saved CSS for every style in the styler.
+	 */
 	private static function enqueue_saved_css() {
-		// Version the URL by the last style update so the browser can cache it until a style is saved.
-		$version = self::get_css_version( 'formidable', FrmAppHelper::plugin_version() );
-		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), $version );
+		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_scoped_css_version() );
 	}
 
 	/**
@@ -1209,6 +1347,11 @@ class FrmStylesController {
 		self::maybe_send_saved_css_cache_headers( false !== $css );
 		// Read by custom_theme.css.php.
 		$merge_style_rules = true;
+
+		if ( FrmAppHelper::simple_get( 'frm_scope_custom_css' ) ) {
+			// The styler loads the full stylesheet on every visit, so let the browser keep it.
+			self::maybe_send_browser_cache_headers( self::get_scoped_css_version() );
+		}
 
 		// When $css is set (a transient hit or a refill, even one whose hash did not match),
 		// custom_theme.css.php echoes it and exits, so the frm_saved_css filter below does not run.
