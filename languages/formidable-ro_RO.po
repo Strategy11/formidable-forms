@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form &amp; Custom Form Builder - Stable (latest release) package.
 msgid ""
 msgstr ""
-"Project-Id-Version: Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form &amp; Custom Form Builder - Stable (latest release)\n"
+"Project-Id-Version: Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form & Custom Form Builder - Stable (latest release)\n"
 "PO-Revision-Date: 2026-10-16 09:00:09+0000\n"
 "Language: ro_RO\n"
 "MIME-Version: 1.0\n"

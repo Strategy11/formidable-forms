@@ -2,7 +2,7 @@
 # This file is distributed under the same license as the Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form &amp; Custom Form Builder - Stable (latest release) package.
 msgid ""
 msgstr ""
-"Project-Id-Version: Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form &amp; Custom Form Builder - Stable (latest release)\n"
+"Project-Id-Version: Plugins - Formidable Forms – Contact Form, Survey, Quiz, Payment, Calculator Form & Custom Form Builder - Stable (latest release)\n"
 "PO-Revision-Date: 2023-03-11 11:45:35+0000\n"
 "Language: nb_NO\n"
 "MIME-Version: 1.0\n"
@@ -10741,7 +10741,7 @@ msgstr "Kategorier"
 #. translators: %s: Field name
 #: classes/helpers/FrmFieldsHelper.php:560
 msgid "%s must be unique"
-msgstr "må være unikt"
+msgstr "%s må være unikt"
 
 #: classes/helpers/FrmFieldsHelper.php:563
 msgid "This field is invalid"
