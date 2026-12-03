@@ -30,6 +30,7 @@ wp.domReady( () => {
 	 * Opens the "Not spam" modal on a spam entry.
 	 */
 	manageNotSpamModal();
+	manageMarkSpamModal();
 
 	/**
 	 * Enforce the maximum number of entries list columns dynamically.
@@ -149,5 +150,42 @@ wp.domReady( () => {
 		if ( modal.dataset.open ) {
 			$modal.dialog( 'open' );
 		}
+	}
+
+	function manageMarkSpamModal() {
+		if ( ! document.getElementById( 'frm-mark-spam-modal' ) ) {
+			return;
+		}
+
+		const $modal = initModal( '#frm-mark-spam-modal', '440px' );
+
+		if ( ! $modal ) {
+			return;
+		}
+
+		const akismetCheckbox = document.getElementById( 'frm-mark-spam-akismet' );
+		const confirmButton = document.querySelector( '#frm-mark-spam-modal .frm-confirm-mark-spam' );
+		let markSpamUrl = '';
+
+		document.querySelectorAll( '.frm-open-mark-spam-modal' ).forEach( link => {
+			onClickPreventDefault( link, () => {
+				markSpamUrl = link.href;
+				$modal.dialog( 'open' );
+			} );
+		} );
+
+		onClickPreventDefault( confirmButton, () => {
+			if ( ! markSpamUrl ) {
+				return;
+			}
+
+			const url = new URL( markSpamUrl );
+
+			if ( akismetCheckbox.checked ) {
+				url.searchParams.set( 'frm_akismet', '1' );
+			}
+
+			window.location.href = url.toString();
+		} );
 	}
 } );

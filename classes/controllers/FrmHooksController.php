@@ -176,6 +176,7 @@ class FrmHooksController {
 		add_filter( 'frm_row_actions', 'FrmSpamEntriesController::row_actions', 99, 2 );
 		add_filter( 'frm_entry_actions_dropdown', 'FrmSpamEntriesController::sidebar_actions', 99, 2 );
 		add_action( 'frm_show_entry_start_content', 'FrmSpamEntriesController::show_spam_notice', 5 );
+		add_action( 'admin_footer', 'FrmSpamEntriesController::show_mark_spam_modal' );
 
 		// Form Actions Controller.
 		if ( FrmAppHelper::is_admin_page( 'formidable' ) ) {
