@@ -479,6 +479,8 @@ class FrmMigrate {
 		delete_option( 'frm_saved_css_hash' );
 		delete_option( FrmOnboardingWizardController::REDIRECT_STATUS_OPTION );
 		delete_option( FrmEmailSummaryHelper::$option_name );
+		delete_option( FrmAltchaChallengeHelper::SECRET_OPTION );
+		delete_option( FrmAltchaHelper::SETTINGS_OPTION );
 
 		// Delete roles.
 		$frm_roles = FrmAppHelper::frm_capabilities();
@@ -549,6 +551,7 @@ class FrmMigrate {
 		if ( is_string( $css ) && '' !== $css ) {
 			add_option( 'frm_saved_css_hash', hash( 'sha256', $css ), '', false );
 		}
+
 		delete_option( 'frmpro_css' );
 	}
 
@@ -895,6 +898,8 @@ class FrmMigrate {
 
 	/**
 	 * Migrate post and email notification settings into actions
+	 *
+	 * @return void
 	 */
 	private function migrate_to_16() {
 		$forms = FrmDb::get_results( $this->forms, array(), 'id, options, is_template, default_template' );
@@ -943,6 +948,9 @@ class FrmMigrate {
 		}
 	}
 
+	/**
+	 * @return void
+	 */
 	private function migrate_to_11() {
 		global $wpdb;
 
