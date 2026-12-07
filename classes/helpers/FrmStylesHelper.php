@@ -766,7 +766,11 @@ class FrmStylesHelper {
 				$settings['style_class'] = $style_name . '.';
 			}
 		} else {
-			$settings                = $style->post_content;
+			$frm_style = new FrmStyle();
+
+			// A saved style may be missing settings added in later versions, or hold a value that failed to decode.
+			$saved_settings          = FrmAppHelper::maybe_json_decode( $style->post_content );
+			$settings                = wp_parse_args( is_array( $saved_settings ) ? $saved_settings : array(), $frm_style->get_defaults() );
 			$settings['style_class'] = 'frm_style_' . $style->post_name . '.';
 		}//end if
 

@@ -108,5 +108,18 @@ const init = () => {
 	console.log( `Development server running at http://localhost:${ config.port }` );
 };
 
-// Start the server
-init();
+async function start() {
+	const prompt = require( 'node:readline/promises' ).createInterface( {
+		input: process.stdin,
+		output: process.stdout
+	} );
+	try {
+		const domain = await prompt.question( `WordPress site domain (${ config.siteDomain }): ` );
+		config.siteDomain = domain.trim() || config.siteDomain;
+	} finally {
+		prompt.close();
+	}
+	init();
+}
+
+start();

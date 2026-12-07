@@ -18,7 +18,7 @@ describe( 'Field shortcode list defers its icons until the shortcode popup opens
 
 		cy.log( 'Open the Confirmation action in the form settings' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( '.frm-category-tabs > :nth-child(2) > a' ).should( 'contain', 'Actions & Notifications' ).click();
 		cy.get( '.widget .widget-title', { timeout: 5000 } ).first().should( 'contain', 'Confirmation' ).click();
 

@@ -389,6 +389,7 @@ class FrmDashboardController {
 	 */
 	public static function register_assets() {
 		wp_register_script( self::PAGE_SLUG, FrmAppHelper::plugin_url() . '/js/formidable_dashboard.js', array( 'formidable_admin' ), FrmAppHelper::plugin_version(), true );
+		wp_set_script_translations( self::PAGE_SLUG, 'formidable' );
 		wp_register_style( self::PAGE_SLUG, FrmAppHelper::plugin_url() . '/css/admin/dashboard.css', array(), FrmAppHelper::plugin_version() );
 	}
 

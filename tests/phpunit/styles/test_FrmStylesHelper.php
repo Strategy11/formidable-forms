@@ -43,6 +43,34 @@ class test_FrmStylesHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmStylesHelper::get_settings_for_output
+	 */
+	public function test_get_settings_for_output_fills_missing_saved_settings() {
+		$frm_style    = new FrmStyle( 'default' );
+		$defaults     = $frm_style->get_defaults();
+		$style        = $frm_style->get_one();
+		$post_content = $style->post_content;
+		unset( $post_content['field_border_width'], $post_content['submit_padding'] );
+		$post_content['field_pad'] = '4px 9px';
+		$style->post_content       = $post_content;
+
+		$settings = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( $defaults['field_border_width'], $settings['field_border_width'] );
+		$this->assertSame( $defaults['submit_padding'], $settings['submit_padding'] );
+		$this->assertSame( '4px 9px', $settings['field_pad'], 'A saved setting should not be replaced by its default' );
+
+		$style->post_content = wp_json_encode( $post_content );
+		$settings            = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( '4px 9px', $settings['field_pad'], 'Saved settings stored as JSON should be decoded' );
+		$this->assertSame( $defaults['submit_padding'], $settings['submit_padding'] );
+
+		$style->post_content = 'not valid settings';
+		$settings            = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( $defaults['field_border_width'], $settings['field_border_width'] );
+		$this->assertSame( 'frm_style_' . $style->post_name . '.with_frm_style', $settings['style_class'] );
+	}
+
+	/**
 	 * Test that the css includes the stylesheet once and only once
 	 */
 	public function test_single_instance_in_css() {
