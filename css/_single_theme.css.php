@@ -192,7 +192,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 		<?php
 	// The same glow from the CSS variable, so the styler preview can update it. Browsers without color-mix() keep the line above.
 		?>
-	box-shadow:0px 0px 5px 0px color-mix(in srgb, var(--border-color-active) 60%, transparent);
+	box-shadow:0px 0px 5px 0px color-mix(in sRGB, var(--border-color-active) 60%, transparent);
 	<?php } ?>
 }
 
@@ -201,7 +201,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	-webkit-box-shadow: none<?php echo esc_html( $important ); ?>;
 	<?php } else { ?>
 	-webkit-box-shadow: 0px 0px 5px 0px rgba(<?php echo esc_html( FrmStylesHelper::hex2rgb( $border_color_active ) ); ?>, 0.6);
-	-webkit-box-shadow: 0px 0px 5px 0px color-mix(in srgb, var(--border-color-active) 60%, transparent);
+	-webkit-box-shadow: 0px 0px 5px 0px color-mix(in sRGB, var(--border-color-active) 60%, transparent);
 	<?php } ?>
 }
 
