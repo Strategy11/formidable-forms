@@ -106,7 +106,8 @@ class FrmStrpLiteLinkRedirectHelper {
 				$redirect = $parts[1];
 			}
 
-			$redirect = $referer_url . '?' . $redirect;
+			// The form page may already have a query string, such as ?page_id=5 or an API embed token.
+			$redirect = $referer_url . ( str_contains( $referer_url, '?' ) ? '&' : '?' ) . $redirect;
 		}
 
 		if ( $charge_id ) {
