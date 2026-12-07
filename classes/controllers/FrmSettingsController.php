@@ -6,6 +6,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmSettingsController {
 
 	/**
+	 * The most posts the page autocomplete returns for one search.
+	 *
+	 * @since x.x
+	 *
+	 * @var int
+	 */
+	const PAGE_SEARCH_LIMIT = 25;
+
+	/**
 	 * Icon for the API section, used whether the add-on is active or only a placeholder.
 	 *
 	 * @since 6.35
@@ -144,28 +153,15 @@ class FrmSettingsController {
 			),
 		);
 
-		if ( apply_filters( 'frm_include_addon_page', false ) ) {
-			// If no addons need a license, skip this page
-			$show_licenses    = false;
-			$installed_addons = apply_filters( 'frm_installed_addons', array() );
-
-			foreach ( $installed_addons as $installed_addon ) {
-				if ( ! $installed_addon->is_parent_licence && $installed_addon->plugin_name !== 'Formidable Pro' && $installed_addon->needs_license ) {
-					$show_licenses = true;
-					break;
-				}
-			}
-
-			if ( $show_licenses ) {
-				$sections['licenses'] = array(
-					'class'    => 'FrmAddonsController',
-					'function' => 'license_settings',
-					'name'     => __( 'Plugin Licenses', 'formidable' ),
-					'icon'     => 'frmfont frm_key_icon',
-					'ajax'     => true,
-				);
-			}
-		}//end if
+		if ( apply_filters( 'frm_include_addon_page', false ) && FrmAddonsController::get_plugins_for_license_settings() ) {
+			$sections['licenses'] = array(
+				'class'    => 'FrmAddonsController',
+				'function' => 'license_settings',
+				'name'     => __( 'Plugin Licenses', 'formidable' ),
+				'icon'     => 'frmfont frm_key_icon',
+				'ajax'     => true,
+			);
+		}
 
 		/**
 		 * @param array<array> $sections
@@ -329,31 +325,25 @@ class FrmSettingsController {
 			unset( $sections[ $key ] );
 		}
 
-		uksort( self::$removed_payments_sections, array( self::class, 'payment_sections_sort_callback' ) );
+		uksort(
+			self::$removed_payments_sections,
+			static function ( $a, $b ) {
+				$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
+				$first_key  = array_search( $a, $order, true );
+				$second_key = array_search( $b, $order, true );
+
+				if ( false === $first_key || false === $second_key ) {
+					return 0;
+				}
+
+				return $first_key - $second_key;
+			}
+		);
 	}
 
 	/**
-	 * Sort the payments sections (PayPal, Square, Stripe, Authorize.Net)
-	 *
-	 * @since 6.22.1
-	 *
-	 * @param string $a
-	 * @param string $b
-	 *
-	 * @return int
+	 * @return void
 	 */
-	private static function payment_sections_sort_callback( $a, $b ) {
-		$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
-		$first_key  = array_search( $a, $order, true );
-		$second_key = array_search( $b, $order, true );
-
-		if ( false === $first_key || false === $second_key ) {
-			return 0;
-		}
-
-		return $first_key - $second_key;
-	}
-
 	public static function load_settings_tab() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -571,6 +561,8 @@ class FrmSettingsController {
 	 * Dismiss upgrade notice at the bottom on the plugin settings pages.
 	 *
 	 * @since 3.04.02
+	 *
+	 * @return void
 	 */
 	public static function settings_cta_dismiss() {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -585,6 +577,8 @@ class FrmSettingsController {
 	 * Autocomplete page admin ajax endpoint
 	 *
 	 * @since 4.03.06
+	 *
+	 * @return void
 	 */
 	public static function page_search() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -600,7 +594,9 @@ class FrmSettingsController {
 	 * Find published posts for the page autocomplete by title or ID.
 	 *
 	 * A trailing " (ID: n)" is removed from the term so a prefilled label can be
-	 * edited, and an all-digit term also matches the post ID.
+	 * edited, and an all-digit term also matches the post ID. Any trailing
+	 * parenthetical is removed, closed or not, so a translated or partly deleted
+	 * suffix works too. That only ever widens the title search.
 	 *
 	 * @since x.x
 	 *
@@ -612,7 +608,7 @@ class FrmSettingsController {
 	public static function get_page_search_results( $term, $post_type ) {
 		global $wpdb;
 
-		$term  = trim( (string) preg_replace( '/\s+\((?:I(?:D(?::\s*\d*)?)?)?\)?\s*$/', '', $term ) );
+		$term  = trim( (string) preg_replace( '/\s+\([^()]*\)?\s*$/u', '', $term ) );
 		$where = array(
 			'post_status' => 'publish',
 			'post_type'   => $post_type,
@@ -629,11 +625,16 @@ class FrmSettingsController {
 		}
 
 		$atts = array(
-			'limit'    => 25,
+			'limit'    => self::PAGE_SEARCH_LIMIT,
 			'order_by' => 'post_title',
 		);
 
-		$pages   = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+		$pages = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+
+		if ( preg_match( '/^\d+$/', $term ) ) {
+			$pages = self::put_exact_id_match_first( $pages, (int) $term, $post_type );
+		}
+
 		$results = array();
 
 		foreach ( $pages as $page ) {
@@ -644,6 +645,43 @@ class FrmSettingsController {
 		}
 
 		return $results;
+	}
+
+	/**
+	 * Results are sorted by title and limited, so titles containing the digits can push the post
+	 * with that exact ID off the list. Move it to the top.
+	 *
+	 * @since x.x
+	 *
+	 * @param object[] $pages     Matching posts with ID and post_title.
+	 * @param int      $post_id   The ID that was searched for.
+	 * @param string   $post_type Post type being searched.
+	 *
+	 * @return object[]
+	 */
+	private static function put_exact_id_match_first( $pages, $post_id, $post_type ) {
+		foreach ( $pages as $index => $page ) {
+			if ( (int) $page->ID === $post_id ) {
+				unset( $pages[ $index ] );
+				array_unshift( $pages, $page );
+				return $pages;
+			}
+		}
+
+		if ( count( $pages ) < self::PAGE_SEARCH_LIMIT ) {
+			// Everything that matched is already here, so the ID did not match a published post of this type.
+			return $pages;
+		}
+
+		$post = get_post( $post_id );
+
+		if ( ! $post || 'publish' !== $post->post_status || $post->post_type !== $post_type ) {
+			return $pages;
+		}
+
+		array_unshift( $pages, $post );
+		array_pop( $pages );
+		return $pages;
 	}
 
 	/**
