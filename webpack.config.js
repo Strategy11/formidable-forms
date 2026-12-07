@@ -21,10 +21,11 @@ const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes:
 }, {});
 
 // Bundle each translation separately. English is included in the widget.
-const altchaTranslations = glob.sync( './node_modules/altcha/dist/i18n/*.js' )
-  .filter( file => /\/[a-z]{2}(?:-[a-z\d]+)?\.js$/.test( file ) && ! file.endsWith( '/en.js' ) )
+const altchaLocaleDir = './node_modules/altcha/dist/i18n';
+const altchaTranslations = fs.readdirSync( altchaLocaleDir )
+  .filter( file => /^[a-z]{2}(?:-[a-z\d]+)?\.js$/.test( file ) && file !== 'en.js' )
   .reduce( ( translations, file ) => {
-    translations['altcha/i18n/' + path.basename( file, '.js' )] = './' + file;
+    translations['altcha/i18n/' + path.basename( file, '.js' )] = altchaLocaleDir + '/' + file;
     return translations;
   }, {} );
 
