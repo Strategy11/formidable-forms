@@ -147,7 +147,7 @@
 		isRecurring = 'single' !== settings.one;
 		const { paypalLayout: layout } = settings;
 		const cardFieldsAreSupported = layout !== 'checkout_only' && 'function' === typeof window.paypal.CardFields;
-		const buttonsAreEnabled = layout !== 'card_only' && 'function' === typeof window.paypal.Buttons;
+		const buttonsAreEnabled = ( isRecurring || layout !== 'card_only' ) && 'function' === typeof window.paypal.Buttons;
 
 		const runId = ++initRunId;
 
@@ -1618,8 +1618,17 @@
 	}
 
 	function onCancel() {
+		// Wallet cancels (subscriptions, Apple Pay) never started an order, so only release one that exists.
+		if ( running > 0 ) {
+			running--;
+		}
+
 		thisForm.classList.add( 'frm_loading_form' );
 		frmFrontForm.removeSubmitLoading( jQuery( thisForm ), 'disable', 0 );
+
+		if ( running === 0 && selectedMethod ) {
+			updateSubmitButtonVisibility( selectedMethod );
+		}
 	}
 
 	// ---- Submit Button Helpers ----

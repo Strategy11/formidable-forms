@@ -785,8 +785,8 @@ module.exports = function createFieldGroups( {
 
 		const caret = document.createElement( 'a' );
 		caret.style.marginLeft = '5px';
-		caret.classList.add( 'frm_icon_font', 'frm_arrowdown6_icon' );
 		caret.setAttribute( 'href', '#' );
+		caret.append( svg( { href: '#frm_arrowdown6_icon', classList: [ 'frm_svg13' ] } ) );
 		mergeOption.append( caret );
 
 		popup.append( mergeOption );
