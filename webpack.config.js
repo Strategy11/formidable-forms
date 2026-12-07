@@ -4,17 +4,29 @@
 const path = require('path');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const RemoveEmptyScriptsPlugin = require('webpack-remove-empty-scripts');
-const glob = require( 'glob' );
+const TerserPlugin = require( 'terser-webpack-plugin' );
+const fs = require( 'fs' );
 
-// Generate web component SCSS entries using glob
-const webComponentScssFiles = glob.sync('./js/src/web-components/*/**.scss')
-  .reduce( ( scssList, file ) => {
-    const match = file.match(/web-components\/(.+)\/(.+)\.scss$/);
-    if (match) {
-      scssList[`../js/src/web-components/${match[1]}/${match[2]}`] = './' + file;
-    }
+// Generate web component SCSS entries: every .scss file directly inside each web component folder.
+const webComponentsDir = './js/src/web-components';
+const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes: true } )
+  .filter( dir => dir.isDirectory() )
+  .reduce( ( scssList, dir ) => {
+    fs.readdirSync( `${ webComponentsDir }/${ dir.name }` )
+      .filter( file => file.endsWith( '.scss' ) )
+      .forEach( file => {
+        scssList[`../js/src/web-components/${ dir.name }/${ file.slice( 0, -5 ) }`] = `${ webComponentsDir }/${ dir.name }/${ file }`;
+      } );
     return scssList;
 }, {});
+
+// Bundle each translation separately. English is included in the widget.
+const altchaTranslations = glob.sync( './node_modules/altcha/dist/i18n/*.js' )
+  .filter( file => /\/[a-z]{2}(?:-[a-z\d]+)?\.js$/.test( file ) && ! file.endsWith( '/en.js' ) )
+  .reduce( ( translations, file ) => {
+    translations['altcha/i18n/' + path.basename( file, '.js' )] = './' + file;
+    return translations;
+  }, {} );
 
 /**
  * Environment configuration
@@ -37,6 +49,8 @@ const paths = {
 const entries = {
   // JavaScript entries
   js: {
+    altcha: './js/src/altcha-field.js',
+    ...altchaTranslations,
     formidable_blocks: './js/src/blocks.js',
     formidable_overlay: './js/src/overlay.js',
     'form-templates': './js/src/form-templates/index.js',
@@ -44,6 +58,11 @@ const entries = {
     'onboarding-wizard': './js/src/onboarding-wizard/index.js',
     'addons-page': './js/src/addons-page/index.js',
     formidable_styles: './js/src/admin/styles.js',
+    'formidable-color-picker': './js/src/color-picker/index.js',
+    'formidable-form-settings': './js/src/admin/form-settings.js',
+    'formidable-global-settings': './js/src/admin/global-settings.js',
+    formidable_builder: './js/src/admin/builder.js',
+    'formidable-import-export': './js/src/admin/import-export.js',
     formidable_admin: './js/src/admin/admin.js',
     frm_testing_mode: './js/src/frm_testing_mode.js',
     'formidable-settings-components': './js/src/settings-components/index.js',
@@ -52,6 +71,7 @@ const entries = {
   },
   // SCSS entries
   scss: {
+    altcha: './resources/scss/altcha.scss',
     frm_admin: './resources/scss/admin/frm_admin.scss',
     'admin/frm-settings-components': './resources/scss/admin/frm-settings-components.scss',
     'admin/frm-legacy-paypal': './resources/scss/admin/frm-legacy-paypal.scss',
@@ -69,6 +89,14 @@ const entries = {
 const sharedConfig = {
   mode: isDevelopment ? 'development' : 'production',
   devtool: isDevelopment ? 'source-map' : undefined,
+  // Keep build results on disk so a rebuild only reprocesses the files that changed.
+  // Editing this file, .babelrc, .browserslistrc or package.json throws the cache away. Pass --no-cache for a clean build.
+  cache: {
+    type: 'filesystem',
+    buildDependencies: {
+      config: [__filename, path.resolve(__dirname, '.babelrc'), path.resolve(__dirname, '.browserslistrc'), path.resolve(__dirname, 'package.json')]
+    }
+  },
   resolve: {
     extensions: ['.json', '.js', '.jsx', '.scss', '.css'],
     modules: [paths.jsSource, 'node_modules'],
@@ -80,6 +108,27 @@ const sharedConfig = {
   externals: {
     jquery: 'jQuery',
     $: 'jQuery'
+  },
+  optimization: {
+    // Scope hoisting renames the `__` locals of concatenated modules, which hides strings from make-pot.
+    concatenateModules: false,
+    minimizer: [
+      // Keep i18n function names and translator comments so translate.wordpress.org can extract strings from the built files.
+      new TerserPlugin( {
+        terserOptions: {
+          compress: {
+            // Prevents folding `a ? __( x ) : __( y )` into `__( a ? x : y )`, which make-pot cannot read.
+            conditionals: false
+          },
+          mangle: {
+            reserved: [ '__', '_n', '_nx', '_x' ]
+          },
+          format: {
+            comments: /translators:/i
+          }
+        }
+      } )
+    ]
   }
 };
 
@@ -87,7 +136,11 @@ const sharedConfig = {
  * Sass loader configuration with shared options
  */
 const sassLoaderOptions = {
+  // Reuse one sass-embedded compiler process for every file.
+  api: 'modern-compiler',
   sassOptions: {
+    // The SCSS still uses @import. Hide its deprecation notice until it moves to @use.
+    silenceDeprecations: [ 'import' ],
     includePaths: [
       paths.scss,
       paths.css,

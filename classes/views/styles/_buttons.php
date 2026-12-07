@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						$frm_style->get_field_name( 'submit_bg_color' ),
 						$style->post_content['submit_bg_color'],
 						array(
-							'title'                       => __( 'Background Image', 'formidable' ),
+							'title'                       => __( 'Background', 'formidable' ),
 							'id'                          => 'frm_submit_bg_color',
 							'frm_style'                   => $frm_style,
 							'style'                       => $style,
@@ -192,7 +192,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<?php FrmSliderStyleComponent::echo_label_attributes( $style, 'submit_margin', 'frm_submit_margin-value' ); ?>
 							class="frm-style-item-heading">
 							<?php esc_html_e( 'Margin', 'formidable' ); ?>
-							<span class="frm_help frmfont frm_tooltip_icon" data-placement="right" data-container="body" data-original-title="<?php esc_attr_e( 'Used for navigation buttons too', 'formidable' ); ?>"></span>
+							<?php
+							FrmAppHelper::tooltip_icon(
+								__( 'Used for navigation buttons too', 'formidable' ),
+								array(
+									'data-placement' => 'right',
+									'data-container' => 'body',
+								)
+							);
+							?>
 						</label>
 					</div>
 					<div class="frm7 frm_form_field">
@@ -241,7 +249,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								$frm_style->get_field_name( 'submit_style' ),
 								array(
 									'div_class'       => 'with_frm_style frm_toggle',
-									'checked'         => ! $frm_style->get_field_name( 'submit_style' ),
+									'checked'         => ! empty( $style->post_content['submit_style'] ),
 									'echo'            => true,
 									'aria-label-attr' => __( 'Disable submit button styling', 'formidable' ),
 								)

@@ -46,6 +46,8 @@ namespace {
 		/**
 		 * @param array|string|null $query Tag query.
 		 *
+		 * @phpstan-impure
+		 *
 		 * @return bool
 		 */
 		public function next_tag( $query = null ) {
@@ -115,6 +117,8 @@ namespace {
 		 * @param string       $current
 		 * @param bool         $echo
 		 *
+		 * @phpstan-impure
+		 *
 		 * @return string
 		 */
 		public static function selected( $selected, $current, $echo = true ) {
@@ -162,6 +166,8 @@ namespace {
 		 * @param int    $view_id
 		 * @param string $listing_layout
 		 * @param string $detail_layout
+		 *
+		 * @phpstan-impure
 		 */
 		public static function maybe_create_layouts_for_view( $view_id, $listing_layout, $detail_layout ) {
 		}
@@ -322,6 +328,21 @@ namespace {
 		}
 	}
 	class FrmProEntryFormatter extends FrmEntryFormatter {
+	}
+	class FrmProFieldText extends FrmFieldText {
+	}
+	class FrmPaymentAction extends FrmFormAction {
+		public function __construct() {
+		}
+	}
+	class FrmProCopy {
+		/**
+		 * @param bool $force Whether to run the install even when the database is current.
+		 *
+		 * @return void
+		 */
+		public static function install( $force = false ) {
+		}
 	}
 	/**
 	 * The Registration add-on's entry controller. Constructing it is what lets a
@@ -492,6 +513,9 @@ namespace {
 	}
 	class FrmProFieldSettings {
 	}
+	/**
+	 * @return void
+	 */
 	function load_formidable_pro() {
 	}
 	/**
@@ -553,6 +577,15 @@ namespace {
 		public static function payment_columns( $columns = array() ) {
 		}
 	}
+	class FrmTransActionsController {
+		/**
+		 * @param array $atts
+		 *
+		 * @return void
+		 */
+		public static function trigger_payment_status_change( $atts ) {
+		}
+	}
 	class FrmProSettingsController {
 		/**
 		 * @param string $count
@@ -597,6 +630,11 @@ namespace {
 	}
 
 	class FrmProFormsController{
+		/**
+		 * @phpstan-impure
+		 *
+		 * @return void
+		 */
 		public static function enqueue_pro_web_components_script(){
 		}
 	}
@@ -858,6 +896,28 @@ namespace {
 	 */
 	function wp_unregister_ability( $name ) {
 	}
+	/**
+	 * @param string $slug Category slug.
+	 *
+	 * @return WP_Ability_Category|null
+	 */
+	function wp_unregister_ability_category( $slug ) {
+	}
+	/**
+	 * Added in WordPress 6.1, after the wordpress-stubs release this plugin pins.
+	 *
+	 * @param string $hook_name The name of the filter hook.
+	 *
+	 * @return int The number of times the filter hook has been applied.
+	 */
+	function did_filter( $hook_name ) {
+	}
+	/**
+	 * The exception the WordPress test suite throws from wp_die(). Tests catch it,
+	 * and mago analyzes the tests without loading the WordPress test library.
+	 */
+	class WPDieException extends Exception {
+	}
 }
 
 /**
@@ -869,6 +929,8 @@ namespace WP\MCP\Core {
 	class McpAdapter {
 		const VERSION = '';
 		/**
+		 * @phpstan-impure
+		 *
 		 * @return McpAdapter
 		 */
 		public static function instance() {
@@ -959,6 +1021,8 @@ namespace WPMailSMTP {
 }
 
 namespace WPMailSMTP\Providers {
+	interface MailCatcherInterface {
+	}
 	interface MailerInterface {
 		/**
 		 * @return bool
