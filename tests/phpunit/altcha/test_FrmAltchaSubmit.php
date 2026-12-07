@@ -314,6 +314,54 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 	}
 
 	/**
+	 * A validator that runs after the default priorities can still reject the entry,
+	 * so the solution is only spent after every validator.
+	 *
+	 * @covers FrmAltchaController::claim_solution
+	 */
+	public function test_late_validator_errors_do_not_spend_the_solution() {
+		$payload   = FrmAltchaTestHelper::solve( FrmAltchaTestHelper::challenge() );
+		$validator = function ( $errors ) {
+			$errors['late'] = 'Rejected by a late validator';
+			return $errors;
+		};
+
+		add_filter( 'frm_validate_entry', $validator, 1000 );
+
+		try {
+			$errors = $this->submit( $payload );
+		} finally {
+			remove_filter( 'frm_validate_entry', $validator, 1000 );
+		}
+
+		$this->assertSame( array( 'late' => 'Rejected by a late validator' ), $errors, 'Only the late validator error should be returned.' );
+		$this->assertSame( array(), $this->submit( $payload ), 'The solution should still be unspent after the rejected submit.' );
+	}
+
+	/**
+	 * Errors added on frm_entries_before_create stop the entry from being created, so the solution is given back.
+	 *
+	 * @covers FrmAltchaController::release_solutions
+	 * @covers FrmAltchaReplayHelper::release
+	 */
+	public function test_errors_before_create_give_back_the_solution() {
+		$payload      = FrmAltchaTestHelper::solve( FrmAltchaTestHelper::challenge() );
+		$challenge_id = FrmAltchaChallengeHelper::verify( $payload )['id'];
+
+		$this->assertSame( array(), $this->submit( $payload ), 'The first submit should pass validation.' );
+		$this->assertTrue( FrmAltchaReplayHelper::is_used( $challenge_id ), 'The solution should be spent once the entry is valid.' );
+
+		$errors = apply_filters( 'frm_entries_before_create', array( 'field1' => 'The total does not match' ), FrmForm::getOne( $this->form_id ) );
+
+		$this->assertArrayHasKey( 'field1', $errors, 'The error added before create should be kept.' );
+		$this->assertFalse( FrmAltchaReplayHelper::is_used( $challenge_id ), 'The solution should be given back when the entry is not created.' );
+		$this->assertSame( array(), $this->submit( $payload ), 'The visitor should be able to submit again with the same solution.' );
+
+		apply_filters( 'frm_entries_before_create', array(), FrmForm::getOne( $this->form_id ) );
+		$this->assertTrue( FrmAltchaReplayHelper::is_used( $challenge_id ), 'A solution spent on an entry that is created should stay spent.' );
+	}
+
+	/**
 	 * @covers FrmAltchaController::verify_response
 	 */
 	public function test_missing_and_invalid_payloads_fail() {
