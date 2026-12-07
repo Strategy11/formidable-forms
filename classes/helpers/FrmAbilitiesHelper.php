@@ -38,7 +38,7 @@ class FrmAbilitiesHelper {
 		 */
 		$properties = apply_filters( 'frm_mcp_field_options_properties', array() );
 
-		if ( $properties ) {
+		if ( is_array( $properties ) && $properties ) {
 			$schema['properties'] = $properties;
 		}
 
