@@ -21,6 +21,15 @@ class FrmAddonsController {
 	protected static $plugin;
 
 	/**
+	 * The last list prepared by get_prepared_api_addons(), with the state it was built from.
+	 *
+	 * @since x.x
+	 *
+	 * @var array
+	 */
+	private static $prepared_addons = array();
+
+	/**
 	 * @since 6.15
 	 *
 	 * @return void
@@ -336,7 +345,7 @@ class FrmAddonsController {
 	 * @return void
 	 */
 	protected static function organize_and_get_categories() {
-		unset( self::$categories['strategy11'] );
+		unset( self::$categories['strategy11'], self::$categories['add-on-category'] );
 		ksort( self::$categories );
 
 		$bottom_categories = array();
@@ -429,7 +438,7 @@ class FrmAddonsController {
 	 * @return void
 	 */
 	public static function license_settings() {
-		$plugins = apply_filters( 'frm_installed_addons', array() );
+		$plugins = self::get_plugins_for_license_settings();
 
 		if ( ! $plugins ) {
 			esc_html_e( 'There are no plugins on your site that require a license', 'formidable' );
@@ -439,6 +448,25 @@ class FrmAddonsController {
 		ksort( $plugins );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/addons/settings.php';
+	}
+
+	/**
+	 * Gets installed add-ons that accept a separate license key.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	public static function get_plugins_for_license_settings() {
+		$plugins = apply_filters( 'frm_installed_addons', array() );
+		foreach ( $plugins as $slug => $plugin ) {
+			$is_pro = 'formidable_pro' === $slug || 'Formidable Pro' === $plugin->plugin_name;
+			if ( $is_pro || $plugin->is_parent_licence || ! $plugin->needs_license || ! empty( $plugin->is_boost ) ) {
+				unset( $plugins[ $slug ] );
+			}
+		}
+
+		return $plugins;
 	}
 
 	/**
@@ -1057,8 +1085,7 @@ class FrmAddonsController {
 	 * @return array|false
 	 */
 	public static function get_addon( $plugin ) {
-		$addons = self::get_api_addons();
-		self::prepare_addons( $addons );
+		$addons = self::get_prepared_api_addons();
 
 		foreach ( $addons as $addon ) {
 			$slug = explode( '/', $addon['plugin'] );
@@ -1069,6 +1096,43 @@ class FrmAddonsController {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Get the API add-ons after prepare_addons(), reusing the prepared list within a request.
+	 *
+	 * Preparing the list checks the install and activation status of every add-on and builds
+	 * its links, and get_addon() runs once per action icon and upgrade button on a page. The
+	 * reuse is keyed on everything the prepared data depends on: the API list, the current user,
+	 * and the installed and active plugins. So an add-on installed, activated or deactivated
+	 * earlier in the same request is picked up on the next call instead of being masked.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	private static function get_prepared_api_addons() {
+		$addons = self::get_api_addons();
+		$state  = array(
+			'addons'  => $addons,
+			'user'    => get_current_user_id(),
+			'plugins' => array_keys( self::get_plugins() ),
+			'active'  => get_option( 'active_plugins' ),
+			'network' => is_multisite() ? get_site_option( 'active_sitewide_plugins' ) : array(),
+		);
+
+		if ( self::$prepared_addons && self::$prepared_addons['state'] === $state ) {
+			return self::$prepared_addons['prepared'];
+		}
+
+		self::prepare_addons( $addons );
+
+		self::$prepared_addons = array(
+			'state'    => $state,
+			'prepared' => $addons,
+		);
+
+		return $addons;
 	}
 
 	/**
@@ -1513,6 +1577,8 @@ class FrmAddonsController {
 	 * @since 3.04.02
 	 *
 	 * @param string $installed The plugin folder name with file name.
+	 *
+	 * @return void
 	 */
 	protected static function maybe_activate_addon( $installed ) {
 		self::ajax_activate_addon();
