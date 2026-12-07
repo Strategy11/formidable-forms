@@ -200,6 +200,47 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * Boosts run on the Pro license, so they never get a license row or the Plugin Licenses tab.
+	 *
+	 * @covers FrmAddonsController::get_plugins_for_license_settings
+	 *
+	 * @return void
+	 */
+	public function test_get_plugins_for_license_settings_excludes_boosts() {
+		$boost           = $this->make_installed_addon( 'Some Boost' );
+		$boost->is_boost = true;
+		$addon           = $this->make_installed_addon( 'Some Add-On' );
+		$register        = static function ( $plugins ) use ( $boost, $addon ) {
+			$plugins['some_boost']  = $boost;
+			$plugins['some_add_on'] = $addon;
+			return $plugins;
+		};
+		add_filter( 'frm_installed_addons', $register );
+
+		try {
+			$this->assertSame( array( 'some_add_on' => $addon ), FrmAddonsController::get_plugins_for_license_settings() );
+		} finally {
+			remove_filter( 'frm_installed_addons', $register );
+		}
+	}
+
+	/**
+	 * Build a stand-in for an installed add-on that needs its own license.
+	 *
+	 * @param string $name The add-on name shown in the license settings.
+	 *
+	 * @return stdClass
+	 */
+	private function make_installed_addon( $name ) {
+		$addon                    = new stdClass();
+		$addon->plugin_name       = $name;
+		$addon->is_parent_licence = false;
+		$addon->needs_license     = true;
+		$addon->is_boost          = false;
+		return $addon;
+	}
+
+	/**
 	 * Serve a fixed add-on list from the API for the length of the callback.
 	 *
 	 * @param callable $callback The assertions to run while the list is served.
