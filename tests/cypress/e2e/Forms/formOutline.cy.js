@@ -80,6 +80,31 @@ describe( 'Form outline', { retries: 0 }, () => {
 		} );
 	};
 
+	it( 'keeps keyboard focus in the outline when a matching field disappears', () => {
+		addField( 'text' );
+		addField( 'email' );
+		cy.get( '#frm_insert_fields_tab' ).focus().type( '{end}' );
+		cy.focused().should( 'have.id', 'frm-builder-outline-toggle' ).type( '{enter}' );
+		cy.get( '#frm-builder-outline-toggle' ).should( 'have.attr', 'aria-selected', 'true' );
+		search( 'Text' );
+		cy.get( '.frm-builder-outline-status' ).should( 'have.text', '1 matching result found.' );
+		cy.injectAxe();
+		cy.checkA11y( '.frm-settings-panel [role="tablist"]' );
+		cy.checkA11y( '#frm-show-fields .frm_opt_container input[type="text"]' );
+		cy.checkA11y( '#frm-builder-outline' );
+		cy.get( '.frm-builder-outline-field' ).first().focus().then( button => {
+			const fieldId = button.attr( 'data-field-id' );
+			cy.get( `#frm-show-fields li[data-fid="${ fieldId }"]` ).then( field => field.remove() );
+		} );
+		cy.get( '#frm-builder-outline-search-input' ).should( 'have.focus' );
+		cy.get( '.frm-builder-outline-status' ).should( 'have.text', 'No pages or fields found.' );
+		cy.focused().then( input => {
+			const event = new KeyboardEvent( 'keydown', { key: 'Enter', bubbles: true, cancelable: true } );
+			expect( input[ 0 ].dispatchEvent( event ) ).to.equal( false );
+		} );
+		cy.checkA11y( '#frm-builder-outline' );
+	} );
+
 	it( 'keeps a field reachable after clearing its label in Field Options', () => {
 		addField( 'text' );
 		addPageBreak();

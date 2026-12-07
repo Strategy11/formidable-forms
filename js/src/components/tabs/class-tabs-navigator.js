@@ -18,14 +18,14 @@ export class frmTabsNavigator {
 
 		this.flexboxSlidesGap = '16px';
 		this.navs = this.wrapper.querySelectorAll( '.frm-tabs-navs ul > li' );
-		// A tab can't contain a link, so the link inside a list item is the tab itself.
-		this.tabs = Array.from( this.navs, nav => nav.querySelector( ':scope > a' ) || nav );
 		this.slideTrackLine = this.wrapper.querySelector( '.frm-tabs-active-underline' );
 		this.slideTrack = this.wrapper.querySelector( '.frm-tabs-slide-track' );
 		this.slides = this.wrapper.querySelectorAll( '.frm-tabs-slide-track > div' );
 		this.isRTL = document.documentElement.dir === 'rtl' || document.body.dir === 'rtl';
 		this.resizeObserver = null;
 		this.filterTarget = getFilterTarget( this.wrapper );
+
+		this.controls = Array.from( this.navs, nav => nav.querySelector( ':scope > a:only-child' ) || nav );
 
 		this.init();
 	}
@@ -56,22 +56,24 @@ export class frmTabsNavigator {
 
 		this.navs.forEach( ( nav, index ) => {
 			const isSelected = index === selectedIndex;
-			const tab = this.tabs[ index ];
 			nav.classList.toggle( 'frm-active', isSelected );
-			if ( tab !== nav ) {
+			const control = this.controls[ index ];
+			if ( control !== nav ) {
 				nav.setAttribute( 'role', 'presentation' );
+			} else {
+				nav.querySelectorAll( 'a' ).forEach( anchor => anchor.setAttribute( 'tabindex', '-1' ) );
 			}
-			tab.setAttribute( 'tabindex', this.filterTarget || isSelected ? '0' : '-1' );
-			tab.setAttribute( 'role', this.filterTarget ? 'button' : 'tab' );
-			tab.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( isSelected ) );
+			control.setAttribute( 'tabindex', this.filterTarget || isSelected ? '0' : '-1' );
+			control.setAttribute( 'role', this.filterTarget ? 'button' : 'tab' );
+			control.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( isSelected ) );
 
 			if ( ! this.filterTarget && this.slides[ index ] ) {
 				const panel = this.slides[ index ];
-				tab.id = tab.id || `${ idPrefix }-tab-${ index }`;
+				control.id = control.id || `${ idPrefix }-tab-${ index }`;
 				panel.id = panel.id || `${ idPrefix }-panel-${ index }`;
-				tab.setAttribute( 'aria-controls', panel.id );
+				control.setAttribute( 'aria-controls', panel.id );
 				panel.setAttribute( 'role', 'tabpanel' );
-				panel.setAttribute( 'aria-labelledby', tab.id );
+				panel.setAttribute( 'aria-labelledby', control.id );
 				panel.setAttribute( 'tabindex', '0' );
 			}
 
@@ -103,11 +105,10 @@ export class frmTabsNavigator {
 
 		this.removeActiveClassnameFromNavs();
 		navItem.classList.add( 'frm-active' );
-		this.navs.forEach( ( nav, navIndex ) => {
-			const tab = this.tabs[ navIndex ];
-			tab.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( nav === navItem ) );
+		this.controls.forEach( ( control, navIndex ) => {
+			control.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( navIndex === index ) );
 			if ( ! this.filterTarget ) {
-				tab.setAttribute( 'tabindex', nav === navItem ? '0' : '-1' );
+				control.setAttribute( 'tabindex', navIndex === index ? '0' : '-1' );
 			}
 		} );
 		this.initSlideTrackUnderline( navItem );
@@ -118,7 +119,7 @@ export class frmTabsNavigator {
 		}
 
 		this.changeSlide( index );
-		this.keepFocusOnTab( this.tabs[ index ] );
+		this.keepFocusOnTab( this.controls[ index ] );
 
 		// Handle special case for frm_insert_fields_tab
 		const navLink = navItem.querySelector( 'a' );
@@ -157,8 +158,8 @@ export class frmTabsNavigator {
 		}
 
 		event.preventDefault();
-		this.tabs.forEach( ( tab, tabIndex ) => tab.setAttribute( 'tabindex', tabIndex === nextIndex ? '0' : '-1' ) );
-		this.tabs[ nextIndex ].focus();
+		this.controls.forEach( ( nav, navIndex ) => nav.setAttribute( 'tabindex', navIndex === nextIndex ? '0' : '-1' ) );
+		this.controls[ nextIndex ].focus();
 	}
 
 	/**
@@ -166,17 +167,17 @@ export class frmTabsNavigator {
 	 * That happens when focus was inside the panel that just became inert, anywhere in the tab list, or nowhere at all.
 	 * Focus that is somewhere else, like a field selected in the builder, is left alone.
 	 *
-	 * @param {HTMLElement} tab The selected tab.
+	 * @param {HTMLElement} navItem The selected tab.
 	 * @return {void}
 	 */
-	keepFocusOnTab( tab ) {
+	keepFocusOnTab( navItem ) {
 		// A shadow root reports null when focus is outside it, so fall back to the document.
 		const focused = this.wrapper.getRootNode().activeElement ?? document.activeElement;
 		const focusIsLost = ! focused || focused === document.body || null !== focused.closest( '[inert]' );
 		// Clicking a tab doesn't move focus to it, so focus can still be on the tab that was just deselected.
 		const focusIsInTabs = Array.from( this.navs ).some( nav => nav.contains( focused ) );
-		if ( focused !== tab && ( focusIsLost || focusIsInTabs ) ) {
-			tab.focus( { preventScroll: true } );
+		if ( focused !== navItem && ( focusIsLost || focusIsInTabs ) ) {
+			navItem.focus( { preventScroll: true } );
 		}
 	}
 

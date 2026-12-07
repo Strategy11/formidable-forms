@@ -264,7 +264,8 @@ function render( list ) {
 			updateGroupHeader( header, rows, position );
 			staleHeaders.delete( header );
 		} else {
-			rows[ 0 ].append( buildGroupHeader( rows, position ) );
+			// First in the row, so keyboard focus reaches the heading before the options it heads.
+			rows[ 0 ].prepend( buildGroupHeader( rows, position ) );
 		}
 	} );
 
@@ -506,7 +507,24 @@ function renameGroupFromHeader( nameInput ) {
 		return;
 	}
 
-	const run = getRunOf( list, nameInput.closest( 'li' ) );
+	const runs = getRuns( list );
+	const index = runs.findIndex( ( { rows } ) => rows.includes( nameInput.closest( 'li' ) ) );
+	const run = runs[ index ];
+
+	// A group is a run of rows with the same name, so sharing a name with a group next to it would merge the two.
+	if ( run && [ runs[ index - 1 ], runs[ index + 1 ] ].some( neighbor => neighbor?.group === newName ) ) {
+		nameInput.value = oldName;
+		wp.a11y?.speak(
+			sprintf(
+				/* translators: %s: Option group name. */
+				__( 'The group next to this one is already named %s. Choose a different name.', 'formidable' ),
+				newName
+			),
+			'assertive'
+		);
+		return;
+	}
+
 	run?.rows.forEach( row => setGroup( row, newName ) );
 
 	nameInput.dataset.group = newName;
@@ -558,6 +576,7 @@ function adoptGroupsForAddedRows( list, records ) {
 				if ( pendingNewGroup.has( list ) ) {
 					group = pendingNewGroup.get( list );
 					pendingNewGroup.delete( list );
+					changed = makePlaceholderUnique( rows, node ) || changed;
 				} else {
 					group = '' === group ? previousGroup : group;
 				}
@@ -578,6 +597,51 @@ function adoptGroupsForAddedRows( list, records ) {
 
 			knownRows.add( node );
 		} );
+	} );
+
+	return changed;
+}
+
+/**
+ * Numbers the placeholder option "Add Group" starts a group with, like "New Option 2", when another
+ * option already uses it. Every new option starts as "New Option", so two new groups would otherwise
+ * save two options with the same value.
+ *
+ * @param {HTMLElement[]} rows The option rows in the list.
+ * @param {HTMLElement}   row  The new option row.
+ * @return {boolean} True when the placeholder was changed.
+ */
+function makePlaceholderUnique( rows, row ) {
+	let changed = false;
+
+	[ 'label', 'value' ].forEach( key => {
+		const selector = `input[name$="[${ key }]"]`;
+		const input = row.querySelector( selector );
+		if ( ! input || '' === input.value ) {
+			return;
+		}
+
+		const taken = new Set( rows.filter( other => other !== row ).map( other => other.querySelector( selector )?.value ) );
+		const base = input.value;
+		let value = base;
+		let number = 1;
+		while ( taken.has( value ) ) {
+			number++;
+			value = `${ base } ${ number }`;
+		}
+
+		if ( value !== base ) {
+			input.value = value;
+			changed = true;
+
+			if ( 'value' === key ) {
+				// The row's default value radio or checkbox submits the saved value, so keep it in step.
+				const defaultInput = row.querySelector( 'input[name^="default_value_"]' );
+				if ( defaultInput ) {
+					defaultInput.value = value;
+				}
+			}
+		}
 	} );
 
 	return changed;
