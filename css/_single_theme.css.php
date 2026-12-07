@@ -109,11 +109,11 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 <?php } ?>
 
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_left_container{
-	grid-template-columns: var(--width) auto;
+	grid-template-columns: <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'width' ) ); ?> auto;
 }
 
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_right_container{
-	grid-template-columns: auto var(--width);
+	grid-template-columns: auto <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'width' ) ); ?>;
 }
 
 .<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_data_container,
@@ -214,7 +214,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 .<?php echo esc_html( $style_class ); ?> .frm_submit input[type=button],
 .<?php echo esc_html( $style_class ); ?> .frm_submit button,
 .frm_form_submit_style {
-	width:var(--submit-width,<?php echo esc_html( '' === $submit_width ? 'auto' : $submit_width ); ?>)<?php echo esc_html( $important ); ?>;
+	width:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_width', 'auto' ) . $important ); ?>;
 	<?php if ( ! empty( $font ) ) { ?>
 		font-family:var(--frm-submit-font-family,<?php FrmAppHelper::kses_echo( $font ); ?>);
 	<?php } ?>
@@ -222,13 +222,13 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	// These use CSS variables so the styler preview can update them without new CSS from the server.
 	// The fallback values are for .frm_form_submit_style when it is used outside of a styled form.
 	?>
-	font-size:var(--submit-font-size,<?php echo esc_html( $submit_font_size ); ?>)<?php echo esc_html( $important ); ?>;
-	height:var(--submit-height,<?php echo esc_html( $submit_height ); ?>)<?php echo esc_html( $important ); ?>;
+	font-size:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_font_size' ) . $important ); ?>;
+	height:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_height' ) . $important ); ?>;
 	line-height:normal<?php echo esc_html( $important ); ?>;
 	text-align:center;
 	background:
 	<?php
-	echo esc_html( 'var(--submit-bg-color,' . $submit_bg_color . ')' );
+	echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_bg_color' ) );
 
 	if ( $submit_bg_img ) {
 		echo esc_html( ' url(' . $submit_bg_img . ')' );
@@ -237,19 +237,19 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	?>
 	;
 	<?php if ( '' !== $submit_border_width ) : ?>
-	border-width:var(--submit-border-width,<?php echo esc_html( $submit_border_width ); ?>);
+	border-width:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_border_width' ) ); ?>;
 	<?php endif; ?>
-	border-color:var(--submit-border-color,<?php echo esc_html( $submit_border_color ); ?>)<?php echo esc_html( $important ); ?>;
+	border-color:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_border_color' ) . $important ); ?>;
 	border-style:solid;
-	color:var(--submit-text-color,<?php echo esc_html( $submit_text_color ); ?>)<?php echo esc_html( $important ); ?>;
+	color:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_text_color' ) . $important ); ?>;
 	cursor:pointer;
-	font-weight:var(--submit-weight,<?php echo esc_html( $submit_weight ); ?>)<?php echo esc_html( $important ); ?>;
-	border-radius:var(--submit-border-radius,<?php echo esc_html( $submit_border_radius ); ?>)<?php echo esc_html( $important ); ?>;
+	font-weight:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_weight' ) . $important ); ?>;
+	border-radius:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_border_radius' ) . $important ); ?>;
 	text-shadow:none;
-	padding:var(--submit-padding,<?php echo esc_html( $submit_padding ); ?>)<?php echo esc_html( $important ); ?>;
+	padding:<?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_padding' ) . $important ); ?>;
 	box-sizing:border-box;
 	<?php if ( ! empty( $submit_shadow_color ) ) { ?>
-	box-shadow:0 1px 1px var(--submit-shadow-color,<?php echo esc_html( $submit_shadow_color ); ?>);
+	box-shadow:0 1px 1px <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'submit_shadow_color' ) ); ?>;
 	<?php } ?>
 	margin:<?php echo esc_html( $submit_margin ); ?>;
 	<?php
@@ -492,7 +492,7 @@ endif;
 
 <?php if ( $pro_is_installed ) { ?>
 .<?php echo esc_html( $style_class ); ?> #frm_loading .progress-striped .progress-bar{
-	background-image:linear-gradient(45deg, var(--border-color) 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, var(--border-color) 50%, var(--border-color) 75%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0));
+	background-image:linear-gradient(45deg, <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'border_color' ) ); ?> 25%, rgba(0, 0, 0, 0) 25%, rgba(0, 0, 0, 0) 50%, <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'border_color' ) ); ?> 50%, <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'border_color' ) ); ?> 75%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0));
 }
 
 .<?php echo esc_html( $style_class ); ?> #frm_loading .progress-bar{
@@ -504,7 +504,7 @@ endif;
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total_big textarea,
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total input,
 .<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_total textarea{
-	color: var(--text-color)<?php echo esc_html( $important ); ?>;
+	color: <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'text_color' ) . $important ); ?>;
 	background-color:transparent<?php echo esc_html( $important ); ?>;
 	border:none<?php echo esc_html( $important ); ?>;
 	display:inline<?php echo esc_html( $important ); ?>;

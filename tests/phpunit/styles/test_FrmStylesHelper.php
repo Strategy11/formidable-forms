@@ -587,6 +587,78 @@ class test_FrmStylesHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * A style never prints a variable for an empty setting, and the default style variables are on the same element,
+	 * so an empty setting must not be read through var(). The declaration keeps the empty value, as before 7.1.2.
+	 *
+	 * @covers FrmStylesHelper::get_css_var_or_value
+	 */
+	public function test_empty_settings_do_not_inherit_default_style_vars() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+		$rule_css     = array();
+		$empty_keys   = array(
+			'submit_bg_color',
+			'submit_width',
+			'submit_font_size',
+			'submit_height',
+			'submit_text_color',
+			'submit_weight',
+			'submit_border_radius',
+			'submit_padding',
+			'width',
+			'border_color',
+			'text_color',
+		);
+
+		foreach ( $empty_keys as $key ) {
+			$post_content[ $key ] = '';
+		}
+
+		$post_content['submit_style'] = 0;
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style            = '';
+		$defaults         = array();
+		$pro_is_installed = true;
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$css   = preg_replace( '/\s+/', '', $css );
+		$rules = array(
+			'.frm_form_submit_style{',
+			'.frm_form_field.frm_left_container{',
+			'.frm_form_field.frm_right_container{',
+			'#frm_loading.progress-striped.progress-bar{',
+			'.frm_form_field.frm_totaltextarea{',
+		);
+
+		foreach ( $rules as $selector ) {
+			$this->assertSame( 1, preg_match( '/' . preg_quote( $selector, '/' ) . '([^}]*)\}/', $css, $matches ), 'The ' . $selector . ' rule is missing.' );
+
+			foreach ( $empty_keys as $key ) {
+				$message = 'An empty ' . $key . ' setting should not be read from a CSS variable in ' . $selector . '.';
+				$this->assertStringNotContainsString( 'var(--' . str_replace( '_', '-', $key ), $matches[1], $message );
+			}
+
+			$rule_css[ $selector ] = $matches[1];
+		}
+
+		$this->assertStringContainsString( 'width:auto;', $rule_css['.frm_form_submit_style{'], 'An empty submit width should fall back to auto.' );
+		$this->assertStringContainsString( 'font-size:;', $rule_css['.frm_form_submit_style{'], 'An empty submit font size should leave the declaration empty.' );
+		$this->assertSame( 'grid-template-columns:auto;', $rule_css['.frm_form_field.frm_left_container{'], 'An empty label width should leave the label column out.' );
+
+		$_POST = array();
+	}
+
+	/**
 	 * @covers FrmStylesHelper::get_base_font_size_settings
 	 */
 	public function test_get_base_font_size_settings() {
