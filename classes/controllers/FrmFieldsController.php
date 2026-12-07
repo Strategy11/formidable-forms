@@ -560,10 +560,15 @@ class FrmFieldsController {
 		$field = FrmFieldsHelper::setup_edit_vars( $field );
 
 		// Sanitize line by line. An unclosed tag in one line must not drop the lines after it.
+		// The newline keeps a line that is only '<' from being dropped as an unclosed tag at the end of the input.
 		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
 		$opts = explode( "\n", rtrim( $opts, "\n" ) );
-		$opts = array_map( 'wp_kses_post', $opts );
-		$opts = array_map( 'trim', $opts );
+		$opts = array_map(
+			static function ( $opt ) {
+				return trim( wp_kses_post( $opt . "\n" ) );
+			},
+			$opts
+		);
 
 		$separate                = FrmAppHelper::get_param( 'separate', '', 'post', 'sanitize_text_field' );
 		$field['separate_value'] = $separate === 'true';

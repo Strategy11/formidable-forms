@@ -339,6 +339,39 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 	}
 
 	/**
+	 * WP 7.2+ wp_kses() drops a '<' at the very end of its input. A line that is only '<' must still be kept.
+	 * The filter runs before core's own pre_kses callbacks, which would otherwise escape the '<' first.
+	 */
+	public function test_import_options_keeps_line_with_only_less_than() {
+		$field_id = $this->factory->field->create(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'checkbox',
+			)
+		);
+
+		wp_get_current_user()->add_cap( 'frm_edit_forms' );
+
+		$drop_trailing_less_than = static function ( $content ) {
+			return preg_replace( '/<\z/', '', $content );
+		};
+		add_filter( 'pre_kses', $drop_trailing_less_than, 1 );
+
+		$_POST = array(
+			'action'   => 'frm_import_options',
+			'nonce'    => wp_create_nonce( 'frm_ajax' ),
+			'field_id' => $field_id,
+			'opts'     => "Option A\n<\nOption C\n>\n=",
+		);
+
+		$response = $this->trigger_action( 'frm_import_options' );
+		remove_filter( 'pre_kses', $drop_trailing_less_than, 1 );
+
+		preg_match_all( '/\]\[label\]" value="([^"]*)"/', $response, $matches );
+		$this->assertSame( array( 'Option A', '&lt;', 'Option C', '&gt;', '=' ), array_slice( $matches[1], -5 ) );
+	}
+
+	/**
 	 * @param string $type    The field type.
 	 * @param int    $form_id The form to add the field to. Defaults to the test form.
 	 *
