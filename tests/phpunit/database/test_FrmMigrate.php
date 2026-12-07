@@ -2,11 +2,15 @@
 
 /**
  * @group database
+ *
+ * @covers FrmMigrate
  */
+#[\PHPUnit\Framework\Attributes\Group( 'database' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmMigrate::class )]
 class test_FrmMigrate extends FrmUnitTest {
 
 	/**
-	 * @covers FrmMigrate::upgrade
+	 * @see FrmMigrate::upgrade
 	 *
 	 * @todo Check if style was created
 	 */
@@ -20,9 +24,6 @@ class test_FrmMigrate extends FrmUnitTest {
 		$this->assertSame( $new_version, FrmAppHelper::plugin_version() . '-' . FrmAppHelper::$db_version );
 	}
 
-	/**
-	 * @covers FrmMigrate::maybe_create_contact_form
-	 */
 	public function test_maybe_create_contact_form() {
 		delete_option( 'frm_db_version' );
 		$frmdb = new FrmMigrate();
@@ -43,8 +44,8 @@ class test_FrmMigrate extends FrmUnitTest {
 	/**
 	 * Test to make sure a migration isn't run again
 	 *
-	 * @covers FrmMigrate::migrate_data
-	 * @covers FrmMigrate::migrate_to_17
+	 * @see FrmMigrate::migrate_data
+	 * @see FrmMigrate::migrate_to_17
 	 */
 	public function test_migrate_to_17() {
 		$form_id = $this->factory->form->create();
@@ -93,9 +94,6 @@ class test_FrmMigrate extends FrmUnitTest {
 		$this->assertSame( $expected_size, $field->field_options['size'] );
 	}
 
-	/**
-	 * @covers FrmMigrate::migrate_to_86
-	 */
 	public function test_migrate_to_86() {
 		$form_id   = $this->factory->form->create();
 		$sizes     = array(
@@ -130,9 +128,6 @@ class test_FrmMigrate extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmMigrate::migrate_to_97
-	 */
 	public function test_migrate_to_97() {
 		$form_id  = $this->factory->form->create();
 		$settings = array(
@@ -297,9 +292,31 @@ class test_FrmMigrate extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmMigrate::collation
-	 */
+	public function test_migrate_to_108() {
+		global $wpdb;
+
+		$css = '.with_frm_style{color:#000;}';
+		update_option( 'frmpro_css', $css, false );
+		delete_option( 'frm_saved_css_hash' );
+
+		$frmdb = new FrmMigrate();
+		$this->run_private_method( array( $frmdb, 'migrate_to_108' ), array() );
+
+		$this->assertFalse( get_option( 'frmpro_css' ) );
+		$this->assertSame( hash( 'sha256', $css ), get_option( 'frm_saved_css_hash' ) );
+
+		$autoload = $wpdb->get_var( $wpdb->prepare( 'SELECT autoload FROM %i WHERE option_name = %s', $wpdb->options, 'frm_saved_css_hash' ) );
+		$this->assertContains( $autoload, array( 'no', 'off' ) );
+
+		// Nothing to fingerprint when the old option is empty.
+		delete_option( 'frm_saved_css_hash' );
+		update_option( 'frmpro_css', '', false );
+		$this->run_private_method( array( $frmdb, 'migrate_to_108' ), array() );
+
+		$this->assertFalse( get_option( 'frmpro_css' ) );
+		$this->assertFalse( get_option( 'frm_saved_css_hash' ) );
+	}
+
 	public function test_collation() {
 		global $wpdb;
 
@@ -322,9 +339,6 @@ class test_FrmMigrate extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmMigrate::migrate_to_16
-	 */
 	public function test_migrate_from_12_to_current() {
 		self::frm_install();
 
@@ -370,15 +384,17 @@ class test_FrmMigrate extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmMigrate::uninstall
-	 */
 	public function test_uninstall() {
 		$this->set_user_by_role( 'administrator' );
+
+		update_option( FrmAltchaChallengeHelper::SECRET_OPTION, 'test-secret', false );
+		update_option( FrmAltchaHelper::SETTINGS_OPTION, array( 'complexity' => 'medium' ), false );
 
 		$frmdb       = new FrmMigrate();
 		$uninstalled = $frmdb->uninstall();
 		$this->assertTrue( $uninstalled );
+		$this->assertFalse( get_option( FrmAltchaChallengeHelper::SECRET_OPTION ), 'Uninstall should delete the ALTCHA signing key.' );
+		$this->assertFalse( get_option( FrmAltchaHelper::SETTINGS_OPTION ), 'Uninstall should delete the ALTCHA settings.' );
 
 		$this->markTestIncomplete( 'Make sure uninstall is complete' );
 		self::do_tables_exist( false );

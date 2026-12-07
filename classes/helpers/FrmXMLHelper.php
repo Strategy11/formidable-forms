@@ -48,7 +48,7 @@ class FrmXMLHelper {
 			$error_message = sprintf(
 				/* translators: 1: Documentation link */
 				__( 'In order to install XML, your server must have DOMDocument installed. Follow our documentation on %1$s to ensure DOMDocument is properly set up and XML support is enabled.', 'formidable' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-				'<a href="https://formidableforms.com/knowledgebase/import-forms-entries-and-views/#kb-your-server-does-not-have-xml-enabled" target="_blank">Importing Forms, Entries, and Views</a>' // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+				'<a href="' . esc_url( FrmAppHelper::get_doc_url( 'import-forms-entries-and-views/#kb-your-server-does-not-have-xml-enabled', 'dom-document-missing' ) ) . '" target="_blank">Importing Forms, Entries, and Views</a>' // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			);
 
 			return new WP_Error( 'SimpleXML_parse_error', $error_message, libxml_get_errors() );
@@ -146,7 +146,7 @@ class FrmXMLHelper {
 
 		if ( empty( $imported['form_status'] ) ) {
 			// Check for an error message in the XML.
-			if ( isset( $xml->Code ) && isset( $xml->Message ) ) { // phpcs:ignore WordPress.NamingConventions
+			if ( isset( $xml->Code, $xml->Message ) ) { // phpcs:ignore WordPress.NamingConventions
 				$imported['error'] = (string) $xml->Message; // phpcs:ignore WordPress.NamingConventions
 			}
 		}
@@ -438,6 +438,8 @@ class FrmXMLHelper {
 	 * @since 2.0.16
 	 *
 	 * @param array $forms
+	 *
+	 * @return void
 	 */
 	private static function put_child_forms_first( &$forms ) {
 		$child_forms   = array();
@@ -464,6 +466,8 @@ class FrmXMLHelper {
 	 * @param int   $form_id
 	 * @param int   $parent_form_id
 	 * @param array $child_forms
+	 *
+	 * @return void
 	 */
 	private static function track_imported_child_forms( $form_id, $parent_form_id, &$child_forms ) {
 		if ( $parent_form_id ) {
@@ -479,6 +483,8 @@ class FrmXMLHelper {
 	 *
 	 * @param array $imported_forms
 	 * @param array $child_forms
+	 *
+	 * @return void
 	 */
 	private static function maybe_update_child_form_parent_id( $imported_forms, $child_forms ) {
 		foreach ( $child_forms as $child_form_id => $old_parent_form_id ) {
@@ -505,6 +511,8 @@ class FrmXMLHelper {
 	 * @param object           $this_form
 	 * @param array            $form_fields
 	 * @param array            $imported
+	 *
+	 * @return void
 	 */
 	private static function import_xml_fields( $xml_fields, $form_id, $this_form, &$form_fields, &$imported ) {
 		$in_section                = 0;
@@ -544,11 +552,8 @@ class FrmXMLHelper {
 
 					self::do_after_field_imported_action( $f, $form_fields, $old_field_id );
 
-					// Unset old field id.
-					unset( $form_fields[ $form_fields[ $f['field_key'] ] ] );
-
-					// Unset old field key.
-					unset( $form_fields[ $f['field_key'] ] );
+					// Unset the old field id, then the old field key. The id lookup reads the key, so it goes first.
+					unset( $form_fields[ $form_fields[ $f['field_key'] ] ], $form_fields[ $f['field_key'] ] );
 				} else {
 					// If no matching field id or key in this form, create the field.
 					self::create_imported_field( $f, $imported );
@@ -732,6 +737,8 @@ class FrmXMLHelper {
 	 *
 	 * @param array $f
 	 * @param array $imported
+	 *
+	 * @return void
 	 */
 	private static function maybe_update_form_select( &$f, $imported ) {
 		if ( ! isset( $imported['forms'] ) ) {
@@ -875,7 +882,7 @@ class FrmXMLHelper {
 			$f = self::maybe_import_images_for_options( $f );
 		}
 
-		$new_id = FrmField::create( $f );
+		$new_id = FrmField::create_copy( $f );
 
 		if ( ! $new_id ) {
 			return;
@@ -941,8 +948,13 @@ class FrmXMLHelper {
 				'fr.parent_form_id' => $form_id,
 			),
 		);
-		$fields               = FrmField::getAll( $where, 'field_order' );
-		$field_id_by_key      = wp_list_pluck( $fields, 'id', 'field_key' );
+		/**
+		 * The field objects in the form and its child forms.
+		 *
+		 * @var array<stdClass> $fields
+		 */
+		$fields          = FrmField::getAll( $where, 'field_order' );
+		$field_id_by_key = wp_list_pluck( $fields, 'id', 'field_key' );
 
 		foreach ( $fields as $field ) {
 			$before            = (array) clone $field;
@@ -980,7 +992,7 @@ class FrmXMLHelper {
 			return;
 		}
 
-		if ( is_numeric( $form['options']['custom_style'] ) && 1 === intval( $form['options']['custom_style'] ) ) {
+		if ( is_numeric( $form['options']['custom_style'] ) && 1 === (int) $form['options']['custom_style'] ) {
 			// Set to default
 			$form['options']['custom_style'] = 1;
 
@@ -1035,6 +1047,46 @@ class FrmXMLHelper {
 		if ( $has_changed ) {
 			FrmForm::update( $form['id'], $form );
 		}
+	}
+
+	/**
+	 * Save an imported action, style, view, or page.
+	 *
+	 * @param array $post     Imported post values.
+	 * @param array $imported IDs and statuses from the import.
+	 *
+	 * @return false|int
+	 */
+	private static function save_imported_post( &$post, $imported ) {
+		$post_id = false;
+
+		if ( $post['post_type'] === FrmFormActionsController::$action_post_type ) {
+			$action_control = FrmFormActionsController::get_form_actions( $post['post_excerpt'] );
+
+			if ( $action_control && is_object( $action_control ) && isset( $imported['form_status'] ) ) {
+				$post_id = $action_control->maybe_create_action( $post, $imported['form_status'] );
+			}
+			unset( $action_control );
+		} elseif ( $post['post_type'] === 'frm_styles' ) {
+			// Properly encode post content before inserting the post
+			$post['post_content'] = FrmAppHelper::maybe_json_decode( $post['post_content'] );
+			$post['post_content'] = FrmAppHelper::prepare_and_encode( $post['post_content'] );
+			// Store template data additionally to a postmeta that can be used to revert the style to default template style.
+			$post['postmeta']['frm_style_default'] = $post['post_content'];
+
+			// Create/update post now
+			$post_id = wp_insert_post( $post );
+		} else {
+			if ( $post['post_type'] === 'frm_display' ) {
+				$post['post_content'] = self::maybe_prepare_json_view_content( $post['post_content'] );
+			} elseif ( 'page' === $post['post_type'] && isset( $imported['posts'][ $post['post_parent'] ] ) ) {
+				$post['post_parent'] = $imported['posts'][ $post['post_parent'] ];
+			}
+			// Create/update post now
+			$post_id = wp_insert_post( $post );
+		}//end if
+
+		return $post_id;
 	}
 
 	/**
@@ -1094,33 +1146,7 @@ class FrmXMLHelper {
 
 			unset( $item );
 
-			$post_id = false;
-
-			if ( $post['post_type'] === $form_action_type ) {
-				$action_control = FrmFormActionsController::get_form_actions( $post['post_excerpt'] );
-
-				if ( $action_control && is_object( $action_control ) && isset( $imported['form_status'] ) ) {
-					$post_id = $action_control->maybe_create_action( $post, $imported['form_status'] );
-				}
-				unset( $action_control );
-			} elseif ( $post['post_type'] === 'frm_styles' ) {
-				// Properly encode post content before inserting the post
-				$post['post_content'] = FrmAppHelper::maybe_json_decode( $post['post_content'] );
-				$post['post_content'] = FrmAppHelper::prepare_and_encode( $post['post_content'] );
-				// Store template data additionally to a postmeta that can be used to revert the style to default template style.
-				$post['postmeta']['frm_style_default'] = $post['post_content'];
-
-				// Create/update post now
-				$post_id = wp_insert_post( $post );
-			} else {
-				if ( $post['post_type'] === 'frm_display' ) {
-					$post['post_content'] = self::maybe_prepare_json_view_content( $post['post_content'] );
-				} elseif ( 'page' === $post['post_type'] && isset( $imported['posts'][ $post['post_parent'] ] ) ) {
-					$post['post_parent'] = $imported['posts'][ $post['post_parent'] ];
-				}
-				// Create/update post now
-				$post_id = wp_insert_post( $post );
-			}//end if
+			$post_id = self::save_imported_post( $post, $imported );
 
 			if ( ! is_numeric( $post_id ) ) {
 				continue;
@@ -1139,7 +1165,7 @@ class FrmXMLHelper {
 				$this_type = $post_types[ $post['post_type'] ];
 			}
 
-			if ( isset( $post['ID'] ) && (int) $post_id === (int) $post['ID'] ) {
+			if ( isset( $post['ID'] ) && $post_id === (int) $post['ID'] ) {
 				++$imported['updated'][ $this_type ];
 			} else {
 				++$imported['imported'][ $this_type ];
@@ -1307,7 +1333,7 @@ class FrmXMLHelper {
 	private static function maybe_prepare_json_view_content( $content ) {
 		$maybe_decoded = FrmAppHelper::maybe_json_decode( $content );
 
-		if ( is_array( $maybe_decoded ) && isset( $maybe_decoded[0] ) && isset( $maybe_decoded[0]['box'] ) ) {
+		if ( is_array( $maybe_decoded ) && isset( $maybe_decoded[0]['box'] ) ) {
 			return FrmAppHelper::prepare_and_encode( $maybe_decoded );
 		}
 
@@ -1352,11 +1378,90 @@ class FrmXMLHelper {
 	}
 
 	/**
+	 * Replace field IDs in imported view options.
+	 *
+	 * @param mixed $options           Decoded view options.
+	 * @param array $frm_duplicate_ids Imported field IDs indexed by their original IDs.
+	 *
+	 * @return void
+	 */
+	private static function remap_view_option_fields( &$options, $frm_duplicate_ids ) {
+		foreach ( array( 'date_field_id', 'edate_field_id' ) as $setting_name ) {
+			if ( isset( $options[ $setting_name ] ) && is_numeric( $options[ $setting_name ] ) && isset( $frm_duplicate_ids[ $options[ $setting_name ] ] ) ) {
+				$options[ $setting_name ] = $frm_duplicate_ids[ $options[ $setting_name ] ];
+			}
+		}
+
+		if ( ! empty( $options['map_address_fields'] ) ) {
+			foreach ( $options['map_address_fields'] as $address_field_key => $address_field_id ) {
+				if ( isset( $frm_duplicate_ids[ $address_field_id ] ) ) {
+					$options['map_address_fields'][ $address_field_key ] = $frm_duplicate_ids[ $address_field_id ];
+				}
+			}
+		}
+
+		if ( ! empty( $options['calendar_options'] ) ) {
+			foreach ( $options['calendar_options'] as $calendar_option_group_key => $calendar_option ) {
+				if ( isset( $frm_duplicate_ids[ $calendar_option['value'] ] ) ) {
+					$options['calendar_options'][ $calendar_option_group_key ]['value'] = $frm_duplicate_ids[ $calendar_option['value'] ];
+				}
+			}
+		}
+
+		if ( ! empty( $options['timeline_options'] ) ) {
+			foreach ( $options['timeline_options'] as $timeline_option_group_key => $timeline_group_option ) {
+				foreach ( $timeline_group_option as $timeline_option_key => $timeline_option ) {
+					if ( isset( $frm_duplicate_ids[ $timeline_option ] ) ) {
+						$options['timeline_options'][ $timeline_option_group_key ][ $timeline_option_key ] = $frm_duplicate_ids[ $timeline_option ];
+					}
+				}
+			}
+		}
+
+		self::remap_view_query_fields( $options, $frm_duplicate_ids );
+	}
+
+	/**
+	 * Replace field IDs in view filtering and sorting options.
+	 *
+	 * @param mixed $options           Decoded view options.
+	 * @param array $frm_duplicate_ids Imported field IDs indexed by their original IDs.
+	 *
+	 * @return void
+	 */
+	private static function remap_view_query_fields( &$options, $frm_duplicate_ids ) {
+		$check_dup_array = array();
+
+		if ( ! empty( $options['order_by'] ) ) {
+			if ( is_numeric( $options['order_by'] ) && isset( $frm_duplicate_ids[ $options['order_by'] ] ) ) {
+				$options['order_by'] = $frm_duplicate_ids[ $options['order_by'] ];
+			} elseif ( is_array( $options['order_by'] ) ) {
+				$check_dup_array[] = 'order_by';
+			}
+		}
+
+		if ( ! empty( $options['where'] ) ) {
+			$check_dup_array[] = 'where';
+		}
+
+		foreach ( $check_dup_array as $check_k ) {
+			foreach ( (array) $options[ $check_k ] as $mk => $mv ) {
+				if ( isset( $frm_duplicate_ids[ $mv ] ) ) {
+					$options[ $check_k ][ $mk ] = $frm_duplicate_ids[ $mv ];
+				}
+				unset( $mk, $mv );
+			}
+		}
+	}
+
+	/**
 	 * @param array    $post
 	 * @param stdClass $meta
 	 * @param array    $imported
+	 *
+	 * @return void
 	 */
-	private static function populate_postmeta( &$post, $meta, $imported ) { // phpcs:ignore SlevomatCodingStandard.Complexity.Cognitive.ComplexityTooHigh, Generic.Metrics.CyclomaticComplexity.MaxExceeded, SlevomatCodingStandard.Files.LineLength.LineTooLong
+	private static function populate_postmeta( &$post, $meta, $imported ) {
 		global $frm_duplicate_ids;
 
 		$m = array(
@@ -1375,64 +1480,10 @@ class FrmXMLHelper {
 					$m['value'] = self::maybe_prepare_json_view_content( $m['value'] );
 					$m['value'] = FrmFieldsHelper::switch_field_ids( $m['value'] );
 				} elseif ( 'frm_options' === $m['key'] ) {
-					foreach ( array( 'date_field_id', 'edate_field_id' ) as $setting_name ) {
-						if ( isset( $m['value'][ $setting_name ] ) && is_numeric( $m['value'][ $setting_name ] ) && isset( $frm_duplicate_ids[ $m['value'][ $setting_name ] ] ) ) {
-							$m['value'][ $setting_name ] = $frm_duplicate_ids[ $m['value'][ $setting_name ] ];
-						}
-					}
-
-					if ( ! empty( $m['value']['map_address_fields'] ) ) {
-						foreach ( $m['value']['map_address_fields'] as $address_field_key => $address_field_id ) {
-							if ( isset( $frm_duplicate_ids[ $address_field_id ] ) ) {
-								$m['value']['map_address_fields'][ $address_field_key ] = $frm_duplicate_ids[ $address_field_id ];
-							}
-						}
-					}
-
-					if ( ! empty( $m['value']['calendar_options'] ) ) {
-						foreach ( $m['value']['calendar_options'] as $calendar_option_group_key => $calendar_option ) {
-							if ( isset( $frm_duplicate_ids[ $calendar_option['value'] ] ) ) {
-								$m['value']['calendar_options'][ $calendar_option_group_key ]['value'] = $frm_duplicate_ids[ $calendar_option['value'] ];
-							}
-						}
-					}
-
-					if ( ! empty( $m['value']['timeline_options'] ) ) {
-						foreach ( $m['value']['timeline_options'] as $timeline_option_group_key => $timeline_group_option ) {
-							foreach ( $timeline_group_option as $timeline_option_key => $timeline_option ) {
-								// @mago-expect lint:excessive-nesting
-								if ( isset( $frm_duplicate_ids[ $timeline_option ] ) ) {
-									$m['value']['timeline_options'][ $timeline_option_group_key ][ $timeline_option_key ] = $frm_duplicate_ids[ $timeline_option ];
-								}
-							}
-						}
-					}
-
-					$check_dup_array = array();
-
-					if ( ! empty( $m['value']['order_by'] ) ) {
-						if ( is_numeric( $m['value']['order_by'] ) && isset( $frm_duplicate_ids[ $m['value']['order_by'] ] ) ) {
-							$m['value']['order_by'] = $frm_duplicate_ids[ $m['value']['order_by'] ];
-						} elseif ( is_array( $m['value']['order_by'] ) ) {
-							$check_dup_array[] = 'order_by';
-						}
-					}
-
-					if ( ! empty( $m['value']['where'] ) ) {
-						$check_dup_array[] = 'where';
-					}
-
-					foreach ( $check_dup_array as $check_k ) {
-						foreach ( (array) $m['value'][ $check_k ] as $mk => $mv ) {
-							if ( isset( $frm_duplicate_ids[ $mv ] ) ) {
-								$m['value'][ $check_k ][ $mk ] = $frm_duplicate_ids[ $mv ];
-							}
-							unset( $mk, $mv );
-						}
-					}
-				}//end if
-			}//end if
-		}//end if
+					self::remap_view_option_fields( $m['value'], $frm_duplicate_ids );
+				}
+			}
+		}
 
 		if ( ! is_array( $m['value'] ) ) {
 			$m['value'] = FrmAppHelper::maybe_json_decode( $m['value'] );
@@ -1456,6 +1507,8 @@ class FrmXMLHelper {
 	 *
 	 * @param array  $post By reference.
 	 * @param object $item The XML object data.
+	 *
+	 * @return void
 	 */
 	private static function populate_taxonomies( &$post, $item ) {
 		foreach ( $item->category as $c ) {
@@ -1557,6 +1610,8 @@ class FrmXMLHelper {
 	/**
 	 * @param array $post
 	 * @param int   $post_id
+	 *
+	 * @return void
 	 */
 	private static function update_layout( &$post, $post_id ) {
 		if ( ! is_callable( 'FrmViewsLayout::maybe_create_layouts_for_view' ) ) {
@@ -1741,6 +1796,8 @@ class FrmXMLHelper {
 	 *
 	 * @param array  $result The response from the XML import.
 	 * @param string $message The response shown on the page after import.
+	 *
+	 * @return void
 	 */
 	private static function add_form_link_to_message( $result, &$message ) {
 		$total_forms = $result['imported']['forms'] + $result['updated']['forms'];
@@ -2033,6 +2090,8 @@ class FrmXMLHelper {
 	 * @param string $post_type
 	 * @param array  $imported
 	 * @param bool   $switch
+	 *
+	 * @return void
 	 */
 	private static function migrate_post_settings_to_action( $form_options, $form_id, $post_type, &$imported, $switch ) {
 		if ( empty( $form_options['create_post'] ) ) {

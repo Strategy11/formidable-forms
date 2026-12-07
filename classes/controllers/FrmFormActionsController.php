@@ -20,6 +20,8 @@ class FrmFormActionsController {
 	 * post_content: json settings
 	 * menu_order: form id
 	 * post_excerpt: action type
+	 *
+	 * @return void
 	 */
 	public static function register_post_types() {
 		register_post_type(
@@ -42,6 +44,9 @@ class FrmFormActionsController {
 		self::actions_init();
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function actions_init() {
 		self::$registered_actions = new Frm_Form_Action_Factory();
 		self::register_actions();
@@ -165,6 +170,8 @@ class FrmFormActionsController {
 	 * @since 4.0
 	 *
 	 * @param array $values
+	 *
+	 * @return void
 	 */
 	public static function email_settings( $values ) {
 		$form            = FrmForm::getOne( $values['id'] );
@@ -444,6 +451,8 @@ class FrmFormActionsController {
 	 *
 	 * @param object $action_control
 	 * @param array  $allowed
+	 *
+	 * @return void
 	 */
 	public static function show_action_icon_link( $action_control, $allowed ) {
 		$data        = array();
@@ -629,15 +638,15 @@ class FrmFormActionsController {
 			return;
 		}
 
-		$documentation_url = 'https://formidableforms.com/knowledgebase/frm_form_action_limit/#kb-increase-limit-of-form-actions';
+		$documentation_url = FrmAppHelper::get_doc_url( 'frm_form_action_limit/#kb-increase-limit-of-form-actions', 'form-action-limit' );
 
 		echo '<div class="frm_warning_style">';
 		FrmAppHelper::icon_by_class( 'frmfont frm_alert_icon' );
 		echo '&nbsp;';
 		printf(
-			// translators: %s: URL to documentation
+			// translators: %s: Link to documentation
 			esc_html__( 'You have reached your form action limit. To increase this limit, you will require additional code. Visit our documentation at %s.', 'formidable' ),
-			'<a href="' . esc_url( $documentation_url ) . '" target="_blank">' . esc_html( $documentation_url ) . '</a>'
+			'<a href="' . esc_url( $documentation_url ) . '" target="_blank">' . esc_html__( 'Increase Limit of Form Actions', 'formidable' ) . '</a>'
 		);
 		echo '</div>';
 	}
@@ -659,6 +668,9 @@ class FrmFormActionsController {
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-form-actions/form_action.php';
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function add_form_action() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -954,6 +966,11 @@ class FrmFormActionsController {
 				continue;
 			}
 
+			if ( FrmSpamEntriesHelper::is_spam( $entry ) ) {
+				// Actions never run for spam. They can be triggered when the entry is marked as not spam.
+				continue;
+			}
+
 			$child_entry = ( is_numeric( $form->parent_form_id ) && $form->parent_form_id ) || ( $entry && ( (int) $entry->form_id !== (int) $form->id || $entry->parent_item_id ) ) || ! empty( $args['is_child'] ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 
 			if ( $child_entry ) {
@@ -1212,6 +1229,9 @@ class Frm_Form_Action_Factory {
 		}
 	}
 
+	/**
+	 * @return void
+	 */
 	public function _register_actions() {
 		$keys = array_keys( $this->actions );
 
