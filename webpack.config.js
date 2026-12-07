@@ -159,17 +159,13 @@ const jsConfig = {
         use: [{ loader: 'babel-loader' }]
       },
       {
-        test: /\.svg$/,
-        use: ['@svgr/webpack']
-      },
-      {
         test: /\.css$/i,
         use: ['style-loader', 'css-loader'],
         exclude: /-component\.css$/
       },
 	  {
 		test: /-component\.css$/i,
-		use: ['raw-loader']
+		type: 'asset/source'
 	  },
       {
         test: /\.scss$/,
