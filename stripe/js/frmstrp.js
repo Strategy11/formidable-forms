@@ -137,7 +137,7 @@
 		}
 
 		function handleMutations() {
-			if ( paymentFieldIsConditionallyHidden( form ) || readyToSubmitStripeLink( form ) ) {
+			if ( ! submitButtonIsConditionallyDisabled( form ) && ( paymentFieldIsConditionallyHidden( form ) || readyToSubmitStripeLink( form ) ) ) {
 				thisForm = form;
 				running = 0;
 				enableSubmit();
@@ -1187,11 +1187,23 @@
 			return false;
 		}
 
+		return ! submitButtonIsConditionallyDisabled( form );
+	}
+
+	/**
+	 * Check if a Pro conditional logic rule is disabling the submit button.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} form
+	 * @return {boolean} True if Pro is active and its rule disables the submit button.
+	 */
+	function submitButtonIsConditionallyDisabled( form ) {
 		if ( 'object' !== typeof window.frmProForm || 'function' !== typeof window.frmProForm.submitButtonIsConditionallyDisabled ) {
-			return true;
+			return false;
 		}
 
-		return ! window.frmProForm.submitButtonIsConditionallyDisabled( form );
+		return window.frmProForm.submitButtonIsConditionallyDisabled( form );
 	}
 
 	/**

@@ -29,6 +29,7 @@ function runScript( readyState ) {
 
 	runInNewContext( source, {
 		window: { frmPayPalVars: {}, paypal: {} },
+		frmPayPalVars: { settings: [] },
 		document,
 		jQuery,
 		setInterval,
@@ -93,6 +94,7 @@ async function checkOverlappingInitialization() {
 			createElement: () => ( { classList: { add() {} }, append() {} } ),
 		},
 		getPayPalSettings: () => [ { one: 'recurring', paypalLayout: 'card_only' } ],
+		getPayPalCardElement: root => root.querySelector( '.frm-card-element' ),
 		waitForVisiblePaymentField: async () => {},
 		listenForFieldMutations() {},
 		listenForSubmitButtonMutations() {},
@@ -155,6 +157,7 @@ test( 'a page change before the PayPal SDK loads leaves initialization to the bo
 		window: {},
 		document: { querySelector: () => ( { closest: () => ( {} ) } ) },
 		getPayPalSettings: () => [ { one: 'single' } ],
+		getPayPalCardElement: root => root.querySelector( '.frm-card-element' ),
 	};
 	runInNewContext( `let thisForm, cardElementContainer, isRecurring;${ source.slice( start, end ) }`, context );
 	await context.paypalInit();
