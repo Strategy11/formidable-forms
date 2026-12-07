@@ -25,6 +25,8 @@ let template;
 let strings;
 // Fields whose conditional logic points at each field, keyed by the field it points at.
 const logicDependents = new Map();
+// Fields whose saved conditional logic points at another field.
+const fieldsWithLogic = new Set();
 
 /**
  * Turn each preview placeholder into an empty field list item, before the builder scans its grid.
@@ -63,6 +65,9 @@ export function hydrateFieldPreviews() {
 
 		// Layout and order changes made before the settings arrive are kept here.
 		addFieldSettingsMetadata( placeholder, fieldId, getSettingsMetadata( data ) );
+		if ( data.logic?.length ) {
+			fieldsWithLogic.add( fieldId );
+		}
 		data.logic?.forEach( logicFieldId => {
 			const key = String( logicFieldId );
 			if ( ! logicDependents.has( key ) ) {
@@ -87,6 +92,18 @@ export function hydrateFieldPreviews() {
  */
 export function getFieldsWithLogicOn( fieldId ) {
 	return logicDependents.get( String( fieldId ) ) || [];
+}
+
+/**
+ * Whether a field drawn from page data has saved conditional logic, so callers can tell without
+ * loading its settings panel. Only use it while that panel is pending, since the panel can change it.
+ *
+ * @since x.x
+ * @param {string} fieldId Numeric field ID.
+ * @return {boolean} True when the field's saved logic points at another field.
+ */
+export function hasSavedLogic( fieldId ) {
+	return fieldsWithLogic.has( String( fieldId ) );
 }
 
 /**
@@ -230,7 +247,7 @@ export function createField( template, data, strings ) {
 
 	const label = container.querySelector( '.frm_primary_label' );
 	label.id = `field_label_${ id }`;
-	// Keep the name in its own span, like show_label_on_form_builder in PHP, so live label edits leave the rest of the label alone.
+	// Keep the name in its own span, like show_label_on_form_builder in PHP, so live label edits and other code can read or update it without touching the required and collapsed markers.
 	label.firstElementChild.innerHTML = data.label || '';
 
 	const required = label.querySelector( '.frm_required' );

@@ -1,3 +1,4 @@
+const { formatBulkOptionLabel } = require( '../optionGroups' );
 const { updateComboSelectPreview } = require( '../fieldPreview' );
 const { materializeAllFieldSettings } = require( '../deferredFieldSettings' );
 module.exports = function createFieldOptions( {
@@ -56,7 +57,7 @@ module.exports = function createFieldOptions( {
 				stack.push( formulaArray[ i ] );
 				continue;
 			}
-			if ( Object.hasOwn( closing, formulaArray[ i ] ) ) {
+			if ( formulaArray[ i ] in closing ) {
 				top = stack.pop();
 				if ( top !== closing[ formulaArray[ i ] ] ) {
 					hasUnmatchedClosing = true;
@@ -452,6 +453,7 @@ module.exports = function createFieldOptions( {
 				return;
 			}
 			let content = '';
+			const groupState = { previous: '' };
 			const fieldId = jQuery( this ).closest( '[data-fid]' ).data( 'fid' );
 			const separate = usingSeparateValues( fieldId );
 			const product = isProductField( fieldId );
@@ -470,7 +472,7 @@ module.exports = function createFieldOptions( {
 				if ( key !== '000' ) {
 					const label = document.getElementsByName( `field_options[options_${ fieldId }][${ key }][label]` )[ 0 ];
 					if ( label !== undefined ) {
-						content += label.value;
+						content += formatBulkOptionLabel( opts[ i ], label.value, groupState );
 						if ( separate ) {
 							content += `|${ document.getElementsByName( `field_options[options_${ fieldId }][${ key }][value]` )[ 0 ].value }`;
 						}
@@ -480,11 +482,9 @@ module.exports = function createFieldOptions( {
 						content += '\r\n';
 					}
 				}
-
-				if ( i >= opts.length - 1 ) {
-					document.getElementById( 'frm_bulk_options' ).value = content;
-				}
 			}
+
+			document.getElementById( 'frm_bulk_options' ).value = content;
 
 			$info.dialog( 'open' );
 
@@ -744,7 +744,12 @@ module.exports = function createFieldOptions( {
 		const fieldId = this.getAttribute( 'data-fid' );
 
 		jQuery( parentLi ).fadeOut( 'fast', function() {
-			wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			// Logic that uses this choice may be in settings that haven't loaded. Remove the choice from it once they have.
+			// This runs right away when they are all loaded, so the option is still in the list.
+			builder.fieldLoading.whenLogicSettingsLoaded( fieldId, () => {
+				materializeAllFieldSettings( prepareLoadedFieldMarkup );
+				wp.hooks.doAction( 'frm_before_delete_field_option', this );
+			} );
 			jQuery( parentLi ).remove();
 
 			const hasOther = jQuery( parentUl ).find( '.frm_other_option' );
