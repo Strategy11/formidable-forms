@@ -162,11 +162,13 @@ export function initFormOutline() {
 		const focusedFieldId = focusedButton?.dataset.fieldId;
 		const focusedClass = focusedButton?.className;
 		list.replaceChildren( fragment );
-		if ( focusedFieldId !== undefined ) {
-			list.querySelector( `button.${ focusedClass }[data-field-id="${ focusedFieldId }"]` )?.focus( { preventScroll: true } );
-		}
 		emptyMessage.classList.toggle( 'frm_hidden', ! showEmpty );
 		search.parentElement.classList.toggle( 'frm_hidden', ! hasFields && ! loading );
+		if ( focusedFieldId !== undefined ) {
+			const replacement = list.querySelector( `button.${ focusedClass }[data-field-id="${ focusedFieldId }"]` );
+			const fallback = hasFields || loading ? search : toggle;
+			( replacement || fallback ).focus( { preventScroll: true } );
+		}
 		if ( noResults ) {
 			/* translators: %s: The search text */
 			emptyTitle.textContent = sprintf( __( 'No results for “%s”', 'formidable' ), search.value.trim() );
@@ -179,6 +181,10 @@ export function initFormOutline() {
 		}
 		if ( query === '' && loading ) {
 			announce( __( 'Loading fields…', 'formidable' ) );
+			return;
+		}
+		if ( ! hasFields && ! loading && ! query ) {
+			announce( emptyTitle.textContent );
 			return;
 		}
 		if ( query === '' ) {
@@ -361,6 +367,9 @@ export function initFormOutline() {
 		}
 		const items = Array.from( list.querySelectorAll( 'button[data-field-id]' ) );
 		if ( items.length === 0 ) {
+			if ( event.key === 'Enter' && event.target === search ) {
+				event.preventDefault();
+			}
 			return;
 		}
 		const index = items.indexOf( document.activeElement );
