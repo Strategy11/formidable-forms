@@ -1293,7 +1293,7 @@
 	 * @return {void}
 	 */
 	function syncEditPageAfterResetAction( defaultValues ) {
-		for ( const key in defaultValues ) {
+		for ( const key of Object.keys( defaultValues ) ) {
 			let targetInput = document.querySelector( `input[name$="[${ key }]"], select[name$="[${ key }]"]` );
 			if ( ! targetInput ) {
 				continue;
