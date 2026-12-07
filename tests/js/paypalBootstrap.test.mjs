@@ -92,12 +92,16 @@ async function checkOverlappingInitialization() {
 			querySelector: () => element,
 			createElement: () => ( { classList: { add() {} }, append() {} } ),
 		},
-		getPayPalSettings: () => [ { one: 'single', paypalLayout: 'checkout_only' } ],
+		getPayPalSettings: () => [ { one: 'recurring', paypalLayout: 'card_only' } ],
 		waitForVisiblePaymentField: async () => {},
 		listenForFieldMutations() {},
 		listenForSubmitButtonMutations() {},
 		paymentMethods: methods,
-		discoverPaymentMethods: async () => methods.set( 'paypal', { eligible: true, render: async () => {} } ),
+		discoverPaymentMethods: async ( { buttonsAreEnabled } ) => {
+			if ( buttonsAreEnabled ) {
+				methods.set( 'paypal', { eligible: true, render: async () => {} } );
+			}
+		},
 		discoverDeferredPaymentMethods: () => {
 			waiting++; return gate;
 		},
@@ -123,7 +127,7 @@ async function checkOverlappingInitialization() {
 	assert.equal( selectorCount, 1, 'Only the latest run should render the payment selector.' );
 }
 
-test( 'PayPal renders only the latest initialization after asynchronous discovery', checkOverlappingInitialization );
+test( 'PayPal renders only the latest subscription buttons with a saved Card only layout', checkOverlappingInitialization );
 
 test( 'superseded wallet discovery does not register methods in the current run', async () => {
 	const start = source.indexOf( '\tasync function discoverDeferredPaymentMethods(' );
