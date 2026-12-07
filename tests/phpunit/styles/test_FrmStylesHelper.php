@@ -525,6 +525,40 @@ class test_FrmStylesHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * A theme's global --font must not override the saved font on a standalone submit button,
+	 * so the submit rule reads a variable that only the style wrapper declares.
+	 */
+	public function test_submit_font_uses_scoped_var() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+
+		$post_content['font']         = 'Georgia, serif';
+		$post_content['submit_style'] = 0;
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style    = '';
+		$defaults = array();
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/\.frm_form_submit_style\s*\{([^}]*)\}/', $css, $matches ), 'The submit button rule is missing' );
+		$rule = preg_replace( '/\s+/', '', $matches[1] );
+		$this->assertStringContainsString( 'font-family:var(--frm-submit-font-family,Georgia,serif)', $rule );
+
+		// The template sets $style_class, and the wrapper rule is the only rule with that bare selector.
+		$this->assertSame( 1, preg_match( '/(?:^|\})\s*\.' . preg_quote( $style_class, '/' ) . '\s*\{([^}]*)\}/', $css, $wrapper ), 'The style wrapper rule is missing' );
+		$this->assertStringContainsString( '--frm-submit-font-family:var(--font);', preg_replace( '/\s+/', '', $wrapper[1] ) );
+	}
+
+	/**
 	 * @covers FrmStylesHelper::get_base_font_size_settings
 	 */
 	public function test_get_base_font_size_settings() {
