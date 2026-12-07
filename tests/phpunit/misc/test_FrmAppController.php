@@ -129,6 +129,7 @@ class test_FrmAppController extends FrmUnitTest {
 			),
 			array(
 				'version'  => '7.01.10',
+				'target'   => '7.1.1',
 				'db'       => 900,
 				'expected' => false,
 			),
@@ -159,10 +160,10 @@ class test_FrmAppController extends FrmUnitTest {
 				array(
 					'option'             => 'frm_db_version',
 					'new_db_version'     => FrmAppHelper::$db_version,
-					'new_plugin_version' => FrmAppHelper::plugin_version(),
+					'new_plugin_version' => $test['target'] ?? FrmAppHelper::plugin_version(),
 				)
 			);
-			$this->assertSame( $test['expected'], $upgrade, $test['version'] . ' db: ' . $test['db'] . ' => ' . $current . ( $upgrade ? ' needs no update ' : ' needs an update' ) . ' from ' . $option ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			$this->assertSame( $test['expected'], $upgrade, $test['version'] . ' db: ' . $test['db'] . ' => ' . $current . ( $upgrade ? ' needs an update ' : ' needs no update ' ) . ' from ' . $option ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 		}
 	}
 

@@ -22,6 +22,14 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $css, '.frm_label' ) );
 	}
 
+	public function test_repeated_class_only_matches_siblings_with_the_same_style() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a + .frm_style_a{color:red;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b + .frm_style_b{color:red;}' );
+
+		$this->assertSame( ".frm_style_a + .frm_style_a,.frm_style_b + .frm_style_b{color:red;}\n", $merger->get_css() );
+	}
+
 	public function test_rules_that_differ_by_important_are_not_merged() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style .frm_label{color:var(--color);}' );
