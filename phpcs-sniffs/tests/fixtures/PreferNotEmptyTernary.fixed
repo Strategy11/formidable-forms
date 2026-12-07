@@ -1,0 +1,16 @@
+<?php
+$a = ! empty( $x ) ? $x : 'default';
+echo ! empty( $x ) ? 'some' : 'none';
+$b = array( ! empty( $x ) ? 2 : 1, ! empty( $y ) ? 4 : 3 );
+$c = array( 'key' => ! empty( $x ) ? 6 : 5 );
+$d = $y && empty( $x ) ? 'then' : 'else';
+$e = $y || empty( $x ) ? 'then' : 'else';
+$f = 'prefix' . empty( $x ) ? 'then' : 'else';
+$g = $y ?? empty( $x ) ? 'then' : 'else';
+$h = ! empty( $x ) ? 'then' : 'else';
+$i = (bool) empty( $x ) ? 'then' : 'else';
+$j = $y === empty( $x ) ? 'then' : 'else';
+$k = $y ? ! empty( $x ) ? 'other' : 'inner' : 'outer';
+$l = ! empty( $x ) ? 'else' : 'then' and $y;
+$m = array( ! empty( $x ) ? $z['k'] : 7 );
+$n = $z[ ! empty( $x ) ? 'b' : 'a' ];
