@@ -80,9 +80,9 @@ describe( 'Entries submitted from a form', () => {
 		cy.get( '#frm_new_form_name_input' ).type( 'Test Form' );
 		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
 
-		cy.log( `Create a text field` );
+		cy.log( 'Create a text field' );
 		// Plain, always-visible sidebar link - no hover gating involved.
-		cy.get( `li[id="text"] a[title="Text"]` ).should( 'be.visible' ).click();
+		cy.get( 'li[id="text"] a[title="Text"]' ).should( 'be.visible' ).click();
 
 		cy.log( 'Update form' );
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
