@@ -1404,6 +1404,7 @@ class FrmAppController {
 		$tables[] = $wpdb->prefix . 'frm_payments';
 		$tables[] = $wpdb->prefix . 'frm_subscriptions';
 		$tables[] = $wpdb->prefix . 'frm_gated_tokens';
+		$tables[] = $wpdb->prefix . 'frm_altcha_replays';
 
 		return $tables;
 	}
@@ -1794,6 +1795,8 @@ class FrmAppController {
 	 * from the given inbox notice.
 	 *
 	 * @since 6.19
+	 *
+	 * @return void
 	 */
 	private static function add_missing_tables() {
 		FrmAppHelper::permission_check( 'frm_view_forms' );

@@ -13,15 +13,11 @@ module.exports = function createConditionalLogic( {
 	function optionTextAlreadyExists( input ) {
 		const fieldId = jQuery( input ).closest( '.frm-single-settings' ).attr( 'data-fid' );
 		const optionInputs = jQuery( input ).closest( 'ul' ).get( 0 ).querySelectorAll( `.field_${ fieldId }_option` );
-		let index;
 		let optionInput;
 
-		for ( index in optionInputs ) {
-			if ( Object.hasOwn( optionInputs, index ) ) {
-				optionInput = optionInputs[ index ];
-				if ( optionInput.id !== input.id && optionInput.value === input.value && optionInput.getAttribute( 'data-duplicate' ) !== 'true' ) {
-					return true;
-				}
+		for ( optionInput of optionInputs ) {
+			if ( optionInput.id !== input.id && optionInput.value === input.value && optionInput.getAttribute( 'data-duplicate' ) !== 'true' ) {
+				return true;
 			}
 		}
 
