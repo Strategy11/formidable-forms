@@ -140,7 +140,12 @@
 			const loadingImage = document.createElement( 'span' );
 			loadingImage.className = 'frm-loading-img';
 
-			$link.replaceWith( loadingImage );
+			// The status region is in the page before the result arrives so screen readers announce the result.
+			const statusRegion = document.createElement( 'span' );
+			statusRegion.setAttribute( 'role', 'status' );
+			statusRegion.append( loadingImage );
+
+			$link.replaceWith( statusRegion );
 			jQuery.ajax( {
 				type: 'GET',
 				url: href,
@@ -148,7 +153,7 @@
 					nonce: frm_trans_vars.nonce
 				},
 				success( html ) {
-					jQuery( loadingImage ).replaceWith( html );
+					jQuery( statusRegion ).html( html );
 
 					const status = document.querySelector( '.frm-payment-status' );
 					if ( status && href.includes( 'action=frm_trans_refund' ) && html.includes( 'frm_updated_message' ) ) {
