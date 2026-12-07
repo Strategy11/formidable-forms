@@ -57,7 +57,7 @@ module.exports = function createFieldOptions( {
 				stack.push( formulaArray[ i ] );
 				continue;
 			}
-			if ( Object.hasOwn( closing, formulaArray[ i ] ) ) {
+			if ( formulaArray[ i ] in closing ) {
 				top = stack.pop();
 				if ( top !== closing[ formulaArray[ i ] ] ) {
 					hasUnmatchedClosing = true;
