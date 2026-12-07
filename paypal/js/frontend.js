@@ -127,7 +127,7 @@
 	 * Main entry point.
 	 */
 	async function paypalInit() {
-		const cardElement = document.querySelector( '.frm-card-element' );
+		const cardElement = getPayPalCardElement( document );
 		if ( ! cardElement || ! window.paypal ) {
 			return;
 		}
@@ -1703,7 +1703,7 @@
 			return null;
 		}
 
-		const paymentElement = form.querySelector( '.frm-card-element' );
+		const paymentElement = getPayPalCardElement( form );
 		if ( ! paymentElement ) {
 			return null;
 		}
@@ -2401,6 +2401,34 @@
 			}
 		} );
 		return paypalSettings;
+	}
+
+	/**
+	 * Get the Payment field element PayPal renders into.
+	 *
+	 * A form can have a Payment field for each gateway, like one for a Stripe action
+	 * and one for a PayPal action, each shown by conditional logic. PayPal has to
+	 * use the field its own action is set to, or it renders into the other
+	 * gateway's field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Document|HTMLElement} root The document or form to look in.
+	 *
+	 * @return {HTMLElement|null} The card element, or null when there is none.
+	 */
+	function getPayPalCardElement( root ) {
+		const settings = getPayPalSettings()[ 0 ];
+		const fieldId = settings ? parseInt( settings.credit_card, 10 ) : 0;
+
+		if ( fieldId ) {
+			const cardElement = root.querySelector( `#frm_field_${ fieldId }_container .frm-card-element` );
+			if ( cardElement ) {
+				return cardElement;
+			}
+		}
+
+		return root.querySelector( '.frm-card-element' );
 	}
 
 	/**

@@ -9,7 +9,6 @@
 		"build:css": "webpack --node-env production --config-name css",
 		"dev": "webpack --node-env default --watch",
 		"watch": "npm run dev",
-		"serve": "node webpack.dev.js",
 		"lint": "./node_modules/.bin/eslint .",
 		"lint:fix": "./node_modules/.bin/eslint . --fix",
 		"test:js": "node --test tests/js/*.test.mjs",
@@ -75,7 +74,6 @@
 	},
 	"optionalDependencies": {
 		"babel-loader": "9.2.1",
-		"browser-sync": "^3.0.4",
 		"css-loader": "6.2.0",
 		"css-unicode-loader": "^1.0.3",
 		"google-closure-compiler": "^20240317.0.0",
@@ -86,7 +84,6 @@
 		"terser-webpack-plugin": "5.6.1",
 		"webpack": "5.97.0",
 		"webpack-cli": "^5.1.4",
-		"webpack-dev-middleware": "^7.4.2",
 		"webpack-remove-empty-scripts": "^1.1.1"
 	},
 	"repository": {
