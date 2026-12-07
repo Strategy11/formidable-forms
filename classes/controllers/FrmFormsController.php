@@ -25,6 +25,9 @@ class FrmFormsController {
 	 */
 	private static $formidable_tinymce_button;
 
+	/**
+	 * @return void
+	 */
 	public static function menu() {
 		$menu_label = __( 'Forms', 'formidable' );
 
@@ -37,6 +40,9 @@ class FrmFormsController {
 		self::maybe_load_listing_hooks();
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function maybe_load_listing_hooks() {
 		if ( ! FrmAppHelper::on_form_listing_page() ) {
 			return;
@@ -61,6 +67,9 @@ class FrmFormsController {
 		}
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function register_widgets() {
 		require_once FrmAppHelper::plugin_path() . '/classes/widgets/FrmShowForm.php';
 		register_widget( 'FrmShowForm' );
@@ -70,6 +79,8 @@ class FrmFormsController {
 	 * Show a message about conditional logic
 	 *
 	 * @since 4.06.03
+	 *
+	 * @return void
 	 */
 	public static function logic_tip() {
 		$images_url    = FrmAppHelper::plugin_url() . '/images/';
@@ -120,12 +131,13 @@ class FrmFormsController {
 	 * Create the default email action
 	 *
 	 * @since 2.02.11
+	 * @since 7.1 Changed from private to public.
 	 *
 	 * @param int|object $form
 	 *
 	 * @return void
 	 */
-	private static function create_default_email_action( $form ) {
+	public static function create_default_email_action( $form ) {
 		FrmForm::maybe_get_form( $form );
 
 		if ( ! is_object( $form ) ) {
@@ -248,6 +260,9 @@ class FrmFormsController {
 		self::get_settings_vars( $id, array(), $message );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function update_settings() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		$process_form = FrmAppHelper::get_post_param( 'process_form', '', 'sanitize_text_field' );
@@ -288,6 +303,8 @@ class FrmFormsController {
 		$include_captcha = isset( $_POST['frm_include_captcha'] ) && '1' === $_POST['frm_include_captcha']; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		self::handle_captcha_field( $id, $include_captcha );
 
+		self::maybe_handle_gdpr_field( $id );
+
 		$message = __( 'Settings Successfully Updated', 'formidable' );
 
 		self::get_settings_vars( $id, array(), compact( 'message', 'warnings' ) );
@@ -314,30 +331,68 @@ class FrmFormsController {
 	 * @return void
 	 */
 	private static function handle_captcha_field( $form_id, $include_captcha ) {
+		self::toggle_field_in_form( $form_id, 'captcha', $include_captcha, __( 'Captcha', 'formidable' ) );
+	}
+
+	/**
+	 * Add or remove the GDPR field based on the "Include a GDPR agreement field" setting.
+	 * The field only works while GDPR is enabled globally, so it is left alone otherwise.
+	 *
+	 * @since 7.0
+	 *
+	 * @param int $form_id Form ID.
+	 *
+	 * @return void
+	 */
+	private static function maybe_handle_gdpr_field( $form_id ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! isset( $_POST['frm_include_gdpr'] ) || FrmFieldGdprHelper::hide_gdpr_field() ) {
+			return;
+		}
+
+		$include_gdpr = '1' === $_POST['frm_include_gdpr']; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		self::toggle_field_in_form( $form_id, FrmFieldGdprHelper::FIELD_TYPE, $include_gdpr, __( 'GDPR', 'formidable' ) );
+	}
+
+	/**
+	 * Create a field of the given type just before the submit button, or delete it.
+	 *
+	 * @since 7.0
+	 *
+	 * @param int    $form_id    Form ID.
+	 * @param string $field_type The field type to add or remove.
+	 * @param bool   $include    Whether the form should include the field.
+	 * @param string $field_name The name to give a newly created field.
+	 *
+	 * @return void
+	 */
+	private static function toggle_field_in_form( $form_id, $field_type, $include, $field_name ) {
 		$form_fields        = FrmField::get_all_for_form( $form_id, '', 'exclude' );
-		$captcha_field_id   = 0;
+		$existing_field_id  = 0;
 		$submit_field_order = 0;
+		$last_field_order   = 0;
 
 		foreach ( $form_fields as $field ) {
-			if ( 'captcha' === $field->type ) {
-				$captcha_field_id = $field->id;
+			if ( $field_type === $field->type ) {
+				$existing_field_id = $field->id;
 				break;
 			}
 
 			if ( 'submit' === $field->type ) {
 				$submit_field_order = $field->field_order;
 			}
+
+			$last_field_order = max( $last_field_order, (int) $field->field_order );
 		}
 
-		if ( $include_captcha && ! $captcha_field_id ) {
-			// Create captcha field just before submit button
-			$field_values                = FrmFieldsHelper::setup_new_vars( 'captcha', $form_id );
-			$field_values['name']        = __( 'Captcha', 'formidable' );
-			$field_values['field_order'] = $submit_field_order > 0 ? $submit_field_order - 1 : 0;
+		if ( $include && ! $existing_field_id ) {
+			// Create the field just before submit button, or after the last field when there is no submit button.
+			$field_values                = FrmFieldsHelper::setup_new_vars( $field_type, $form_id );
+			$field_values['name']        = $field_name;
+			$field_values['field_order'] = $submit_field_order > 0 ? $submit_field_order - 1 : $last_field_order + 1;
 			FrmField::create( $field_values );
-		} elseif ( ! $include_captcha && $captcha_field_id ) {
-			// Delete captcha field
-			FrmField::destroy( $captcha_field_id );
+		} elseif ( ! $include && $existing_field_id ) {
+			FrmField::destroy( $existing_field_id );
 		}
 	}
 
@@ -372,7 +427,13 @@ class FrmFormsController {
 
 		self::maybe_remove_draft_option_from_fields( $id );
 
-		FrmForm::update( $id, $values );
+		$updated = FrmForm::update( $id, $values );
+
+		if ( false === $updated ) {
+			self::show_update_failed( $id );
+			return;
+		}
+
 		$message = __( 'Form was successfully updated.', 'formidable' );
 
 		if ( self::is_too_long( $values ) ) {
@@ -385,10 +446,33 @@ class FrmFormsController {
 		}
 
 		if ( defined( 'DOING_AJAX' ) ) {
+			header( 'X-Frm-Form-Saved: 1' );
 			wp_die( FrmAppHelper::kses( $message, array( 'a' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}
 
 		self::get_edit_vars( $id, array(), $message );
+	}
+
+	/**
+	 * Report a form save that did not complete, so the builder does not show a success message.
+	 * An AJAX save gets a 500 response with the X-Frm-Form-Saved: 0 header, and the builder keeps
+	 * the unsaved field order to send again.
+	 *
+	 * @since 7.1
+	 *
+	 * @param int $id Form ID.
+	 *
+	 * @return void
+	 */
+	private static function show_update_failed( $id ) {
+		$error = __( 'Some form changes could not be saved. Please try again.', 'formidable' );
+
+		if ( defined( 'DOING_AJAX' ) ) {
+			header( 'X-Frm-Form-Saved: 0' );
+			wp_die( esc_html( $error ), '', array( 'response' => 500 ) );
+		}
+
+		self::get_edit_vars( $id, array( 'form' => $error ) );
 	}
 
 	/**
@@ -451,6 +535,9 @@ class FrmFormsController {
 		return empty( $values['frm_end'] );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function duplicate() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		$nonce = FrmAppHelper::simple_get( '_wpnonce' );
@@ -506,7 +593,7 @@ class FrmFormsController {
 	public static function show_page_preview() {
 		$preview = self::page_preview();
 
-		if ( is_null( $preview ) ) {
+		if ( null === $preview ) {
 			wp_die(
 				'<h1>' . esc_html__( 'Form key is invalid', 'formidable' ) . '</h1>',
 				'<p>' . esc_html__( 'Form key is invalid', 'formidable' ) . '</p>',
@@ -713,7 +800,7 @@ class FrmFormsController {
 		$is_child_theme  = $stylesheet_path !== $template_path;
 		$template_name   = $template . '.php';
 
-		return file_exists( $stylesheet_path . '/' . $template_name ) || $is_child_theme && file_exists( $template_path . '/' . $template_name );
+		return file_exists( $stylesheet_path . '/' . $template_name ) || ( $is_child_theme && file_exists( $template_path . '/' . $template_name ) );
 	}
 
 	/**
@@ -763,6 +850,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 3.0
+	 *
+	 * @return void
 	 */
 	private static function load_direct_preview() {
 		$key = FrmAppHelper::simple_get( 'form', 'sanitize_title' );
@@ -844,11 +933,14 @@ class FrmFormsController {
 			 * @return string
 			 */
 			function ( $src ) {
-				return is_null( $src ) ? '' : $src;
+				return $src ?? '';
 			}
 		);
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function untrash() {
 		self::change_form_status( 'untrash' );
 	}
@@ -874,6 +966,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 3.06
+	 *
+	 * @return void
 	 */
 	public static function ajax_trash() {
 		FrmAppHelper::permission_check( 'frm_delete_forms' );
@@ -883,6 +977,9 @@ class FrmFormsController {
 		wp_die();
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function trash() {
 		self::change_form_status( 'trash' );
 	}
@@ -975,6 +1072,9 @@ class FrmFormsController {
 		);
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function destroy() {
 		FrmAppHelper::permission_check( 'frm_delete_forms' );
 
@@ -1023,6 +1123,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 6.7.1 Function went from private to public.
+	 *
+	 * @return void
 	 */
 	public static function delete_all() {
 		// Check nonce url.
@@ -1045,6 +1147,8 @@ class FrmFormsController {
 	 * Create a new form from the modal.
 	 *
 	 * @since 4.0
+	 *
+	 * @return void
 	 */
 	public static function build_new_form() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -1179,6 +1283,9 @@ class FrmFormsController {
 		return in_array( $page, array( 'post.php', 'page.php', 'page-new.php', 'post-new.php' ), true );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function get_shortcode_opts() {
 		FrmAppHelper::permission_check( 'frm_view_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -1251,7 +1358,12 @@ class FrmFormsController {
 		 *
 		 * @param string $table_class Class name for List Helper.
 		 */
-		$table_class   = apply_filters( 'frm_forms_list_class', 'FrmFormsListHelper' );
+		$table_class = apply_filters( 'frm_forms_list_class', 'FrmFormsListHelper' );
+		/**
+		 * The list class is filterable, but always extends FrmListHelper.
+		 *
+		 * @var FrmListHelper $wp_list_table
+		 */
 		$wp_list_table = new $table_class( compact( 'params' ) );
 		$pagenum       = $wp_list_table->get_pagenum();
 
@@ -1442,6 +1554,9 @@ class FrmFormsController {
 		 */
 		$values['fields'] = apply_filters( 'frm_fields_in_form_builder', $fields, compact( 'form' ) );
 
+		// This replaces the old ajax_load form setting, so the saved option is ignored.
+		$values['ajax_load'] = FrmFormsHelper::should_ajax_load_builder( FrmFormsHelper::count_fields_without_submit( $values['fields'] ), (int) $form->id );
+
 		$edit_message = __( 'Form was successfully updated.', 'formidable' );
 
 		if ( $form->is_template && $message === $edit_message ) {
@@ -1593,6 +1708,11 @@ class FrmFormsController {
 				'function' => array( self::class, 'spam_settings' ),
 				'icon'     => 'frmfont frm_shield_check2_icon',
 			),
+			'gdpr'        => array(
+				'name'     => __( 'GDPR', 'formidable' ),
+				'function' => array( self::class, 'gdpr_settings' ),
+				'icon'     => 'frmfont frm-gdpr-icon',
+			),
 			'permissions' => array(
 				'name'       => __( 'Form Permissions', 'formidable' ),
 				'icon'       => 'frmfont frm_lock_closed2_icon',
@@ -1723,6 +1843,17 @@ class FrmFormsController {
 	}
 
 	/**
+	 * @since 7.0
+	 *
+	 * @param array $values
+	 *
+	 * @return void
+	 */
+	public static function gdpr_settings( $values ) {
+		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/gdpr-settings.php';
+	}
+
+	/**
 	 * @since 4.0
 	 *
 	 * @param array $values
@@ -1776,14 +1907,16 @@ class FrmFormsController {
 
 	/**
 	 * @since 6.27 Added $template_path parameter.
+	 * @since 7.0 Added $defer_icon parameter.
 	 *
 	 * @param int|string $form_id
 	 * @param string     $class
 	 * @param string     $template_path The path to a template file to use instead of the default.
+	 * @param bool       $defer_icon    True to leave the field icons out until JS adds them, for a list that is hidden until opened.
 	 *
 	 * @return void
 	 */
-	public static function mb_tags_box( $form_id, $class = '', $template_path = 'default' ) {
+	public static function mb_tags_box( $form_id, $class = '', $template_path = 'default', $defer_icon = false ) {
 		$fields = FrmField::get_all_for_form( $form_id, '', 'include' );
 
 		/**
@@ -1876,6 +2009,7 @@ class FrmFormsController {
 					'name_suffix' => ' (' . $label . ')',
 					'type'        => $field->type,
 					'class'       => 'frm-customize-list dropdown-item',
+					'defer_icon'  => ! empty( $atts['defer_icon'] ),
 				)
 			);
 			unset( $part, $label );
@@ -2089,6 +2223,8 @@ class FrmFormsController {
 	 * @since 5.0.03
 	 *
 	 * @param stdClass $form
+	 *
+	 * @return void
 	 */
 	public static function add_js_validate_form_to_global_vars( $form ) {
 		global $frm_vars;
@@ -2099,6 +2235,9 @@ class FrmFormsController {
 		$frm_vars['js_validate_forms'][ $form->id ] = $form;
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function get_email_html() {
 		FrmAppHelper::permission_check( 'frm_view_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -2274,10 +2413,17 @@ class FrmFormsController {
 		include FrmAppHelper::plugin_path() . '/classes/views/shared/small-device-message.php';
 	}
 
+	/**
+	 * @return mixed
+	 */
 	public static function route() { // phpcs:ignore Generic.Metrics.CyclomaticComplexity.MaxExceeded
 		$action = isset( $_REQUEST['frm_action'] ) ? 'frm_action' : 'action';
 		$vars   = array();
-		FrmAppHelper::include_svg();
+
+		// The AJAX form save only returns a message, so skip the icon sprite there.
+		if ( ! wp_doing_ajax() ) {
+			FrmAppHelper::include_svg();
+		}
 
 		if ( isset( $_POST['frm_compact_fields'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -2464,6 +2610,8 @@ class FrmFormsController {
 
 	/**
 	 * FRONT-END FORMS.
+	 *
+	 * @return void
 	 */
 	public static function admin_bar_css() {
 		if ( is_admin() || ! current_user_can( 'frm_edit_forms' ) ) {
@@ -2478,6 +2626,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 4.05.02
+	 *
+	 * @return void
 	 */
 	private static function move_menu_to_footer() {
 		if ( empty( FrmAppHelper::get_settings()->admin_bar ) ) {
@@ -2485,6 +2635,9 @@ class FrmFormsController {
 		}
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function admin_bar_configure() {
 		global $frm_vars;
 
@@ -2511,6 +2664,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 2.05.07
+	 *
+	 * @return void
 	 */
 	public static function add_menu_to_admin_bar() {
 		global $wp_admin_bar;
@@ -2633,7 +2788,7 @@ class FrmFormsController {
 		$form         = apply_filters( 'frm_pre_display_form', $form );
 		$frm_settings = FrmAppHelper::get_settings( array( 'current_form' => $form->id ) );
 
-		if ( self::is_viewable_draft_form( $form ) ) {
+		if ( self::is_hidden_draft_form( $form ) ) {
 			// Don't show a draft form on a page
 			$form = __( 'Please select a valid form', 'formidable' );
 		} elseif ( ! FrmForm::is_visible_to_user( $form ) ) {
@@ -2675,12 +2830,72 @@ class FrmFormsController {
 	}
 
 	/**
+	 * Check if a draft form should be hidden from a visitor without permission to edit forms.
+	 * Shared previews and their AJAX submissions can still display the form.
+	 *
 	 * @param object $form
 	 *
 	 * @return bool
 	 */
-	private static function is_viewable_draft_form( $form ) {
-		return $form->status === 'draft' && current_user_can( 'frm_edit_forms' ) && ! FrmAppHelper::is_preview_page();
+	private static function is_hidden_draft_form( $form ) {
+		return $form->status === 'draft'
+		&& ! FrmAppHelper::current_user_can( 'frm_edit_forms' )
+		&& ! FrmAppHelper::is_preview_page()
+		&& ! self::is_ajax_submit_from_preview_page( $form );
+	}
+
+	/**
+	 * Check if the current request is an AJAX form submission sent from the preview page.
+	 * The AJAX submit response renders the form again, so it needs the same draft exemption as the preview page.
+	 * The preview page adds a nonce to the draft form, so this does not depend on the Referer header,
+	 * which a Referrer-Policy can strip. Only a visitor who could already open the preview has the nonce.
+	 *
+	 * @since 7.1
+	 *
+	 * @param object $form The form being shown.
+	 *
+	 * @return bool
+	 */
+	public static function is_ajax_submit_from_preview_page( $form ) {
+		if ( ! wp_doing_ajax() || FrmAppHelper::get_post_param( 'action', '', 'sanitize_title' ) !== 'frm_entries_create' ) {
+			return false;
+		}
+
+		$nonce = FrmAppHelper::get_post_param( self::get_draft_preview_nonce_name( $form ), '', 'sanitize_text_field' );
+
+		return $nonce && wp_verify_nonce( $nonce, self::get_draft_preview_nonce_name( $form ) );
+	}
+
+	/**
+	 * Add a preview nonce so AJAX responses can display draft forms, including embedded drafts.
+	 * Published preview forms need it too when they contain an embedded draft.
+	 *
+	 * @since 7.1
+	 *
+	 * @param object $form The form being rendered.
+	 *
+	 * @return void
+	 */
+	public static function maybe_add_draft_preview_nonce( $form ) {
+		if ( $form->status !== 'draft' && ! FrmAppHelper::is_preview_page() && ! self::is_ajax_submit_from_preview_page( $form ) ) {
+			return;
+		}
+
+		$name = self::get_draft_preview_nonce_name( $form );
+		wp_nonce_field( $name, $name, false );
+	}
+
+	/**
+	 * Get the nonce action and field name used to show a draft form again after an AJAX submit from the preview page.
+	 *
+	 * @since 7.1
+	 *
+	 * @param object $form The draft form.
+	 *
+	 * @return string
+	 */
+	private static function get_draft_preview_nonce_name( $form ) {
+		return 'frm_preview_draft_' . $form->id;
 	}
 
 	/**
@@ -2879,6 +3094,8 @@ class FrmFormsController {
 	 * @param object       $form        Form object.
 	 * @param array        $params      See {@see FrmFormsController::maybe_trigger_redirect()}.
 	 * @param array        $args        See {@see FrmFormsController::maybe_trigger_redirect()}.
+	 *
+	 * @return void
 	 */
 	public static function maybe_trigger_redirect_with_action( $conf_method, $form, $params, $args ) {
 		if ( is_array( $conf_method ) && 1 === count( $conf_method ) && 'redirect' === FrmOnSubmitHelper::get_action_type( $conf_method[0] ) && empty( $conf_method[0]->post_content['redirect_delay'] ) ) { // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
@@ -2930,6 +3147,8 @@ class FrmFormsController {
 	 *     @type array  $fields               The array of fields.
 	 *     @type int    $force_delay_redirect Force to show the message before redirecting in case redirect method runs.
 	 * }
+	 *
+	 * @return void
 	 */
 	public static function run_success_action( $args ) {
 		global $frm_vars;
@@ -3071,6 +3290,8 @@ class FrmFormsController {
 	 * @since 6.0
 	 *
 	 * @param array $args See inside {@see FrmFormsController::get_form_contents()} method.
+	 *
+	 * @return void
 	 */
 	public static function run_on_submit_actions( $args ) {
 		$args['conf_method'] = self::get_confirmation_method(
@@ -3106,6 +3327,8 @@ class FrmFormsController {
 	 * @since 6.0
 	 *
 	 * @param array $args See {@see FrmFormsController::run_success_action()}.
+	 *
+	 * @return void
 	 */
 	public static function run_multi_on_submit_actions( $args ) {
 		$redirect_action = null;
@@ -3138,6 +3361,8 @@ class FrmFormsController {
 	 *
 	 * @param array  $args   See {@see FrmFormsController::run_success_action()}.
 	 * @param object $action On Submit action object.
+	 *
+	 * @return void
 	 */
 	public static function run_single_on_submit_action( $args, $action ) {
 		$new_args = self::get_run_success_action_args( $args, $action );
@@ -3199,7 +3424,7 @@ class FrmFormsController {
 				remove_filter( 'the_content', 'FrmFormsController::preview_content', 9999 );
 			}
 
-			echo apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo (string) apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 			if ( $has_preview_filter ) {
 				add_filter( 'the_content', 'FrmFormsController::preview_content', 9999 );
@@ -3213,6 +3438,8 @@ class FrmFormsController {
 	 * @since 3.0
 	 *
 	 * @param array $args See {@see FrmFormsController::run_success_action()}.
+	 *
+	 * @return void
 	 */
 	private static function redirect_after_submit( $args ) {
 		add_filter( 'frm_use_wpautop', '__return_false' );
@@ -3259,13 +3486,15 @@ class FrmFormsController {
 	 *
 	 * @param string $success_url Success URL.
 	 * @param array  $args        See {@see FrmFormsController::redirect_after_submit()}.
+	 *
+	 * @return void
 	 */
 	private static function print_open_in_new_tab_js_with_fallback_handler( $success_url, $args ) {
 		echo '<script>var newTab = window.open("' . esc_url_raw( $success_url ) . '", "_blank");';
 		echo 'if ( ! newTab ) {';
 
 		$data = array(
-			'formId'  => intval( $args['form']->id ),
+			'formId'  => (int) $args['form']->id,
 			'message' => self::get_redirect_fallback_message( $success_url, $args ),
 		);
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -3333,6 +3562,8 @@ class FrmFormsController {
 	 * @since 6.0
 	 *
 	 * @param array $args See {@see FrmFormsController::run_success_action()}.
+	 *
+	 * @return void
 	 */
 	private static function redirect_after_submit_using_js( $args ) {
 		$success_msg  = $args['form']->options['redirect_delay_msg'];
@@ -3363,7 +3594,7 @@ class FrmFormsController {
 			// Not AJAX submit, delay JS until window.load.
 			echo 'window.onload=function(){';
 		}
-		echo 'setTimeout(function(){' . $redirect_js . '}, ' . intval( $delay_time ) . ');'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo 'setTimeout(function(){' . $redirect_js . '}, ' . (int) $delay_time . ');'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 
 		if ( empty( $args['doing_ajax'] ) ) {
 			echo '};';
@@ -3377,6 +3608,8 @@ class FrmFormsController {
 	 * @param string $success_url
 	 * @param string $success_msg
 	 * @param array  $args
+	 *
+	 * @return string
 	 */
 	private static function get_redirect_message( $success_url, $success_msg, $args ) {
 		$success_msg = apply_filters( 'frm_content', $success_msg, $args['form'], $args['entry_id'] );
@@ -3600,7 +3833,8 @@ class FrmFormsController {
 			$class   = FrmFormsHelper::form_error_class();
 		}
 
-		$message = FrmFormsHelper::get_success_message( compact( 'message', 'form', 'entry_id', 'class' ) );
+		$focusable = ! empty( $args['ajax'] );
+		$message   = FrmFormsHelper::get_success_message( compact( 'message', 'form', 'entry_id', 'class', 'focusable' ) );
 
 		return apply_filters( 'frm_main_feedback', $message, $form, $entry_id );
 	}
@@ -3631,6 +3865,8 @@ class FrmFormsController {
 
 	/**
 	 * @since 3.0
+	 *
+	 * @return bool
 	 */
 	public static function has_combo_js_file() {
 		return is_readable( FrmAppHelper::plugin_path() . '/js/frm.min.js' );

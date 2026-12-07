@@ -10,17 +10,17 @@ describe( 'Form Templates page', () => {
 		cy.get( '#template-search-input' ).should( 'exist' );
 
 		cy.log( 'Validate template categories' );
-		cy.get( 'li[data-category="favorites"]' ).within( () => {
+		cy.get( '.frm-page-skeleton-cat[data-category="favorites"]' ).within( () => {
 			cy.get( '.frm-page-skeleton-cat-text' ).should( 'have.text', 'Favorites' );
 			cy.get( '.frm-page-skeleton-cat-count' ).should( 'contain', '0' );
 		} );
 
-		cy.get( 'li[data-category="custom"]' ).within( () => {
+		cy.get( '.frm-page-skeleton-cat[data-category="custom"]' ).within( () => {
 			cy.get( '.frm-page-skeleton-cat-text' ).should( 'have.text', 'Custom' );
 			cy.get( '.frm-page-skeleton-cat-count' ).should( 'contain', '0' );
 		} );
 
-		cy.get( 'li[data-category="all-items"]' ).within( () => {
+		cy.get( '.frm-page-skeleton-cat[data-category="all-items"]' ).within( () => {
 			cy.get( '.frm-page-skeleton-cat-text' ).should( 'have.text', 'All Templates' );
 		} );
 
@@ -321,7 +321,8 @@ describe( 'Form Templates page', () => {
 			.should( 'contain', 'Use Template' )
 			.click();
 
-		cy.get( 'svg[aria-label="Close"]' ).should( 'be.visible' ).click();
+		cy.location( 'search', { timeout: 10000 } ).should( 'include', 'frm_action=edit' );
+		cy.get( '#frm_form_editor_container' ).should( 'be.visible' );
 
 		cy.visit( '/wp-admin/admin.php?page=formidable-form-templates' );
 
@@ -376,9 +377,7 @@ describe( 'Form Templates page', () => {
 		cy.get( '#frm_new_form_name_input' ).type( 'Form Template Test' );
 		// Plain #frm-save-form-name-button click - no force needed (see commands.js's createNewForm()).
 		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
-		cy.get( "a[aria-label='Close'] svg", { timeout: 10000 } )
-			.should( 'be.visible' )
-			.click();
+		cy.closeFullScreen();
 
 		cy.get( '#toplevel_page_formidable > .wp-submenu > :nth-child(8) > a' ).should( 'contain', 'Form Templates' ).click();
 		cy.get( '[data-category="custom"]' ).click();
@@ -397,10 +396,11 @@ describe( 'Form Templates page', () => {
 		cy.get( ':nth-child(3) > label' ).should( 'contain', 'Description' );
 		cy.get( '#frm_create_template_description' ).type( 'Test description' );
 		cy.get( '#frm-create-template-button' ).should( 'be.visible' ).and( 'contain', 'Create Template' ).click();
-		cy.get( "a[aria-label='Close'] svg", { timeout: 10000 } )
-			.should( 'be.visible' )
-			.click();
-		cy.get( '.row-title' ).should( 'contain', 'Form Template Test Template' );
+		// Create Template opens the new template in the builder. Templates are not listed with
+		// the forms, so closing the builder must not show a "Form Template Test Template" form.
+		cy.closeFullScreen();
+		cy.get( '.row-title' ).should( 'contain', 'Form Template Test' );
+		cy.get( '.row-title' ).should( 'not.contain', 'Form Template Test Template' );
 
 		cy.get( '#toplevel_page_formidable > .wp-submenu > :nth-child(8) > a' ).should( 'contain', 'Form Templates' ).click();
 		cy.get( '[data-category="custom"]' ).click();
@@ -422,9 +422,7 @@ describe( 'Form Templates page', () => {
 			.should( 'contain', 'Edit' )
 			.click();
 
-		cy.get( "a[aria-label='Close'] svg", { timeout: 10000 } )
-			.should( 'be.visible' )
-			.click();
+		cy.closeFullScreen();
 
 		cy.get( '#toplevel_page_formidable > .wp-submenu > :nth-child(8) > a' ).should( 'contain', 'Form Templates' ).click();
 		cy.get( '[data-category="custom"]' ).click();
@@ -439,9 +437,7 @@ describe( 'Form Templates page', () => {
 			.should( 'contain', 'Use Template' )
 			.click();
 
-		cy.get( "a[aria-label='Close'] svg", { timeout: 10000 } )
-			.should( 'be.visible' )
-			.click();
+		cy.closeFullScreen();
 
 		cy.get( '#toplevel_page_formidable > .wp-submenu > :nth-child(8) > a' ).should( 'contain', 'Form Templates' ).click();
 		cy.get( '[data-category="custom"]' ).click();
@@ -462,7 +458,13 @@ describe( 'Form Templates page', () => {
 		cy.get( '#frm-confirmed-click' ).should( 'contain', 'Confirm' ).click();
 
 		cy.log( 'Delete forms' );
-		cy.get( '#cb-select-all-1' ).click();
+		// Skip the default contact-form rather than using the header "select all" checkbox. Specs
+		// later in the same shard preview it by key, and deleteForms.cy.js empties the Trash, so
+		// trashing it here deletes it for good.
+		cy.get( '#the-list tr' )
+			.filter( ( index, element ) => Cypress.$( element ).find( '.column-form_key' ).text().trim() !== 'contact-form' )
+			.find( '.check-column input[type="checkbox"]' )
+			.check();
 		cy.get( '#bulk-action-selector-top' ).select( 'Move to Trash' );
 		cy.get( '#doaction' ).should( 'contain', 'Apply' ).click();
 	} );
@@ -513,7 +515,7 @@ describe( 'Form Templates page', () => {
 			.click();
 
 		cy.get( 'span[title]' ).should( 'contain', 'Employee Referral' );
-		cy.get( "a[aria-label='Close']", { timeout: 5000 } ).click();
+		cy.closeFullScreen();
 		cy.log( 'Delete Form' );
 		cy.contains( '#the-list tr', 'Employee Referral' ).trigger( 'mouseover' ).then( $row => {
 			console.log( 'Hovered Row:', $row );

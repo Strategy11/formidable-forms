@@ -6,6 +6,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmSettingsController {
 
 	/**
+	 * The most posts the page autocomplete returns for one search.
+	 *
+	 * @since x.x
+	 *
+	 * @var int
+	 */
+	const PAGE_SEARCH_LIMIT = 25;
+
+	/**
 	 * Icon for the API section, used whether the add-on is active or only a placeholder.
 	 *
 	 * @since 6.35
@@ -55,8 +64,6 @@ class FrmSettingsController {
 		global $frm_vars;
 
 		$frm_settings = FrmAppHelper::get_settings();
-		$uploads      = wp_upload_dir();
-		$target_path  = $uploads['basedir'] . '/formidable/css';
 		$sections     = self::get_settings_tabs();
 		$current      = FrmAppHelper::simple_get( 't', 'sanitize_title', 'general_settings' );
 
@@ -146,28 +153,15 @@ class FrmSettingsController {
 			),
 		);
 
-		if ( apply_filters( 'frm_include_addon_page', false ) ) {
-			// If no addons need a license, skip this page
-			$show_licenses    = false;
-			$installed_addons = apply_filters( 'frm_installed_addons', array() );
-
-			foreach ( $installed_addons as $installed_addon ) {
-				if ( ! $installed_addon->is_parent_licence && $installed_addon->plugin_name !== 'Formidable Pro' && $installed_addon->needs_license ) {
-					$show_licenses = true;
-					break;
-				}
-			}
-
-			if ( $show_licenses ) {
-				$sections['licenses'] = array(
-					'class'    => 'FrmAddonsController',
-					'function' => 'license_settings',
-					'name'     => __( 'Plugin Licenses', 'formidable' ),
-					'icon'     => 'frmfont frm_key_icon',
-					'ajax'     => true,
-				);
-			}
-		}//end if
+		if ( apply_filters( 'frm_include_addon_page', false ) && FrmAddonsController::get_plugins_for_license_settings() ) {
+			$sections['licenses'] = array(
+				'class'    => 'FrmAddonsController',
+				'function' => 'license_settings',
+				'name'     => __( 'Plugin Licenses', 'formidable' ),
+				'icon'     => 'frmfont frm_key_icon',
+				'ajax'     => true,
+			);
+		}
 
 		/**
 		 * @param array<array> $sections
@@ -291,9 +285,9 @@ class FrmSettingsController {
 			array(
 				'medium'        => 'api-settings',
 				'upgrade'       => __( 'API settings', 'formidable' ),
-				'message'       => __( 'Send entries to any site with a REST API, and let AI assistants build your forms. Upgrade to get the API add-on.', 'formidable' ),
+				'message'       => __( 'Send entries to other sites, connect external services, and embed your forms with the API add-on.', 'formidable' ),
 				'learn-more'    => FrmAppHelper::get_doc_url( 'formidable-api', 'api-global-settings' ),
-				'upsell-images' => 'api-settings-1.png,api-settings-2.png,api-settings-3.png',
+				'upsell-images' => 'api-settings-2.png,api-settings-3.png',
 			)
 		);
 
@@ -331,31 +325,25 @@ class FrmSettingsController {
 			unset( $sections[ $key ] );
 		}
 
-		uksort( self::$removed_payments_sections, array( self::class, 'payment_sections_sort_callback' ) );
+		uksort(
+			self::$removed_payments_sections,
+			static function ( $a, $b ) {
+				$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
+				$first_key  = array_search( $a, $order, true );
+				$second_key = array_search( $b, $order, true );
+
+				if ( false === $first_key || false === $second_key ) {
+					return 0;
+				}
+
+				return $first_key - $second_key;
+			}
+		);
 	}
 
 	/**
-	 * Sort the payments sections (PayPal, Square, Stripe, Authorize.Net)
-	 *
-	 * @since 6.22.1
-	 *
-	 * @param string $a
-	 * @param string $b
-	 *
-	 * @return int
+	 * @return void
 	 */
-	private static function payment_sections_sort_callback( $a, $b ) {
-		$order      = array( 'stripe', 'square', 'paypal', 'authorize_net' );
-		$first_key  = array_search( $a, $order, true );
-		$second_key = array_search( $b, $order, true );
-
-		if ( false === $first_key || false === $second_key ) {
-			return 0;
-		}
-
-		return $first_key - $second_key;
-	}
-
 	public static function load_settings_tab() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -387,9 +375,6 @@ class FrmSettingsController {
 	 */
 	public static function general_settings() {
 		$frm_settings = FrmAppHelper::get_settings();
-		$uploads      = wp_upload_dir();
-		$target_path  = $uploads['basedir'] . '/formidable/css';
-
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-settings/general.php';
 	}
 
@@ -440,7 +425,6 @@ class FrmSettingsController {
 	 * @return void
 	 */
 	public static function email_settings() {
-		$frm_settings = FrmAppHelper::get_settings();
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-settings/email/email-styles.php';
 	}
 
@@ -577,6 +561,8 @@ class FrmSettingsController {
 	 * Dismiss upgrade notice at the bottom on the plugin settings pages.
 	 *
 	 * @since 3.04.02
+	 *
+	 * @return void
 	 */
 	public static function settings_cta_dismiss() {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -591,38 +577,111 @@ class FrmSettingsController {
 	 * Autocomplete page admin ajax endpoint
 	 *
 	 * @since 4.03.06
+	 *
+	 * @return void
 	 */
 	public static function page_search() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
-		global $wpdb;
-
 		$term      = FrmAppHelper::get_param( 'term', '', 'get', 'sanitize_text_field' );
 		$post_type = FrmAppHelper::get_param( 'post_type', 'page', 'get', 'sanitize_text_field' );
 
+		wp_send_json( self::get_page_search_results( $term, $post_type ) );
+	}
+
+	/**
+	 * Find published posts for the page autocomplete by title or ID.
+	 *
+	 * A trailing " (ID: n)" is removed from the term so a prefilled label can be
+	 * edited, and an all-digit term also matches the post ID. Any trailing
+	 * parenthetical is removed, closed or not, so a translated or partly deleted
+	 * suffix works too. That only ever widens the title search.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $term      Search term typed in the autocomplete input.
+	 * @param string $post_type Post type to search.
+	 *
+	 * @return array[] Autocomplete results with value and label keys.
+	 */
+	public static function get_page_search_results( $term, $post_type ) {
+		global $wpdb;
+
+		$term  = trim( (string) preg_replace( '/\s+\([^()]*\)?\s*$/u', '', $term ) );
 		$where = array(
-			'post_status'     => 'publish',
-			'post_type'       => $post_type,
-			'post_title LIKE' => $term,
+			'post_status' => 'publish',
+			'post_type'   => $post_type,
 		);
 
+		if ( preg_match( '/^\d+$/', $term ) ) {
+			$where[] = array(
+				'or'              => 1,
+				'post_title LIKE' => $term,
+				'ID'              => (int) $term,
+			);
+		} else {
+			$where['post_title LIKE'] = $term;
+		}
+
 		$atts = array(
-			'limit'    => 25,
+			'limit'    => self::PAGE_SEARCH_LIMIT,
 			'order_by' => 'post_title',
 		);
 
-		$pages   = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+		$pages = FrmDb::get_results( $wpdb->posts, $where, 'ID, post_title', $atts );
+
+		if ( preg_match( '/^\d+$/', $term ) ) {
+			$pages = self::put_exact_id_match_first( $pages, (int) $term, $post_type );
+		}
+
 		$results = array();
 
 		foreach ( $pages as $page ) {
 			$results[] = array(
 				'value' => $page->ID,
-				'label' => $page->post_title,
+				'label' => FrmAppHelper::get_post_dropdown_label( $page ),
 			);
 		}
 
-		wp_send_json( $results );
+		return $results;
+	}
+
+	/**
+	 * Results are sorted by title and limited, so titles containing the digits can push the post
+	 * with that exact ID off the list. Move it to the top.
+	 *
+	 * @since x.x
+	 *
+	 * @param object[] $pages     Matching posts with ID and post_title.
+	 * @param int      $post_id   The ID that was searched for.
+	 * @param string   $post_type Post type being searched.
+	 *
+	 * @return object[]
+	 */
+	private static function put_exact_id_match_first( $pages, $post_id, $post_type ) {
+		foreach ( $pages as $index => $page ) {
+			if ( (int) $page->ID === $post_id ) {
+				unset( $pages[ $index ] );
+				array_unshift( $pages, $page );
+				return $pages;
+			}
+		}
+
+		if ( count( $pages ) < self::PAGE_SEARCH_LIMIT ) {
+			// Everything that matched is already here, so the ID did not match a published post of this type.
+			return $pages;
+		}
+
+		$post = get_post( $post_id );
+
+		if ( ! $post || 'publish' !== $post->post_status || $post->post_type !== $post_type ) {
+			return $pages;
+		}
+
+		array_unshift( $pages, $post );
+		array_pop( $pages );
+		return $pages;
 	}
 
 	/**

@@ -65,6 +65,13 @@ class FrmHooksController {
 		add_action( 'rest_api_init', 'FrmAppController::create_rest_routes', 0 );
 		add_filter( 'widget_text', 'do_shortcode' );
 
+		add_action( 'frm_enqueue_form_scripts', 'FrmAltchaController::maybe_enqueue_for_form' );
+		add_filter( 'frm_validate_entry', 'FrmAltchaController::claim_solution', 999 );
+		add_filter( 'frm_validate_captcha_field_entry', 'FrmAltchaController::missing_solution_message', 10, 4 );
+		add_filter( 'frm_usage_snapshot', 'FrmAltchaUsageHelper::add_snapshot_data' );
+		add_action( FrmAltchaReplayHelper::PURGE_HOOK, 'FrmAltchaReplayHelper::purge' );
+		add_action( 'frm_after_uninstall', 'FrmAltchaReplayHelper::uninstall' );
+
 		// Entries controller.
 		add_action( 'wp_loaded', 'FrmEntriesController::process_entry', 10, 0 );
 		add_action( 'frm_after_entry_processed', 'FrmEntriesController::delete_entry_after_save', 100 );
@@ -86,11 +93,13 @@ class FrmHooksController {
 		add_action( 'wp_scheduled_delete', 'FrmForm::scheduled_delete' );
 
 		// Clear embed posts transient when posts are updated.
-		add_action( 'wp_insert_post', 'FrmFormsListHelper::maybe_clear_embed_posts_transient', 10, 3 );
-		add_action( 'post_updated', 'FrmFormsListHelper::maybe_clear_embed_posts_transient_on_update', 10, 3 );
-		add_action( 'trashed_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post' );
-		add_action( 'untrashed_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post' );
-		add_action( 'deleted_post', 'FrmFormsListHelper::clear_embed_posts_transient_for_post', 10, 2 );
+		// These call FrmFormEmbedsHelper directly so a front end post save does not have to load
+		// the FrmFormsListHelper admin list table.
+		add_action( 'wp_insert_post', 'FrmFormEmbedsHelper::maybe_clear_on_insert', 10, 3 );
+		add_action( 'post_updated', 'FrmFormEmbedsHelper::maybe_clear_on_update', 10, 3 );
+		add_action( 'trashed_post', 'FrmFormEmbedsHelper::maybe_clear_for_post' );
+		add_action( 'untrashed_post', 'FrmFormEmbedsHelper::maybe_clear_for_post' );
+		add_action( 'deleted_post', 'FrmFormEmbedsHelper::maybe_clear_for_post', 10, 2 );
 
 		// Form Shortcodes.
 		add_shortcode( 'formidable', 'FrmFormsController::get_form_shortcode' );
@@ -116,6 +125,7 @@ class FrmHooksController {
 		add_action( 'elementor/widgets/register', 'FrmElementorController::register_elementor_hooks' );
 
 		// Summary emails.
+		add_filter( 'frm_spam_retention_days', 'FrmSpamEntriesHelper::guard_spam_retention', PHP_INT_MAX );
 		add_action( 'frm_daily_event', 'FrmEmailSummaryController::maybe_send_emails' );
 
 		// Gated Content — daily cleanup of expired tokens.
@@ -137,6 +147,11 @@ class FrmHooksController {
 		FrmSquareLiteHooksController::load_hooks();
 		FrmPayPalLiteHooksController::load_hooks();
 
+		// The MCP server and the abilities that drive it. Both stand down on a
+		// site where an API add-on that predates the move still owns them.
+		FrmMcpController::load_hooks();
+		FrmAbilitiesController::load_hooks();
+
 		// GDPR
 		add_filter( 'frm_is_field_required', 'FrmFieldGdpr::force_required_field', 10, 2 );
 	}
@@ -145,11 +160,15 @@ class FrmHooksController {
 	 * @return void
 	 */
 	public static function load_admin_hooks() {
+		add_action( 'frm_update_settings', 'FrmAltchaSettingsHelper::update' );
 		add_action( 'admin_menu', 'FrmAppController::menu', 1 );
 		add_filter( 'admin_body_class', 'FrmAppController::add_admin_class', 999 );
 		add_action( 'admin_notices', 'FrmAppController::pro_get_started_headline' );
 		add_action( 'admin_init', 'FrmAppController::admin_init', 11 );
 		add_action( 'admin_enqueue_scripts', 'FrmAppController::admin_enqueue_scripts' );
+		add_action( 'admin_enqueue_scripts', 'FrmAppController::maybe_replace_foreign_popper', PHP_INT_MAX );
+		add_action( 'admin_footer', 'FrmAppHelper::print_deferred_tooltips' );
+		add_action( 'admin_footer', 'FrmBuilderSelectHelper::print_templates' );
 		add_filter( 'plugin_action_links_' . FrmAppHelper::plugin_folder() . '/formidable.php', 'FrmAppController::settings_link' );
 		add_filter( 'admin_footer_text', 'FrmAppController::set_footer_text' );
 		add_action( 'admin_footer', 'FrmAppController::add_admin_footer_links' );
@@ -160,6 +179,11 @@ class FrmHooksController {
 		add_filter( 'set-screen-option', 'FrmEntriesController::save_per_page', 10, 3 );
 		add_filter( 'update_user_metadata', 'FrmEntriesController::check_hidden_cols', 10, 5 );
 		add_action( 'updated_user_meta', 'FrmEntriesController::update_hidden_cols', 10, 4 );
+
+		// Spam Entries Controller.
+		add_filter( 'frm_row_actions', 'FrmSpamEntriesController::row_actions', 99, 2 );
+		add_filter( 'frm_entry_actions_dropdown', 'FrmSpamEntriesController::sidebar_actions', 99, 2 );
+		add_action( 'frm_show_entry_start_content', 'FrmSpamEntriesController::show_spam_notice', 5 );
 
 		// Form Actions Controller.
 		if ( FrmAppHelper::is_admin_page( 'formidable' ) ) {
@@ -243,6 +267,7 @@ class FrmHooksController {
 		FrmSMTPController::load_hooks();
 		FrmOnboardingWizardController::load_admin_hooks();
 		FrmAddonsController::load_admin_hooks();
+		FrmMcpSettingsController::load_admin_hooks();
 		new FrmPluginSearch();
 	}
 
@@ -250,6 +275,8 @@ class FrmHooksController {
 	 * @return void
 	 */
 	public static function load_ajax_hooks() {
+		add_action( 'wp_ajax_frm_altcha_challenge', 'FrmAltchaController::send_challenge' );
+		add_action( 'wp_ajax_nopriv_frm_altcha_challenge', 'FrmAltchaController::send_challenge' );
 		add_action( 'wp_ajax_frm_install', 'FrmAppController::ajax_install' );
 		add_action( 'wp_ajax_frm_uninstall', 'FrmAppController::uninstall' );
 		add_action( 'wp_ajax_frm_deauthorize', 'FrmAppController::deauthorize' );
@@ -271,6 +298,7 @@ class FrmHooksController {
 
 		// Fields Controller.
 		add_action( 'wp_ajax_frm_load_field', 'FrmFieldsController::load_field' );
+		add_action( 'wp_ajax_frm_load_field_settings', 'FrmFieldsController::load_field_settings' );
 		add_action( 'wp_ajax_frm_insert_field', 'FrmFieldsController::create' );
 		add_action( 'wp_ajax_frm_duplicate_field', 'FrmFieldsController::duplicate' );
 		add_action( 'wp_ajax_frm_delete_field', 'FrmFieldsController::destroy' );
