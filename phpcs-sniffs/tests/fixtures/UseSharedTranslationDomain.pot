@@ -1,0 +1,24 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: classes/views/settings.php:12
+msgid "PHP string"
+msgstr ""
+
+#: js/src/admin/admin.js:40
+#: js/src/admin/other.jsx:7
+msgid "Script string"
+msgstr ""
+
+#: js/src/admin/admin.js:41 classes/helpers/FrmAppHelper.php:88
+msgid "Shared string"
+msgstr ""
+
+msgid "Unreferenced string"
+msgstr ""
+
+#: classes/models/FrmField.php:20
+msgctxt "field"
+msgid "Context string"
+msgstr ""

@@ -21,6 +21,49 @@ namespace {
 	define( 'WP_IMPORTING', false );
 	define( 'ICL_PLUGIN_INACTIVE', false );
 
+	class WP_HTML_Decoder {
+		/**
+		 * @param string $text Raw attribute text.
+		 *
+		 * @return string
+		 */
+		public static function decode_attribute( $text ) {
+			return '';
+		}
+	}
+
+	class WP_HTML_Tag_Processor {
+		/** @var string */
+		public $html;
+
+		/**
+		 * @param string $html HTML to process.
+		 */
+		public function __construct( $html ) {
+			$this->html = $html;
+		}
+
+		/**
+		 * @param array|string|null $query Tag query.
+		 *
+		 * @phpstan-impure
+		 *
+		 * @return bool
+		 */
+		public function next_tag( $query = null ) {
+			return false;
+		}
+
+		/**
+		 * @param string $name Attribute name.
+		 *
+		 * @return bool|string|null
+		 */
+		public function get_attribute( $name ) {
+			return null;
+		}
+	}
+
 	class FrmProFormState {
 		public static function get_from_request( $key, $default ) {}
 		/**
@@ -74,6 +117,8 @@ namespace {
 		 * @param string       $current
 		 * @param bool         $echo
 		 *
+		 * @phpstan-impure
+		 *
 		 * @return string
 		 */
 		public static function selected( $selected, $current, $echo = true ) {
@@ -121,6 +166,8 @@ namespace {
 		 * @param int    $view_id
 		 * @param string $listing_layout
 		 * @param string $detail_layout
+		 *
+		 * @phpstan-impure
 		 */
 		public static function maybe_create_layouts_for_view( $view_id, $listing_layout, $detail_layout ) {
 		}
@@ -174,6 +221,11 @@ namespace {
 		 * @return string
 		 */
 		public static function get_readable_license_type() {
+		}
+		/**
+		 * @return string Either grace, expired, expiring, or active.
+		 */
+		public static function get_license_status() {
 		}
 	}
 	class FrmProCurrencyHelper {
@@ -277,8 +329,49 @@ namespace {
 	}
 	class FrmProEntryFormatter extends FrmEntryFormatter {
 	}
+	class FrmProFieldText extends FrmFieldText {
+	}
+	class FrmPaymentAction extends FrmFormAction {
+		public function __construct() {
+		}
+	}
+	class FrmProCopy {
+		/**
+		 * @param bool $force Whether to run the install even when the database is current.
+		 *
+		 * @return void
+		 */
+		public static function install( $force = false ) {
+		}
+	}
+	/**
+	 * The Registration add-on's entry controller. Constructing it is what lets a
+	 * registration form's entry run its user creation, and the abilities do that
+	 * behind a class_exists() guard.
+	 */
+	class FrmRegEntryController {
+	}
+	class FrmProField {
+		/**
+		 * @param int   $field_id ID of the repeater field, or 0 while it is being created.
+		 * @param array $args     Accepts parent_form_id and field_name.
+		 *
+		 * @return int ID of the child form that holds the repeater's fields.
+		 */
+		public static function create_repeat_form( $field_id, $args = array() ) {
+		}
+	}
 	class FrmProEntriesHelper {
 		public static function get_search_str( $where_clause, $search_str, $form_id = 0, $fid = '' ) {
+		}
+		/**
+		 * @param string     $search  The search term.
+		 * @param int|string $form_id The form to search in.
+		 * @param array      $args    Extra query args, such as is_draft.
+		 *
+		 * @return array Entry IDs matching the search.
+		 */
+		public static function get_search_ids( $search, $form_id, $args = array() ) {
 		}
 		/**
 		 * @param object           $field
@@ -420,6 +513,9 @@ namespace {
 	}
 	class FrmProFieldSettings {
 	}
+	/**
+	 * @return void
+	 */
 	function load_formidable_pro() {
 	}
 	/**
@@ -481,6 +577,15 @@ namespace {
 		public static function payment_columns( $columns = array() ) {
 		}
 	}
+	class FrmTransActionsController {
+		/**
+		 * @param array $atts
+		 *
+		 * @return void
+		 */
+		public static function trigger_payment_status_change( $atts ) {
+		}
+	}
 	class FrmProSettingsController {
 		/**
 		 * @param string $count
@@ -525,6 +630,11 @@ namespace {
 	}
 
 	class FrmProFormsController{
+		/**
+		 * @phpstan-impure
+		 *
+		 * @return void
+		 */
 		public static function enqueue_pro_web_components_script(){
 		}
 	}
@@ -684,6 +794,177 @@ namespace {
 	 */
 	function rand_str( $length = 32 ) {
 	}
+	/**
+	 * The WordPress Abilities API, added in WordPress 7.0 and so absent from the
+	 * wordpress-stubs release this plugin pins.
+	 */
+	class WP_Ability {
+		/**
+		 * @return string
+		 */
+		public function get_name() {
+		}
+		/**
+		 * @return array
+		 */
+		public function get_input_schema() {
+		}
+		/**
+		 * @param array $input Ability input parameters.
+		 *
+		 * @return mixed
+		 */
+		public function execute( $input = array() ) {
+		}
+	}
+	class WP_Ability_Category {
+	}
+	class WP_Abilities_Registry {
+		/**
+		 * @return WP_Abilities_Registry|null
+		 */
+		public static function get_instance() {
+		}
+		/**
+		 * @param string $name Ability name.
+		 *
+		 * @return bool
+		 */
+		public function is_registered( $name ) {
+		}
+	}
+	class WP_Ability_Categories_Registry {
+		/**
+		 * @return WP_Ability_Categories_Registry|null
+		 */
+		public static function get_instance() {
+		}
+		/**
+		 * @param string $slug Category slug.
+		 *
+		 * @return bool
+		 */
+		public function is_registered( $slug ) {
+		}
+	}
+	/**
+	 * @param string $name Ability name, including its namespace prefix.
+	 * @param array  $args Ability definition.
+	 *
+	 * @return WP_Ability|null
+	 */
+	function wp_register_ability( $name, $args ) {
+	}
+	/**
+	 * @param string $slug Category slug.
+	 * @param array  $args Category definition.
+	 *
+	 * @return WP_Ability_Category|null
+	 */
+	function wp_register_ability_category( $slug, $args ) {
+	}
+	/**
+	 * @param string $name Ability name.
+	 *
+	 * @return bool
+	 */
+	function wp_has_ability( $name ) {
+	}
+	/**
+	 * @param string $name Ability name.
+	 *
+	 * @return WP_Ability|null
+	 */
+	function wp_get_ability( $name ) {
+	}
+	/**
+	 * @return array<string, WP_Ability>
+	 */
+	function wp_get_abilities() {
+	}
+	/**
+	 * @param string $slug Category slug.
+	 *
+	 * @return WP_Ability_Category|null
+	 */
+	function wp_get_ability_category( $slug ) {
+	}
+	/**
+	 * @param string $name Ability name.
+	 *
+	 * @return bool
+	 */
+	function wp_unregister_ability( $name ) {
+	}
+	/**
+	 * @param string $slug Category slug.
+	 *
+	 * @return WP_Ability_Category|null
+	 */
+	function wp_unregister_ability_category( $slug ) {
+	}
+	/**
+	 * Added in WordPress 6.1, after the wordpress-stubs release this plugin pins.
+	 *
+	 * @param string $hook_name The name of the filter hook.
+	 *
+	 * @return int The number of times the filter hook has been applied.
+	 */
+	function did_filter( $hook_name ) {
+	}
+	/**
+	 * The exception the WordPress test suite throws from wp_die(). Tests catch it,
+	 * and mago analyzes the tests without loading the WordPress test library.
+	 */
+	class WPDieException extends Exception {
+	}
+}
+
+/**
+ * The MCP adapter vendored in lib/vendor. Only what FrmMcpController and FrmMcpConnection call is
+ * stubbed: the adapter is loaded conditionally at runtime, so analysis cannot
+ * see it, and FrmMcpCompat checks for the real thing before any of this is used.
+ */
+namespace WP\MCP\Core {
+	class McpAdapter {
+		const VERSION = '';
+		/**
+		 * @phpstan-impure
+		 *
+		 * @return McpAdapter
+		 */
+		public static function instance() {
+		}
+		/**
+		 * @param string      $server_id             Unique server ID.
+		 * @param string      $server_route_namespace REST namespace to serve on.
+		 * @param string      $server_route          Route within the namespace.
+		 * @param string      $server_name           Human readable server name.
+		 * @param string      $server_description    Human readable server description.
+		 * @param string      $server_version        Server version string.
+		 * @param array       $mcp_transports        Transport class names.
+		 * @param string|null $error_handler         Error handler class name.
+		 * @param string|null $observability_handler Observability handler class name.
+		 * @param array       $tools                 Ability names exposed as tools.
+		 *
+		 * @return mixed True on success, or WP_Error on failure.
+		 */
+		public function create_server( $server_id, $server_route_namespace, $server_route, $server_name, $server_description, $server_version, $mcp_transports, $error_handler, $observability_handler = null, $tools = array() ) {
+		}
+	}
+}
+
+namespace WP\MCP\Transport\Infrastructure {
+	class SessionManager {
+		/**
+		 * @param int    $user_id    The user ID.
+		 * @param string $session_id The session ID.
+		 *
+		 * @return array|false|\WP_Error Session data on success, WP_Error on invalid input, false if not found or inactive.
+		 */
+		public static function get_session( int $user_id, string $session_id ) {
+		}
+	}
 }
 
 namespace Elementor {
@@ -740,6 +1021,8 @@ namespace WPMailSMTP {
 }
 
 namespace WPMailSMTP\Providers {
+	interface MailCatcherInterface {
+	}
 	interface MailerInterface {
 		/**
 		 * @return bool

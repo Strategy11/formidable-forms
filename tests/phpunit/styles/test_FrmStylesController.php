@@ -185,4 +185,179 @@ class test_FrmStylesController extends FrmUnitTest {
 		$updated_style = $frm_style->get_one();
 		$this->assertSame( $style->post_title . ' Updated', $updated_style->post_title );
 	}
+
+	public function test_get_form_style_class_falls_back_to_default_style_when_style_is_deleted() {
+		$default_style = ( new FrmStyle( 'default' ) )->get_one();
+		$this->assertNotEmpty( $default_style );
+
+		$deleted_style_id = $default_style->ID + 100000;
+		$this->assertNull( ( new FrmStyle( $deleted_style_id ) )->get_one() );
+
+		$class = FrmStylesController::get_form_style_class( ' with_frm_style', $deleted_style_id );
+
+		$this->assertSame( ' with_frm_style frm_style_' . $default_style->post_name, $class );
+	}
+
+	/**
+	 * The "Disable submit button styling" toggle must show the saved value. It used to read the
+	 * field name (always a non-empty string), so it always rendered unchecked and the next save
+	 * reset the setting.
+	 *
+	 * @dataProvider submit_style_toggle_provider
+	 *
+	 * @param int  $saved_value Saved submit_style value.
+	 * @param bool $expected    Whether the toggle should render checked.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'submit_style_toggle_provider' )]
+	public function test_buttons_section_submit_style_toggle_reflects_saved_value( $saved_value, $expected ) {
+		$frm_style = new FrmStyle( 'default' );
+		$style     = $frm_style->get_one();
+
+		$style->post_content['submit_style'] = $saved_value;
+
+		ob_start();
+		FrmStylesController::include_style_section(
+			array(
+				'style'     => $style,
+				'frm_style' => $frm_style,
+			),
+			array( 'args' => 'buttons' )
+		);
+		$html = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/<input[^>]*id="frm_submit_style"[^>]*>/s', $html, $matches ), 'The toggle input is missing.' );
+		$this->assertSame( $expected, str_contains( $matches[0], 'checked' ) );
+	}
+
+	/**
+	 * The styler loads the CSS for every style from admin-ajax.php. Version it by the last style
+	 * update so a style save changes the URL.
+	 *
+	 * @covers FrmStylesController::admin_init
+	 */
+	public function test_admin_init_versions_saved_css_by_last_style_update() {
+		global $pagenow;
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS was not enqueued in the styler.' );
+		$this->assertSame( '20260102030405', $registered->ver );
+	}
+
+	/**
+	 * The styler enqueues the saved CSS on admin_init before a style save changes the version.
+	 * The page shown after the save must load the new version, not the copy the browser cached.
+	 *
+	 * @covers FrmStylesController::save_style
+	 */
+	public function test_save_style_enqueues_saved_css_with_new_version() {
+		global $pagenow;
+		$this->set_current_user_to_1();
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+
+		$style = ( new FrmStyle( 'default' ) )->get_one();
+		$_POST = array(
+			'ID'                => $style->ID,
+			'frm_style'         => wp_create_nonce( 'frm_style_nonce' ),
+			'frm_action'        => 'save',
+			'frm_style_setting' => array(
+				'post_title'   => $style->post_title,
+				'post_content' => $style->post_content,
+			),
+		);
+
+		FrmStylesController::save_style();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+		$queued     = wp_style_is( 'frm-custom-theme' );
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		$_POST = array();
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS should still be registered after the save.' );
+		$this->assertTrue( $queued, 'The saved CSS should still be enqueued after the save.' );
+		$this->assertNotSame( '20260102030405', $registered->ver, 'The saved CSS was left on the version from before the save.' );
+		$this->assertSame( get_option( 'frm_last_style_update' ), $registered->ver );
+	}
+
+	/**
+	 * The saved CSS is only cacheable when the request is versioned by the current last style update.
+	 *
+	 * @covers FrmStylesController::should_cache_saved_css
+	 */
+	public function test_should_cache_saved_css() {
+		$method = array( 'FrmStylesController', 'should_cache_saved_css' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		unset( $_GET['ver'] );
+		$this->assertFalse( $this->run_private_method( $method ), 'A request without a version should not be cached.' );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertFalse( $this->run_private_method( $method ), 'A request for an older version should not be cached.' );
+
+		$_GET['ver'] = FrmAppHelper::plugin_version();
+		$this->assertFalse( $this->run_private_method( $method ), 'A request versioned by the plugin version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		$this->assertTrue( $this->run_private_method( $method ) );
+
+		delete_option( 'frm_last_style_update' );
+		$_GET['ver'] = '';
+		$this->assertFalse( $this->run_private_method( $method ), 'Nothing should be cached before a style is saved.' );
+
+		unset( $_GET['ver'] );
+	}
+
+	/**
+	 * Cache headers are only sent for the current version, and only when the CSS comes from the transient.
+	 *
+	 * @covers FrmStylesController::get_saved_css_cache_headers
+	 */
+	public function test_get_saved_css_cache_headers() {
+		$method = array( 'FrmStylesController', 'get_saved_css_cache_headers' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		$_GET['ver'] = '20260102030405';
+		$headers     = $this->run_private_method( $method, array( true ) );
+
+		$this->assertSame( 'private, max-age=' . DAY_IN_SECONDS, $headers['Cache-Control'] ?? '' );
+		$expires = strtotime( $headers['Expires'] ?? '' );
+		$this->assertNotFalse( $expires, 'The Expires header is not a valid date.' );
+		$this->assertEqualsWithDelta( time() + DAY_IN_SECONDS, $expires, 5 );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertSame( array(), $this->run_private_method( $method, array( true ) ), 'An older version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		$this->assertSame( array(), $this->run_private_method( $method, array( false ) ), 'CSS refilled or rebuilt after a transient miss should not be cached.' );
+
+		unset( $_GET['ver'] );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function submit_style_toggle_provider() {
+		return array(
+			'saved as on'  => array( 1, true ),
+			'saved as off' => array( 0, false ),
+		);
+	}
 }

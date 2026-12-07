@@ -578,4 +578,151 @@ class test_FrmFormsHelper extends FrmUnitTest {
 		);
 		$this->assertStringNotContainsString( 'tabindex="-1"', $status_html );
 	}
+
+	/**
+	 * A non-alert message also becomes focusable when the caller marks it via `focusable`
+	 * (the AJAX success path, so js/formidable.js can focus the message after submit) —
+	 * on top of, not instead of, the alert-role case above.
+	 *
+	 * @covers FrmFormsHelper::get_success_message
+	 */
+	public function test_get_success_message_adds_tabindex_when_focusable() {
+		$form = $this->factory->form->create_and_get();
+
+		$focusable_html = FrmFormsHelper::get_success_message(
+			array(
+				'message'   => 'Thanks',
+				'form'      => $form,
+				'entry_id'  => 0,
+				'class'     => 'frm_message',
+				'focusable' => true,
+			)
+		);
+		$this->assertStringContainsString( 'tabindex="-1"', $focusable_html );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::should_ajax_load_builder
+	 */
+	public function test_should_ajax_load_builder() {
+		$threshold = FrmFormsHelper::AJAX_BUILDER_FIELD_THRESHOLD;
+
+		$this->assertFalse( FrmFormsHelper::should_ajax_load_builder( $threshold, 1 ), 'A form at the threshold should not load with AJAX.' );
+		$this->assertTrue( FrmFormsHelper::should_ajax_load_builder( $threshold + 1, 1 ), 'A form over the threshold should load with AJAX.' );
+
+		add_filter( 'frm_ajax_load_form_builder', '__return_false' );
+		$this->assertFalse( FrmFormsHelper::should_ajax_load_builder( 1000, 1 ), '__return_false should turn AJAX loading off for long forms.' );
+		remove_filter( 'frm_ajax_load_form_builder', '__return_false' );
+
+		add_filter( 'frm_ajax_load_form_builder', '__return_true' );
+		$this->assertTrue( FrmFormsHelper::should_ajax_load_builder( 1, 1 ), '__return_true should turn AJAX loading on for short forms.' );
+		remove_filter( 'frm_ajax_load_form_builder', '__return_true' );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::count_fields_without_submit
+	 */
+	public function test_count_fields_without_submit() {
+		$fields = array(
+			(object) array( 'type' => 'text' ),
+			array( 'type' => 'email' ),
+			(object) array( 'type' => FrmSubmitHelper::FIELD_TYPE ),
+		);
+
+		$this->assertSame( 2, FrmFormsHelper::count_fields_without_submit( $fields ) );
+		$this->assertSame( 0, FrmFormsHelper::count_fields_without_submit( array() ) );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::auto_add_end_section_fields
+	 */
+	public function test_auto_add_end_section_fields_only_builds_values_when_needed() {
+		$form_id = $this->factory->form->create();
+		$form    = FrmForm::getOne( $form_id );
+		$created = 0;
+		$counter = function ( $values ) use ( &$created ) {
+			++$created;
+			return $values;
+		};
+
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'divider',
+				'field_order' => 10,
+			)
+		);
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'end_divider',
+				'field_order' => 11,
+			)
+		);
+
+		add_filter( 'frm_before_field_created', $counter );
+
+		$reset_fields = false;
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		$this->assertSame( 0, $created, 'A form whose sections are all closed should not build end section values.' );
+		$this->assertFalse( $reset_fields );
+
+		// A section without an end needs one, at the position right after it.
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'divider',
+				'field_order' => 12,
+			)
+		);
+		$created = 0;
+
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		remove_filter( 'frm_before_field_created', $counter );
+
+		$end_sections = FrmField::get_all_types_in_form( $form_id, 'end_divider' );
+		$orders       = array_map( 'intval', wp_list_pluck( $end_sections, 'field_order' ) );
+
+		sort( $orders );
+		$this->assertSame( 1, $created, 'The end section values should be built once, for the new end section.' );
+		$this->assertTrue( $reset_fields );
+		$this->assertSame( array( 11, 13 ), $orders );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::auto_add_end_section_fields
+	 */
+	public function test_auto_add_end_section_fields_builds_values_once_for_several_sections() {
+		$form_id = $this->factory->form->create();
+		$form    = FrmForm::getOne( $form_id );
+		$created = 0;
+		$counter = function ( $values ) use ( &$created ) {
+			++$created;
+			return $values;
+		};
+
+		// Two sections without an end, so two end sections are created in the same pass.
+		foreach ( array( 'divider', 'text', 'divider', 'text' ) as $index => $type ) {
+			$this->factory->field->create(
+				array(
+					'form_id'     => $form_id,
+					'type'        => $type,
+					'field_order' => $index + 1,
+				)
+			);
+		}
+
+		add_filter( 'frm_before_field_created', $counter );
+
+		$reset_fields = false;
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		remove_filter( 'frm_before_field_created', $counter );
+
+		$this->assertCount( 2, FrmField::get_all_types_in_form( $form_id, 'end_divider' ) );
+		$this->assertSame( 1, $created, 'The end section values should be built once and reused for every new end section.' );
+		$this->assertTrue( $reset_fields );
+	}
 }

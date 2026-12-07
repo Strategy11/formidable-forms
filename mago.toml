@@ -18,7 +18,11 @@ includes = [
     "stubs.php",
     "tests/phpunit/phpunit-attributes-stubs.php",
 ]
-excludes = ["node_modules"]
+excludes = [
+    "node_modules",
+    # Each fixture redefines a Pro or Views class for an isolated compatibility test.
+    "tests/phpunit/fixtures/spam-compatibility",
+]
 extensions = ["php"]
 
 [formatter]
@@ -54,7 +58,6 @@ no-sprintf-concat = { enabled = false }
 prefer-arrow-function = { enabled = false }
 prefer-early-continue = { enabled = false }
 prefer-static-closure = { enabled = false }
-require-preg-quote-delimiter = { enabled = false }
 sensitive-parameter = { enabled = false }
 strict-behavior = { enabled = false }
 strict-types = { enabled = false }
@@ -75,7 +78,6 @@ no-roles-as-capabilities = { enabled = false }
 no-unescaped-output = { enabled = false }
 use-wp-functions = { enabled = false }
 valid-docblock = { enabled = false }
-loop-does-not-iterate = { enabled = false }
 
 [analyzer]
 plugins = []

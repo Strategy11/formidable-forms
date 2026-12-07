@@ -37,6 +37,9 @@ class FrmPayPalLiteConnectHelper {
 		include FrmPayPalLiteAppHelper::plugin_path() . '/views/settings/connect-settings-container.php';
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function handle_render_seller_status() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 
@@ -388,6 +391,8 @@ class FrmPayPalLiteConnectHelper {
 			'password'            => self::generate_client_password( $mode ),
 			'user_id'             => get_current_user_id(),
 			'frm_paypal_api_mode' => $mode,
+			// The Connect server sends this back when it verifies the site identifier.
+			'verify_token'        => FrmTransLiteConnectVerifyHelper::start_request( 'paypal' ),
 		);
 
 		if ( $tracking_id ) {
@@ -395,8 +400,6 @@ class FrmPayPalLiteConnectHelper {
 			$additional_body['tracking_id'] = $tracking_id;
 		}
 
-		// Clear the transient so it doesn't fail.
-		delete_option( 'frm_paypal_lite_last_verify_attempt' );
 		$data = self::post_to_connect_server( 'oauth_request', $additional_body );
 
 		if ( is_string( $data ) ) {
@@ -723,6 +726,9 @@ class FrmPayPalLiteConnectHelper {
 		return '_' . FrmPayPalLiteAppHelper::active_mode();
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function check_for_redirects() {
 		if ( self::user_landed_on_the_oauth_return_url() ) {
 			self::redirect_oauth();
@@ -736,8 +742,17 @@ class FrmPayPalLiteConnectHelper {
 		return isset( $_GET['frm_paypal_api_return_oauth'] );
 	}
 
+	/**
+	 * @return void
+	 */
 	private static function redirect_oauth() {
 		$connected = self::check_server_for_oauth_merchant_id();
+
+		if ( $connected ) {
+			// Onboarding is done, so the verify endpoint can stop answering.
+			FrmTransLiteConnectVerifyHelper::clear_request( 'paypal' );
+		}
+
 		wp_safe_redirect( self::get_url_for_paypal_settings( $connected ) );
 		exit;
 	}
@@ -748,7 +763,7 @@ class FrmPayPalLiteConnectHelper {
 	 * @return string
 	 */
 	private static function get_url_for_paypal_settings( $connected ) {
-		return admin_url( 'admin.php?page=formidable-settings&t=paypal_settings&connected=' . intval( $connected ) );
+		return admin_url( 'admin.php?page=formidable-settings&t=paypal_settings&connected=' . (int) $connected );
 	}
 
 	/**
@@ -963,6 +978,9 @@ class FrmPayPalLiteConnectHelper {
 		return self::post_with_authenticated_body( 'process_event', compact( 'event_id' ) );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function handle_disconnect() {
 		self::disconnect();
 		self::reset_paypal_api_integration();
@@ -1004,25 +1022,13 @@ class FrmPayPalLiteConnectHelper {
 
 	/**
 	 * Verify a site identifier is a match.
+	 *
+	 * @since 7.0 Moved the checks into FrmTransLiteConnectVerifyHelper.
+	 *
+	 * @return void
 	 */
 	public static function verify() {
-		$option_name  = 'frm_paypal_lite_last_verify_attempt';
-		$last_request = get_option( $option_name );
-
-		if ( $last_request && $last_request > strtotime( '-1 day' ) ) {
-			wp_send_json_error( 'Too many requests' );
-		}
-
-		$site_identifier = FrmAppHelper::get_post_param( 'site_identifier' );
-		$usage           = new FrmUsage();
-
-		update_option( $option_name, time() );
-
-		if ( $site_identifier === $usage->uuid() ) {
-			wp_send_json_success();
-		}
-
-		wp_send_json_error();
+		FrmTransLiteConnectVerifyHelper::handle_request( 'paypal' );
 	}
 
 	/**
@@ -1051,7 +1057,7 @@ class FrmPayPalLiteConnectHelper {
 	 *
 	 * @return string
 	 */
-	private static function get_brand_name() {
+	public static function get_brand_name() {
 		$brand_name = get_bloginfo( 'name' );
 
 		/**

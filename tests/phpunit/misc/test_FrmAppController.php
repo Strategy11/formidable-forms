@@ -123,7 +123,7 @@ class test_FrmAppController extends FrmUnitTest {
 				'expected' => true,
 			),
 			array(
-				'version'  => '7.0', // This version should be later than the current version (Bump this to 8 when v7.0 is released).
+				'version'  => '8.0', // This version should be later than the current version (Bump this to 9 when v8.0 is released).
 				'db'       => FrmAppHelper::$db_version + 1,
 				'expected' => false,
 			),
@@ -184,5 +184,57 @@ class test_FrmAppController extends FrmUnitTest {
 	public function test_network_upgrade_site() {
 		FrmAppController::network_upgrade_site();
 		$this->addToAssertionCount( 1 );
+	}
+
+	public function test_drop_tables() {
+		global $wpdb;
+
+		$tables = FrmAppController::drop_tables( array() );
+
+		foreach ( array( 'frm_fields', 'frm_forms', 'frm_items', 'frm_item_metas', 'frm_payments', 'frm_subscriptions', 'frm_gated_tokens' ) as $table ) {
+			$this->assertContains( $wpdb->prefix . $table, $tables, $table . ' is not dropped with the site.' );
+		}
+	}
+
+	/**
+	 * The currency list is only built for the Global Settings page, the only page with the currency selector.
+	 *
+	 * @covers FrmAppController::admin_js
+	 * @covers FrmAppController::enqueue_global_settings_scripts
+	 *
+	 * @return void
+	 */
+	public function test_currencies_are_only_localized_on_global_settings() {
+		$this->set_admin_screen();
+		$saved_page = $_GET['page'] ?? null;
+
+		try {
+			foreach ( array(
+				''                    => false,
+				'formidable'          => false,
+				'formidable-settings' => true,
+			) as $page => $expected ) {
+				// Start from a fresh registration so data from an earlier call does not carry over.
+				wp_deregister_script( 'formidable_settings' );
+				$_GET['page'] = $page;
+
+				FrmAppController::admin_js();
+
+				$data = (string) wp_scripts()->get_data( 'formidable_settings', 'data' );
+
+				if ( $expected ) {
+					$this->assertStringContainsString( 'var frmSettings', $data, 'The currency list is missing on the Global Settings page.' );
+					$this->assertStringContainsString( '"USD"', $data );
+				} else {
+					$this->assertStringNotContainsString( 'frmSettings', $data, 'The currency list was localized on the "' . $page . '" page.' );
+				}
+			}
+		} finally {
+			if ( null === $saved_page ) {
+				unset( $_GET['page'] );
+			} else {
+				$_GET['page'] = $saved_page;
+			}
+		}
 	}
 }

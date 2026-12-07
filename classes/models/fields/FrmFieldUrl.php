@@ -98,24 +98,24 @@ class FrmFieldUrl extends FrmFieldType {
 	/**
 	 * Gets the regular expression used to validate the url format.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return string
 	 */
 	private function get_url_pattern() {
 		if ( ! $this->allows_intl_domains() ) {
-			return '/^http(s)?:\/\/(?:localhost|(?:[\da-z\.-]+\.[\da-z\.-]+))/i';
+			return '/^http(s)?:\/\/(?:localhost|[\da-z_\.-][\da-z_-]*\.[\da-z_\.-]+)(?=[\/?#:]|$)/i';
 		}
 
 		// The host class allows \x80-\xff so internationalized domain names pass.
 		// Byte range by design, and no /u modifier: with /u, preg_match() returns false on invalid UTF-8.
-		return '/^http(s)?:\/\/(?:localhost|(?:[\da-z\x80-\xff\.-]+\.[\da-z\x80-\xff\.-]+))/i';
+		return '/^http(s)?:\/\/(?:localhost|[\da-z_\x80-\xff\.-][\da-z_\x80-\xff-]*\.[\da-z_\x80-\xff\.-]+)(?=[\/?#:]|$)/i';
 	}
 
 	/**
 	 * Checks if the field accepts internationalized domain names.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @return bool
 	 */
@@ -126,7 +126,7 @@ class FrmFieldUrl extends FrmFieldType {
 	/**
 	 * Flags the input so the javascript validation accepts internationalized domain names too.
 	 *
-	 * @since x.x
+	 * @since 7.0
 	 *
 	 * @param array  $args       Field arguments.
 	 * @param string $input_html The HTML attributes for the input.
