@@ -27,6 +27,8 @@ export default [
 		ignores: [
 			'**/*.min.js',
 			'**/*.js.map',
+			'js/altcha.js',
+			'js/altcha/i18n/*.js',
 			'js/formidable_blocks.js',
 			'js/formidable_overlay.js',
 			'js/form-templates.js',
