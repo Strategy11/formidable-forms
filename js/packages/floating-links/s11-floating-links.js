@@ -200,7 +200,7 @@ class S11FloatingLinks {
 
 	linkHasRequiredProperties( link ) {
 		const requiredProperties = [ 'title', 'icon', 'url' ];
-		return requiredProperties.every( prop => link.hasOwnProperty( prop ) );
+		return requiredProperties.every( prop => prop in link );
 	}
 
 	/**
