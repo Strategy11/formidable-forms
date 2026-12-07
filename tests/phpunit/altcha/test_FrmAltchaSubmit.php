@@ -500,6 +500,33 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 	}
 
 	/**
+	 * Saving a draft never reaches the CAPTCHA, so with CAPTCHA spam handling set to save,
+	 * the draft must not be flagged and stored as a spam entry.
+	 *
+	 * @covers FrmEntryValidate::validate_field_types
+	 */
+	public function test_saving_draft_is_not_flagged_as_spam() {
+		add_filter( 'frm_save_spam_entry', '__return_true' );
+
+		try {
+			$_POST = array(
+				'form_id'          => $this->form_id,
+				'frm_action'       => 'create',
+				'frm_saving_draft' => (string) FrmEntriesHelper::DRAFT_ENTRY_STATUS,
+				'item_meta'        => array(
+					$this->text_id => 'Hello',
+				),
+			);
+			self::reset_pro_captcha_state();
+			FrmEntryValidate::validate( wp_unslash( $_POST ) );
+		} finally {
+			remove_filter( 'frm_save_spam_entry', '__return_true' );
+		}
+
+		$this->assertSame( '', FrmSpamEntriesHelper::get_flagged_source( array( 'form_id' => $this->form_id ) ), 'A draft should not be flagged as spam.' );
+	}
+
+	/**
 	 * @covers FrmAltchaReplayHelper::claim
 	 * @covers FrmAltchaReplayHelper::is_used
 	 * @covers FrmAltchaReplayHelper::purge
