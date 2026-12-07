@@ -428,7 +428,7 @@ function frmFrontFormJS() {
 		if ( addErrors ) {
 			removeFieldError( fieldContainer );
 			if ( hasErrors ) {
-				for ( key in errors ) {
+				for ( key of Object.keys( errors ) ) {
 					addFieldError( fieldContainer, key, errors );
 				}
 			}
@@ -1361,7 +1361,7 @@ function frmFrontFormJS() {
 				let $fieldCont = null;
 				const formErrors = {};
 
-				for ( const key in response.errors ) {
+				for ( const key of Object.keys( response.errors ) ) {
 					const fieldContEl = object.querySelector( `#frm_field_${ key }_container` );
 					$fieldCont = fieldContEl ? jQuery( fieldContEl ) : jQuery();
 
@@ -2181,7 +2181,7 @@ function frmFrontFormJS() {
 			let target;
 
 			// loop parent nodes from the target to the delegation node.
-			for ( target = e.target; target && target != this; target = target.parentNode ) {
+			for ( target = e.target; target && target !== this; target = target.parentNode ) {
 				if ( target.matches && target.matches( selector ) ) {
 					handler.call( target, e );
 					break;
@@ -2522,7 +2522,7 @@ function frmFrontFormJS() {
 	 * Destroys the formidable generated global hcaptcha object since it wouldn't otherwise render.
 	 */
 	function destroyhCaptcha() {
-		if ( ! window.hasOwnProperty( 'hcaptcha' ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
+		if ( ! ( 'hcaptcha' in window ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
 			return;
 		}
 		window.hcaptcha = null;
@@ -2552,7 +2552,7 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function animateScroll( start, end, duration ) {
-		if ( ! window.hasOwnProperty( 'performance' ) || ! window.hasOwnProperty( 'requestAnimationFrame' ) ) {
+		if ( ! ( 'performance' in window ) || ! ( 'requestAnimationFrame' in window ) ) {
 			document.documentElement.scrollTop = end;
 			return;
 		}
@@ -3196,7 +3196,7 @@ function frmFrontFormJS() {
 
 			if ( classList.includes( 'frm_ajax_submit' ) ) {
 				const fileInputs = object.querySelectorAll( 'input[type="file"]' );
-				hasFileFields = Array.from( fileInputs ).filter( input => !! input.value ).length;
+				hasFileFields = Array.from( fileInputs ).filter( input => input.value ).length;
 				if ( hasFileFields < 1 ) {
 					const actionInput = object.querySelector( 'input[name="frm_action"]' );
 					const action = actionInput ? actionInput.value : '';
@@ -3248,7 +3248,7 @@ function frmFrontFormJS() {
 				const action = actionInput ? actionInput.value : '';
 				customErrors = frmThemeOverride_jsErrors( action, object );
 				if ( Object.keys( customErrors ).length ) {
-					for ( key in customErrors ) {
+					for ( key of Object.keys( customErrors ) ) {
 						jsErrors[ key ] = customErrors[ key ];
 					}
 				}
@@ -3271,7 +3271,7 @@ function frmFrontFormJS() {
 			const form = object instanceof jQuery ? object.get( 0 ) : object;
 			removeAllErrors();
 
-			for ( key in jsErrors ) {
+			for ( key of Object.keys( jsErrors ) ) {
 				const fieldCont = form ? getFieldContainerForErrorKey( form, key ) : null;
 
 				if ( fieldCont ) {
@@ -3418,13 +3418,10 @@ function frmCaptcha( captchaSelector ) {
 		return;
 	}
 
-	let c;
 	const captchas = document.querySelectorAll( captchaSelector );
-	const cl = captchas.length;
-	for ( c = 0; c < cl; c++ ) {
-		const closestForm = captchas[ c ].closest( 'form' );
+	for ( const captcha of captchas ) {
+		const closestForm = captcha.closest( 'form' );
 		const formIsVisible = closestForm && closestForm.offsetParent !== null;
-		const captcha = captchas[ c ];
 		if ( ! formIsVisible ) {
 			// If the form is not visible, try again later in 400ms.
 			// This fixes issues where the form fades visible on page load.
