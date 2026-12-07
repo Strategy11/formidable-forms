@@ -4,12 +4,12 @@
 	"main": "webpack.config.js",
 	"scripts": {
 		"test:unit": "node --test tests/js/*.test.mjs",
-		"build": "cross-env NODE_ENV=production webpack --progress",
-		"build:js": "cross-env NODE_ENV=production webpack --config-name js",
-		"build:css": "cross-env NODE_ENV=production webpack --config-name css",
-		"dev": "cross-env NODE_ENV=default webpack --watch",
+		"build": "webpack --node-env production --progress",
+		"build:js": "webpack --node-env production --config-name js",
+		"build:css": "webpack --node-env production --config-name css",
+		"dev": "webpack --node-env default --watch",
 		"watch": "npm run dev",
-		"serve": "node -e \"const prompts=require('prompts');(async()=>{const responses=await prompts([{type:'text',name:'domain',message:'WordPress site domain',initial:'formidable.local'}]);process.env.SITE_DOMAIN=responses.domain;require('./webpack.dev.js')})()\"",
+		"serve": "node webpack.dev.js",
 		"lint": "./node_modules/.bin/eslint .",
 		"lint:fix": "./node_modules/.bin/eslint . --fix",
 		"test:js": "node --test tests/js/*.test.mjs",
@@ -34,8 +34,6 @@
 		"npm": ">=10.2.3"
 	},
 	"dependencies": {
-		"@wordpress/dom-ready": "^3.6.0",
-		"@wordpress/i18n": "^3.14.0",
 		"prop-types": "^15.8.1"
 	},
 	"devDependencies": {
@@ -56,7 +54,6 @@
 		"cypress-accessibility-checker": "^4.0.34",
 		"cypress-axe": "^1.5.0",
 		"cypress-html-validate": "^9.0.0",
-		"cypress-xpath": "^2.0.1",
 		"eslint": "9.39.2",
 		"eslint-plugin-compat": "^6.0.2",
 		"eslint-plugin-cypress": "^4.1.0",
@@ -78,12 +75,10 @@
 	"optionalDependencies": {
 		"babel-loader": "9.2.1",
 		"browser-sync": "^3.0.4",
-		"cross-env": "7.0.3",
 		"css-loader": "6.2.0",
 		"css-unicode-loader": "^1.0.3",
 		"google-closure-compiler": "^20240317.0.0",
 		"mini-css-extract-plugin": "^2.9.2",
-		"prompts": "^2.4.2",
 		"sass-embedded": "1.108.2",
 		"sass-loader": "16.0.3",
 		"style-loader": "3.2.1",

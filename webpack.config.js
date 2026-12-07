@@ -95,6 +95,8 @@ const sharedConfig = {
     }
   },
   externals: {
+    '@wordpress/dom-ready': ['wp', 'domReady'],
+    '@wordpress/i18n': ['wp', 'i18n'],
     jquery: 'jQuery',
     $: 'jQuery'
   },

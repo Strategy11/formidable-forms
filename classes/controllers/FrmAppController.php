@@ -728,6 +728,7 @@ class FrmAppController {
 		self::register_color_picker_script( $plugin_url, $version );
 		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
+		wp_set_script_translations( 'formidable-web-components', 'formidable' );
 
 		if ( self::should_show_floating_links() ) {
 			self::enqueue_floating_links( $plugin_url, $version );
@@ -943,7 +944,14 @@ class FrmAppController {
 	 */
 	private static function enqueue_builder_assets( $plugin_url, $version ) {
 		wp_register_style( 'formidable-settings-components', $plugin_url . '/css/admin/frm-settings-components.css', array( 'formidable-admin', 'formidable-grids' ), $version );
-		wp_register_script( 'formidable-settings-components', $plugin_url . '/js/formidable-settings-components.js', array( 'formidable_admin' ), $version, true );
+		wp_register_script(
+			'formidable-settings-components',
+			$plugin_url . '/js/formidable-settings-components.js',
+			array( 'formidable_admin', 'wp-dom-ready', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_set_script_translations( 'formidable-settings-components', 'formidable' );
 
 		if ( ! FrmAppHelper::is_form_builder_page() ) {
 			return;
