@@ -223,6 +223,54 @@ class test_FrmFieldAddress extends FrmUnitTest {
 	}
 
 	/**
+	 * Test get_country_codes returns the name to code map.
+	 *
+	 * @covers FrmAddressesController::get_country_codes
+	 */
+	public function test_get_country_codes_returns_name_to_code_map() {
+		$codes = FrmAddressesController::get_country_codes();
+		$this->assertSame( 'US', $codes['United States'] );
+		$this->assertSame( 'CA', $codes['Canada'] );
+	}
+
+	/**
+	 * Test get_country_code and get_country_codes read from the same source.
+	 *
+	 * @covers FrmAddressesController::get_country_codes
+	 */
+	public function test_get_country_codes_matches_get_country_code() {
+		foreach ( array( 'United Kingdom', 'Germany' ) as $country ) {
+			$this->assertSame( FrmAddressesController::get_country_code( $country ), FrmAddressesController::get_country_codes()[ $country ] );
+		}
+	}
+
+	/**
+	 * Every country the Address field offers has a country code.
+	 *
+	 * @covers FrmAddressesController::get_country_code
+	 */
+	public function test_get_country_code_covers_every_country_option() {
+		$missing = array();
+
+		foreach ( FrmFieldsHelper::get_countries() as $country ) {
+			if ( '' === FrmAddressesController::get_country_code( $country ) ) {
+				$missing[] = $country;
+			}
+		}
+
+		$this->assertSame( array(), $missing, 'Every country option should map to a country code.' );
+	}
+
+	/**
+	 * A submitted country is the decoded option text, so it needs a code too.
+	 *
+	 * @covers FrmAddressesController::get_country_code
+	 */
+	public function test_get_country_code_maps_decoded_country_name() {
+		$this->assertSame( 'CI', FrmAddressesController::get_country_code( html_entity_decode( 'C&ocirc;te d\'Ivoire', ENT_QUOTES, 'UTF-8' ) ) );
+	}
+
+	/**
 	 * Test get_export_headings adds address columns.
 	 */
 	public function test_get_export_headings_adds_address_columns() {
@@ -346,7 +394,7 @@ class test_FrmFieldAddress extends FrmUnitTest {
 	}
 
 	/**
-	 * @return \Iterator<string, array<(array<string> | string)>>
+	 * @return \Iterator<string, array{string, bool}>
 	 */
 	public static function us_zip_provider() {
 		yield 'five digits' => array( '62704', true );
@@ -581,7 +629,7 @@ class test_FrmFieldAddress extends FrmUnitTest {
 	}
 
 	/**
-	 * @return \Iterator<string, array<(array | string)>>
+	 * @return \Iterator<string, array{(array<string, string> | string | null), array<string, string>}>
 	 */
 	public static function address_string_provider() {
 		yield 'six parts map in order' => array(

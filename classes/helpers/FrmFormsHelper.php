@@ -8,7 +8,7 @@ class FrmFormsHelper {
 	/**
 	 * Forms with more fields than this load and save in the builder with AJAX.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @var int
 	 */
@@ -177,7 +177,7 @@ class FrmFormsHelper {
 		}
 
 		$name           = $selected === false ? __( 'Switch Form', 'formidable' ) : $selected;
-		$name           = '' === $name || is_null( $name ) ? self::get_no_title_text() : strip_tags( $name );
+		$name           = '' === $name || null === $name ? self::get_no_title_text() : strip_tags( $name );
 		$truncated_name = FrmAppHelper::truncate( $name, 25 );
 
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
@@ -711,7 +711,7 @@ class FrmFormsHelper {
 
 					if ( is_array( $v ) ) {
 						foreach ( $v as $k1 => $v1 ) {
-							$values[ $var ][ $k ][ $k1 ] = $post_values && isset( $post_values[ $var ][ $k ][ $k1 ] ) ? $post_values[ $var ][ $k ][ $k1 ] : ( $record && isset( $record->options[ $var ] ) && isset( $record->options[ $var ][ $k ] ) && isset( $record->options[ $var ][ $k ][ $k1 ] ) ? $record->options[ $var ][ $k ][ $k1 ] : $v1 ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+							$values[ $var ][ $k ][ $k1 ] = $post_values && isset( $post_values[ $var ][ $k ][ $k1 ] ) ? $post_values[ $var ][ $k ][ $k1 ] : ( $record && isset( $record->options[ $var ], $record->options[ $var ][ $k ] ) && isset( $record->options[ $var ][ $k ][ $k1 ] ) ? $record->options[ $var ][ $k ][ $k1 ] : $v1 ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 							unset( $k1, $v1 );
 						}
 					}
@@ -761,7 +761,7 @@ class FrmFormsHelper {
 	 * Rendering every field on page load slows down exponentially as a form grows,
 	 * so long forms always use AJAX.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @param int $field_count The number of fields in the form.
 	 * @param int $form_id     The id of the form being edited.
@@ -773,12 +773,12 @@ class FrmFormsHelper {
 		 * Allows turning AJAX loading in the form builder on or off.
 		 * Use __return_false to always load every field with the page.
 		 *
-		 * @since x.x
+		 * @since 7.1
 		 *
 		 * @param bool  $ajax_load True when the form has more than AJAX_BUILDER_FIELD_THRESHOLD fields.
 		 * @param array $args      Contains `field_count` and `form_id`.
 		 */
-		return (bool) apply_filters(
+		return apply_filters(
 			'frm_ajax_load_form_builder',
 			$field_count > self::AJAX_BUILDER_FIELD_THRESHOLD,
 			compact( 'field_count', 'form_id' )
@@ -788,7 +788,7 @@ class FrmFormsHelper {
 	/**
 	 * Count the fields in a form the way a user sees them, without the Submit field.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @param array $fields Field objects or arrays.
 	 *
@@ -1190,7 +1190,8 @@ BEFORE_HTML;
 			return;
 		}
 
-		$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		// Most forms never need an end section, so its values are only built when one is created.
+		$end_section_values = null;
 		$open               = false;
 		$prev_order         = false;
 		$add_order          = 0;
@@ -1210,13 +1211,13 @@ BEFORE_HTML;
 			switch ( $field->type ) {
 				case 'divider':
 					// Create an end section if open.
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 
 					// Mark it open for the next end section.
 					$open = true;
 					break;
 				case 'break':
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 					break;
 				case 'end_divider':
 					if ( ! $open ) {
@@ -1234,7 +1235,37 @@ BEFORE_HTML;
 			unset( $field );
 		}//end foreach
 
-		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $last_field );
+		self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $last_field );
+	}
+
+	/**
+	 * Create an end section when one is open, building the new field's values the first time one is needed.
+	 *
+	 * Building the values runs queries for the next field order and a unique field key, so they are skipped
+	 * on the usual form that has no open section.
+	 *
+	 * @since x.x
+	 *
+	 * @param object     $form               The form being loaded in the builder.
+	 * @param array|null $end_section_values The values for a new end section, or null until they are first needed.
+	 * @param bool       $open               Whether a section is open and needs to be closed.
+	 * @param bool       $reset_fields       Set to true when the fields need to be loaded again.
+	 * @param int        $add_order          How far to move the fields that come after this one.
+	 * @param object     $field              The field the end section goes after.
+	 * @param string     $move               'move' to bump the order of $field past the new end section.
+	 *
+	 * @return void
+	 */
+	private static function maybe_create_end_section_for_form( $form, &$end_section_values, &$open, &$reset_fields, &$add_order, $field, $move = 'no' ) {
+		if ( ! $open ) {
+			return;
+		}
+
+		if ( null === $end_section_values ) {
+			$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		}
+
+		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, $move );
 	}
 
 	/**
@@ -2214,7 +2245,7 @@ BEFORE_HTML;
 	 * @return array An array of params whose names are reserved words or an empty array.
 	 */
 	private static function get_unsafe_params( $url ) {
-		$redirect_components = parse_url( $url );
+		$redirect_components = wp_parse_url( $url );
 
 		if ( empty( $redirect_components['query'] ) ) {
 			return array();

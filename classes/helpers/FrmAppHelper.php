@@ -10,14 +10,14 @@ class FrmAppHelper {
 	 *
 	 * @var int
 	 */
-	public static $db_version = 107;
+	public static $db_version = 108;
 
 	/**
 	 * Used by the API add-on.
 	 *
 	 * @var float
 	 */
-	public static $font_version = 7;
+	public static $font_version = 8;
 
 	/**
 	 * @var bool
@@ -29,7 +29,7 @@ class FrmAppHelper {
 	 *
 	 * @var string
 	 */
-	public static $plug_version = '7.0';
+	public static $plug_version = '7.1.1';
 
 	/**
 	 * @var bool
@@ -121,6 +121,8 @@ class FrmAppHelper {
 	 *
 	 * @param array|string $args If a string is passed, it is used for the utm_campaign attribute.
 	 * @param string       $page
+	 *
+	 * @return string
 	 */
 	public static function admin_upgrade_link( $args, $page = '' ) {
 		if ( $page ) {
@@ -195,7 +197,7 @@ class FrmAppHelper {
 			return '';
 		}
 
-		$parsed = parse_url( $link );
+		$parsed = wp_parse_url( $link );
 
 		if ( ! is_array( $parsed ) || ! isset( $parsed['query'] ) ) {
 			return '';
@@ -238,6 +240,8 @@ class FrmAppHelper {
 	 *
 	 * @param string $cta_link
 	 * @param array  $utm
+	 *
+	 * @return string
 	 */
 	public static function maybe_add_missing_utm( $cta_link, $utm ) {
 		$utm        = self::adjust_legacy_utm_args( $utm );
@@ -679,9 +683,9 @@ class FrmAppHelper {
 
 			$key = self::get_server_value( $key );
 
-			foreach ( explode( ',', $key ) as $ip ) {
+			foreach ( explode( ',', $key ) as $ip_value ) {
 				// Just to be safe.
-				$ip = trim( $ip );
+				$ip = trim( $ip_value );
 
 				if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) !== false ) {
 					return sanitize_text_field( $ip );
@@ -958,6 +962,8 @@ class FrmAppHelper {
 	 * @since 6.7.1
 	 *
 	 * @param string $value
+	 *
+	 * @return string
 	 */
 	public static function strip_most_html( $value ) {
 		if ( '' === $value ) {
@@ -992,6 +998,8 @@ class FrmAppHelper {
 	 * @since 4.0.04
 	 *
 	 * @param mixed $value Value to decode, passed by reference.
+	 *
+	 * @return void
 	 */
 	public static function decode_specialchars( &$value ) {
 		if ( is_array( $value ) ) {
@@ -1013,6 +1021,8 @@ class FrmAppHelper {
 	 * @since 4.03.01
 	 *
 	 * @param string $string The string to prep, passed by reference.
+	 *
+	 * @return void
 	 */
 	private static function decode_amp( &$string ) {
 		// Don't bother if there are no entities - saves a lot of processing
@@ -1326,6 +1336,8 @@ class FrmAppHelper {
 	 * Used when switching the action for a bulk action
 	 *
 	 * @since 2.0
+	 *
+	 * @return void
 	 */
 	public static function remove_get_action() {
 		if ( empty( $_GET ) ) {
@@ -1528,34 +1540,15 @@ class FrmAppHelper {
 	 *
 	 * @param bool   $allow_css
 	 * @param string $css_string
+	 *
+	 * @return bool
 	 */
 	public static function allow_style( $allow_css, $css_string ) {
 		if ( ! $allow_css && str_starts_with( $css_string, '--primary-700:' ) ) {
 			$split     = explode( ':', $css_string, 2 );
-			$allow_css = 2 === count( $split ) && self::is_a_valid_color( $split[1] );
+			$allow_css = 2 === count( $split ) && FrmStylesHelper::is_valid_color( $split[1] );
 		}
 		return $allow_css;
-	}
-
-	/**
-	 * @since 5.0.13
-	 *
-	 * @param string $value
-	 *
-	 * @return bool
-	 */
-	private static function is_a_valid_color( $value ) {
-		$match = 0;
-
-		if ( str_starts_with( $value, 'rgba(' ) ) {
-			$match = preg_match( '/^rgba\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d*(?:\.\d+)?)\)$/', $value );
-		} elseif ( str_starts_with( $value, 'rgb(' ) ) {
-			$match = preg_match( '/^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/', $value );
-		} elseif ( str_starts_with( $value, '#' ) ) {
-			$match = preg_match( '/^#([a-f0-9]{6}|[a-f0-9]{3})\b$/', $value );
-		}
-
-		return (bool) $match;
 	}
 
 	/**
@@ -1818,7 +1811,7 @@ class FrmAppHelper {
 			<label class="screen-reader-text" for="<?php echo esc_attr( $input_id ); ?>">
 				<?php echo esc_html( $atts['text'] ); ?>:
 			</label>
-			<?php self::icon_by_class( 'frmfont frm_search_icon frm_svg20' ); ?>
+			<?php self::icon_by_class( 'frmfont frm_search_icon frm_svg20', array( 'aria-hidden' => 'true' ) ); ?>
 			<input <?php self::array_to_html_params( $input_atts, true ); ?> />
 			<?php
 			if ( empty( $atts['tosearch'] ) ) {
@@ -1959,6 +1952,28 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Format a page or View choice with a title and its ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param object   $post     Post containing ID and post_title.
+	 * @param bool|int $truncate Maximum title length, or false for the full title.
+	 *
+	 * @return string
+	 */
+	public static function get_post_dropdown_label( $post, $truncate = false ) {
+		$title = trim( $post->post_title );
+		$title = '' === $title ? FrmFormsHelper::get_no_title_text() : $title;
+
+		if ( $truncate ) {
+			$title = self::truncate( $title, $truncate );
+		}
+
+		/* translators: 1: Post title, 2: Post ID. */
+		return sprintf( __( '%1$s (ID: %2$d)', 'formidable' ), $title, $post->ID );
+	}
+
+	/**
 	 * Renders an autocomplete page selection or a regular dropdown depending on
 	 * the total page count
 	 *
@@ -1966,6 +1981,8 @@ class FrmAppHelper {
 	 * @since 4.10.01 Added `post_type` and `autocomplete_placeholder` to the arguments array.
 	 *
 	 * @param array $args Selection arguments.
+	 *
+	 * @return void
 	 */
 	public static function maybe_autocomplete_pages_options( $args ) {
 		$args        = self::preformat_selection_args( $args );
@@ -1982,7 +1999,17 @@ class FrmAppHelper {
 		$title    = '';
 
 		if ( $selected ) {
-			$title = get_the_title( $selected );
+			$post = get_post( $selected );
+
+			if ( $post ) {
+				// Use the displayed title so the Private and Protected prefixes are kept.
+				$title = self::get_post_dropdown_label(
+					(object) array(
+						'ID'         => $post->ID,
+						'post_title' => get_the_title( $post ),
+					)
+				);
+			}
 		}
 
 		?>
@@ -2002,6 +2029,8 @@ class FrmAppHelper {
 	 * @since 6.21
 	 *
 	 * @param array $args Args. See the method for details.
+	 *
+	 * @return void
 	 */
 	public static function maybe_autocomplete_options( $args ) {
 		$defaults = array(
@@ -2101,6 +2130,8 @@ class FrmAppHelper {
 	 * @param array  $args
 	 * @param string $page_id Deprecated.
 	 * @param bool   $truncate Deprecated.
+	 *
+	 * @return void
 	 */
 	public static function wp_pages_dropdown( $args = array(), $page_id = '', $truncate = false ) {
 		self::prep_page_dropdown_params( $page_id, $truncate, $args );
@@ -2113,7 +2144,7 @@ class FrmAppHelper {
 			<option value=""><?php echo esc_html( $args['placeholder'] ); ?></option>
 			<?php foreach ( $pages as $page ) { ?>
 				<option value="<?php echo esc_attr( $page->ID ); ?>" <?php selected( $selected, $page->ID ); ?>>
-					<?php echo esc_html( $args['truncate'] ? self::truncate( $page->post_title, $args['truncate'] ) : $page->post_title ); ?>
+					<?php echo esc_html( self::get_post_dropdown_label( $page, $args['truncate'] ) ); ?>
 				</option>
 			<?php } ?>
 		</select>
@@ -2241,6 +2272,8 @@ class FrmAppHelper {
 	 * @param string       $field_name
 	 * @param array|string $capability
 	 * @param string       $multiple 'single' and 'multiple'.
+	 *
+	 * @return void
 	 */
 	public static function wp_roles_dropdown( $field_name, $capability, $multiple = 'single' ) {
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
@@ -2259,6 +2292,8 @@ class FrmAppHelper {
 	 *
 	 * @param array|string $selected
 	 * @param string       $current
+	 *
+	 * @return void
 	 */
 	private static function selected( $selected, $current ) {
 		if ( is_callable( 'FrmProAppHelper::selected' ) ) {
@@ -2270,6 +2305,8 @@ class FrmAppHelper {
 
 	/**
 	 * @param array|string $capability
+	 *
+	 * @return void
 	 */
 	public static function roles_options( $capability ) {
 		global $frm_vars;
@@ -2411,6 +2448,8 @@ class FrmAppHelper {
 	 * Make sure administrators can see Formidable menu
 	 *
 	 * @since 2.0
+	 *
+	 * @return void
 	 */
 	public static function maybe_add_permissions() {
 		self::force_capability( 'frm_view_entries' );
@@ -2458,6 +2497,8 @@ class FrmAppHelper {
 	 *
 	 * @param string $permission
 	 * @param string $show_message
+	 *
+	 * @return void
 	 */
 	public static function permission_check( $permission, $show_message = 'show' ) {
 		$permission_error = self::permission_nonce_error( $permission );
@@ -2527,7 +2568,7 @@ class FrmAppHelper {
 	public static function check_selected( $values, $current ) {
 		$values  = self::recursive_function_map( $values, 'trim' );
 		$values  = self::recursive_function_map( $values, 'htmlspecialchars_decode' );
-		$current = is_null( $current ) ? '' : htmlspecialchars_decode( trim( $current ) );
+		$current = null === $current ? '' : htmlspecialchars_decode( trim( $current ) );
 
 		// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict, Universal.Operators.StrictComparisons
 		return is_array( $values ) ? in_array( $current, $values ) : $values == $current;
@@ -2773,6 +2814,8 @@ class FrmAppHelper {
 	 * @param string $column
 	 * @param int    $id
 	 * @param int    $num_chars
+	 *
+	 * @return string
 	 */
 	public static function get_unique_key( $name, $table_name, $column, $id = 0, $num_chars = 5 ) {
 		$key = '';
@@ -2786,23 +2829,21 @@ class FrmAppHelper {
 			$key = self::generate_new_key( $num_chars );
 		}
 
-		$key = self::prevent_numeric_and_reserved_keys( $key );
-
-		$similar_keys = FrmDb::get_col(
-			$table_name,
-			array(
-				$column . ' like%' => $key,
-				'ID !'             => $id,
-			),
-			$column
-		);
+		$key          = self::prevent_numeric_and_reserved_keys( $key );
+		$similar_keys = self::get_similar_keys( $key, $table_name, $column, $id );
 
 		// Create a unique field id if it has already been used.
 		if ( ! in_array( $key, $similar_keys, true ) ) {
 			return $key;
 		}
 
-		$key = self::maybe_truncate_key_before_appending( $column, $key );
+		$truncated_key = self::maybe_truncate_key_before_appending( $column, $key );
+
+		if ( $truncated_key !== $key ) {
+			// Keys already created from the truncated key aren't in the list loaded for the full key.
+			$key          = $truncated_key;
+			$similar_keys = self::get_similar_keys( $key, $table_name, $column, $id );
+		}
 
 		/**
 		 * Allow for a custom separator between the attempted key and the generated suffix.
@@ -2821,6 +2862,25 @@ class FrmAppHelper {
 		} while ( in_array( $key_check, $similar_keys, true ) );
 
 		return $key_check;
+	}
+
+	/**
+	 * @param string $key
+	 * @param string $table_name
+	 * @param string $column
+	 * @param int    $id
+	 *
+	 * @return array<string>
+	 */
+	private static function get_similar_keys( $key, $table_name, $column, $id ) {
+		return FrmDb::get_col(
+			$table_name,
+			array(
+				$column . ' like%' => $key,
+				'ID !'             => $id,
+			),
+			$column
+		);
 	}
 
 	/**
@@ -3064,6 +3124,8 @@ class FrmAppHelper {
 	 * @param string $table
 	 * @param array  $post_values
 	 * @param array  $values
+	 *
+	 * @return void
 	 */
 	private static function fill_form_opts( $record, $table, $post_values, array &$values ) {
 		if ( $table === 'entries' ) {
@@ -3804,7 +3866,7 @@ class FrmAppHelper {
 	 * @return array|string|null
 	 */
 	public static function maybe_json_decode( $string, $single_to_array = true ) {
-		if ( is_array( $string ) || is_null( $string ) ) {
+		if ( is_array( $string ) || null === $string ) {
 			return $string;
 		}
 
@@ -4199,7 +4261,7 @@ class FrmAppHelper {
 		// Keyed off whether the summary will actually take focus, not merely whether it's
 		// active — otherwise filtering frm_focus_error_summary off leaves focus going
 		// nowhere instead of falling back to the first field.
-		$default = $form && self::should_focus_error_summary( $form ) ? false : true;
+		$default = ! $form || ! self::should_focus_error_summary( $form );
 
 		return (bool) apply_filters( 'frm_focus_first_error', $default, $form );
 	}
@@ -4267,7 +4329,7 @@ class FrmAppHelper {
 	 * @return bool
 	 */
 	public static function should_include_alert_role_on_field_errors( $form = null ) {
-		$default = $form && FrmFormsHelper::is_error_summary_active_for_form( $form ) ? false : true;
+		$default = ! $form || ! FrmFormsHelper::is_error_summary_active_for_form( $form );
 		return (bool) apply_filters( 'frm_include_alert_role_on_field_errors', $default, $form );
 	}
 
@@ -4508,6 +4570,8 @@ class FrmAppHelper {
 	 *     @type string  $classes     Custom CSS classes for the wrapper element.
 	 *     @type array   $input_attrs Attributes of value input.
 	 * }
+	 *
+	 * @return void
 	 */
 	public static function images_dropdown( $args ) {
 		$args            = self::fill_default_images_dropdown_args( $args );
@@ -4524,7 +4588,7 @@ class FrmAppHelper {
 		 * @param string $output The output.
 		 * @param array  $args   Passed arguments.
 		 */
-		echo apply_filters( 'frm_images_dropdown_output', $output, $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo (string) apply_filters( 'frm_images_dropdown_output', $output, $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
@@ -4922,11 +4986,13 @@ class FrmAppHelper {
 	 * Set the current screen to avoid undefined notices.
 	 *
 	 * @since 5.2.01
+	 *
+	 * @return void
 	 */
 	public static function set_current_screen_and_hook_suffix() {
 		global $hook_suffix;
 
-		if ( is_null( $hook_suffix ) ) {
+		if ( null === $hook_suffix ) {
 			// $hook_suffix gets used in substr so make sure it's not null. PHP 8.1 deprecates null in substr.
 			$hook_suffix = ''; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
@@ -4940,6 +5006,8 @@ class FrmAppHelper {
 	 * @since 5.2.02
 	 *
 	 * @param string|null $text Text in the pill. Default is NEW.
+	 *
+	 * @return void
 	 */
 	public static function show_pill_text( $text = null ) {
 		if ( null === $text ) {
@@ -5058,7 +5126,7 @@ class FrmAppHelper {
 			return false;
 		}
 
-		$parsed = parse_url( $url );
+		$parsed = wp_parse_url( $url );
 
 		if ( ! is_array( $parsed ) ) {
 			// URL is malformed.
@@ -5369,7 +5437,7 @@ class FrmAppHelper {
 	 * @return bool
 	 */
 	public static function is_valid_utf8( $string ) {
-		if ( is_null( $string ) ) {
+		if ( null === $string ) {
 			// Return true so we do not attempt to change encoding on a null value.
 			return true;
 		}
