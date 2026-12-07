@@ -753,7 +753,7 @@ class FrmXMLController {
 
 		$orderby   = FrmAppHelper::get_param( 'orderby', 'id', 'get', 'sanitize_title' );
 		$order     = FrmAppHelper::get_param( 'order', 'ASC', 'get', 'sanitize_title' );
-		$order_by  = FrmEntriesListHelper::get_sort_query( $orderby, $order );
+		$order_by  = FrmEntriesListHelper::get_sort_query( is_string( $orderby ) ? $orderby : 'id', is_string( $order ) ? $order : 'ASC' );
 		$entry_ids = FrmEntry::get_sorted_ids( $query, $order_by );
 		unset( $query );
 
