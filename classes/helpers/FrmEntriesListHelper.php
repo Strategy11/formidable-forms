@@ -389,6 +389,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 		list( $columns, $hidden, , $primary ) = $this->get_column_info();
 		$action_col                           = false;
 		$action_columns                       = $this->get_action_columns();
+		$form_id                              = $this->params['form'] ? $this->params['form'] : 0;
 
 		foreach ( $columns as $column_name => $column_display_name ) {
 			$class = $column_name . ' column-' . $column_name;
@@ -399,14 +400,13 @@ class FrmEntriesListHelper extends FrmListHelper {
 
 			if ( in_array( $column_name, $hidden, true ) ) {
 				$class .= ' hidden';
-			} elseif ( ! $action_col && ! in_array( $column_name, $action_columns, true ) ) {
+			} elseif ( ! $action_col && ! in_array( preg_replace( '/^(' . $form_id . '_)/', '', $column_name ), $action_columns, true ) ) {
 				$action_col = $column_name;
 			}
 
 			$attributes = 'class="' . esc_attr( $class ) . '"';
 			unset( $class );
 			$attributes       .= ' data-colname="' . $column_display_name . '"';
-			$form_id           = $this->params['form'] ? $this->params['form'] : 0;
 			$this->column_name = preg_replace( '/^(' . $form_id . '_)/', '', $column_name );
 
 			if ( $this->column_name === 'cb' ) {
@@ -432,12 +432,15 @@ class FrmEntriesListHelper extends FrmListHelper {
 	}
 
 	/**
-	 * Get the column names that the logged in user can action on
+	 * Get the columns that can't hold the entry link and row actions. The form and post columns print
+	 * their own link, and a link inside a link leaves the outer one empty.
+	 *
+	 * Column names carry a form ID prefix, so compare them without it.
 	 *
 	 * @return string[]
 	 */
 	private function get_action_columns() {
-		return array( 'cb', 'form_id', 'id', 'post_id' );
+		return array( 'cb', 'form_id', 'post_id' );
 	}
 
 	/**
