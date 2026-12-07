@@ -182,7 +182,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								</td>
 								<td class="column-entries">
 									<a href="<?php echo esc_url( admin_url( 'admin.php?page=formidable-entries&form=' . absint( $form->id ) ) ); ?>" target="_blank">
-										<?php echo absint( FrmEntry::getRecordCount( $form->id ) ); ?>
+										<?php echo absint( null === $entry_counts ? FrmEntry::getRecordCount( $form->id ) : ( $entry_counts[ $form->id ] ?? 0 ) ); ?>
 									</a>
 								</td>
 								<td class="column-entries">
