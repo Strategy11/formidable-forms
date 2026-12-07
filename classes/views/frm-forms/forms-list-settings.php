@@ -85,7 +85,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<input
 			type="number"
 			id="frm-forms-list-per-page"
-			value="<?php echo intval( $per_page ); ?>"
+			value="<?php echo absint( $per_page ); ?>"
 			min="1"
 			data-wp-screen-option-id="formidable_page_formidable_per_page"
 		/>
@@ -93,7 +93,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<hr />
 
-	<div style="text-align: right;" class="frm-pt-2xs frm-pb-xs">
+	<div class="frm-text-right frm-pt-2xs frm-pb-xs">
 		<button type="button" class="frm-button-primary button-primary" id="frm-save-forms-list-settings-btn"><?php esc_html_e( 'Apply', 'formidable' ); ?></button>
 	</div>
 </div>

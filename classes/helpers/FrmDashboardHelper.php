@@ -229,18 +229,23 @@ class FrmDashboardHelper {
 			$upgrade_link = FrmAppHelper::admin_upgrade_link( $utm );
 		}
 
-		return array(
-			array(
+		$buttons      = array();
+		$connect_link = FrmAddonsController::connect_link();
+
+		if ( $connect_link ) {
+			$buttons[] = array(
 				'label'   => __( 'Connect Account', 'formidable' ),
-				'link'    => FrmAddonsController::connect_link(),
+				'link'    => $connect_link,
 				'classes' => 'frm-button-primary frm-show-unauthorized',
-			),
-			array(
-				'label'   => $cta_text,
-				'link'    => $upgrade_link,
-				'classes' => 'frm-button-secondary frm-show-unauthorized',
-			),
+			);
+		}
+
+		$buttons[] = array(
+			'label'   => $cta_text,
+			'link'    => $upgrade_link,
+			'classes' => 'frm-button-secondary frm-show-unauthorized',
 		);
+		return $buttons;
 	}
 
 	/**
@@ -380,7 +385,12 @@ class FrmDashboardHelper {
 
 		$params                   = FrmForm::get_admin_params();
 		$controller_entries_table = apply_filters( 'frm_entries_list_class', 'FrmEntriesListHelper' );
-		$wp_list_table            = new $controller_entries_table( array( 'params' => $params ) );
+		/**
+		 * The list class is filterable, but always extends FrmListHelper.
+		 *
+		 * @var FrmListHelper $wp_list_table
+		 */
+		$wp_list_table = new $controller_entries_table( array( 'params' => $params ) );
 		$wp_list_table->prepare_items();
 
 		include FrmAppHelper::plugin_path() . '/classes/views/dashboard/templates/entries-list.php';

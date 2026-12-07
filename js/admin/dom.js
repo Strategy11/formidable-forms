@@ -340,7 +340,7 @@
 					className: 'frm-search',
 					children: [
 						label,
-						span( { className: 'frmfont frm_search_icon' } ),
+						svg( { href: '#frm_search_icon', classList: [ 'frm_search_icon', 'frm_svg20' ] } ),
 						searchInput
 					]
 				}
@@ -441,7 +441,7 @@
 				let target;
 
 				// loop parent nodes from the target to the delegation node.
-				for ( target = e.target; target && target != this; target = target.parentNode ) {
+				for ( target = e.target; target && target !== this; target = target.parentNode ) {
 					if ( target.matches && target.matches( selector ) ) {
 						handler.call( target, e );
 						break;

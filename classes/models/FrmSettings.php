@@ -92,6 +92,15 @@ class FrmSettings {
 	public $active_captcha;
 
 	/**
+	 * Whether a CAPTCHA type has been saved since ALTCHA became available.
+	 *
+	 * @since x.x
+	 *
+	 * @var bool
+	 */
+	public $captcha_type_selected = false;
+
+	/**
 	 * Settings for reCAPTCHA.
 	 */
 
@@ -226,6 +235,15 @@ class FrmSettings {
 	public $denylist_check;
 
 	/**
+	 * Whether submissions flagged by each spam check are saved as spam entries or rejected.
+	 *
+	 * @since 7.0
+	 *
+	 * @var array<string, string>
+	 */
+	public $spam_handling;
+
+	/**
 	 * @since 6.25.1
 	 *
 	 * @var int|null 1 if installed after welcome tour update, null otherwise.
@@ -241,6 +259,21 @@ class FrmSettings {
 	 * @var string
 	 */
 	public $allowed_words;
+
+	/**
+	 * Whether the Formidable MCP server and the Formidable abilities are registered.
+	 *
+	 * Deliberately absent from default_options(), because "off" and "never set"
+	 * have to stay distinguishable. Until the MCP section is saved once this
+	 * stays null, and FrmMcpController::is_enabled() falls back to the API
+	 * add-on's own toggle so a site that already turned MCP on there keeps it
+	 * on. With no add-on setting to inherit either, MCP is off.
+	 *
+	 * @since 7.0
+	 *
+	 * @var int|null 1 for enabled, 0 for disabled, null when never saved.
+	 */
+	public $mcp;
 
 	/**
 	 * @param array $args
@@ -325,6 +358,7 @@ class FrmSettings {
 			'honeypot'                  => 1,
 			'wp_spam_check'             => 0,
 			'denylist_check'            => 0,
+			'spam_handling'             => FrmSpamEntriesHelper::get_default_handling(),
 			'disallowed_words'          => '',
 			'allowed_words'             => '',
 			'email_style'               => 'classic',
@@ -440,10 +474,6 @@ class FrmSettings {
 	 * @return void
 	 */
 	private function fill_captcha_settings() {
-		if ( ! isset( $this->active_captcha ) ) {
-			$this->active_captcha = 'recaptcha';
-		}
-
 		$privkey = '';
 		$re_lang = '';
 
@@ -481,6 +511,90 @@ class FrmSettings {
 
 		if ( ! isset( $this->re_threshold ) ) {
 			$this->re_threshold = .5;
+		}
+
+		$this->set_supported_captcha();
+
+		if ( ! $this->captcha_type_selected ) {
+			$this->maybe_default_to_altcha();
+		}
+	}
+
+	/**
+	 * Get the CAPTCHA providers that use site and secret keys, with their setting prefixes.
+	 *
+	 * @since x.x
+	 *
+	 * @return array<string, string>
+	 */
+	private function get_captcha_key_prefixes() {
+		return array(
+			'recaptcha' => '',
+			'hcaptcha'  => 'hcaptcha_',
+			'turnstile' => 'turnstile_',
+		);
+	}
+
+	/**
+	 * Use a configured provider when the saved CAPTCHA type is unsupported.
+	 *
+	 * @since 7.1
+	 *
+	 * @return void
+	 */
+	private function set_supported_captcha() {
+		if ( 'altcha' === $this->active_captcha ) {
+			return;
+		}
+
+		$prefixes = $this->get_captcha_key_prefixes();
+
+		if ( array_key_exists( $this->active_captcha, $prefixes ) ) {
+			return;
+		}
+
+		$this->active_captcha = 'recaptcha';
+
+		foreach ( $prefixes as $type => $prefix ) {
+			if ( ! empty( $this->{ $prefix . 'pubkey' } ) && ! empty( $this->{ $prefix . 'privkey' } ) ) {
+				$this->active_captcha = $type;
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Pick a provider for older settings whose active provider has no keys.
+	 *
+	 * Another provider with both keys is used first, so a site that set up a different provider
+	 * keeps it. ALTCHA is used when no provider has keys.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private function maybe_default_to_altcha() {
+		$prefixes = $this->get_captcha_key_prefixes();
+
+		if ( ! isset( $prefixes[ $this->active_captcha ] ) ) {
+			return;
+		}
+
+		$prefix  = $prefixes[ $this->active_captcha ];
+		$pubkey  = $prefix . 'pubkey';
+		$privkey = $prefix . 'privkey';
+
+		if ( ! empty( $this->$pubkey ) || ! empty( $this->$privkey ) ) {
+			return;
+		}
+
+		$this->active_captcha = 'altcha';
+
+		foreach ( $prefixes as $type => $type_prefix ) {
+			if ( ! empty( $this->{ $type_prefix . 'pubkey' } ) && ! empty( $this->{ $type_prefix . 'privkey' } ) ) {
+				$this->active_captcha = $type;
+				return;
+			}
 		}
 	}
 
@@ -538,6 +652,7 @@ class FrmSettings {
 	 * @return void
 	 */
 	public function update( $params ) {
+		$params = $this->keep_unposted_spam_handling( $params );
 		$this->fill_with_defaults( $params );
 		$this->update_settings( $params );
 
@@ -561,26 +676,51 @@ class FrmSettings {
 	}
 
 	/**
+	 * A check that is turned off has a disabled select that is not submitted, so keep its saved handling.
+	 * This runs before fill_with_defaults() replaces the saved handling with the posted values.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array $params The posted settings.
+	 *
+	 * @return array
+	 */
+	private function keep_unposted_spam_handling( $params ) {
+		if ( ! isset( $params['frm_spam_handling'] ) || ! is_array( $params['frm_spam_handling'] ) || ! is_array( $this->spam_handling ) ) {
+			return $params;
+		}
+
+		$params['frm_spam_handling'] = array_merge( $this->spam_handling, $params['frm_spam_handling'] );
+
+		return $params;
+	}
+
+	/**
 	 * @param array $params
 	 *
 	 * @return void
 	 */
 	private function update_settings( $params ) {
-		$this->active_captcha    = $params['frm_active_captcha'];
-		$this->pubkey            = trim( $params['frm_pubkey'] );
-		$this->privkey           = trim( $params['frm_privkey'] );
-		$this->re_type           = $params['frm_re_type'];
-		$this->re_lang           = $params['frm_re_lang'];
-		$this->re_threshold      = floatval( $params['frm_re_threshold'] );
-		$this->hcaptcha_pubkey   = trim( $params['frm_hcaptcha_pubkey'] );
-		$this->hcaptcha_privkey  = trim( $params['frm_hcaptcha_privkey'] );
-		$this->turnstile_pubkey  = trim( $params['frm_turnstile_pubkey'] );
-		$this->turnstile_privkey = trim( $params['frm_turnstile_privkey'] );
-		$this->load_style        = $params['frm_load_style'];
-		$this->custom_css        = $params['frm_custom_css'];
-		$this->default_email     = $params['frm_default_email'];
-		$this->from_email        = $params['frm_from_email'];
-		$this->currency          = $params['frm_currency'];
+		$this->captcha_type_selected = true;
+		$this->active_captcha        = $params['frm_active_captcha'];
+		$this->pubkey                = trim( $params['frm_pubkey'] );
+		$this->privkey               = trim( $params['frm_privkey'] );
+		$this->re_type               = $params['frm_re_type'];
+		$this->re_lang               = $params['frm_re_lang'];
+		$this->re_threshold          = (float) $params['frm_re_threshold'];
+		$this->hcaptcha_pubkey       = trim( $params['frm_hcaptcha_pubkey'] );
+		$this->hcaptcha_privkey      = trim( $params['frm_hcaptcha_privkey'] );
+		$this->turnstile_pubkey      = trim( $params['frm_turnstile_pubkey'] );
+		$this->turnstile_privkey     = trim( $params['frm_turnstile_privkey'] );
+		$this->load_style            = $params['frm_load_style'];
+		$this->custom_css            = $params['frm_custom_css'];
+		$this->default_email         = $params['frm_default_email'];
+		$this->from_email            = $params['frm_from_email'];
+		$this->currency              = $params['frm_currency'];
+
+		if ( isset( $params['frm_spam_handling'] ) ) {
+			$this->spam_handling = FrmSpamEntriesHelper::sanitize_handling( $params['frm_spam_handling'] );
+		}
 
 		$checkboxes = array(
 			'mu_menu',
@@ -600,6 +740,16 @@ class FrmSettings {
 
 		foreach ( $checkboxes as $set ) {
 			$this->$set = isset( $params[ 'frm_' . $set ] ) ? absint( $params[ 'frm_' . $set ] ) : 0;
+		}
+
+		// The MCP toggle is kept out of the loop above on purpose. That loop turns
+		// every checkbox it does not find in $params off, and the MCP section is
+		// not always on screen: it is hidden entirely while the API add-on still
+		// owns the toggle. Saving any other section would switch MCP off. The
+		// section renders a marker field, so the value only moves when the toggle
+		// was really there to move it.
+		if ( ! empty( $params['frm_mcp_settings_shown'] ) ) {
+			$this->mcp = empty( $params['frm_mcp'] ) ? 0 : 1;
 		}
 	}
 

@@ -85,24 +85,14 @@ class FrmStyle {
 	 * @return array<int|WP_Error>
 	 */
 	public function update( $id = 'default' ) {
-		$all_instances    = $this->get_all();
-		$css_scope_helper = new FrmCssScopeHelper();
-
-		if ( ! $id ) {
-			$all_instances[] = (array) $this->get_new();
-		}
-
 		$action_ids = array();
+		$style      = $this->get_style_for_update( $id );
 
-		foreach ( $all_instances as $new_instance ) {
-			$new_instance = (array) $new_instance;
-			$this->id     = $new_instance['ID'];
-
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, Universal.Operators.StrictComparisons
-			if ( $id != $this->id || ! $_POST || ! isset( $_POST['frm_style_setting'] ) ) {
-				// Don't continue if not saving this style.
-				continue;
-			}
+		// The nonce is checked by FrmStylesController::save_style.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $style && isset( $_POST['frm_style_setting'] ) ) {
+			$new_instance     = (array) $style;
+			$css_scope_helper = new FrmCssScopeHelper();
 
 			// Custom CSS is no longer used from the default style, but it is still checked if the Global Setting is missing.
 			// Preserve the previous value in case Custom CSS has not been saved as a Global Setting yet.
@@ -122,13 +112,7 @@ class FrmStyle {
 			$new_instance['post_type']   = FrmStylesController::$post_type;
 			$new_instance['post_status'] = 'publish';
 
-			if ( ! $id ) {
-				// For a new style (including a duplicate), the post_name is derived from the title.
-				// Resolve slug uniqueness up front (WordPress appends -2, -3, etc. to duplicate slugs)
-				// so the CSS scope below matches the slug WordPress will actually store.
-				$slug                      = sanitize_title( $new_instance['post_title'] );
-				$new_instance['post_name'] = wp_unique_post_slug( $slug, 0, $new_instance['post_status'], $new_instance['post_type'], 0 );
-			}
+			$new_instance['post_name'] = $this->get_post_name_to_save( $new_instance, (bool) $id );
 
 			if ( ! empty( $new_instance['post_content']['single_style_custom_css'] ) ) {
 				$css_scope = 'frm_style_' . $new_instance['post_name'];
@@ -159,11 +143,74 @@ class FrmStyle {
 
 			$new_instance['post_content'] = FrmStylesHelper::update_base_font_size( $new_instance['post_content'], $this->get_defaults() );
 			$action_ids[]                 = $this->save( $new_instance );
-		}//end foreach
+		}//end if
 
 		$this->save_settings();
 
 		return $action_ids;
+	}
+
+	/**
+	 * @param int|string $id The submitted style ID, or an empty value for a new style.
+	 *
+	 * @return stdClass|WP_Post|null
+	 */
+	private function get_style_for_update( $id ) {
+		if ( ! $id ) {
+			return $this->get_new();
+		}
+
+		if ( ! preg_match( '/^[0-9]+$/D', (string) $id ) || (int) $id < 1 ) {
+			return null;
+		}
+
+		$this->id = (int) $id;
+		$post     = get_post( $this->id );
+
+		if ( ! $post || FrmStylesController::$post_type !== $post->post_type || 'publish' !== $post->post_status ) {
+			return null;
+		}
+
+		$post->post_content = FrmAppHelper::maybe_json_decode( $post->post_content );
+		return $post;
+	}
+
+	/**
+	 * Get the slug to save, which doubles as the CSS class for the style.
+	 *
+	 * A new style takes its slug from the title. An existing style keeps the slug it has unless
+	 * the CSS class was renamed in the visual styler. Either way uniqueness is resolved up front,
+	 * because WordPress appends -2, -3, and so on to a duplicate slug, and the CSS scope that gets
+	 * nested into the custom CSS has to match the slug that actually gets stored.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array $new_instance The style being saved.
+	 * @param bool  $is_existing  False for a new style, including a duplicate.
+	 *
+	 * @return string
+	 */
+	private function get_post_name_to_save( $new_instance, $is_existing ) {
+		if ( $is_existing ) {
+			// The nonce check happens in FrmStylesController::save_style before this is called.
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( ! isset( $_POST['frm_style_setting']['post_name'] ) ) {
+				return $new_instance['post_name'];
+			}
+
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$renamed = sanitize_title( wp_unslash( $_POST['frm_style_setting']['post_name'] ) );
+
+			if ( ! $renamed || $renamed === $new_instance['post_name'] ) {
+				return $new_instance['post_name'];
+			}
+
+			return wp_unique_post_slug( $renamed, $this->id, $new_instance['post_status'], $new_instance['post_type'], 0 );
+		}
+
+		$slug = sanitize_title( $new_instance['post_title'] );
+
+		return wp_unique_post_slug( $slug, 0, $new_instance['post_status'], $new_instance['post_type'], 0 );
 	}
 
 	/**
@@ -177,6 +224,14 @@ class FrmStyle {
 	 */
 	private function maybe_sanitize_rgba_value( &$color_val ) { // phpcs:ignore SlevomatCodingStandard.Complexity.Cognitive.ComplexityTooHigh
 		if ( preg_match( '/(rgb|rgba)\(/', $color_val ) !== 1 ) {
+			return;
+		}
+
+		// Preserve valid percentage, fractional and space-separated RGB syntax.
+		// The parser accepts out-of-range channels, so legacy comma syntax still needs the repair below.
+		$modern_syntax = str_contains( $color_val, '%' ) || str_contains( $color_val, '/' ) || ! str_contains( $color_val, ',' ) || preg_match( '/\.\d+\s*,/', $color_val );
+
+		if ( $modern_syntax && FrmStylesHelper::is_valid_color( $color_val ) ) {
 			return;
 		}
 
@@ -195,10 +250,10 @@ class FrmStyle {
 		$color_val  = rtrim( $color_val, ')' );
 		$color_val .= ')';
 
-		$color_rgba = substr( $color_val, strpos( $color_val, '(' ) + 1, strlen( $color_val ) - strpos( $color_val, '(' ) - 2 );
+		$color_rgba = substr( $color_val, (int) strpos( $color_val, '(' ) + 1, strlen( $color_val ) - (int) strpos( $color_val, '(' ) - 2 );
 		// Remove any excessive braces from the rgba like rgba((.
 		$color_rgba            = trim( $color_rgba, '()' );
-		$length_of_color_codes = strpos( $color_val, '(' );
+		$length_of_color_codes = (int) strpos( $color_val, '(' );
 		$new_color_values      = array();
 
 		// replace empty values by 0 or 1 (if alpha position).
@@ -224,7 +279,7 @@ class FrmStyle {
 				} elseif ( $value > 1 || $value < 0 ) {
 					$new_value = 1;
 				} else {
-					$new_value = floatval( $value );
+					$new_value = (float) $value;
 				}
 			}//end if
 
@@ -247,7 +302,7 @@ class FrmStyle {
 		}
 
 		$new_color = implode( ',', $new_color_values );
-		$prefix    = substr( $color_val, 0, strpos( $color_val, '(' ) + 1 );
+		$prefix    = substr( $color_val, 0, (int) strpos( $color_val, '(' ) + 1 );
 		// Limit the number of opening braces after rgb/rgba. There should only be one.
 		$prefix    = rtrim( $prefix, '(' ) . '(';
 		$new_color = $prefix . $new_color . ')';
@@ -407,20 +462,39 @@ class FrmStyle {
 	 */
 	public function save_settings() {
 		$filename = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
-		update_option( 'frm_last_style_update', gmdate( 'njGi' ) );
+		$version  = self::get_next_css_version();
 
 		if ( ! is_file( $filename ) ) {
+			update_option( 'frm_last_style_update', $version );
 			return;
 		}
 
 		$this->clear_cache();
 
-		$css         = $this->get_css_content( $filename );
+		$css         = FrmStyleCssCache::compile( $this );
 		$create_file = new FrmCreateFile( self::get_create_style_file_args() );
 		$create_file->create_file( $css );
 
-		update_option( 'frmpro_css', $css, false );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', $css ), false );
 		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
+
+		// Update the version last, so a request for the new version can only get the new CSS.
+		update_option( 'frm_last_style_update', $version );
+	}
+
+	/**
+	 * Get a new version for the saved CSS. It is in the stylesheet URL, so it must change on every save
+	 * or a browser can keep its cached copy. A save in the same second as the last one moves it one past.
+	 *
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private static function get_next_css_version() {
+		$version      = gmdate( 'YmdHis' );
+		$last_version = (int) get_option( 'frm_last_style_update' );
+
+		return $last_version >= (int) $version ? (string) ( $last_version + 1 ) : $version;
 	}
 
 	/**
@@ -491,23 +565,6 @@ class FrmStyle {
 	}
 
 	/**
-	 * @param string $filename
-	 *
-	 * @return string
-	 */
-	private function get_css_content( $filename ) {
-		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
-		$saving    = true;
-		$frm_style = $this;
-
-		ob_start();
-		include $filename;
-		$css .= preg_replace( '/\/\*(.|\s)*?\*\//', '', str_replace( array( "\r\n", "\r", "\n", "\t", '    ' ), '', ob_get_clean() ) );
-
-		return FrmStylesController::replace_relative_url( $css );
-	}
-
-	/**
 	 * @return void
 	 */
 	private function clear_cache() {
@@ -527,19 +584,24 @@ class FrmStyle {
 	/**
 	 * Delete a style by its post ID.
 	 *
-	 * @param int $id
+	 * @param int|string $id The id of the style to delete. REST and MCP callers pass it as a string.
 	 *
 	 * @return false|WP_Post|null
 	 */
 	public function destroy( $id ) {
-		if ( $id === $this->get_default_style()->ID ) {
+		$default_style = $this->get_default_style();
+
+		// The ID arrives as a string from REST and MCP callers, so it is compared
+		// as an int. A site with no default style set has nothing to protect.
+		if ( $default_style && (int) $id === $default_style->ID ) {
 			return false;
 		}
+
 		return wp_delete_post( $id );
 	}
 
 	/**
-	 * @return stdClass|WP_Post
+	 * @return stdClass|WP_Post|null Null when the style does not exist, or when no default style is set.
 	 */
 	public function get_one() {
 		if ( 'default' === $this->id ) {
