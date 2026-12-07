@@ -1836,12 +1836,20 @@ function frmFrontFormJS() {
 		return typeof frmProForm !== 'undefined' && frmProForm.goingToPreviousPage( $object );
 	}
 
-	function removeSubmitLoading( _, enable, processesRunning ) {
+	/**
+	 * Stop the loading state of a form.
+	 *
+	 * @param {jQuery|HTMLElement|undefined} $form            The form to stop loading. Every loading form on the page when empty.
+	 * @param {string|undefined}             enable           Pass 'enable' to enable the submit and save draft buttons.
+	 * @param {number|undefined}             processesRunning The number of processes still running. Nothing changes while above 0.
+	 * @return {void}
+	 */
+	function removeSubmitLoading( $form, enable, processesRunning ) {
 		if ( processesRunning > 0 ) {
 			return;
 		}
 
-		document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach( function( form ) {
+		getLoadingForms( $form ).forEach( function( form ) {
 			form.classList.remove( 'frm_loading_form', 'frm_loading_prev' );
 			jQuery( form ).trigger( 'frmEndFormLoading' );
 
@@ -1850,6 +1858,25 @@ function frmFrontFormJS() {
 				enableSaveDraft( form );
 			}
 		} );
+	}
+
+	/**
+	 * Get the loading forms that removeSubmitLoading() should stop.
+	 *
+	 * @since x.x
+	 *
+	 * @param {jQuery|HTMLElement|undefined} $form The form that finished loading.
+	 * @return {HTMLElement[]} The passed form when it is loading, or every loading form when no form is passed.
+	 */
+	function getLoadingForms( $form ) {
+		const selector = '.frm_loading_form, .frm_loading_prev';
+		const forms = $form ? jQuery( $form ).toArray() : [];
+
+		if ( ! forms.length ) {
+			return Array.from( document.querySelectorAll( selector ) );
+		}
+
+		return forms.filter( form => form.matches( selector ) );
 	}
 
 	function showFileLoading( object ) {

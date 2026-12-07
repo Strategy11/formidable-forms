@@ -237,4 +237,55 @@ class test_FrmAppController extends FrmUnitTest {
 			}
 		}
 	}
+
+	/**
+	 * @covers FrmAppController::get_admin_page_script
+	 *
+	 * @dataProvider admin_page_script_cases
+	 *
+	 * @param string $page     The admin page slug.
+	 * @param array  $query    The query string parameters.
+	 * @param string $expected The script handle.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'admin_page_script_cases' )]
+	public function test_get_admin_page_script( $page, $query, $expected ) {
+		$saved_get = $_GET;
+		$_GET      = $query;
+
+		try {
+			$script = $this->run_private_method( array( 'FrmAppController', 'get_admin_page_script' ), array( $page ) );
+		} finally {
+			$_GET = $saved_get;
+		}
+
+		$this->assertSame( $expected, $script, 'The wrong script was picked for the admin page.' );
+	}
+
+	/**
+	 * @return array<string, array{string, array, string}>
+	 */
+	public static function admin_page_script_cases() {
+		return array(
+			'form builder'                 => array( 'formidable', array( 'frm_action' => 'edit' ), 'formidable_builder' ),
+			'new form'                     => array( 'formidable', array( 'frm_action' => 'create' ), 'formidable_builder' ),
+			'saved form builder'           => array( 'formidable', array( 'frm_action' => 'update' ), 'formidable_builder' ),
+			'duplicated form'              => array( 'formidable', array( 'frm_action' => 'duplicate' ), 'formidable_builder' ),
+			'action instead of frm_action' => array( 'formidable', array( 'action' => 'edit' ), 'formidable_builder' ),
+			'frm_action wins over action'  => array(
+				'formidable',
+				array(
+					'frm_action' => 'settings',
+					'action'     => 'edit',
+				),
+				'formidable-form-settings',
+			),
+			'form settings'                => array( 'formidable', array( 'frm_action' => 'settings' ), 'formidable-form-settings' ),
+			'saved form settings'          => array( 'formidable', array( 'frm_action' => 'update_settings' ), 'formidable-form-settings' ),
+			'global settings'              => array( 'formidable-settings', array(), 'formidable-global-settings' ),
+			'import and export'            => array( 'formidable-import', array(), 'formidable-import-export' ),
+			'form list'                    => array( 'formidable', array( 'frm_action' => 'list' ), '' ),
+			'form list without an action'  => array( 'formidable', array(), '' ),
+			'other page'                   => array( 'formidable-entries', array( 'frm_action' => 'edit' ), '' ),
+		);
+	}
 }
