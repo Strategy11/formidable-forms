@@ -127,6 +127,53 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		}
 	}
 
+	/**
+	 * The saved hash covers the translated header, so a save by an admin with another locale
+	 * must still let a site visitor's request refill the cache.
+	 *
+	 * @covers FrmStyleCssCache::compile
+	 */
+	public function test_refill_caches_stylesheet_saved_by_admin_with_another_locale() {
+		$request = array( $_GET, $_POST, $_SERVER );
+		$admin   = $this->factory->user->create(
+			array(
+				'role'   => 'administrator',
+				'locale' => 'de_DE',
+			)
+		);
+		$header  = 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated';
+		$filter  = function ( $translation, $text, $domain ) use ( $header ) {
+			if ( 'formidable' === $domain && $header === $text && 'de_DE' === determine_locale() ) {
+				return '[de_DE] ' . $text;
+			}
+			return $translation;
+		};
+
+		add_filter( 'gettext', $filter, 10, 3 );
+
+		try {
+			$_GET                      = array( 'action' => 'frmpro_css' );
+			$_POST                     = array();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+
+			$this->set_admin_screen();
+			wp_set_current_user( $admin );
+			$this->assertSame( 'de_DE', determine_locale(), 'The admin should use the German locale.' );
+			( new FrmStyle() )->save_settings();
+			delete_transient( 'frmpro_css' );
+
+			wp_set_current_user( 0 );
+			$this->assertNotSame( 'de_DE', determine_locale(), 'A site visitor should use the site locale.' );
+			$css = FrmStyleCssCache::maybe_refill();
+
+			$this->assertIsString( $css, 'The stylesheet should be compiled.' );
+			$this->assertSame( $css, get_transient( 'frmpro_css' ), 'The stylesheet should be cached when it matches the saved hash.' );
+		} finally {
+			remove_filter( 'gettext', $filter, 10 );
+			list( $_GET, $_POST, $_SERVER ) = $request;
+		}
+	}
+
 	public function test_compile_ignores_posted_preview_settings() {
 		$post = $_POST;
 
