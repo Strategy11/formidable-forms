@@ -295,10 +295,89 @@ class FrmForm {
 
 		$values = self::update_fields( $id, $values );
 
+		if ( ! self::update_field_order( $id, $values ) ) {
+			$query_results = false;
+		}
+
 		do_action( 'frm_update_form', $id, $values );
 		do_action( 'frm_update_form_' . $id, $values );
 
 		return $query_results;
+	}
+
+	/**
+	 * Save builder order changes after active field settings have been updated.
+	 *
+	 * @since 7.1
+	 *
+	 * @param int|string $form_id Form being saved.
+	 * @param array      $values Form values including the JSON field ID to order map.
+	 *
+	 * @return bool Whether the order update succeeded or no update was needed.
+	 */
+	private static function update_field_order( $form_id, $values ) {
+		if ( (int) $form_id < 1 || empty( $values['frm_field_order'] ) || ! is_string( $values['frm_field_order'] ) ) {
+			return true;
+		}
+
+		$orders = json_decode( $values['frm_field_order'], true );
+
+		if ( ! is_array( $orders ) || ! $orders ) {
+			return true;
+		}
+
+		$ids  = array();
+		$args = array();
+
+		foreach ( $orders as $field_id => $order ) {
+			if ( ! preg_match( '/^[1-9][0-9]*$/D', (string) $field_id ) || ! is_int( $order ) || $order < 1 || (int) $field_id < 1 ) {
+				continue;
+			}
+
+			$args[] = (int) $field_id;
+			$args[] = $order;
+			$ids[]  = (int) $field_id;
+		}
+
+		if ( ! $ids ) {
+			return true;
+		}
+
+		global $wpdb;
+		$form_ids   = FrmDb::get_col( 'frm_forms', array( 'parent_form_id' => (int) $form_id ) );
+		$form_ids[] = (int) $form_id;
+		$form_ids   = array_unique( $form_ids );
+		$args       = array_merge( array( $wpdb->prefix . 'frm_fields' ), $args, $ids, $form_ids );
+		$result     = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE %i SET field_order = CASE id ' . implode( ' ', array_fill( 0, count( $ids ), 'WHEN %d THEN %d' ) ) .
+				' END WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) .
+				') AND form_id IN (' . implode( ',', array_fill( 0, count( $form_ids ), '%d' ) ) . ')',
+				$args
+			)
+		);
+
+		if ( false === $result ) {
+			return false;
+		}
+
+		foreach ( $form_ids as $affected_form_id ) {
+			FrmField::delete_form_transient( $affected_form_id );
+		}
+
+		/**
+		 * Fires after the builder saves the field order in one query.
+		 *
+		 * This write does not fire frm_field_updated for each field.
+		 *
+		 * @since 7.1
+		 *
+		 * @param int[] $ids     IDs of the fields whose order was sent. Fields outside the form are skipped by the query.
+		 * @param int   $form_id The form being saved.
+		 */
+		do_action( 'frm_field_order_updated', $ids, (int) $form_id );
+
+		return true;
 	}
 
 	/**
@@ -363,8 +442,13 @@ class FrmForm {
 		$existing_keys = array_keys( $values['item_meta'] );
 
 		foreach ( $all_fields as $fid ) {
-			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict, SlevomatCodingStandard.Files.LineLength.LineTooLong
-			if ( ! in_array( $fid->id, $existing_keys ) && ( isset( $values['frm_fields_submitted'] ) && in_array( $fid->id, $values['frm_fields_submitted'] ) ) || isset( $values['options'] ) ) {
+			// The settings page posts no item_meta, so every field is added there.
+			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+			$is_new_field = ! in_array( $fid->id, $existing_keys );
+			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+			$was_submitted = isset( $values['frm_fields_submitted'] ) && in_array( $fid->id, $values['frm_fields_submitted'] );
+
+			if ( $is_new_field && ( $was_submitted || isset( $values['options'] ) ) ) {
 				$values['item_meta'][ $fid->id ] = '';
 			}
 
@@ -537,7 +621,7 @@ class FrmForm {
 	 */
 	private static function get_settings_page_html( $values, &$field ) {
 		if ( isset( $values['field_options'][ 'custom_html_' . $field->id ] ) ) {
-			$prev_opts     = array();
+			$prev_opts     = $field->field_options;
 			$fallback_html = $field->field_options['custom_html'] ?? FrmFieldsHelper::get_default_html( $field->type );
 
 			$field->field_options['custom_html'] = $values['field_options'][ 'custom_html_' . $field->id ] ?? $fallback_html;
@@ -551,8 +635,9 @@ class FrmForm {
 
 		$field->field_options = apply_filters( 'frm_update_form_field_options', $field->field_options, $field, $values );
 
+		// The posted values are still slashed, but the field was read unslashed. Compare them the same way.
 		// phpcs:ignore Universal.Operators.StrictComparisons
-		if ( $prev_opts != $field->field_options ) {
+		if ( $prev_opts != wp_unslash( $field->field_options ) ) {
 			FrmField::update( $field->id, array( 'field_options' => $field->field_options ) );
 		}
 	}
@@ -729,7 +814,7 @@ class FrmForm {
 		/**
 		 * Fires before a form and its children are permanently deleted.
 		 *
-		 * @since x.x
+		 * @since 7.1
 		 *
 		 * @param int $id The form ID being deleted.
 		 */
@@ -821,7 +906,7 @@ class FrmForm {
 		$r         = FrmDb::get_var( 'frm_forms', array( $query_key => $id ), 'name' );
 
 		// An empty form name can result in a null value.
-		return is_null( $r ) ? '' : stripslashes( $r );
+		return null === $r ? '' : stripslashes( $r );
 	}
 
 	/**

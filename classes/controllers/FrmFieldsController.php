@@ -92,7 +92,7 @@ class FrmFieldsController {
 	 *
 	 * The previews are already on the page, so only the settings are sent back, keyed by field id.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @return void
 	 */
@@ -190,6 +190,8 @@ class FrmFieldsController {
 
 	/**
 	 * Create a new field with ajax
+	 *
+	 * @return void
 	 */
 	public static function create() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -198,6 +200,11 @@ class FrmFieldsController {
 		$field_type    = FrmAppHelper::get_post_param( 'field_type', '', 'sanitize_text_field' );
 		$form_id       = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
 		$field_options = FrmAppHelper::get_post_param( 'field_options', array(), 'wp_kses_post' );
+		$section_id    = ! empty( $field_options['in_section'] ) ? (int) $field_options['in_section'] : FrmAppHelper::get_post_param( 'section_id', 0, 'absint' );
+
+		if ( ! FrmFieldPlacementHelper::is_allowed( $field_type, $form_id, $section_id ) ) {
+			wp_die( esc_html__( 'This field type cannot be placed in this section or repeater.', 'formidable' ), '', array( 'response' => 400 ) );
+		}
 
 		do_action( 'frm_before_create_field', $field_type, $form_id );
 
@@ -219,6 +226,10 @@ class FrmFieldsController {
 	 * @return array|false
 	 */
 	public static function include_new_field( $field_type, $form_id, $field_options = array() ) {
+		if ( ! FrmFieldPlacementHelper::is_allowed( $field_type, $form_id, (int) ( $field_options['in_section'] ?? 0 ) ) ) {
+			return false;
+		}
+
 		$field_values = FrmFieldsHelper::setup_new_vars( $field_type, $form_id );
 
 		if ( $field_options ) {
@@ -255,6 +266,9 @@ class FrmFieldsController {
 		return $field;
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function duplicate() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -312,6 +326,15 @@ class FrmFieldsController {
 
 		$ajax_loading    = ! empty( $values['ajax_load'] );
 		$ajax_this_field = isset( $values['count'] ) && $values['count'] > 10 && ! in_array( $field_object->type, array( 'divider', 'end_divider' ), true );
+		/**
+		 * Filters deferred loading for a builder field.
+		 *
+		 * @since 7.1
+		 *
+		 * @param bool $ajax_this_field Whether to defer rendering the field.
+		 * @param object $field_object The builder field.
+		 */
+		$ajax_this_field = apply_filters( 'frm_builder_field_ajax', $ajax_this_field, $field_object );
 
 		if ( $ajax_loading && $ajax_this_field ) {
 			$li_classes = self::get_classes_for_builder_field( array(), $display, $field_obj );
@@ -352,7 +375,13 @@ class FrmFieldsController {
 		$li_classes  = self::get_classes_for_builder_field( $field, $display, $field_obj );
 		$li_classes .= ' ui-state-default widgets-holder-wrap';
 
-		require FrmAppHelper::plugin_path() . '/classes/views/frm-forms/add_field.php';
+		$previous_field_vars = FrmFieldsHelper::set_builder_field_vars( $field_object, $field );
+
+		try {
+			require FrmAppHelper::plugin_path() . '/classes/views/frm-forms/add_field.php';
+		} finally {
+			FrmFieldsHelper::set_builder_field_vars( $field_object, $previous_field_vars );
+		}
 	}
 
 	/**
@@ -360,7 +389,7 @@ class FrmFieldsController {
 	 *
 	 * The classes and attributes still come from the same filters as a preview rendered here.
 	 *
-	 * @since x.x
+	 * @since 7.1
 	 *
 	 * @param object       $field_object The field being added to the form builder.
 	 * @param FrmFieldType $field_obj    The field type object.
@@ -408,8 +437,17 @@ class FrmFieldsController {
 		}
 
 		$placeholder        = count( $manifest->fields );
-		$manifest->fields[] = array( (int) $field->id, $index );
-		echo '<li data-frm-placeholder="' . esc_attr( $placeholder ) . '"></li>';
+		$height             = FrmBuilderPreviewHelper::get_placeholder_height( $field );
+		$layout_classes     = (string) FrmField::get_option( $field, 'classes' );
+		$manifest->fields[] = array( (int) $field->id, $index, $layout_classes );
+		$attributes         = array(
+			'data-frm-placeholder' => $placeholder,
+			'class'                => 'frm-preview-placeholder ' . $layout_classes,
+			'style'                => '--frm-preview-height:' . $height . 'px',
+		);
+		echo '<li ';
+		FrmAppHelper::array_to_html_params( $attributes, true );
+		echo '></li>';
 	}
 
 	/**
@@ -475,6 +513,9 @@ class FrmFieldsController {
 		return $align;
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function destroy() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -486,6 +527,8 @@ class FrmFieldsController {
 
 	/**
 	 * Field Options.
+	 *
+	 * @return void
 	 */
 	public static function import_options() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -525,7 +568,7 @@ class FrmFieldsController {
 
 		if ( $field['separate_value'] ) {
 			foreach ( $opts as $opt_key => $opt ) {
-				if ( str_contains( $opt, '|' ) ) {
+				if ( str_contains( $opt, '|' ) && ! FrmOptionGroupsController::is_bulk_edit_group_line( $opt, $field ) ) {
 					$vals             = explode( '|', $opt );
 					$opts[ $opt_key ] = array(
 						'label' => trim( $vals[0] ),
@@ -536,6 +579,8 @@ class FrmFieldsController {
 				unset( $opt_key, $opt );
 			}
 		}
+
+		$opts = FrmOptionGroupsController::bulk_edit_options( $opts, $field );
 
 		// Keep other options after bulk update.
 		if ( ! empty( $field['field_options']['other'] ) ) {
@@ -802,10 +847,8 @@ class FrmFieldsController {
 	 */
 	public static function display_field_options( $settings, $field_info = null ) {
 		if ( $field_info ) {
-			$settings = $field_info->display_field_settings();
-
-			// Field appears to be protected but there is a __get function in FrmFieldType that makes this public.
-			$settings['field_data'] = $field_info->field;
+			$settings               = $field_info->display_field_settings();
+			$settings['field_data'] = $field_info->get_field();
 		}
 
 		return apply_filters( 'frm_display_field_options', $settings );
@@ -1429,6 +1472,8 @@ class FrmFieldsController {
 
 	/**
 	 * @param array $field
+	 *
+	 * @return mixed
 	 */
 	private static function get_product_price( $field ) {
 		if ( is_array( $field['value'] ) ) {
