@@ -403,7 +403,7 @@ function frmFrontFormJS() {
 		if ( addErrors ) {
 			removeFieldError( fieldContainer );
 			if ( hasErrors ) {
-				for ( key in errors ) {
+				for ( key of Object.keys( errors ) ) {
 					addFieldError( fieldContainer, key, errors );
 				}
 			}
@@ -1336,7 +1336,7 @@ function frmFrontFormJS() {
 				let $fieldCont = null;
 				const formErrors = {};
 
-				for ( const key in response.errors ) {
+				for ( const key of Object.keys( response.errors ) ) {
 					const fieldContEl = object.querySelector( `#frm_field_${ key }_container` );
 					$fieldCont = fieldContEl ? jQuery( fieldContEl ) : jQuery();
 
@@ -1841,7 +1841,7 @@ function frmFrontFormJS() {
 			return;
 		}
 
-		document.querySelectorAll( '.frm_loading_form' ).forEach( function( form ) {
+		document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach( function( form ) {
 			form.classList.remove( 'frm_loading_form', 'frm_loading_prev' );
 			jQuery( form ).trigger( 'frmEndFormLoading' );
 
@@ -2156,7 +2156,7 @@ function frmFrontFormJS() {
 			let target;
 
 			// loop parent nodes from the target to the delegation node.
-			for ( target = e.target; target && target != this; target = target.parentNode ) {
+			for ( target = e.target; target && target !== this; target = target.parentNode ) {
 				if ( target.matches && target.matches( selector ) ) {
 					handler.call( target, e );
 					break;
@@ -2483,7 +2483,7 @@ function frmFrontFormJS() {
 	function enableSubmitButtonOnBackButtonPress() {
 		window.addEventListener( 'pageshow', function( event ) {
 			if ( event.persisted ) {
-				document.querySelectorAll( '.frm_loading_form' ).forEach(
+				document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach(
 					function( form ) {
 						enableSubmitButton( form );
 					}
@@ -2497,7 +2497,7 @@ function frmFrontFormJS() {
 	 * Destroys the formidable generated global hcaptcha object since it wouldn't otherwise render.
 	 */
 	function destroyhCaptcha() {
-		if ( ! window.hasOwnProperty( 'hcaptcha' ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
+		if ( ! ( 'hcaptcha' in window ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
 			return;
 		}
 		window.hcaptcha = null;
@@ -2527,7 +2527,7 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function animateScroll( start, end, duration ) {
-		if ( ! window.hasOwnProperty( 'performance' ) || ! window.hasOwnProperty( 'requestAnimationFrame' ) ) {
+		if ( ! ( 'performance' in window ) || ! ( 'requestAnimationFrame' in window ) ) {
 			document.documentElement.scrollTop = end;
 			return;
 		}
@@ -2609,6 +2609,25 @@ function frmFrontFormJS() {
 		}
 
 		jQuery( input ).trigger( { type: 'change', selfTriggered: true, frmTriggered: fieldKey } );
+	}
+
+	/**
+	 * Recalculate the total price when a product field changes.
+	 *
+	 * Check dropdowns directly to avoid evaluating a delegated `:has` selector against every event ancestor.
+	 * See https://github.com/Strategy11/formidable-pro/issues/3447.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Event} e The change event.
+	 * @return {void}
+	 */
+	function onProductFieldChange( e ) {
+		if ( 'SELECT' === this.tagName && ! this.querySelector( '[data-frmprice]' ) ) {
+			return;
+		}
+
+		calcProductsTotal.call( this, e );
 	}
 
 	/**
@@ -3032,7 +3051,7 @@ function frmFrontFormJS() {
 			);
 
 			jQuery( document ).on( 'frmAfterAddRow frmAfterRemoveRow', calcProductsTotal );
-			jQuery( document ).on( 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select:has([data-frmprice])', calcProductsTotal );
+			jQuery( document ).on( 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select', onProductFieldChange );
 			jQuery( document ).on( 'keyup change', '[data-frmproduct],[type="text"][data-frmprice]', calcProductsTotal );
 			calcProductsTotal();
 		},
@@ -3152,7 +3171,7 @@ function frmFrontFormJS() {
 
 			if ( classList.includes( 'frm_ajax_submit' ) ) {
 				const fileInputs = object.querySelectorAll( 'input[type="file"]' );
-				hasFileFields = Array.from( fileInputs ).filter( input => !! input.value ).length;
+				hasFileFields = Array.from( fileInputs ).filter( input => input.value ).length;
 				if ( hasFileFields < 1 ) {
 					const actionInput = object.querySelector( 'input[name="frm_action"]' );
 					const action = actionInput ? actionInput.value : '';
@@ -3204,7 +3223,7 @@ function frmFrontFormJS() {
 				const action = actionInput ? actionInput.value : '';
 				customErrors = frmThemeOverride_jsErrors( action, object );
 				if ( Object.keys( customErrors ).length ) {
-					for ( key in customErrors ) {
+					for ( key of Object.keys( customErrors ) ) {
 						jsErrors[ key ] = customErrors[ key ];
 					}
 				}
@@ -3227,7 +3246,7 @@ function frmFrontFormJS() {
 			const form = object instanceof jQuery ? object.get( 0 ) : object;
 			removeAllErrors();
 
-			for ( key in jsErrors ) {
+			for ( key of Object.keys( jsErrors ) ) {
 				const fieldCont = form ? getFieldContainerForErrorKey( form, key ) : null;
 
 				if ( fieldCont ) {
@@ -3374,13 +3393,10 @@ function frmCaptcha( captchaSelector ) {
 		return;
 	}
 
-	let c;
 	const captchas = document.querySelectorAll( captchaSelector );
-	const cl = captchas.length;
-	for ( c = 0; c < cl; c++ ) {
-		const closestForm = captchas[ c ].closest( 'form' );
+	for ( const captcha of captchas ) {
+		const closestForm = captcha.closest( 'form' );
 		const formIsVisible = closestForm && closestForm.offsetParent !== null;
-		const captcha = captchas[ c ];
 		if ( ! formIsVisible ) {
 			// If the form is not visible, try again later in 400ms.
 			// This fixes issues where the form fades visible on page load.

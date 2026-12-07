@@ -239,7 +239,7 @@ class FrmFormAction {
 		$groups = FrmFormActionsController::form_action_groups();
 		$group  = 'misc';
 
-		if ( isset( $action_options['group'] ) && isset( $groups[ $action_options['group'] ] ) ) {
+		if ( isset( $action_options['group'], $groups[ $action_options['group'] ] ) ) {
 			$group = $action_options['group'];
 		} elseif ( isset( $groups[ $this->id_base ] ) ) {
 			$group = $this->id_base;
@@ -470,8 +470,6 @@ class FrmFormAction {
 	public function update_callback( $form_id ) {
 		$this->form_id = $form_id;
 
-		$all_instances = $this->get_settings();
-
 		// We need to update the data
 		if ( $this->updated ) {
 			return null;
@@ -481,6 +479,9 @@ class FrmFormAction {
 		if ( ! isset( $_POST[ $this->option_name ] ) || ! is_array( $_POST[ $this->option_name ] ) ) {
 			return null;
 		}
+
+		// Only query the saved actions once we know this action type has settings to save.
+		$all_instances = $this->get_settings();
 
 		// Sanitizing removes scripts and <email> type of values.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing

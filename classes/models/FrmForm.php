@@ -442,8 +442,13 @@ class FrmForm {
 		$existing_keys = array_keys( $values['item_meta'] );
 
 		foreach ( $all_fields as $fid ) {
-			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict, SlevomatCodingStandard.Files.LineLength.LineTooLong
-			if ( ! in_array( $fid->id, $existing_keys ) && ( isset( $values['frm_fields_submitted'] ) && in_array( $fid->id, $values['frm_fields_submitted'] ) ) || isset( $values['options'] ) ) {
+			// The settings page posts no item_meta, so every field is added there.
+			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+			$is_new_field = ! in_array( $fid->id, $existing_keys );
+			// phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict
+			$was_submitted = isset( $values['frm_fields_submitted'] ) && in_array( $fid->id, $values['frm_fields_submitted'] );
+
+			if ( $is_new_field && ( $was_submitted || isset( $values['options'] ) ) ) {
 				$values['item_meta'][ $fid->id ] = '';
 			}
 
@@ -616,7 +621,7 @@ class FrmForm {
 	 */
 	private static function get_settings_page_html( $values, &$field ) {
 		if ( isset( $values['field_options'][ 'custom_html_' . $field->id ] ) ) {
-			$prev_opts     = array();
+			$prev_opts     = $field->field_options;
 			$fallback_html = $field->field_options['custom_html'] ?? FrmFieldsHelper::get_default_html( $field->type );
 
 			$field->field_options['custom_html'] = $values['field_options'][ 'custom_html_' . $field->id ] ?? $fallback_html;
@@ -630,8 +635,9 @@ class FrmForm {
 
 		$field->field_options = apply_filters( 'frm_update_form_field_options', $field->field_options, $field, $values );
 
+		// The posted values are still slashed, but the field was read unslashed. Compare them the same way.
 		// phpcs:ignore Universal.Operators.StrictComparisons
-		if ( $prev_opts != $field->field_options ) {
+		if ( $prev_opts != wp_unslash( $field->field_options ) ) {
 			FrmField::update( $field->id, array( 'field_options' => $field->field_options ) );
 		}
 	}
@@ -900,7 +906,7 @@ class FrmForm {
 		$r         = FrmDb::get_var( 'frm_forms', array( $query_key => $id ), 'name' );
 
 		// An empty form name can result in a null value.
-		return is_null( $r ) ? '' : stripslashes( $r );
+		return null === $r ? '' : stripslashes( $r );
 	}
 
 	/**

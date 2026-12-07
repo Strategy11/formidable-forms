@@ -1276,7 +1276,7 @@ class FrmFieldsHelper {
 	 * @return void
 	 */
 	public static function sanitize_embedded_shortcodes( $atts, &$value ) {
-		if ( is_null( $value ) ) {
+		if ( null === $value ) {
 			return;
 		}
 
@@ -1671,7 +1671,7 @@ class FrmFieldsHelper {
 			return $other_val;
 		}
 
-		if ( isset( $field['id'] ) && isset( $_POST['item_meta']['other'][ $field['id'] ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $field['id'], $_POST['item_meta']['other'][ $field['id'] ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			// For normal fields
 
 			if ( FrmField::is_field_with_multiple_values( $field ) ) {
@@ -2029,8 +2029,7 @@ class FrmFieldsHelper {
 			if ( false === $index ) {
 				continue;
 			}
-			unset( $replace[ $index ] );
-			unset( $replace_with[ $index ] );
+			unset( $replace[ $index ], $replace_with[ $index ] );
 		}
 
 		return str_replace( $replace, $replace_with, $value );
@@ -2993,15 +2992,26 @@ class FrmFieldsHelper {
 	 * This is called when loading the form builder.
 	 * Any unsaved draft fields get added to a hidden draft_fields input on load.
 	 *
+	 * The builder has already loaded every field in the form and its repeaters, so this reads them
+	 * from the field cache instead of querying for drafts again.
+	 *
 	 * @since 6.8
+	 * @since x.x Reads the cached fields instead of running a separate query.
 	 *
 	 * @param int|string $form_id
 	 *
 	 * @return array
 	 */
 	public static function get_all_draft_field_ids( $form_id ) {
-		$draft_field_rows = self::get_draft_field_results( $form_id );
-		return wp_list_pluck( $draft_field_rows, 'id' );
+		$draft_field_ids = array();
+
+		foreach ( FrmField::get_all_for_form( $form_id ) as $field ) {
+			if ( is_array( $field->field_options ) && ! empty( $field->field_options['draft'] ) ) {
+				$draft_field_ids[] = $field->id;
+			}
+		}
+
+		return $draft_field_ids;
 	}
 
 	/**

@@ -6,12 +6,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 
+	/**
+	 * @var string|null
+	 */
 	private static $active_order_id;
 
+	/**
+	 * @var string|null
+	 */
 	private static $active_payment_source;
 
+	/**
+	 * @var bool
+	 */
 	private static $pending_capture = false;
 
+	/**
+	 * @var object|null
+	 */
 	private static $active_subscription;
 
 	/**
@@ -789,10 +801,9 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 			}
 
 			$captures = $payments->captures;
+			$capture  = reset( $captures );
 
-			foreach ( $captures as $capture ) {
-				return $capture->id;
-			}
+			return $capture->id;
 		}
 
 		return '';
@@ -811,13 +822,13 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 		foreach ( $response->purchase_units ?? array() as $purchase_unit ) {
 			$captures = $purchase_unit->payments->captures ?? array();
 
-			if ( ! is_array( $captures ) ) {
+			if ( ! is_array( $captures ) || array() === $captures ) {
 				continue;
 			}
 
-			foreach ( $captures as $capture ) {
-				return $capture->status ?? '';
-			}
+			$capture = reset( $captures );
+
+			return $capture->status ?? '';
 		}
 
 		return '';
@@ -1269,7 +1280,7 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 	public static function prepare_amount( $amount, $atts = array() ) {
 		$amount   = parent::prepare_amount( $amount, $atts );
 		$currency = self::get_currency_for_action( $atts );
-		return number_format( floatval( $amount ), $currency['decimals'], '', '' );
+		return number_format( (float) $amount, $currency['decimals'], '', '' );
 	}
 
 	/**

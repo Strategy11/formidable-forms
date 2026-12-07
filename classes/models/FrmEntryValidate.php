@@ -705,7 +705,7 @@ class FrmEntryValidate {
 	 * @return string
 	 */
 	private static function create_regular_expression_from_format( $pattern ) {
-		$pattern = preg_quote( $pattern );
+		$pattern = preg_quote( $pattern, '/' );
 
 		// Firefox doesn't like escaped dashes or colons
 		$pattern = str_replace( array( '\-', '\:' ), array( '-', ':' ), $pattern );
@@ -715,7 +715,6 @@ class FrmEntryValidate {
 		$pattern = str_replace( 'A', '[A-Z]', $pattern );
 		$pattern = str_replace( 'a', '[a-zA-Z]', $pattern );
 		$pattern = str_replace( '*', 'w', $pattern );
-		$pattern = str_replace( '/', '\/', $pattern );
 
 		if ( str_contains( $pattern, '\?' ) ) {
 			$parts   = explode( '\?', $pattern );
@@ -1069,8 +1068,7 @@ class FrmEntryValidate {
 		$values = array_filter( $values );
 
 		self::recursive_add_akismet_guest_info( $datas, $values );
-		unset( $datas['name_field_ids'] );
-		unset( $datas['missing_keys'] );
+		unset( $datas['name_field_ids'], $datas['missing_keys'] );
 
 		return $datas;
 	}
@@ -1098,7 +1096,7 @@ class FrmEntryValidate {
 				continue;
 			}
 
-			$field_id = ! is_null( $custom_index ) ? $custom_index : $index;
+			$field_id = $custom_index ?? $index;
 
 			foreach ( $datas['missing_keys'] as $key_index => $key ) {
 				$found = self::is_akismet_guest_info_value( $key, $value, $field_id, $datas['name_field_ids'], $values );
@@ -1385,7 +1383,7 @@ class FrmEntryValidate {
 			}
 
 			// Convert name array to string.
-			if ( isset( $value['first'] ) && isset( $value['last'] ) ) {
+			if ( isset( $value['first'], $value['last'] ) ) {
 				$values['item_meta'][ $field_id ] = trim( implode( ' ', $value ) );
 				$values['name_field_ids'][]       = $field_id;
 				continue;
@@ -1412,7 +1410,7 @@ class FrmEntryValidate {
 					}
 
 					// Convert name array to string.
-					if ( isset( $subsubvalue['first'] ) && isset( $subsubvalue['last'] ) ) {
+					if ( isset( $subsubvalue['first'], $subsubvalue['last'] ) ) {
 						$subsubvalue                = trim( implode( ' ', $subsubvalue ) );
 						$values['name_field_ids'][] = $subsubindex;
 					}

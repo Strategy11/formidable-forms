@@ -57,6 +57,16 @@ class FrmAddon {
 	public $is_parent_licence = false;
 
 	/**
+	 * Boosts are added to a customer account and run on the Pro license, so they never
+	 * have a license key of their own. Set from the add-ons feed, or by the Boost itself.
+	 *
+	 * @since x.x
+	 *
+	 * @var bool
+	 */
+	public $is_boost = false;
+
+	/**
 	 * @var bool
 	 */
 	public $needs_license = true;
@@ -239,22 +249,21 @@ class FrmAddon {
 		}
 
 		$item_id = $this->download_id;
+		$addon   = array();
 
 		if ( $item_id ) {
 			$api = new FrmFormApi( $this->license );
 
-			// Force new API info so we can pull changelog data.
 			// Change log data is intentionally omitted from the cached API response
-			// To help reduce the size of the autoloaded option.
-			$api->force_api_request();
-			$plugins = $api->get_api_info();
+			// To help reduce the size of the autoloaded option, so it is requested separately.
+			$addon = $api->get_addon_with_changelog( $item_id );
 
-			if ( $plugins ) {
-				$_data = $plugins[ $item_id ];
+			if ( $addon ) {
+				$_data = $addon;
 			}
 		}
 
-		if ( empty( $plugins ) ) {
+		if ( ! $addon ) {
 			$_data = array(
 				'name'      => $this->plugin_name,
 				'excerpt'   => '',
@@ -548,6 +557,11 @@ class FrmAddon {
 
 		if ( $license ) {
 			return $license;
+		}
+
+		if ( $this->is_boost ) {
+			// A Boost the Pro license does not cover has no saved key to fall back on.
+			return '';
 		}
 
 		$license = trim( get_option( $this->option_name . 'key' ) );
@@ -844,7 +858,7 @@ class FrmAddon {
 			if ( isset( $transient->response[ $this->plugin_folder ] ) ) {
 				unset( $transient->response[ $this->plugin_folder ] );
 			}
-		} elseif ( isset( $transient->response ) && isset( $transient->response[ $this->plugin_folder ] ) ) {
+		} elseif ( isset( $transient->response, $transient->response[ $this->plugin_folder ] ) ) {
 			$this->prepare_update_details( $transient->response[ $this->plugin_folder ] );
 
 			// If the transient has expired, clear the update and trigger it again
@@ -909,6 +923,10 @@ class FrmAddon {
 	protected function get_api_info( $license ) {
 		$api   = new FrmFormApi( $license );
 		$addon = $api->get_addon_for_license( $this );
+
+		if ( is_array( $addon ) && FrmAddonsHelper::is_boost( $addon ) ) {
+			$this->is_boost = true;
+		}
 
 		// If there is no download url, this license does not apply to the addon
 		if ( isset( $addon['package'] ) ) {
@@ -1434,7 +1452,7 @@ class FrmAddon {
 			if ( null !== $json_res ) {
 				$this->license_response_is_json = true;
 				$message                        = is_array( $json_res ) && isset( $json_res['error'] ) ? $json_res['error'] : $json_res;
-			} elseif ( ! empty( $resp['response'] ) && ! empty( $resp['response']['code'] ) ) {
+			} elseif ( ! empty( $resp['response']['code'] ) ) {
 				$resp['body'] = wp_strip_all_tags( $resp['body'] );
 
 				$message = sprintf(

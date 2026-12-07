@@ -26,7 +26,7 @@ if ( ! $pro_is_installed && $default_style ) {
 	$styles = array( $default_style->ID => $default_style );
 }
 
-$defaults      = FrmStylesHelper::get_settings_for_output( $default_style );
+$defaults      = FrmStylesHelper::get_settings_for_output( $default_style, $saved_styles_only ?? false );
 $important     = ! empty( $defaults['important_style'] ) ? ' !important' : '';
 $use_chosen_js = FrmStylesHelper::use_chosen_js();
 
@@ -761,10 +761,18 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+// Only the stylesheet sent to browsers is merged. The PDF add-on includes this file too, and its renderer doesn't support :is().
+$style_css_merger = new FrmStyleCssMerger( ! empty( $merge_style_rules ) );
+
 foreach ( $styles as $style ) {
+	ob_start();
 	include __DIR__ . '/_single_theme.css.php';
+	$style_css_merger->add_style( 'frm_style_' . $style->post_name, ob_get_clean() );
 	unset( $style );
 }
+
+echo $style_css_merger->get_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+unset( $style_css_merger );
 
 // Set it again since it may have been overridden.
 $important = ! empty( $defaults['important_style'] ) ? ' !important' : '';

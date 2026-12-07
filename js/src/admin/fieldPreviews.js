@@ -9,6 +9,7 @@
  */
 
 import { addFieldSettingsMetadata } from './deferredFieldSettings';
+import { PENDING_PREVIEW_CLASS } from './fieldPreviewSelectors';
 import { queueFieldPreview } from './fieldPreviewQueue';
 
 const MANIFEST_ID = 'frm-field-previews';
@@ -17,11 +18,15 @@ const TEXT_INPUT_TYPES = new Set( [ 'text', 'email', 'url', 'number', 'phone' ] 
 /**
  * Marks a list item whose preview has not been drawn yet.
  */
-export const PENDING_PREVIEW_CLASS = 'frm_field_preview_pending';
+export { PENDING_PREVIEW_CLASS };
 
 let pendingPreviews = [];
 let template;
 let strings;
+// Fields whose conditional logic points at each field, keyed by the field it points at.
+const logicDependents = new Map();
+// Fields whose saved conditional logic points at another field.
+const fieldsWithLogic = new Set();
 
 /**
  * Turn each preview placeholder into an empty field list item, before the builder scans its grid.
@@ -60,11 +65,45 @@ export function hydrateFieldPreviews() {
 
 		// Layout and order changes made before the settings arrive are kept here.
 		addFieldSettingsMetadata( placeholder, fieldId, getSettingsMetadata( data ) );
+		if ( data.logic?.length ) {
+			fieldsWithLogic.add( fieldId );
+		}
+		data.logic?.forEach( logicFieldId => {
+			const key = String( logicFieldId );
+			if ( ! logicDependents.has( key ) ) {
+				logicDependents.set( key, [] );
+			}
+			logicDependents.get( key ).push( fieldId );
+		} );
 		pendingPreviews.push( { placeholder, data } );
 	} );
 	manifestElement.remove();
 
 	return pendingPreviews.map( ( { data } ) => String( data.id ) );
+}
+
+/**
+ * Find the previews whose conditional logic points at a field, so a change to its choices can
+ * reach settings panels that have not loaded.
+ *
+ * @since x.x
+ * @param {string} fieldId Numeric field ID.
+ * @return {string[]} The ids of the previews whose logic uses the field.
+ */
+export function getFieldsWithLogicOn( fieldId ) {
+	return logicDependents.get( String( fieldId ) ) || [];
+}
+
+/**
+ * Whether a field drawn from page data has saved conditional logic, so callers can tell without
+ * loading its settings panel. Only use it while that panel is pending, since the panel can change it.
+ *
+ * @since x.x
+ * @param {string} fieldId Numeric field ID.
+ * @return {boolean} True when the field's saved logic points at another field.
+ */
+export function hasSavedLogic( fieldId ) {
+	return fieldsWithLogic.has( String( fieldId ) );
 }
 
 /**
@@ -167,9 +206,7 @@ function createFieldTemplate( strings ) {
 		children: [
 			span( { className: 'frm_builder_field_name' } ),
 			' ',
-			span( { className: 'frm_required' } ),
-			' ',
-			span( { className: 'frm-sub-label frm-collapsed-label', text: strings.collapsed } )
+			span( { className: 'frm_required' } )
 		]
 	} );
 
@@ -187,12 +224,13 @@ function createFieldTemplate( strings ) {
 }
 
 /**
+ * @since x.x
  * @param {HTMLElement} template The shared field markup.
  * @param {Object}      data     The values printed for this field.
  * @param {Object}      strings  Translated text shared by every preview.
  * @return {HTMLElement} The field list item.
  */
-function createField( template, data, strings ) {
+export function createField( template, data, strings ) {
 	const { id, type, ftype } = data;
 	const field = template.cloneNode( true );
 	field.id = `frm_field_id_${ id }`;
@@ -209,7 +247,7 @@ function createField( template, data, strings ) {
 
 	const label = container.querySelector( '.frm_primary_label' );
 	label.id = `field_label_${ id }`;
-	// Keep the name in its own span, like show_label_on_form_builder in PHP, so live label edits leave the rest of the label alone.
+	// Keep the name in its own span, like show_label_on_form_builder in PHP, so live label edits and other code can read or update it without touching the required and collapsed markers.
 	label.firstElementChild.innerHTML = data.label || '';
 
 	const required = label.querySelector( '.frm_required' );
@@ -218,13 +256,20 @@ function createField( template, data, strings ) {
 	if ( ! data.required ) {
 		required.classList.add( 'frm_hidden' );
 	}
+	if ( field.classList.contains( 'divider_section_only' ) ) {
+		label.append( ' ', frmDom.span( { className: 'frm-sub-label frm-collapsed-label', text: strings.collapsed } ) );
+	}
 	if ( data.afterLabel ) {
 		label.insertAdjacentHTML( 'beforeend', data.afterLabel );
 	}
 
 	const inputs = container.lastElementChild;
 	inputs.dataset.ftype = ftype;
-	inputs.prepend( ...createInputs( data, strings ) );
+	if ( data.inputHtml !== undefined ) {
+		inputs.insertAdjacentHTML( 'afterbegin', data.inputHtml );
+	} else {
+		inputs.prepend( ...createInputs( data, strings ) );
+	}
 
 	if ( data.description !== undefined ) {
 		const description = frmDom.div( { id: `field_description_${ id }`, className: 'frm_description' } );
