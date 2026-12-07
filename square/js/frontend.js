@@ -193,7 +193,7 @@
 	 * @return {HTMLElement|null} The card element, or null when there is none.
 	 */
 	function getSquareCardElement( root ) {
-		const settings = ( frmSquareVars.settings || [] ).find( setting => setting.gateways && setting.gateways.includes( 'square' ) );
+		const settings = ( frmSquareVars.settings || [] ).find( setting => setting.gateways?.includes( 'square' ) );
 		const fieldId = settings ? parseInt( settings.credit_card, 10 ) : 0;
 
 		if ( fieldId ) {

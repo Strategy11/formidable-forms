@@ -11,6 +11,7 @@
 	let linkAuthenticationElementIsComplete = false;
 	let stripeLinkElementIsComplete = false;
 	let linkSubmitController = false;
+	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
 
 	const triggerCustomEvent = function( el, eventName, data ) {
@@ -137,6 +138,11 @@
 		}
 
 		function handleMutations() {
+			if ( failedPaymentCleanupPending ) {
+				// The failed-payment cleanup enables submit when it finishes.
+				return;
+			}
+
 			if ( ! submitButtonIsConditionallyDisabled( form ) && ( paymentFieldIsConditionallyHidden( form ) || readyToSubmitStripeLink( form ) ) ) {
 				thisForm = form;
 				running = 0;
@@ -268,7 +274,9 @@
 
 			// Keep submit disabled until the failed records are cleaned up.
 			// Otherwise a fast retry could create a payment row that the cleanup then marks as failed.
+			failedPaymentCleanupPending = true;
 			const afterCleanup = () => {
+				failedPaymentCleanupPending = false;
 				enableSubmit();
 				object.classList.remove( 'frm_loading_form' );
 			};

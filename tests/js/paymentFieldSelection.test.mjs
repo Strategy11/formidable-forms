@@ -150,19 +150,31 @@ function loadStripe( settings, proDisablesIt = false ) {
 		},
 		MutationObserver: class {
 			constructor( callback ) {
+				this.targets = [];
 				state.observers.push( callback );
 			}
 
-			observe() {}
+			observe( target ) {
+				this.targets.push( target );
+			}
 		}
 	};
 	const code = `let thisForm = false;
 let running = 100;
 let linkAuthenticationElementIsComplete = false;
 let stripeLinkElementIsComplete = false;
+let failedPaymentCleanupPending = false;
 const triggerCustomEvent = () => {};
 ${ stripeFunctions }
-({ getCardElement, paymentFieldIsConditionallyHidden, listenForFieldMutations, disableSubmit })`;
+({
+	getCardElement,
+	paymentFieldIsConditionallyHidden,
+	listenForFieldMutations,
+	disableSubmit,
+	setCleanupPending: value => {
+		failedPaymentCleanupPending = value;
+	}
+})`;
 	return { ...runInNewContext( code, context ), state };
 }
 
@@ -231,6 +243,21 @@ test( 'Hiding the Stripe Payment field keeps a Pro rule that disables submit', (
 	stripe.state.observers[ 0 ]();
 
 	assert.equal( stripe.state.enabled, 0 );
+} );
+
+test( 'Hiding the Stripe Payment field during failed-payment cleanup keeps submit disabled', () => {
+	const { form, cards } = buildForm( 6, 5 );
+	const stripe = loadStripe( stripeAndPayPal );
+
+	stripe.listenForFieldMutations( form, cards[ 5 ] );
+	stripe.setCleanupPending( true );
+	cards[ 5 ].parentElement.style.display = 'none';
+	stripe.state.observers[ 0 ]();
+	assert.equal( stripe.state.enabled, 0 );
+
+	stripe.setCleanupPending( false );
+	stripe.state.observers[ 0 ]();
+	assert.equal( stripe.state.enabled, 1 );
 } );
 
 test( 'PayPal uses its own Payment field when another gateway\'s field comes first', () => {
