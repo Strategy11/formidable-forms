@@ -499,6 +499,8 @@ class FrmTransLiteActionsController {
 
 	/**
 	 * These settings are included in frm_stripe_vars.settings global JavaScript object on Stripe forms.
+	 * The credit_card setting tells each gateway script which Payment field is its own, so a form with
+	 * a Stripe action and a PayPal action can render both gateways in their own fields.
 	 *
 	 * @param int $form_id
 	 *
@@ -510,15 +512,16 @@ class FrmTransLiteActionsController {
 
 		foreach ( $payment_actions as $payment_action ) {
 			$settings_for_action = array(
-				'id'         => $payment_action->ID,
-				'first_name' => $payment_action->post_content['billing_first_name'],
-				'last_name'  => $payment_action->post_content['billing_last_name'],
-				'address'    => $payment_action->post_content['billing_address'] ?? '',
-				'gateways'   => $payment_action->post_content['gateway'],
-				'fields'     => self::get_fields_for_price( $payment_action ),
-				'one'        => $payment_action->post_content['type'],
-				'email'      => $payment_action->post_content['email'],
-				'layout'     => $payment_action->post_content['layout'] ?? '',
+				'id'          => $payment_action->ID,
+				'first_name'  => $payment_action->post_content['billing_first_name'],
+				'last_name'   => $payment_action->post_content['billing_last_name'],
+				'address'     => $payment_action->post_content['billing_address'] ?? '',
+				'gateways'    => $payment_action->post_content['gateway'],
+				'fields'      => self::get_fields_for_price( $payment_action ),
+				'one'         => $payment_action->post_content['type'],
+				'email'       => $payment_action->post_content['email'],
+				'layout'      => $payment_action->post_content['layout'] ?? '',
+				'credit_card' => (int) ( $payment_action->post_content['credit_card'] ?? 0 ),
 			);
 
 			/**

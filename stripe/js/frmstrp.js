@@ -52,12 +52,100 @@
 			return false;
 		}
 
-		const ccField = jQuery( thisForm ).find( '.frm-card-element' );
+		const ccField = jQuery( getCardElement( thisForm ) );
 		if ( ccField.length && ! ccField.is( ':hidden' ) ) {
 			return true;
 		}
 
 		return false;
+	}
+
+	/**
+	 * Get the Payment field element Stripe renders into.
+	 *
+	 * A form can have a Payment field for each gateway, like one for a Stripe action
+	 * and one for a PayPal action, each shown by conditional logic. Stripe has to
+	 * use the field its own action is set to, or it renders into the other
+	 * gateway's field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Document|HTMLElement} root The document or form to look in.
+	 * @return {HTMLElement|null} The card element, or null when there is none.
+	 */
+	function getCardElement( root ) {
+		let cardElement = null;
+
+		each( getStripeSettings(), function( setting ) {
+			const fieldId = parseInt( setting.credit_card, 10 );
+			if ( fieldId ) {
+				cardElement = root.querySelector( `#frm_field_${ fieldId }_container .frm-card-element` );
+			}
+			return ! cardElement;
+		} );
+
+		return cardElement || root.querySelector( '.frm-card-element' );
+	}
+
+	/**
+	 * Check if conditional logic is hiding the Stripe Payment field, or the section it is in.
+	 * While it is hidden there is nothing for Stripe to collect, so Stripe must not hold the
+	 * submit button disabled. Another gateway's Payment field may be the one showing.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} form
+	 * @return {boolean} True if the Stripe Payment field is conditionally hidden.
+	 */
+	function paymentFieldIsConditionallyHidden( form ) {
+		const cardElement = form ? getCardElement( form ) : null;
+		const fieldContainer = cardElement ? cardElement.closest( '.frm_form_field' ) : null;
+
+		if ( ! fieldContainer ) {
+			return false;
+		}
+
+		if ( 'none' === fieldContainer.style.display ) {
+			return true;
+		}
+
+		const parentSection = fieldContainer.closest( '.frm_section_heading' );
+		return Boolean( parentSection ) && 'none' === parentSection.style.display;
+	}
+
+	/**
+	 * Toggle the submit button as conditional logic shows or hides the Stripe Payment field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} form
+	 * @param {HTMLElement} cardElement
+	 * @return {void}
+	 */
+	function listenForFieldMutations( form, cardElement ) {
+		const fieldContainer = cardElement.closest( '.frm_form_field' );
+		if ( ! fieldContainer ) {
+			return;
+		}
+
+		const observer = new MutationObserver( handleMutations );
+		observer.observe( fieldContainer, { attributes: true, attributeFilter: [ 'style' ] } );
+
+		const section = fieldContainer.closest( '.frm_section_heading' );
+		if ( section ) {
+			observer.observe( section, { attributes: true, attributeFilter: [ 'style' ] } );
+		}
+
+		function handleMutations() {
+			if ( paymentFieldIsConditionallyHidden( form ) || readyToSubmitStripeLink( form ) ) {
+				thisForm = form;
+				running = 0;
+				enableSubmit();
+				return;
+			}
+
+			disableSubmit( form );
+		}
 	}
 
 	/**
@@ -647,6 +735,11 @@
 	 * @return {void}
 	 */
 	function disableSubmit( form ) {
+		if ( paymentFieldIsConditionallyHidden( form ) ) {
+			// There is nothing for Stripe to collect, so it has no reason to block the submit button.
+			return;
+		}
+
 		jQuery( form ).find( 'input[type="submit"],input[type="button"],button[type="submit"]' ).not( '.frm_prev_page' ).attr( 'disabled', 'disabled' );
 		triggerCustomEvent( document, 'frmStripeLiteDisableSubmit', { form } );
 	}
@@ -660,7 +753,7 @@
 	 * @return {void}
 	 */
 	function loadStripeLinkElements( clientSecret ) {
-		const cardElement = document.querySelector( '.frm-card-element' );
+		const cardElement = getCardElement( document );
 		if ( ! cardElement ) {
 			return;
 		}
@@ -689,6 +782,11 @@
 
 		insertAuthenticationElement( cardElement );
 		insertPaymentElement( cardElement );
+
+		const form = cardElement.closest( 'form' );
+		if ( form ) {
+			listenForFieldMutations( form, cardElement );
+		}
 
 		triggerCustomEvent(
 			document,
@@ -1431,6 +1529,7 @@
 
 	window.frmStripeLiteForm = {
 		readyToSubmitStripeLink,
+		paymentFieldIsConditionallyHidden,
 		processForm( _, e, form ) {
 			event = e;
 			thisForm = form;
