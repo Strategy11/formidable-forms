@@ -159,6 +159,21 @@ try {
 			}
 		}
 
+		if ( 'PreferNotEmptyTernary' === $name ) {
+			// Only a ternary whose whole condition is empty() may be flipped, so every value must keep its result.
+			foreach ( array( 'null', 'false', 'true', '0', '1', "'0'", "''", "'x'", 'array()', 'array( 1 )' ) as $value ) {
+				foreach ( array( 'false', 'true' ) as $other ) {
+					$code   = 'error_reporting( 0 ); $x = ' . $value . '; $y = ' . $other . '; $z = array( "k" => "K", "a" => 1, "b" => 2 ); ob_start(); include $argv[1]; $o = ob_get_clean(); echo serialize( array( $o, $a, $b, $c, $d, $e, $f, $g, $h, $i, $j, $k, $l, $m, $n ) );';
+					$before = run_sniff_command( array( PHP_BINARY, '-r', $code, $fixtures . '/' . $name . '.inc' ) );
+					$after  = run_sniff_command( array( PHP_BINARY, '-r', $code, $fixturePath ) );
+
+					if ( 0 !== $before[0] || $before !== $after ) {
+						throw new RuntimeException( $name . ': runtime values changed for ' . $value . ' and ' . $other );
+					}
+				}
+			}
+		}
+
 		if ( 'SimplifyRedundantFalsyCheck' === $name ) {
 			// Truthy strings such as '0.00' and objects that convert to '' must keep their original result.
 			foreach ( array( 'null', 'false', 'true', '0', '1', '-1', '0.0', "'0'", "''", "'0.0'", "'0.00'", "' 0'", "'00'", "'abc'", "'1abc'", 'array()', 'array( 0 )', 'new class() { public function __toString() { return ""; } }' ) as $value ) {
