@@ -152,7 +152,7 @@ window.frmAdminBuildJS = function() {
 		const dataAtts = link.dataset;
 
 		if ( continueButton ) {
-			for ( const i in continueButton.dataset ) {
+			for ( const i of Object.keys( continueButton.dataset ) ) {
 				continueButton.removeAttribute( `data-${ i }` );
 			}
 
@@ -2033,7 +2033,7 @@ window.frmAdminBuildJS = function() {
 
 		xmlHttp.open( 'post', ajaxurl, true );
 		xmlHttp.onreadystatechange = function() {
-			if ( xmlHttp.readyState > 3 && xmlHttp.status == 200 ) {
+			if ( xmlHttp.readyState > 3 && xmlHttp.status === 200 ) {
 				response = xmlHttp.responseText;
 				try {
 					response = JSON.parse( response );
