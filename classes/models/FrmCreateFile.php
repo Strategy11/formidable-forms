@@ -188,6 +188,7 @@ class FrmCreateFile {
 
 		$dirs   = $this->get_needed_dirs();
 		$target = end( $dirs );
+
 		if ( $wp_filesystem->is_dir( $target ) ) {
 			return true;
 		}
