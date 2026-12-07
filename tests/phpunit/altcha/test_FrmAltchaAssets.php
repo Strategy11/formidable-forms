@@ -34,6 +34,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 	 * @param string $language    Selected widget language.
 	 * @param string $translation Expected translation filename, or empty for English.
 	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'translation_cases' )]
 	public function test_translation_dependency( $language, $translation ) {
 		global $wp_scripts;
 
@@ -83,6 +84,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 	 * @param string $language    Selected widget language.
 	 * @param string $translation Expected translation filename, or empty for English.
 	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'translation_cases' )]
 	public function test_widget_language_matches_loaded_translation( $language, $translation ) {
 		$this->language = $language;
 		add_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );

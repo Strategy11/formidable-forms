@@ -4,6 +4,7 @@
 		"**/vendor/**",
 		"**/node_modules/**",
 		"**/web-components/**",
+		"css/altcha.css",
 		"**/frm_admin.css",
 		"**/frm-settings-components.css",
 		"**/frm-legacy-paypal.css",

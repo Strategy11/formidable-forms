@@ -207,6 +207,7 @@ class FrmAltchaController {
 	 */
 	public static function send_challenge() {
 		nocache_headers();
+
 		if ( ! headers_sent() ) {
 			header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
 		}
