@@ -723,12 +723,8 @@ class FrmAppController {
 		self::register_popper2();
 		wp_register_script( 'bootstrap_tooltip', $plugin_url . '/js/bootstrap.min.js', array( 'jquery', 'popper' ), '5.0.2', true );
 
-		$settings_js_vars = array(
-			'currencies' => FrmCurrencyHelper::get_currencies(),
-		);
 		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
 		wp_set_script_translations( 'formidable_settings', 'formidable' );
-		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
 		self::register_color_picker_script( $plugin_url, $version );
 		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
@@ -972,6 +968,12 @@ class FrmAppController {
 		// Lite's disabled email color placeholders still use core's picker markup.
 		wp_enqueue_style( 'wp-color-picker' );
 		wp_enqueue_script( 'formidable_settings' );
+
+		// The currency selector is only on this page, so only build the list here.
+		$settings_js_vars = array(
+			'currencies' => FrmCurrencyHelper::get_currencies(),
+		);
+		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
 	}
 
 	/**
@@ -1397,6 +1399,7 @@ class FrmAppController {
 		$tables[] = $wpdb->prefix . 'frm_payments';
 		$tables[] = $wpdb->prefix . 'frm_subscriptions';
 		$tables[] = $wpdb->prefix . 'frm_gated_tokens';
+		$tables[] = $wpdb->prefix . 'frm_altcha_replays';
 
 		return $tables;
 	}
@@ -1787,6 +1790,8 @@ class FrmAppController {
 	 * from the given inbox notice.
 	 *
 	 * @since 6.19
+	 *
+	 * @return void
 	 */
 	private static function add_missing_tables() {
 		FrmAppHelper::permission_check( 'frm_view_forms' );

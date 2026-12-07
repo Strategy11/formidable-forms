@@ -8,12 +8,14 @@ class FrmField {
 	/**
 	 * Version of the persistent field write hooks available to derived indexes.
 	 *
-	 * Version 1 covers frm_field_created and frm_field_updated, plus frm_field_order_updated for
+	 * Covers frm_field_created and frm_field_updated, plus frm_field_order_updated for
 	 * builder saves that write the field order of many fields in one query without frm_field_updated.
+	 * Version 2 passes the previous form ID to frm_field_updated, so a field moved
+	 * between forms can refresh both forms.
 	 *
 	 * @since 7.1
 	 */
-	const WRITE_HOOKS_VERSION = 1;
+	const WRITE_HOOKS_VERSION = 2;
 
 	/**
 	 * @var bool
@@ -32,7 +34,7 @@ class FrmField {
 	 *
 	 * @since x.x
 	 *
-	 * @var array<string, array{fields: array, sources: array<int, int>}>
+	 * @var array<string, array{fields: array<stdClass>, sources: array<int, int>}>
 	 */
 	private static $request_cache = array();
 
@@ -491,6 +493,22 @@ class FrmField {
 	}
 
 	/**
+	 * Serialize array values before inserting a field.
+	 *
+	 * @param array $new_values Field values to store.
+	 *
+	 * @return void
+	 */
+	private static function serialize_new_field_values( &$new_values ) {
+		foreach ( $new_values as $k => $v ) {
+			if ( is_array( $v ) ) {
+				$new_values[ $k ] = $k === 'default_value' ? FrmAppHelper::maybe_json_encode( $v ) : serialize( $v );
+			}
+			unset( $k, $v );
+		}
+	}
+
+	/**
 	 * Create a field.
 	 *
 	 * @param array $values
@@ -545,12 +563,7 @@ class FrmField {
 
 		self::preserve_format_option_backslashes( $new_values );
 
-		foreach ( $new_values as $k => $v ) {
-			if ( is_array( $v ) ) {
-				$new_values[ $k ] = $k === 'default_value' ? FrmAppHelper::maybe_json_encode( $v ) : serialize( $v );
-			}
-			unset( $k, $v );
-		}
+		self::serialize_new_field_values( $new_values );
 
 		$query_results = $wpdb->insert( $wpdb->prefix . 'frm_fields', $new_values );
 
@@ -805,6 +818,32 @@ class FrmField {
 	}
 
 	/**
+	 * Prepare updated field options and defaults for storage.
+	 *
+	 * @param array $values Field values to store.
+	 *
+	 * @return void
+	 */
+	private static function serialize_updated_field_options( &$values ) {
+		// Serialize array values
+		foreach ( array( 'field_options', 'options' ) as $opt ) {
+			if ( ! isset( $values[ $opt ] ) || ! is_array( $values[ $opt ] ) ) {
+				continue;
+			}
+
+			if ( 'field_options' === $opt ) {
+				$values[ $opt ] = self::maybe_filter_options( $values[ $opt ] );
+			}
+
+			$values[ $opt ] = serialize( $values[ $opt ] );
+		}
+
+		if ( isset( $values['default_value'] ) && is_array( $values['default_value'] ) ) {
+			$values['default_value'] = json_encode( $values['default_value'] );
+		}
+	}
+
+	/**
 	 * @param int|string $id
 	 * @param array      $values
 	 *
@@ -851,21 +890,12 @@ class FrmField {
 			return false;
 		}
 
-		// Serialize array values
-		foreach ( array( 'field_options', 'options' ) as $opt ) {
-			if ( ! isset( $values[ $opt ] ) || ! is_array( $values[ $opt ] ) ) {
-				continue;
-			}
+		self::serialize_updated_field_options( $values );
 
-			if ( 'field_options' === $opt ) {
-				$values[ $opt ] = self::maybe_filter_options( $values[ $opt ] );
-			}
+		$previous_form_id = 0;
 
-			$values[ $opt ] = serialize( $values[ $opt ] );
-		}
-
-		if ( isset( $values['default_value'] ) && is_array( $values['default_value'] ) ) {
-			$values['default_value'] = json_encode( $values['default_value'] );
+		if ( isset( $values['form_id'] ) ) {
+			$previous_form_id = (int) self::get_type( $id, 'form_id' );
 		}
 
 		$query_results = $wpdb->update( $wpdb->prefix . 'frm_fields', $values, array( 'id' => $id ) );
@@ -884,11 +914,7 @@ class FrmField {
 		unset( $values );
 
 		if ( $query_results ) {
-			wp_cache_delete( $id, 'frm_field' );
-
-			if ( $form_id ) {
-				self::delete_form_transient( $form_id );
-			}
+			self::clear_cache_after_update( $id, $form_id, $previous_form_id );
 		}
 
 		if ( false !== $query_results ) {
@@ -898,11 +924,36 @@ class FrmField {
 			 * @since 7.1
 			 *
 			 * @param int $id Updated field ID.
+			 * @param int $previous_form_id Previous form ID when the update includes form_id, otherwise zero.
 			 */
-			do_action( 'frm_field_updated', $id );
+			do_action( 'frm_field_updated', $id, $previous_form_id );
 		}
 
 		return $query_results;
+	}
+
+	/**
+	 * Clear cached field data after a field row changes.
+	 *
+	 * @since x.x
+	 *
+	 * @param int        $id               Updated field ID.
+	 * @param int|string $form_id          Form ID the field belongs to after the update.
+	 * @param int        $previous_form_id Form ID before the update when form_id was updated, otherwise zero.
+	 *
+	 * @return void
+	 */
+	private static function clear_cache_after_update( $id, $form_id, $previous_form_id ) {
+		wp_cache_delete( $id, 'frm_field' );
+
+		if ( $form_id ) {
+			self::delete_form_transient( $form_id );
+		}
+
+		if ( $previous_form_id && $previous_form_id !== (int) $form_id ) {
+			// The field moved, so the source form's cached field list is stale too.
+			self::delete_form_transient( $previous_form_id );
+		}
 	}
 
 	/**
@@ -1449,7 +1500,7 @@ class FrmField {
 	 * @param int  $form_id Form ID.
 	 * @param bool $build   True to query and cache the fields when no cached list exists.
 	 *
-	 * @return array{fields: array, sources: array<int, int>}|false False when there is no cached list and it was not built.
+	 * @return array{fields: array<stdClass>, sources: array<int, int>}|false False when there is no cached list and it was not built.
 	 */
 	private static function get_cached_fields( $form_id, $build ) {
 		// The current blog is part of the key, since a switch_to_blog() call can reuse a form ID.
@@ -1523,7 +1574,7 @@ class FrmField {
 			$parts[] = $field->id . ':' . $field->form_id;
 		}
 
-		return md5( implode( ',', $parts ) );
+		return hash( 'sha256', implode( ',', $parts ) );
 	}
 
 	/**
@@ -1536,7 +1587,7 @@ class FrmField {
 	 *
 	 * @param int $form_id Form ID.
 	 *
-	 * @return array{fields: array, sources: array<int, int>} Sources are keyed by position and skip fields from the form itself.
+	 * @return array{fields: array<stdClass>, sources: array<int, int>} Sources are keyed by position and skip fields from the form itself.
 	 */
 	private static function query_fields_for_cache( $form_id ) {
 		self::$use_cache = false;
@@ -1585,11 +1636,11 @@ class FrmField {
 	 *
 	 * @since x.x
 	 *
-	 * @param array{fields: array, sources: array<int, int>} $cache      The cached list.
-	 * @param string                                         $inc_embed  'include' to keep fields from embedded forms.
-	 * @param string                                         $inc_repeat 'include' to keep fields in repeaters.
+	 * @param array{fields: array<stdClass>, sources: array<int, int>} $cache      The cached list.
+	 * @param string                                                   $inc_embed  'include' to keep fields from embedded forms.
+	 * @param string                                                   $inc_repeat 'include' to keep fields in repeaters.
 	 *
-	 * @return array
+	 * @return stdClass[]
 	 */
 	private static function filter_cached_fields( $cache, $inc_embed, $inc_repeat ) {
 		$skip = 0;
