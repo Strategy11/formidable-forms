@@ -99,6 +99,82 @@ describe( 'Form outline', { retries: 0 }, () => {
 		} );
 	} );
 
+	it( 'makes each sidebar link the tab and moves focus between them with the arrow keys', () => {
+		const tabIds = [ 'frm_insert_fields_tab', 'frm-options-panel-tab', 'frm-builder-outline-toggle' ];
+		const tabs = tabIds.map( id => `#${ id }` ).join( ', ' );
+		const pressKey = ( id, key ) => cy.get( `#${ id }` ).trigger( 'keydown', { key } );
+		const shouldBeSelected = selectedId => {
+			tabIds.forEach( id => {
+				const isSelected = id === selectedId;
+				cy.get( `#${ id }` ).should( 'have.attr', 'aria-selected', String( isSelected ) ).and( 'have.attr', 'tabindex', isSelected ? '0' : '-1' );
+			} );
+		};
+
+		// A tab can't contain a link, so the link is the tab and its list item only presents it.
+		cy.get( tabs ).should( 'have.length', 3 ).each( tab => {
+			expect( tab ).to.have.attr( 'role', 'tab' );
+			expect( tab.closest( 'li' ) ).to.have.attr( 'role', 'presentation' );
+			expect( tab.closest( 'li' ) ).not.to.have.attr( 'aria-selected' );
+			expect( tab.closest( 'li' ) ).not.to.have.attr( 'tabindex' );
+			cy.get( `#${ tab.attr( 'aria-controls' ) }` ).should( 'have.attr', 'role', 'tabpanel' ).and( 'have.attr', 'aria-labelledby', tab.attr( 'id' ) );
+		} );
+		shouldBeSelected( 'frm_insert_fields_tab' );
+
+		// Arrow keys only move focus, and the focused tab is the one Tab reaches.
+		cy.get( '#frm_insert_fields_tab' ).focus();
+		pressKey( 'frm_insert_fields_tab', 'ArrowRight' );
+		cy.focused().should( 'have.id', 'frm-options-panel-tab' ).and( 'have.attr', 'tabindex', '0' );
+		cy.get( '#frm_insert_fields_tab' ).should( 'have.attr', 'tabindex', '-1' ).and( 'have.attr', 'aria-selected', 'true' );
+		pressKey( 'frm-options-panel-tab', 'ArrowRight' );
+		cy.focused().should( 'have.id', 'frm-builder-outline-toggle' );
+		pressKey( 'frm-builder-outline-toggle', 'ArrowRight' );
+		cy.focused().should( 'have.id', 'frm_insert_fields_tab' );
+		pressKey( 'frm_insert_fields_tab', 'ArrowLeft' );
+		cy.focused().should( 'have.id', 'frm-builder-outline-toggle' );
+
+		pressKey( 'frm-builder-outline-toggle', 'Enter' );
+		shouldBeSelected( 'frm-builder-outline-toggle' );
+		cy.get( '#frm-builder-outline-toggle' ).closest( 'li' ).should( 'have.class', 'frm-active' );
+
+		cy.get( '#frm_insert_fields_tab' ).click();
+		shouldBeSelected( 'frm_insert_fields_tab' );
+		cy.get( '#frm_insert_fields_tab' ).closest( 'li' ).should( 'have.class', 'frm-active' );
+	} );
+
+	it( 'announces each jump, including a second jump to the same field', () => {
+		addField( 'text' );
+		addPageBreak();
+		openOutline();
+		cy.get( '#frm-show-fields li[data-type="text"]' ).then( field => {
+			const row = `.frm-builder-outline-field[data-field-id="${ field.attr( 'data-fid' ) }"]`;
+			cy.get( row ).click();
+			cy.get( '.frm-builder-outline-status' ).should( 'have.text', 'Jumped to Text' );
+			// A live region ignores text that didn't change, so a repeat jump must change it.
+			cy.get( row ).click();
+			cy.get( '.frm-builder-outline-status' ).should( 'have.text', 'Jumped to Text ' );
+			cy.get( row ).click();
+			cy.get( '.frm-builder-outline-status' ).should( 'have.text', 'Jumped to Text' );
+		} );
+	} );
+
+	it( 'lists a field that failed to load under its ID', () => {
+		addPageBreak();
+		// fieldLoading.js marks a placeholder this way when its batch request fails.
+		cy.get( '#frm-show-fields' ).then( list => {
+			const placeholder = list[ 0 ].ownerDocument.createElement( 'li' );
+			placeholder.id = 'frm_field_id_90002';
+			placeholder.className = 'frm_field_box frm_field_loading frm_field_load_failed';
+			placeholder.dataset.fid = '90002';
+			placeholder.dataset.ftype = 'text';
+			placeholder.textContent = 'Unable to load field.';
+			list[ 0 ].append( placeholder );
+		} );
+		openOutline();
+		cy.get( '.frm-builder-outline-field[data-field-id="90002"]' ).should( 'have.text', 'Unable to load field (90002)' );
+		search( 'unable' );
+		cy.get( '.frm-builder-outline-status' ).should( 'have.text', '1 matching result found.' );
+	} );
+
 	it( 'renders only in its tab and finds preview labels', () => {
 		cy.get( '.frm-builder-outline-list' ).should( 'be.empty' );
 
