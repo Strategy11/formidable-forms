@@ -523,6 +523,30 @@ class FrmStylesHelper {
 	}
 
 	/**
+	 * Get a style setting as a CSS variable with its value as the fallback, or the plain value when it is empty.
+	 *
+	 * A style never prints a variable for an empty setting, so var() would pick up the default style variable
+	 * from .with_frm_style instead. Printing the empty value keeps the declaration invalid, so it is dropped.
+	 *
+	 * @since x.x
+	 *
+	 * @param array  $settings Style settings.
+	 * @param string $key      Style setting key.
+	 * @param string $fallback The value to use when the setting is empty.
+	 *
+	 * @return string
+	 */
+	public static function get_css_var_or_value( $settings, $key, $fallback = '' ) {
+		$value = isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
+
+		if ( '' === $value ) {
+			return $fallback;
+		}
+
+		return 'var(--' . str_replace( '_', '-', $key ) . ',' . $value . ')';
+	}
+
+	/**
 	 * @since 4.05.02
 	 *
 	 * @param array $settings Style settings.

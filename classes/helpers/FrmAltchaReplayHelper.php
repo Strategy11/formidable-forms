@@ -199,6 +199,28 @@ class FrmAltchaReplayHelper {
 	}
 
 	/**
+	 * Mark a claimed challenge as unused again, when the entry it was spent on was not created.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $id Challenge ID from FrmAltchaChallengeHelper::verify().
+	 *
+	 * @return void
+	 */
+	public static function release( $id ) {
+		if ( ! self::is_valid_id( $id ) || ! self::table_exists() ) {
+			return;
+		}
+
+		/** @var wpdb $wpdb */
+		global $wpdb;
+
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->prepare( 'DELETE FROM %i WHERE challenge_hash = UNHEX(%s)', self::table_name(), $id )
+		);
+	}
+
+	/**
 	 * Whether the last claim() failed on storage rather than on a spent challenge.
 	 *
 	 * A database user without CREATE permission, for example, rejects every submission.
