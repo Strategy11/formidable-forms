@@ -35,4 +35,17 @@ class test_FrmFormAction extends FrmUnitTest {
 		$this->assertSame( array( $new_post_id ), $action_ids );
 		$this->assertTrue( $action->updated );
 	}
+
+	public function test_update_callback_skips_query_when_nothing_posted() {
+		$form_id = $this->factory->form->create();
+		$action  = new FrmFormAction( 'email', 'Email' );
+		unset( $_POST['frm_email_action'] );
+
+		// Make sure a cached result cannot hide the query.
+		FrmDb::cache_delete_group( 'frm_actions' );
+		$queries = did_action( 'pre_get_posts' );
+
+		$this->assertNull( $action->update_callback( $form_id ), 'Nothing should be saved when no settings are posted for the action type.' );
+		$this->assertSame( 0, did_action( 'pre_get_posts' ) - $queries, 'Saved actions should not be queried when no settings are posted for the action type.' );
+	}
 }

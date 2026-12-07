@@ -2992,15 +2992,26 @@ class FrmFieldsHelper {
 	 * This is called when loading the form builder.
 	 * Any unsaved draft fields get added to a hidden draft_fields input on load.
 	 *
+	 * The builder has already loaded every field in the form and its repeaters, so this reads them
+	 * from the field cache instead of querying for drafts again.
+	 *
 	 * @since 6.8
+	 * @since x.x Reads the cached fields instead of running a separate query.
 	 *
 	 * @param int|string $form_id
 	 *
 	 * @return array
 	 */
 	public static function get_all_draft_field_ids( $form_id ) {
-		$draft_field_rows = self::get_draft_field_results( $form_id );
-		return wp_list_pluck( $draft_field_rows, 'id' );
+		$draft_field_ids = array();
+
+		foreach ( FrmField::get_all_for_form( $form_id ) as $field ) {
+			if ( is_array( $field->field_options ) && ! empty( $field->field_options['draft'] ) ) {
+				$draft_field_ids[] = $field->id;
+			}
+		}
+
+		return $draft_field_ids;
 	}
 
 	/**
