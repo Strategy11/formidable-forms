@@ -119,17 +119,6 @@ class test_FrmCSVExportSort extends FrmUnitTest {
 		$sorted_ids = FrmEntry::get_sorted_ids( array( 'form_id' => $form->id ), FrmEntriesListHelper::get_sort_query( 'bogus', 'desc' ) );
 		$this->assertSame( '', $wpdb->last_error, 'An unknown sort column should not cause a database error.' );
 		$this->assertSame( array_reverse( $ids ), array_map( 'intval', $sorted_ids ), 'An unknown sort column should export newest first.' );
-
-		$query = array(
-			'form'    => $form->id,
-			'orderby' => array( 'name' ),
-			'order'   => 'desc',
-		);
-		$this->assertSame( array_reverse( $ids ), $this->exported_ids_from_controller( $query ), 'An array column should preserve the valid direction.' );
-
-		$query['orderby'] = 'id';
-		$query['order']   = array( 'desc' );
-		$this->assertSame( $ids, $this->exported_ids_from_controller( $query ), 'An array direction should fall back to ascending order.' );
 	}
 
 	/**
@@ -182,6 +171,17 @@ class test_FrmCSVExportSort extends FrmUnitTest {
 		);
 
 		$this->assertSame( array_reverse( $ids ), $exported, 'An unknown sort column should export newest first instead of failing.' );
+
+		$query = array(
+			'form'    => $form->id,
+			'orderby' => array( 'name' ),
+			'order'   => 'desc',
+		);
+		$this->assertSame( array_reverse( $ids ), $this->exported_ids_from_controller( $query ), 'An array column should preserve the valid direction.' );
+
+		$query['orderby'] = 'id';
+		$query['order']   = array( 'desc' );
+		$this->assertSame( $ids, $this->exported_ids_from_controller( $query ), 'An array direction should fall back to ascending order.' );
 	}
 
 	/**
