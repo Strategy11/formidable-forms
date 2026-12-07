@@ -30,6 +30,13 @@ class FrmAltchaController {
 	private static $pending = array();
 
 	/**
+	 * Solutions spent while validating the current entry, keyed by challenge ID.
+	 *
+	 * @var array<string, string>
+	 */
+	private static $claimed = array();
+
+	/**
 	 * Whether ALTCHA is the active captcha type.
 	 *
 	 * @since x.x
@@ -144,6 +151,7 @@ class FrmAltchaController {
 	public static function claim_solution( $errors ) {
 		$solutions     = self::$pending;
 		self::$pending = array();
+		self::$claimed = array();
 
 		if ( ! is_array( $errors ) || array() !== $errors ) {
 			return $errors;
@@ -151,6 +159,31 @@ class FrmAltchaController {
 
 		foreach ( $solutions as $solution ) {
 			$errors = self::claim_pending_solution( $errors, $solution );
+		}
+
+		return $errors;
+	}
+
+	/**
+	 * Give back the solutions spent for an entry that frm_entries_before_create rejected, like a
+	 * total that does not match. The entry is not created, so the visitor can submit again.
+	 *
+	 * @since x.x
+	 *
+	 * @param array|string $errors Errors that stop the entry from being created.
+	 *
+	 * @return array|string
+	 */
+	public static function release_solutions( $errors ) {
+		$claimed       = self::$claimed;
+		self::$claimed = array();
+
+		if ( ! $errors ) {
+			return $errors;
+		}
+
+		foreach ( $claimed as $id ) {
+			FrmAltchaReplayHelper::release( $id );
 		}
 
 		return $errors;
@@ -168,6 +201,7 @@ class FrmAltchaController {
 	 */
 	private static function claim_pending_solution( $errors, $pending ) {
 		if ( FrmAltchaReplayHelper::claim( $pending['id'], $pending['expires'] ) ) {
+			self::$claimed[ $pending['id'] ] = $pending['id'];
 			return $errors;
 		}
 

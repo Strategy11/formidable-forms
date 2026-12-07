@@ -1378,6 +1378,7 @@
 	}
 
 	async function createSubscription( data ) {
+		++running;
 		thisForm.classList.add( 'frm_loading_form' );
 
 		const formData = new FormData( thisForm );
@@ -1529,7 +1530,10 @@
 	 */
 	function onError( err ) {
 		console.error( 'PayPal onError:', err );
-		running--;
+		// Wallet errors and rejected approvals never started an order, so only release one that exists.
+		if ( running > 0 ) {
+			running--;
+		}
 		if ( running === 0 && thisForm ) {
 			if ( selectedMethod === 'card' && cardFieldsValid ) {
 				enableSubmit();

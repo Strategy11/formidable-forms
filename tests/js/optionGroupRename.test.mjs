@@ -32,6 +32,10 @@ class FakeElement {
 		this.adopt( [ ...this.children, child ] );
 	}
 
+	prepend( child ) {
+		this.adopt( [ child, ...this.children ] );
+	}
+
 	adopt( children ) {
 		children.forEach( child => {
 			child.parentElement = this;
@@ -186,6 +190,32 @@ test( 'renaming a group to its neighbour name and beyond renames only that group
 	typeGroupName( list.children[ 1 ], 'VegX', [] );
 
 	assert.deepEqual( getGroups(), [ 'Veg', 'VegX', 'VegX' ] );
+} );
+
+test( 'renaming a group to the name of the group next to it is rejected and announced', () => {
+	const spoken = [];
+	globalThis.wp.a11y = { speak: ( message, politeness ) => spoken.push( [ message, politeness ] ) };
+	startRows( [ 'Veg', 'Fruit', 'Fruit', 'Nuts' ] );
+	const nameInput = new FakeElement( [ 'frm-option-group-name' ] );
+	nameInput.dataset.group = 'Fruit';
+	list.children[ 1 ].append( nameInput );
+
+	nameInput.value = 'Veg';
+	listeners.change( { target: nameInput } );
+
+	assert.deepEqual( getGroups(), [ 'Veg', 'Fruit', 'Fruit', 'Nuts' ] );
+	assert.equal( nameInput.value, 'Fruit' );
+	assert.equal( nameInput.dataset.group, 'Fruit' );
+
+	nameInput.value = 'Nuts';
+	listeners.change( { target: nameInput } );
+
+	assert.deepEqual( getGroups(), [ 'Veg', 'Fruit', 'Fruit', 'Nuts' ] );
+	assert.deepEqual( spoken, [
+		[ 'The group next to this one is already named Veg. Choose a different name.', 'assertive' ],
+		[ 'The group next to this one is already named Nuts. Choose a different name.', 'assertive' ],
+	] );
+	delete globalThis.wp.a11y;
 } );
 
 test( 'renaming a group keeps its heading, so the focused name field stays in the page', () => {
