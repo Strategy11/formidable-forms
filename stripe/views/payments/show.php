@@ -126,7 +126,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 										<?php endif; ?>
 										<?php
 										foreach ( $note as $key => $value ) :
-											$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
+											$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 											?>
 											<?php if ( isset( $labels[ $key ] ) ) : ?>
 												<span class="frm-text-grey-500"><?php echo esc_html( $labels[ $key ] ); ?> <code class="frm-payment-note-id"><?php echo esc_html( $value ); ?></code></span>

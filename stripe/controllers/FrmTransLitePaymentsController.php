@@ -152,7 +152,7 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 		if ( preg_match( '/^(<a\b[^>]*>)[^<]*<\/a>$/i', $link, $matches ) ) {
 			FrmTransLiteAppHelper::echo_confirmation_link( $matches[1] );
 			FrmAppHelper::icon_by_class( 'frmfont frm_back' );
-			echo '<span class="frm_link_label">' . esc_html__( 'Refund Payment', 'formidable' ) . '</span></a>';
+			echo ' <span class="frm_link_label">' . esc_html__( 'Refund Payment', 'formidable' ) . '</span></a>';
 		} else {
 			FrmTransLiteAppHelper::echo_confirmation_link( $link );
 		}
