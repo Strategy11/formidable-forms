@@ -20,6 +20,7 @@ export function initializeWhatsNew( settings ) {
 	const listeners = [];
 	let seen = ! settings.whatsNewDot;
 	let lastFocus = null;
+	let hideTimer = 0;
 
 	const markSeen = () => {
 		if ( seen ) {
@@ -31,6 +32,8 @@ export function initializeWhatsNew( settings ) {
 	};
 
 	const open = () => {
+		// Reopened while closing: keep it from being hidden by the close that's still finishing.
+		clearTimeout( hideTimer );
 		lastFocus = document.activeElement;
 		modal.hidden = false;
 		document.documentElement.classList.add( 'frm-whats-new-open' );
@@ -43,7 +46,7 @@ export function initializeWhatsNew( settings ) {
 	const close = () => {
 		modal.classList.remove( 'is-open' );
 		document.documentElement.classList.remove( 'frm-whats-new-open' );
-		setTimeout( () => {
+		hideTimer = setTimeout( () => {
 			modal.hidden = true;
 		}, 220 );
 		const target = lastFocus && document.contains( lastFocus ) ? lastFocus : document.querySelector( '.frm-launcher__button' );

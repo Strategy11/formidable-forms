@@ -82,9 +82,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php if ( $promo['cta'] ) : ?>
 				<div class="frm-launcher__card-actions">
 					<?php if ( $promo['cta']['internal'] ) : ?>
-						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>" data-dismiss><?php echo esc_html( $promo['cta']['text'] ); ?></a>
+						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>"<?php echo $promo['cta']['dismiss'] ? ' data-dismiss' : ''; ?>><?php echo esc_html( $promo['cta']['text'] ); ?></a>
 					<?php else : ?>
-						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>" target="_blank" rel="noopener" data-dismiss>
+						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>" target="_blank" rel="noopener"<?php echo $promo['cta']['dismiss'] ? ' data-dismiss' : ''; ?>>
 							<?php echo esc_html( $promo['cta']['text'] ); ?>
 							<?php FrmHelpLauncherController::icon( 'arrow' ); ?>
 						</a>

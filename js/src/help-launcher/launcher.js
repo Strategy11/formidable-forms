@@ -207,28 +207,32 @@ export function initializeLauncher( root, settings, whatsNew ) {
 
 	whatsNew?.onSeen( paint );
 
+	// First in line wins. The survey also waits while the tour is still running on another page.
+	const nextPrompt = () => Object.keys( PROMPTS ).find(
+		name => PROMPTS[ name ]() && ! session.get( LATER_KEYS[ name ] ) && ( 'survey' !== name || ! settings.tour )
+	) || null;
+
 	// A prompt that finishes (answered, dismissed) removes itself; the corner then follows the queue.
 	new MutationObserver( records => {
 		if ( records.every( record => root.contains( record.target ) ) ) {
 			return;
 		}
 		if ( open && 'menu' !== open && ! panelFor( open ) ) {
-			show( null );
+			show( nextPrompt() );
 		} else {
 			paint();
 		}
 	} ).observe( document.body, { childList: true, subtree: true } );
 
 	// Asked for from the menu on another page: open it here, even if it was put off before.
-	if ( PROMPTS.tour() && session.get( TOUR_OPEN_KEY ) ) {
+	// The request is used up either way, so it can't force the checklist open on some later page.
+	if ( session.get( TOUR_OPEN_KEY ) ) {
 		session.remove( TOUR_OPEN_KEY );
-		session.remove( LATER_KEYS.tour );
+		if ( PROMPTS.tour() ) {
+			session.remove( LATER_KEYS.tour );
+		}
 	}
 
-	// One prompt per page, first in line wins.
-	// The survey also waits while the tour is still running on another page.
-	const first = Object.keys( PROMPTS ).find(
-		name => PROMPTS[ name ]() && ! session.get( LATER_KEYS[ name ] ) && ( 'survey' !== name || ! settings.tour )
-	);
-	show( first || null );
+	// One prompt per page.
+	show( nextPrompt() );
 }

@@ -114,27 +114,22 @@ class FrmWhatsNew {
 	 * @return array|null
 	 */
 	private static function request( $release ) {
-		$feed = self::get_body( self::FEED_URL );
+		// Release posts live at a predictable address (formidable-forms-7-1), so go there first:
+		// the feed only holds the latest posts, and patch and add-on posts push older releases out of it.
+		$url  = 'https://formidableforms.com/changelog/formidable-forms-' . str_replace( '.', '-', $release ) . '/';
+		$post = self::get_body( $url );
 
-		if ( ! $feed || ! preg_match_all( '/<item>.*?<\/item>/s', $feed, $items ) ) {
-			return null;
-		}
+		if ( ! $post ) {
+			$url = self::find_in_feed( $release );
 
-		$url   = '';
-		$title = '/<title>\s*Formidable Forms v' . preg_quote( $release, '/' ) . '\s*<\/title>/';
-
-		foreach ( $items[0] as $item ) {
-			if ( preg_match( $title, $item ) && preg_match( '/<link>\s*([^<\s]+)\s*<\/link>/', $item, $link ) ) {
-				$url = esc_url_raw( $link[1] );
-				break;
+			if ( ! $url ) {
+				return null;
 			}
 		}
 
-		if ( ! $url || 0 !== strpos( $url, 'https://formidableforms.com/' ) ) {
-			return null;
+		if ( ! $post ) {
+			$post = self::get_body( $url );
 		}
-
-		$post = self::get_body( $url );
 
 		if ( ! $post || ! preg_match_all( '/<li[^>]*>\s*New:\s*(.*?)<\/li>/is', $post, $lines ) ) {
 			return null;
@@ -158,6 +153,33 @@ class FrmWhatsNew {
 			'url'   => $url,
 			'items' => $news,
 		) : null;
+	}
+
+	/**
+	 * Fallback: the release post's address from the changelog feed, matched loosely by version.
+	 *
+	 * @param string $release
+	 *
+	 * @return string
+	 */
+	private static function find_in_feed( $release ) {
+		$feed = self::get_body( self::FEED_URL );
+
+		if ( ! $feed || ! preg_match_all( '/<item>.*?<\/item>/s', $feed, $items ) ) {
+			return '';
+		}
+
+		// "Formidable Forms v7.1" or "v7.1.0", with or without CDATA.
+		$title = '/<title>(?:<!\[CDATA\[)?\s*Formidable Forms v' . preg_quote( $release, '/' ) . '(?:\.0)?\s*(?:\]\]>)?<\/title>/';
+
+		foreach ( $items[0] as $item ) {
+			if ( preg_match( $title, $item ) && preg_match( '/<link>\s*([^<\s]+)\s*<\/link>/', $item, $link ) ) {
+				$url = esc_url_raw( $link[1] );
+				return 0 === strpos( $url, 'https://formidableforms.com/' ) ? $url : '';
+			}
+		}
+
+		return '';
 	}
 
 	/**

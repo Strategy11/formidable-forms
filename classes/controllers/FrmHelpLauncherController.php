@@ -58,11 +58,11 @@ class FrmHelpLauncherController {
 			return;
 		}
 
-		self::track_version();
-
 		if ( ! self::should_show() ) {
 			return;
 		}
+
+		self::track_version();
 
 		// The floating links are replaced by the launcher. Their code stays for one more release.
 		add_filter( 'frm_should_show_floating_links', '__return_false', 99 );
@@ -97,6 +97,7 @@ class FrmHelpLauncherController {
 	/**
 	 * Remembers when the site moved to a new feature release, so What's new can show a dot for a while.
 	 * Patch releases (x.y.z) don't count. A new install starts without a dot: the welcome tour comes first.
+	 * A site that had Formidable before this was added counts as just updated.
 	 *
 	 * @return void
 	 */
@@ -109,7 +110,7 @@ class FrmHelpLauncherController {
 				self::VERSION_OPTION,
 				array(
 					'v'  => $release,
-					'at' => 0,
+					'at' => self::is_existing_install() ? time() : 0,
 				),
 				false
 			);
@@ -126,6 +127,16 @@ class FrmHelpLauncherController {
 				false
 			);
 		}
+	}
+
+	/**
+	 * Whether Formidable was activated on this site before today, so a missing version record means an update.
+	 *
+	 * @return bool
+	 */
+	private static function is_existing_install() {
+		$first = (int) get_option( 'frm_first_activation' );
+		return $first && $first < time() - DAY_IN_SECONDS;
 	}
 
 	/**
@@ -345,11 +356,9 @@ class FrmHelpLauncherController {
 		$url  = admin_url( 'admin.php?page=' . FrmFormTemplatesController::PAGE_SLUG );
 
 		if ( 'create-form' !== $step ) {
-			$form_id = FrmWelcomeTourController::get_current_form_id();
-
-			if ( $form_id ) {
-				$url = admin_url( 'admin.php?page=formidable&frm_action=edit&id=' . $form_id );
-			}
+			// The tour continues in the builder of the newest form; without one, the forms list.
+			$form_id = self::get_newest_form_id();
+			$url     = $form_id ? admin_url( 'admin.php?page=formidable&frm_action=edit&id=' . $form_id ) : admin_url( 'admin.php?page=formidable' );
 		}
 
 		return array(
@@ -357,6 +366,24 @@ class FrmHelpLauncherController {
 			'total' => $total,
 			'url'   => $url,
 		);
+	}
+
+	/**
+	 * The most recently created form, where the welcome tour carries on after "Create a form".
+	 *
+	 * @return int
+	 */
+	private static function get_newest_form_id() {
+		$form = FrmForm::getAll(
+			array(
+				'is_template'    => 0,
+				'status'         => 'published',
+				'parent_form_id' => array( null, 0 ),
+			),
+			'created_at DESC',
+			1
+		);
+		return is_object( $form ) ? (int) $form->id : 0;
 	}
 
 	/**
@@ -375,22 +402,25 @@ class FrmHelpLauncherController {
 
 		if ( ! empty( $message['cta'] ) && preg_match_all( '/<a\s[^>]*href=["\']([^"\']*)["\'][^>]*>(.*?)<\/a>/is', $message['cta'], $matches, PREG_SET_ORDER ) ) {
 			foreach ( $matches as $match ) {
-				if ( '#' === $match[1] || false !== strpos( $match[0], 'frm_inbox_dismiss' ) ) {
+				// Skip the plain "Dismiss" link; a real link can carry the dismiss class too (e.g. usage tracking).
+				if ( '' === trim( $match[1] ) || '#' === $match[1][0] ) {
 					continue;
 				}
 
-				$url      = html_entity_decode( $match[1] );
-				$internal = 0 === strpos( $url, admin_url() );
+				$url      = self::absolute_admin_url( html_entity_decode( $match[1] ) );
+				$internal = self::is_admin_url( $url );
 
 				$cta = array(
 					// Same tracking the floating links added: the click came from the slide-in.
 					'url'      => $internal ? $url : add_query_arg( 'utm_medium', 'slidein', $url ),
 					'text'     => trim( wp_strip_all_tags( html_entity_decode( $match[2] ) ), " \u{00bb}" ),
 					'internal' => $internal,
+					// Like the floating links: following the link only dismisses the message when its markup says so.
+					'dismiss'  => false !== strpos( $match[0], 'frm_inbox_dismiss' ),
 				);
 				break;
 			}
-		}
+		}//end if
 
 		return array(
 			'key'   => (string) $message['key'],
@@ -399,6 +429,36 @@ class FrmHelpLauncherController {
 			'image' => ! empty( $message['image'] ) && is_string( $message['image'] ) ? $message['image'] : '',
 			'cta'   => $cta,
 		);
+	}
+
+	/**
+	 * Resolves a relative link (admin.php?page=...) against wp-admin.
+	 *
+	 * @param string $url
+	 *
+	 * @return string
+	 */
+	private static function absolute_admin_url( $url ) {
+		return wp_parse_url( $url, PHP_URL_HOST ) || 0 === strpos( $url, '/' ) ? $url : admin_url( $url );
+	}
+
+	/**
+	 * Whether a link points into this site's wp-admin, whatever its scheme or www prefix.
+	 *
+	 * @param string $url
+	 *
+	 * @return bool
+	 */
+	private static function is_admin_url( $url ) {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+
+		if ( $host && preg_replace( '/^www\./', '', strtolower( $host ) ) !== preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( admin_url(), PHP_URL_HOST ) ) ) ) {
+			return false;
+		}
+
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+
+		return 0 === strpos( $path, (string) wp_parse_url( admin_url(), PHP_URL_PATH ) );
 	}
 
 	/**
