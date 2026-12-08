@@ -13,6 +13,7 @@ class FrmStrpLiteUrlParamHelper {
 
 	/**
 	 * Each set of details includes an entry object, a payment object, and an intent object.
+	 * A form's value is false when the URL params don't have valid details for it.
 	 *
 	 * @var array
 	 */
@@ -50,6 +51,9 @@ class FrmStrpLiteUrlParamHelper {
 	 * @return void
 	 */
 	private static function set_details_for_form( $form_id ) {
+		// Remember a failed check too, so the intent isn't requested again every time this form is checked.
+		self::$details_by_form_id[ $form_id ] = false;
+
 		$intent_id       = FrmAppHelper::simple_get( 'payment_intent' );
 		$is_setup_intent = false;
 

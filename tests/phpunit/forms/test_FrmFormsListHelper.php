@@ -87,4 +87,39 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 		$this->assertContains( $post_with_form, $post_ids );
 		$this->assertNotContains( $post_without_form, $post_ids );
 	}
+
+	/**
+	 * The footer hides header labels when there are fewer than 5 forms, but each header cell keeps a name.
+	 */
+	public function test_footer_headers_keep_screen_reader_labels_with_few_items() {
+		$this->set_current_user_to_1();
+		$form        = $this->factory->form->create_and_get();
+		$list_helper = new FrmFormsListHelper( array( 'params' => FrmForm::get_admin_params( $form->id ) ) );
+
+		$list_helper->items       = array( $form );
+		$list_helper->total_items = 1;
+		$this->set_private_property(
+			$list_helper,
+			'_column_headers',
+			array(
+				array(
+					'cb'   => '<input type="checkbox" />',
+					'name' => 'Form Title',
+					'id'   => 'ID',
+				),
+				array(),
+				array( 'name' => array( 'name', false ) ),
+				'name',
+			)
+		);
+
+		ob_start();
+		$list_helper->print_column_headers( false );
+		$footer = ob_get_clean();
+
+		$this->assertStringContainsString( '<span class="screen-reader-text">Form Title</span></th>', $footer, 'The sortable footer header should keep its label.' );
+		$this->assertStringContainsString( '<span class="screen-reader-text">ID</span></th>', $footer, 'The footer header should keep its label.' );
+		$this->assertStringNotContainsString( '<a href=', $footer, 'The hidden footer header should not contain a focusable sort link.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should stay empty.' );
+	}
 }

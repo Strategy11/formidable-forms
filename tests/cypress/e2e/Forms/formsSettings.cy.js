@@ -21,7 +21,7 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Go to Settings tab and enable the option to show the title and description in the form preview' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( '#frm_form_description' ).should( 'be.visible' ).type( "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book." );
 		cy.get( ':nth-child(4) > .frm_inline_block' ).should( 'contain', 'Show the form title' );
 		cy.get( '#show_title' ).check();
@@ -49,7 +49,7 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Go to Settings tab and disable the option to show the title and description in the form preview' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( ':nth-child(4) > .frm_inline_block' ).should( 'contain', 'Show the form title' );
 		cy.get( '#show_title' ).uncheck();
 		cy.get( ':nth-child(5) > .frm_inline_block' ).should( 'contain', 'Show the form description' );
@@ -97,7 +97,7 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Go to Settings tab' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 
 		cy.log( 'Click on the confirmation action and add the redirect URL' );
 		cy.get( '.frm-category-tabs > :nth-child(2) > a' ).should( 'contain', 'Actions & Notifications' ).click();

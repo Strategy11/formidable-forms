@@ -353,10 +353,7 @@ class FrmAbilitiesFormsController {
 					'type'        => 'string',
 					'description' => __( 'Placeholder text shown in empty fields.', 'formidable' ),
 				),
-				'field_options' => array(
-					'type'        => 'object',
-					'description' => __( 'Additional field options and settings, merged over the type defaults.', 'formidable' ),
-				),
+				'field_options' => FrmAbilitiesHelper::get_field_options_schema( __( 'Additional field options and settings, merged over the type defaults.', 'formidable' ) ),
 			),
 		);
 	}
