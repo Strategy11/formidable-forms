@@ -792,6 +792,21 @@ class FrmStyleCssMerger {
 	 * @return string
 	 */
 	private static function class_selector( $selector, $classes ) {
+		// Repeated classes in one selector must all refer to the same style.
+		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
+			foreach ( FrmCssSelectorHelper::split_selector_list( $selector ) as $part ) {
+				if ( substr_count( $part, self::PLACEHOLDER ) > 1 ) {
+					$selectors = array();
+
+					foreach ( $classes as $class ) {
+						$selectors[] = str_replace( self::PLACEHOLDER, $class, $selector );
+					}
+
+					return implode( ',', $selectors );
+				}
+			}
+		}
+
 		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
 		return str_replace( self::PLACEHOLDER, $replacement, $selector );
 	}
