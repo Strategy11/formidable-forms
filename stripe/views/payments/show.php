@@ -106,6 +106,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 								<ul class="frm-payment-notes">
 								<?php
+								$labels = array(
+									'stripe_refund_id' => __( 'Refund ID', 'formidable' ),
+								);
+
 								foreach ( $payment->meta_value as $k => $metas ) {
 									if ( ! $metas ) {
 										continue;
@@ -121,9 +125,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 											<span><?php echo esc_html( $message ); ?></span>
 										<?php endif; ?>
 										<?php
-										$labels = array(
-											'stripe_refund_id' => __( 'Refund ID', 'formidable' ),
-										);
 										foreach ( $note as $key => $value ) :
 											$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value );
 											?>
@@ -162,12 +163,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<?php FrmTransLitePaymentsController::load_sidebar_actions( $payment ); ?>
 					<div class="clear"></div>
 
-					<?php if ( isset( $payment->status ) && $payment->status === 'complete' && ! empty( $payment->receipt_id ) ) : ?>
-						<div class="misc-pub-section">
-							<?php FrmTransLitePaymentsController::show_refund_action( $payment ); ?>
-							<div class="clear"></div>
-						</div>
-					<?php endif; ?>
+					<?php FrmTransLitePaymentsController::show_refund_action( $payment ); ?>
 
 					<?php if ( FrmTransLiteAppHelper::payments_submodule_or_paypal_is_active() ) : ?>
 						<div class="misc-pub-section">
