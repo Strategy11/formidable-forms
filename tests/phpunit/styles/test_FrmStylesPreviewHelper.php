@@ -56,6 +56,52 @@ class test_FrmStylesPreviewHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Only fields that use the style's label position get the marker class the styler JS updates.
+	 *
+	 * @covers FrmStylesPreviewHelper::adjust_form_for_preview
+	 */
+	public function test_default_label_position_class_only_on_default_position_fields() {
+		$form_id          = $this->factory->form->create();
+		$default_field_id = $this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$custom_field_id  = $this->factory->field->create(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'field_options' => array(
+					'label' => 'left',
+				),
+			)
+		);
+
+		$helper = new FrmStylesPreviewHelper( $form_id );
+		$helper->adjust_form_for_preview();
+		$html            = $helper->get_html_for_form_preview();
+		$default_classes = $this->get_container_classes( $html, $default_field_id );
+		$custom_classes  = $this->get_container_classes( $html, $custom_field_id );
+
+		$this->assertContains( 'frm-default-label-position', $default_classes, 'A field using the style position should be marked.' );
+		$this->assertContains( 'frm_left_container', $custom_classes, 'The custom field should keep its own position.' );
+		$this->assertNotContains( 'frm-default-label-position', $custom_classes, 'A field with its own position should not be marked.' );
+	}
+
+	/**
+	 * @param string $html     The rendered form HTML.
+	 * @param int    $field_id The field ID.
+	 *
+	 * @return array<string>
+	 */
+	private function get_container_classes( $html, $field_id ) {
+		$pattern = '/<div id="frm_field_' . $field_id . '_container" class="([^"]*)"/';
+		$this->assertSame( 1, preg_match( $pattern, $html, $matches ), 'The field container should render in the preview.' );
+		return explode( ' ', trim( $matches[1] ) );
+	}
+
+	/**
 	 * @param string $query The SQL query about to run.
 	 *
 	 * @return string
