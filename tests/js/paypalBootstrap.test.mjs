@@ -29,6 +29,7 @@ function runScript( readyState ) {
 
 	runInNewContext( source, {
 		window: { frmPayPalVars: {}, paypal: {} },
+		frmPayPalVars: { settings: [] },
 		document,
 		jQuery,
 		setInterval,
@@ -93,6 +94,7 @@ async function checkOverlappingInitialization() {
 			createElement: () => ( { classList: { add() {} }, append() {} } ),
 		},
 		getPayPalSettings: () => [ { one: 'recurring', paypalLayout: 'card_only' } ],
+		getPayPalCardElement: root => root.querySelector( '.frm-card-element' ),
 		waitForVisiblePaymentField: async () => {},
 		listenForFieldMutations() {},
 		listenForSubmitButtonMutations() {},
@@ -155,6 +157,7 @@ test( 'a page change before the PayPal SDK loads leaves initialization to the bo
 		window: {},
 		document: { querySelector: () => ( { closest: () => ( {} ) } ) },
 		getPayPalSettings: () => [ { one: 'single' } ],
+		getPayPalCardElement: root => root.querySelector( '.frm-card-element' ),
 	};
 	runInNewContext( `let thisForm, cardElementContainer, isRecurring;${ source.slice( start, end ) }`, context );
 	await context.paypalInit();
@@ -203,4 +206,106 @@ test( 'cancelling while another order is still in flight leaves Submit state alo
 
 	assert.equal( result.running, 1 );
 	assert.deepEqual( result.updated, [] );
+} );
+
+/**
+ * Run the real createPayPalButton() and return the config passed to paypal.Buttons().
+ *
+ * @param {string} fundingSource The PayPal FUNDING constant.
+ * @param {string} color         The saved button color.
+ *
+ * @return {Object} The button config.
+ */
+function createButtonConfig( fundingSource, color ) {
+	const start = source.indexOf( '\tfunction createPayPalButton(' );
+	const end = source.indexOf( '\n\t// ---- Google Pay ----', start );
+	assert.ok( start >= 0 && end > start, 'Button creation boundaries must exist.' );
+	let config;
+	const context = {
+		frmPayPalVars: { buttonStyle: { color, label: 'paypal' } },
+		paypal: {
+			Buttons: buttonConfig => {
+				config = buttonConfig;
+			}
+		},
+		onApprove() {},
+		onError() {},
+		onCancel() {},
+		createOrder() {},
+		createSubscription() {},
+	};
+	runInNewContext( `${ source.slice( start, end ) }\ncreatePayPalButton( fundingSource, false );`, { ...context, fundingSource } );
+	return config;
+}
+
+test( 'the PayPal button keeps every color PayPal supports for it', () => {
+	[ 'gold', 'blue', 'silver', 'white', 'black' ].forEach( color => {
+		assert.equal( createButtonConfig( 'paypal', color ).style.color, color );
+	} );
+} );
+
+test( 'a funding source drops a color it does not support', () => {
+	assert.equal( 'color' in createButtonConfig( 'venmo', 'gold' ).style, false );
+	assert.equal( 'color' in createButtonConfig( 'paypal', 'purple' ).style, false );
+} );
+
+/**
+ * Load the real onError() and createSubscription() with fake form plumbing.
+ *
+ * @param {number} running The number of orders in flight to start with.
+ *
+ * @return {Object} The loaded context and the submit-loading calls it made.
+ */
+function loadErrorHandling( running ) {
+	const errorStart = source.indexOf( '\tfunction onError(' );
+	const errorEnd = source.indexOf( '\n\t/**', errorStart );
+	const subscriptionStart = source.indexOf( '\tasync function createSubscription(' );
+	const subscriptionEnd = source.indexOf( '\n\t/**', subscriptionStart );
+	assert.ok( errorStart >= 0 && errorEnd > errorStart, 'onError boundaries must exist.' );
+	assert.ok( subscriptionStart >= 0 && subscriptionEnd > subscriptionStart, 'createSubscription boundaries must exist.' );
+	const restored = [];
+	const context = {
+		console: { error() {} },
+		thisForm: { classList: { add() {}, remove() {} } },
+		frmFrontForm: { removeSubmitLoading: ( form, enable ) => restored.push( enable ) },
+		frmPayPalVars: { ajax: '', nonce: '' },
+		FormData: class {
+			append() {}
+			delete() {}
+		},
+		fetch: async () => ( { ok: false, json: async () => ( { data: 'Declined' } ) } ),
+		throwServerError: message => {
+			throw new Error( message );
+		},
+		jQuery: value => value,
+		enableSubmit() {},
+		reportErrorToServer() {},
+	};
+	runInNewContext(
+		`let running = ${ running }; let selectedMethod = 'paypal'; let cardFieldsValid = false;` +
+		`${ source.slice( errorStart, errorEnd ) }${ source.slice( subscriptionStart, subscriptionEnd ) }` +
+		'function getRunning() { return running; }',
+		context
+	);
+
+	return { context, restored };
+}
+
+test( 'a failed subscription releases the order it started so Submit is restored', async () => {
+	const { context, restored } = loadErrorHandling( 0 );
+
+	await assert.rejects( context.createSubscription( {} ) );
+	assert.equal( context.getRunning(), 1 );
+
+	context.onError( new Error( 'Declined' ) );
+	assert.equal( context.getRunning(), 0 );
+	assert.deepEqual( restored, [ 'disable' ] );
+} );
+
+test( 'an error without an order in flight does not push the order count below zero', () => {
+	const { context, restored } = loadErrorHandling( 0 );
+
+	context.onError( new Error( 'Google Pay failed' ) );
+	assert.equal( context.getRunning(), 0 );
+	assert.deepEqual( restored, [ 'disable' ] );
 } );
