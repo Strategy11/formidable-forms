@@ -309,7 +309,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 
 		switch ( $paysys ) {
 			case 'stripe':
-				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id );
+				// Refund in the mode the payment was made in, which may not be the active mode.
+				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id, FrmStrpLiteAppHelper::get_mode_for_payment( $payment ) );
 				break;
 			case 'square':
 				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id );
@@ -337,7 +338,9 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 
 				break;
 			default:
-				$refunded = false;
+				$api_helper = FrmTransLiteAppHelper::get_api_helper_class_for_gateway( $paysys );
+				$can_refund = $api_helper && is_callable( array( $api_helper, 'refund_payment' ) );
+				$refunded   = $can_refund ? $api_helper::refund_payment( $payment->receipt_id, compact( 'payment' ) ) : false;
 				break;
 		}//end switch
 

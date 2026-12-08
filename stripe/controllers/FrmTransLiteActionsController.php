@@ -530,7 +530,7 @@ class FrmTransLiteActionsController {
 			 */
 			$settings_for_action = apply_filters( 'frm_trans_settings_for_js', $settings_for_action, $payment_action );
 			$action_settings[]   = $settings_for_action;
-		}
+		}//end foreach
 
 		return $action_settings;
 	}
@@ -725,11 +725,13 @@ class FrmTransLiteActionsController {
 	/**
 	 * A credit card field is added automatically if missing before a Stripe action is updated.
 	 *
+	 * @since x.x This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_credit_card_field( $form_id ) {
+	public static function add_a_credit_card_field( $form_id ) {
 		return self::add_a_field( $form_id, 'credit_card', __( 'Payment', 'formidable' ) );
 	}
 
@@ -737,11 +739,13 @@ class FrmTransLiteActionsController {
 	 * A gateway field is added automatically for compatibility with the Stripe add on.
 	 * The gateway field is not important for the Stripe Lite implementation.
 	 *
+	 * @since x.x This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_gateway_field( $form_id ) {
+	public static function add_a_gateway_field( $form_id ) {
 		return self::add_a_field( $form_id, 'gateway', __( 'Payment Method', 'formidable' ) );
 	}
 
@@ -763,13 +767,14 @@ class FrmTransLiteActionsController {
 	 * When auto-injecting a field, ensure it is placed before the submit button.
 	 *
 	 * @since 6.29
+	 * @since x.x This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 * @param int $field_order
 	 *
 	 * @return int
 	 */
-	private static function get_field_order_before_submit( $form_id, $field_order ) {
+	public static function get_field_order_before_submit( $form_id, $field_order ) {
 		$submit_field = FrmSubmitHelper::get_submit_field( $form_id );
 
 		if ( ! $submit_field || $field_order < (int) $submit_field->field_order ) {
