@@ -120,6 +120,22 @@ class test_FrmAbilitiesContract extends FrmUnitTest {
 	}
 
 	/**
+	 * Register Formidable's abilities again, so schemas built at registration
+	 * pick up filters added after setUp().
+	 *
+	 * @return void
+	 */
+	private function reregister_abilities() {
+		$this->enable_abilities();
+
+		foreach ( array_keys( $this->get_formidable_abilities() ) as $name ) {
+			wp_unregister_ability( $name );
+		}
+
+		do_action( 'wp_abilities_api_init' );
+	}
+
+	/**
 	 * @covers FrmAbilitiesController::register_abilities
 	 *
 	 * @return void
@@ -585,5 +601,61 @@ class test_FrmAbilitiesContract extends FrmUnitTest {
 		$this->assertSame( 404, $result->get_error_data()['status'] ?? null, 'A non-style post should read back as a 404, not as style data.' );
 
 		wp_delete_post( $unrelated_post_id, true );
+	}
+
+	/**
+	 * @covers FrmAbilitiesHelper::get_field_options_schema
+	 *
+	 * @return void
+	 */
+	public function test_field_options_schema_exposes_filtered_properties() {
+		$callback = function () {
+			return array(
+				'ratio' => array(
+					'type'        => 'string',
+					'description' => 'Aspect ratio.',
+					'enum'        => array( '1:1', '4:3' ),
+				),
+			);
+		};
+		add_filter( 'frm_mcp_field_options_properties', $callback );
+		$this->reregister_abilities();
+
+		foreach ( array( 'create-field', 'update-field' ) as $name ) {
+			$schema = wp_get_ability( 'formidable-forms/' . $name )->get_input_schema();
+			$this->assertSame( 'string', $schema['properties']['field_options']['properties']['ratio']['type'], $name );
+		}
+
+		$form_schema = wp_get_ability( 'formidable-forms/create-form' )->get_input_schema();
+		$this->assertArrayHasKey( 'ratio', $form_schema['properties']['fields']['items']['properties']['field_options']['properties'] );
+
+		remove_filter( 'frm_mcp_field_options_properties', $callback );
+		$this->reregister_abilities();
+
+		$schema = wp_get_ability( 'formidable-forms/update-field' )->get_input_schema();
+		$this->assertArrayNotHasKey( 'properties', $schema['properties']['field_options'], 'No callback should leave the schema unchanged.' );
+	}
+
+	/**
+	 * A callback that returns a non-array must not end up as the schema's
+	 * properties, which would make the input schema invalid.
+	 *
+	 * @covers FrmAbilitiesHelper::get_field_options_schema
+	 *
+	 * @return void
+	 */
+	public function test_field_options_schema_ignores_non_array_filter_value() {
+		$callback = function () {
+			return 'oops';
+		};
+		add_filter( 'frm_mcp_field_options_properties', $callback );
+		$this->reregister_abilities();
+
+		$schema = wp_get_ability( 'formidable-forms/update-field' )->get_input_schema();
+
+		remove_filter( 'frm_mcp_field_options_properties', $callback );
+		$this->reregister_abilities();
+
+		$this->assertArrayNotHasKey( 'properties', $schema['properties']['field_options'], 'A non-array filter value should be ignored.' );
 	}
 }

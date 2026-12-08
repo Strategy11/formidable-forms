@@ -174,7 +174,7 @@ class test_FrmFormApi extends FrmUnitTest {
 	 * @return void
 	 */
 	private function assert_cache_has_no_changelog( $api ) {
-		$cache = get_option( $api->get_cache_key() );
+		$cache = get_site_option( $api->get_cache_key() );
 
 		$this->assertIsArray( $cache );
 		$this->assertStringNotContainsString( 'changelog', $cache['value'] );
