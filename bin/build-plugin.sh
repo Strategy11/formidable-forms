@@ -65,9 +65,9 @@ status "Installing dependencies..."
 npm install
 # npm install can replace a symlinked node_modules, so forget any npm path bash cached from it.
 hash -r
-# Add-ons build with Lite's webpack config and loaders and minimize with Lite's closure compiler,
+# Add-ons build with Lite's webpack config and loaders and minimize with Lite's terser,
 # so Lite needs its dependencies before the build. Lite's lock file needs --legacy-peer-deps.
-if [ ! -x "$lite_dir/node_modules/.bin/google-closure-compiler" ]; then
+if [ ! -x "$lite_dir/node_modules/.bin/terser" ]; then
 	status "Installing Lite dependencies for the build and the JS minimizer..."
 	( cd "$lite_dir" && npm ci --legacy-peer-deps )
 fi

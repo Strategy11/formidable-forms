@@ -439,6 +439,40 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 	}
 
 	/**
+	 * Verify dynamic pricing leaves an intent alone when its metadata names no action on the form.
+	 */
+	public function test_dynamic_pricing_skips_intents_not_created_for_a_form_action() {
+		$form        = $this->factory->form->create_and_get();
+		$action      = $this->make_action( $form->id, 'single', '[price]' );
+		$this->price = '25';
+		$metadata    = array(
+			'no metadata'    => (object) array(),
+			'foreign action' => (object) array( 'action' => $action->ID + 1000 ),
+			'foreign list'   => (object) array( 'actions' => (string) ( $action->ID + 1000 ) ),
+		);
+		add_filter( 'frm_content', array( $this, 'replace_price_shortcode' ) );
+
+		try {
+			foreach ( $metadata as $label => $intent_metadata ) {
+				$this->requests = array();
+				$this->intent   = (object) array(
+					'id'            => 'pi_fixture',
+					'client_secret' => 'pi_fixture_secret_' . wp_generate_password( 24, false ),
+					'amount'        => 1000,
+					'metadata'      => $intent_metadata,
+				);
+				$intents        = array( $this->intent->client_secret );
+				$args           = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+				$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+				self::assertSame( array( 'get_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ), $label );
+				self::assertSame( array( false ), array_column( $intents, 'changed' ), $label );
+			}
+		} finally {
+			remove_filter( 'frm_content', array( $this, 'replace_price_shortcode' ) );
+		}
+	}
+
+	/**
 	 * Verify setup intent retry reuses the verified object.
 	 */
 	public function test_setup_intent_retry_reuses_the_verified_object() {
@@ -688,5 +722,125 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 		} finally {
 			$frm_vars = $original_vars;
 		}
+	}
+
+	/**
+	 * A one time and a recurring action get one intent each, and only the paying action's intent
+	 * is marked active, so the browser confirms the right one.
+	 * See https://github.com/Strategy11/formidable-pro/issues/6898.
+	 */
+	public function test_one_time_and_recurring_actions_mark_one_intent_active() {
+		$form      = $this->factory->form->create_and_get();
+		$recurring = $this->make_action( $form->id, 'recurring' );
+		$one_time  = $this->make_action( $form->id );
+		$intents   = $this->run_private_method( array( 'FrmStrpLiteAuth', 'maybe_create_intents' ), array( $form->id ) );
+		$by_type   = array_column( $intents, null, 'id' );
+
+		self::assertCount( 2, $intents );
+		self::assertSame( $one_time->ID, $by_type['pi_fixture_secret_fixture']['action'] );
+		self::assertSame( $recurring->ID, $by_type['seti_fixture_secret_fixture']['action'] );
+		self::assertCount( 1, array_filter( array_column( $intents, 'active' ) ), 'Exactly one intent may be confirmed.' );
+
+		if ( ! is_callable( 'FrmProFormActionsController::action_conditions_met' ) ) {
+			// Without conditional logic the action created first is paying.
+			self::assertTrue( $by_type['seti_fixture_secret_fixture']['active'] );
+		}
+	}
+
+	/**
+	 * Two one time actions share a single intent that lists both of them.
+	 */
+	public function test_one_time_actions_share_one_intent() {
+		$form    = $this->factory->form->create_and_get();
+		$first   = $this->make_action( $form->id );
+		$second  = $this->make_action( $form->id, 'single', '20' );
+		$intents = $this->run_private_method( array( 'FrmStrpLiteAuth', 'maybe_create_intents' ), array( $form->id ) );
+
+		self::assertCount( 1, $intents );
+		self::assertTrue( $intents[0]['active'] );
+		self::assertSame( array( 'create_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ) );
+
+		$metadata = $this->requests[0]['new_charge']['metadata'];
+		self::assertSame( $first->ID . ',' . $second->ID, $metadata['actions'] );
+		self::assertSame( (int) $form->id, $metadata['form'] );
+	}
+
+	/**
+	 * Re-pricing reports which posted intent is active, and leaves setup intents unpriced.
+	 */
+	public function test_pricing_reports_the_active_intent() {
+		$form      = $this->factory->form->create_and_get();
+		$recurring = $this->make_action( $form->id, 'recurring' );
+		$one_time  = $this->make_action( $form->id );
+		$intents   = array( 'seti_fixture_secret_fixture', 'pi_fixture_secret_fixture' );
+		$args      = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+
+		self::assertSame( array( $recurring->ID, $one_time->ID ), array_column( $intents, 'action' ) );
+		self::assertCount( 1, array_filter( array_column( $intents, 'active' ) ) );
+		self::assertSame( array( false, false ), array_column( $intents, 'changed' ) );
+		self::assertSame( array(), $this->requests, 'A setup intent and a single static amount need no Connect call.' );
+	}
+
+	/**
+	 * The active flag is rendered for the browser to mount against.
+	 */
+	public function test_intent_inputs_include_the_active_flag() {
+		$form    = $this->factory->form->create_and_get();
+		$intents = array(
+			array(
+				'id'     => 'seti_fixture_secret_fixture',
+				'action' => 12,
+				'active' => false,
+			),
+			array(
+				'id'     => 'pi_fixture_secret_fixture',
+				'action' => 11,
+				'active' => true,
+			),
+		);
+
+		ob_start();
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'include_intents_in_form' ), array( $intents, $form ) );
+		$html = ob_get_clean();
+
+		self::assertStringContainsString( 'value="seti_fixture_secret_fixture" data-action="12" data-active="0"', $html );
+		self::assertStringContainsString( 'value="pi_fixture_secret_fixture" data-action="11" data-active="1"', $html );
+	}
+
+	/**
+	 * A shared intent follows the selected action until the entry is submitted, then keeps the
+	 * amount it was submitted with.
+	 */
+	public function test_shared_intent_is_not_repriced_after_submit() {
+		$form  = $this->factory->form->create_and_get();
+		$first = $this->make_action( $form->id, 'single', '50' );
+		$this->make_action( $form->id, 'single', '5' );
+		$this->intent = (object) array(
+			'id'            => 'pi_fixture',
+			'client_secret' => 'pi_fixture_secret_' . wp_generate_password( 24, false ),
+			'amount'        => 1000,
+			'metadata'      => (object) array( 'action' => $first->ID ),
+		);
+		$intents      = array( $this->intent->client_secret );
+		$args         = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+		$actions = array_column( $this->requests, 'frm_strp_connect_action' );
+		self::assertSame( array( 'get_intent', 'update_intent' ), $actions, 'Before submit the shared intent follows the action.' );
+
+		$entry = $this->factory->entry->create_and_get( $this->factory->field->generate_entry_array( $form ) );
+		( new FrmTransLitePayment() )->create(
+			array(
+				'item_id'    => $entry->id,
+				'receipt_id' => $this->intent->id,
+				'status'     => 'pending',
+				'paysys'     => 'stripe',
+			)
+		);
+		$this->requests = array();
+		$intents        = array( $this->intent->client_secret );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+		self::assertSame( array(), $this->requests, 'A submitted intent keeps its amount.' );
+		self::assertSame( array( $first->ID ), array_column( $intents, 'action' ) );
 	}
 }

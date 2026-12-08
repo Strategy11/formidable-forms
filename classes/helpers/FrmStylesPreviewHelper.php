@@ -21,7 +21,7 @@ class FrmStylesPreviewHelper {
 	private $form_includes_captcha = false;
 
 	/**
-	 * Track the field ids with the default label position.
+	 * Index fields with the default label position by field ID.
 	 * A field with a default label position will have a frm-default-label-position class in the styler preview.
 	 * Only fields with this class will change when you update the position setting in the styler.
 	 *
@@ -120,7 +120,7 @@ class FrmStylesPreviewHelper {
 			 */
 			function ( $position, $field ) {
 				if ( is_array( $field ) ) {
-					$this->default_label_position_field_ids[] = (int) $field['id'];
+					$this->default_label_position_field_ids[ (int) $field['id'] ] = true;
 				}
 				return $position;
 			},
@@ -137,7 +137,7 @@ class FrmStylesPreviewHelper {
 			 * @return string
 			 */
 			function ( $classes, $field ) {
-				if ( is_array( $field ) && in_array( (int) $field['id'], $this->default_label_position_field_ids, true ) ) {
+				if ( is_array( $field ) && isset( $this->default_label_position_field_ids[ (int) $field['id'] ] ) ) {
 					$classes .= ' frm-default-label-position';
 				}
 				return $classes;
