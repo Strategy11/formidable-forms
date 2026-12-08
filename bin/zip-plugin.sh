@@ -132,7 +132,6 @@ zip -r $zipname $destination \
 	-x "*/scripts/install-hooks.sh" \
 	-x "*/scripts/pre-push" \
 	-x "*/mago.toml" \
-	-x "*/webpack.dev.js" \
 	-x "*/eslint-rules/*" \
 	-x "*/phpcs-sniffs/*" \
 	-x "$destination/venv/*" \
