@@ -470,5 +470,5 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 [See changelog for all versions](https://raw.githubusercontent.com/Strategy11/formidable-forms/master/changelog.txt)
 
 == Upgrade Notice ==
-= 7.1 =
-This version fixes security-related bugs. Upgrade immediately.
+= 7.2 =
+Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.
