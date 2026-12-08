@@ -880,6 +880,36 @@ class FrmStrpLiteAuth {
 	}
 
 	/**
+	 * Set the referer URL as field ID 0 in entry meta.
+	 * This is required for iDEAL, sofort, and other payment methods that include an additional redirect step.
+	 * It is used for the redirect in FrmStrpLiteLinkRedirectHelper.
+	 * It is deleted after the redirect happens.
+	 *
+	 * @since x.x Moved from FrmStrpLiteLinkController and made public, so the Stripe add-on can reuse it.
+	 *
+	 * @param int $entry_id
+	 *
+	 * @return void
+	 */
+	public static function add_temporary_referer_meta( $entry_id ) {
+		$referer                          = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
+		$query_args_to_strip_from_referer = array(
+			'frm_link_error',
+			'payment_intent',
+			'payment_intent_client_secret',
+			'setup_intent',
+			'setup_intent_client_secret',
+		);
+
+		foreach ( $query_args_to_strip_from_referer as $arg ) {
+			$referer = remove_query_arg( $arg, $referer );
+		}
+
+		$meta_value = json_encode( compact( 'referer' ) );
+		FrmEntryMeta::add_entry_meta( $entry_id, 0, '', $meta_value );
+	}
+
+	/**
 	 * Delete the referer meta as we'll no longer need it.
 	 *
 	 * @param int $row_id

@@ -71,6 +71,22 @@ class FrmStrpLiteFormIntentHelper {
 	}
 
 	/**
+	 * Get the Stripe actions on a form that share the form's intents, regardless of which page is current.
+	 *
+	 * A submit-time caller needs this instead of get_intent_actions(). By submission time every page
+	 * has been reached, and the answer must not depend on which page is current in this request.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $form_id
+	 *
+	 * @return WP_Post[] Payment actions, sorted so the lowest action id comes first.
+	 */
+	public static function get_actions_sharing_intent( $form_id ) {
+		return self::sort_actions( FrmStrpLiteActionsController::get_actions_before_submit( $form_id ) );
+	}
+
+	/**
 	 * Sort actions so the lowest action id comes first.
 	 *
 	 * "The first passing action wins" has to mean something stable. Actions arrive ordered by post
