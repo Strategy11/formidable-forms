@@ -617,17 +617,16 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 
 .frm-whats-new__list {
 	display: grid;
-	gap: 2px;
+	gap: 10px;
 	margin: 0;
-	padding: 12px 24px 28px;
+	padding: 12px 36px 28px;
 	list-style: none;
 
 	li {
 		display: flex;
-		align-items: center;
-		gap: 14px;
+		align-items: flex-start;
+		gap: 12px;
 		margin: 0;
-		padding: 8px 12px;
 	}
 
 	p {
@@ -639,20 +638,14 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	}
 }
 
-.frm-whats-new__icon {
-	display: grid;
+// A plain bullet, centred on the first line of text.
+.frm-whats-new__bullet {
 	flex: none;
-	place-items: center;
-	width: 36px;
-	height: 36px;
-	border-radius: 11px;
-	background: var(--grey-100);
-	color: var(--grey-600);
-
-	svg {
-		width: 18px;
-		height: 18px;
-	}
+	width: 6px;
+	height: 6px;
+	margin-block-start: 7px;
+	border-radius: 50%;
+	background: var(--grey-400);
 }
 
 .frm-whats-new__foot {

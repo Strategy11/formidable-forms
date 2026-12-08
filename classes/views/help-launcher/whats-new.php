@@ -55,7 +55,7 @@ $hero_logo = array(
 		<ul class="frm-whats-new__list">
 			<?php foreach ( $whats_new['items'] as $item ) : ?>
 				<li>
-					<span class="frm-whats-new__icon"><?php FrmHelpLauncherController::icon( 'sparkle' ); ?></span>
+					<span class="frm-whats-new__bullet" aria-hidden="true"></span>
 					<p><?php echo esc_html( $item ); ?></p>
 				</li>
 			<?php endforeach; ?>
