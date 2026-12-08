@@ -354,6 +354,11 @@ class FrmStrpLiteFormIntentHelper {
 			return $details;
 		}
 
+		if ( ! self::intent_names_a_candidate( $saved, $candidates ) ) {
+			// Formidable did not create this intent for an action on this form, so leave it alone.
+			return $details;
+		}
+
 		if ( ! empty( $saved->metadata->form ) && (int) $saved->metadata->form !== (int) $atts['form_id'] ) {
 			// The intent belongs to another form, so leave it alone.
 			return $details;
@@ -382,6 +387,38 @@ class FrmStrpLiteFormIntentHelper {
 		$details['changed'] = isset( $new_values['amount'] ) && (bool) $updated;
 
 		return $details;
+	}
+
+	/**
+	 * Check if a payment intent's metadata names one of the actions that may use it.
+	 *
+	 * Formidable stores the action id, and the shared action list, on every payment intent it
+	 * creates. An intent without them was not created by Formidable for this form, for example
+	 * one from another integration on the same Stripe account.
+	 *
+	 * @since x.x
+	 *
+	 * @param object    $intent     The intent retrieved from Stripe.
+	 * @param WP_Post[] $candidates The actions on this form that share the intent type.
+	 *
+	 * @return bool
+	 */
+	private static function intent_names_a_candidate( $intent, $candidates ) {
+		if ( ! isset( $intent->metadata ) || ! is_object( $intent->metadata ) ) {
+			return false;
+		}
+
+		if ( empty( $intent->metadata->action ) && empty( $intent->metadata->actions ) ) {
+			return false;
+		}
+
+		foreach ( $candidates as $candidate ) {
+			if ( self::intent_matches_action( $intent, $candidate ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
