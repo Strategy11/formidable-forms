@@ -17,11 +17,36 @@ class FrmAppController {
 
 		$menu_name = FrmAppHelper::get_menu_name();
 
+		add_menu_page( 'Formidable', $menu_name, 'frm_view_forms', 'formidable', 'FrmFormsController::route', self::menu_icon(), self::get_menu_position() );
+
+		// Add the badge after `add_menu_page` to keep WP screen IDs stable they use `sanitize_title( $menu_title )`.
 		if ( in_array( $menu_name, array( 'Formidable', 'Forms' ), true ) ) {
-			$menu_name .= wp_kses_post( FrmInboxController::get_notice_count() );
+			self::add_menu_badge();
+		}
+	}
+
+	/**
+	 * Add the inbox count badge to the Formidable menu.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function add_menu_badge() {
+		global $menu;
+
+		$badge = wp_kses_post( FrmInboxController::get_notice_count() );
+
+		if ( ! $badge ) {
+			return;
 		}
 
-		add_menu_page( 'Formidable', $menu_name, 'frm_view_forms', 'formidable', 'FrmFormsController::route', self::menu_icon(), self::get_menu_position() );
+		$menu_item = wp_list_filter( $menu, array( 2 => 'formidable' ) );
+
+		if ( $menu_item ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standard pattern for adding menu badges.
+			$menu[ key( $menu_item ) ][0] .= $badge;
+		}
 	}
 
 	/**
@@ -728,6 +753,7 @@ class FrmAppController {
 		self::register_color_picker_script( $plugin_url, $version );
 		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
+		wp_set_script_translations( 'formidable-web-components', 'formidable' );
 
 		if ( self::should_show_floating_links() ) {
 			self::enqueue_floating_links( $plugin_url, $version );
@@ -942,7 +968,14 @@ class FrmAppController {
 	 */
 	private static function enqueue_builder_assets( $plugin_url, $version ) {
 		wp_register_style( 'formidable-settings-components', $plugin_url . '/css/admin/frm-settings-components.css', array( 'formidable-admin', 'formidable-grids' ), $version );
-		wp_register_script( 'formidable-settings-components', $plugin_url . '/js/formidable-settings-components.js', array( 'formidable_admin' ), $version, true );
+		wp_register_script(
+			'formidable-settings-components',
+			$plugin_url . '/js/formidable-settings-components.js',
+			array( 'formidable_admin', 'wp-dom-ready', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_set_script_translations( 'formidable-settings-components', 'formidable' );
 
 		if ( ! FrmAppHelper::is_form_builder_page() ) {
 			return;

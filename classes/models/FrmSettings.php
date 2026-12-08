@@ -712,11 +712,12 @@ class FrmSettings {
 		$this->hcaptcha_privkey      = trim( $params['frm_hcaptcha_privkey'] );
 		$this->turnstile_pubkey      = trim( $params['frm_turnstile_pubkey'] );
 		$this->turnstile_privkey     = trim( $params['frm_turnstile_privkey'] );
-		$this->load_style            = $params['frm_load_style'];
-		$this->custom_css            = $params['frm_custom_css'];
-		$this->default_email         = $params['frm_default_email'];
-		$this->from_email            = $params['frm_from_email'];
-		$this->currency              = $params['frm_currency'];
+		// Not posted when the Manage Styles section is removed.
+		$this->load_style    = $params['frm_load_style'] ?? $this->load_style;
+		$this->custom_css    = $params['frm_custom_css'];
+		$this->default_email = $params['frm_default_email'];
+		$this->from_email    = $params['frm_from_email'];
+		$this->currency      = $params['frm_currency'];
 
 		if ( isset( $params['frm_spam_handling'] ) ) {
 			$this->spam_handling = FrmSpamEntriesHelper::sanitize_handling( $params['frm_spam_handling'] );

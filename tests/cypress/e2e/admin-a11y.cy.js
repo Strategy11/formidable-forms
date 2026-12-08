@@ -67,10 +67,7 @@ describe( 'Run some accessibility tests', function() {
 	it( 'Check the form list is accessible', () => {
 		cy.visit( '/wp-admin/admin.php?page=formidable' );
 		cy.injectAxe();
-		configureAxeWithIgnoredRuleset( [
-			...baselineRules,
-			{ id: 'empty-table-header', enabled: false }
-		] );
+		configureAxeWithIgnoredRuleset( baselineRules );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );
 			expect( violations, summary ).to.have.lengthOf( 0 );
@@ -98,8 +95,7 @@ describe( 'Run some accessibility tests', function() {
 		configureAxeWithIgnoredRuleset( [
 			{ id: 'label', enabled: false },
 			{ id: 'label-title-only', enabled: false },
-			{ id: 'heading-order', enabled: false },
-			{ id: 'empty-heading', enabled: false }
+			{ id: 'heading-order', enabled: false }
 		] );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );

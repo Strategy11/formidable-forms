@@ -177,7 +177,9 @@ class FrmTransLiteSubscriptionsController extends FrmTransLiteCRUDController {
 
 		switch ( $subscription->paysys ) {
 			case 'stripe':
-				$canceled = FrmStrpLiteAppHelper::call_stripe_helper_class( 'cancel_subscription', $subscription->sub_id );
+				// Cancel in the mode the subscription was made in, which may not be the active mode.
+				$mode     = FrmStrpLiteAppHelper::get_mode_for_payment( $subscription );
+				$canceled = FrmStrpLiteAppHelper::call_stripe_helper_class( 'cancel_subscription', $subscription->sub_id, $mode );
 				break;
 			case 'square':
 				$canceled = FrmSquareLiteConnectHelper::cancel_subscription( $subscription->sub_id );
@@ -209,7 +211,8 @@ class FrmTransLiteSubscriptionsController extends FrmTransLiteCRUDController {
 				}
 				break;
 			default:
-				$canceled = false;
+				$api_helper = FrmTransLiteAppHelper::get_api_helper_class_for_gateway( $subscription->paysys );
+				$canceled   = $api_helper && is_callable( array( $api_helper, 'cancel_subscription' ) ) ? $api_helper::cancel_subscription( $subscription->sub_id ) : false;
 				break;
 		}//end switch
 

@@ -25,7 +25,7 @@
 	};
 
 	async function initializeCard( payments ) {
-		const cardElement = document.querySelector( '.frm-card-element' );
+		const cardElement = getSquareCardElement( document );
 		if ( ! cardElement ) {
 			return;
 		}
@@ -39,7 +39,7 @@
 		// wrong height. Wait until the element is visible before attaching.
 		await waitForVisibleCardElement( cardElement );
 
-		await card.attach( '.frm-card-element' );
+		await card.attach( cardElement );
 
 		card.configure( { style: cardStyle } );
 
@@ -171,11 +171,39 @@
 	 * @return {HTMLElement|null} The field container element or null if not found.
 	 */
 	function getPaymentElementFieldContainer( form ) {
-		const paymentElement = form.querySelector( '.frm-card-element' );
+		const paymentElement = getSquareCardElement( form );
 		if ( ! paymentElement ) {
 			return null;
 		}
 		return paymentElement.parentElement.closest( '.frm_form_field' );
+	}
+
+	/**
+	 * Get the Payment field element Square renders into.
+	 *
+	 * A form can have a Payment field for each gateway, like one for a Square action
+	 * and one for a PayPal action, each shown by conditional logic. Square has to
+	 * use the field its own action is set to, or it renders into the other
+	 * gateway's field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Document|HTMLElement} root The document or form to look in.
+	 *
+	 * @return {HTMLElement|null} The card element, or null when there is none.
+	 */
+	function getSquareCardElement( root ) {
+		const settings = ( frmSquareVars.settings || [] ).find( setting => setting.gateways?.includes( 'square' ) );
+		const fieldId = settings ? parseInt( settings.credit_card, 10 ) : 0;
+
+		if ( fieldId ) {
+			const cardElement = root.querySelector( `#frm_field_${ fieldId }_container .frm-card-element` );
+			if ( cardElement ) {
+				return cardElement;
+			}
+		}
+
+		return root.querySelector( '.frm-card-element' );
 	}
 
 	/**
@@ -349,7 +377,7 @@
 
 	async function squareInit() {
 		// Find the form containing the Square payment element
-		const cardContainer = document.querySelector( '.frm-card-element' );
+		const cardContainer = getSquareCardElement( document );
 		if ( cardContainer ) {
 			thisForm = cardContainer.closest( 'form' );
 			if ( thisForm ) {
