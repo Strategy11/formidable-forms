@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire( import.meta.url );
 const scriptPath = require.resolve( '../../stripe/js/frmstrp.js' );
 const NativePromise = Promise;
+const nativeSetTimeout = setTimeout;
 let initialization = 0;
 
 class FakeFontFaceRule {
@@ -47,14 +48,18 @@ function crossOriginSheet( href ) {
  * @param {Array<Object>} args.styleSheets The page's stylesheets.
  * @param {Array<string>} args.pageFonts   Families the page loads as web fonts.
  * @param {boolean}       args.fetchFails  Whether reading a font file from the site fails.
- * @return {Promise<{options: Object, async: boolean, fetched: Array<string>}>} The options and whether they were sent after a font file was read.
+ * @param {boolean}       args.fetchHangs  Whether reading a font file from the site never finishes. Timers then run right away.
+ * @param {boolean}       args.pageChange  Whether a frmPageChanged event fires while the first load waits for a font file.
+ * @return {Promise<{options: Object, async: boolean, fetched: Array<string>, mounts: number, timers: Array<number>}>} The options, whether they were sent after a font file was read, and how often the elements were created.
  */
-async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [], fetchFails = false } ) {
+async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [], fetchFails = false, fetchHangs = false, pageChange = false } ) {
 	let resolveOptions;
 	const optionsSent = new Promise( resolve => {
 		resolveOptions = resolve;
 	} );
 	const fetched = [];
+	const timers = [];
+	let mounts = 0;
 	const captured = new Error( 'Stripe options captured' );
 	const card = {
 		parentElement: null,
@@ -70,10 +75,25 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 	};
 	// The rest of the script's setup runs when the elements are created asynchronously, so every jQuery method is chainable.
 	const selection = new Proxy( {}, {
-		get: ( target, name ) => 'ready' === name ? callback => callback() : () => selection
+		get: ( target, name ) => {
+			if ( 'ready' === name ) {
+				return callback => callback();
+			}
+			if ( 'on' === name ) {
+				return ( eventName, ...args ) => {
+					// The first load has started when the handler is added, so this runs before its font file is read.
+					if ( pageChange && 'frmPageChanged' === eventName ) {
+						args.at( -1 )();
+					}
+					return selection;
+				};
+			}
+			return () => selection;
+		}
 	} );
 	const Stripe = () => ( {
 		elements: options => {
+			mounts++;
 			resolveOptions( options );
 			// Stop at the Stripe API boundary before mounting unrelated iframe controls.
 			throw captured;
@@ -115,6 +135,9 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 		FileReader,
 		fetch: url => {
 			fetched.push( url );
+			if ( fetchHangs ) {
+				return new NativePromise( () => {} );
+			}
 			return Promise.resolve( { ok: ! fetchFails, status: fetchFails ? 404 : 200, blob: () => Promise.resolve( {} ) } );
 		},
 		frmFrontForm: { triggerCustomEvent: () => {} },
@@ -126,6 +149,12 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 			}
 		}
 	};
+	if ( fetchHangs ) {
+		globals.setTimeout = ( callback, delay ) => {
+			timers.push( delay );
+			return nativeSetTimeout( callback, 0 );
+		};
+	}
 	const previous = new Map( Object.keys( globals ).map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
 	Object.assign( globalThis, globals );
 	let isAsync = true;
@@ -134,10 +163,10 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 			assert.equal( error, captured );
 			isAsync = false;
 		} );
-		const timeout = new Promise( ( resolve, reject ) => setTimeout( () => reject( new Error( 'stripe.elements() was not called' ) ), 1000 ) );
+		const timeout = new Promise( ( resolve, reject ) => nativeSetTimeout( () => reject( new Error( 'stripe.elements() was not called' ) ), 1000 ) );
 		const options = await Promise.race( [ optionsSent, timeout ] );
 		await new Promise( resolve => setImmediate( resolve ) );
-		return { options, async: isAsync, fetched };
+		return { options, async: isAsync, fetched, mounts, timers };
 	} finally {
 		// Node loads the script as CommonJS and caches it when it finishes without throwing, so the next test would not run it again.
 		delete require.cache[ scriptPath ];
@@ -252,4 +281,39 @@ test( 'Stripe gets no fonts when the style has no font stack', async () => {
 	} );
 	assert.deepEqual( options.fonts, [] );
 	assert.equal( async, false );
+} );
+
+test( 'Stripe gets each family from an older Google Fonts URL that separates families with a pipe', async () => {
+	const href = 'https://fonts.googleapis.com/css?family=Lobster|Open+Sans:400,700';
+	const { options } = await getElementsOptions( {
+		fontFamily: '"Open Sans", serif',
+		styleSheets: [ crossOriginSheet( href ) ],
+		pageFonts: [ 'Lobster', 'Open Sans' ]
+	} );
+	assert.deepEqual( options.fonts, [ { cssSrc: href } ] );
+	assert.equal( options.appearance.rules[ '.Input' ].fontFamily, '"Open Sans", serif' );
+} );
+
+test( 'Stripe gets the font file URL when reading it from this site stalls', async () => {
+	const { options, async, timers } = await getElementsOptions( {
+		fontFamily: 'Pacifico, serif',
+		styleSheets: [ { href: null, cssRules: [ fontFace( { 'font-family': 'Pacifico', src: 'url(/fonts/pacifico.woff2)' } ) ] } ],
+		pageFonts: [ 'Pacifico' ],
+		fetchHangs: true
+	} );
+	assert.equal( async, true );
+	assert.deepEqual( timers, [ 3000 ] );
+	assert.deepEqual( options.fonts, [ { family: 'Pacifico', src: 'url("https://site.test/fonts/pacifico.woff2")' } ] );
+} );
+
+test( 'Stripe elements are created once when the page changes while a font file is read', async () => {
+	const { options, fetched, mounts } = await getElementsOptions( {
+		fontFamily: 'Pacifico, serif',
+		styleSheets: [ { href: null, cssRules: [ fontFace( { 'font-family': 'Pacifico', src: 'url(/fonts/pacifico.woff2)' } ) ] } ],
+		pageFonts: [ 'Pacifico' ],
+		pageChange: true
+	} );
+	assert.equal( fetched.length, 2 );
+	assert.equal( mounts, 1 );
+	assert.deepEqual( options.fonts, [ { family: 'Pacifico', src: 'url("data:font/woff2;base64,QUJD")' } ] );
 } );

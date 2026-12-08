@@ -14,6 +14,7 @@
 	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
 	let webFontSources = false;
+	let stripeLinkLoads = 0;
 
 	const triggerCustomEvent = function( el, eventName, data ) {
 		frmFrontForm.triggerCustomEvent( el, eventName, data );
@@ -786,7 +787,13 @@
 			appearance.variables.colorPrimary = maybeAdjustColorForStripe( primaryColor, backdrop );
 		}
 
+		// A frmPageChanged event while a font file is read starts another load, and only the latest one mounts.
+		const load = ++stripeLinkLoads;
 		const mountElements = fonts => {
+			if ( load !== stripeLinkLoads ) {
+				return;
+			}
+
 			elements = frmstripe.elements( { clientSecret, appearance, fonts } );
 			isStripeLink = true;
 
@@ -1075,7 +1082,7 @@
 	 * @since x.x
 	 *
 	 * @param {Object} font A Stripe font source.
-	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read.
+	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read within 3 seconds.
 	 */
 	function maybeInlineFontFile( font ) {
 		const match = font.src?.match( /url\("([^"]+)"\)(\s*format\([^)]*\))?/ );
@@ -1083,7 +1090,7 @@
 			return font;
 		}
 
-		return fetch( match[ 1 ] )
+		const read = fetch( match[ 1 ] )
 			.then( response => response.ok ? response.blob() : Promise.reject( response.status ) )
 			.then( blob => new Promise( ( resolve, reject ) => {
 				const reader = new FileReader();
@@ -1093,6 +1100,13 @@
 			} ) )
 			.then( dataUrl => Object.assign( {}, font, { src: `url("${ dataUrl }")${ match[ 2 ] || '' }` } ) )
 			.catch( () => font );
+
+		// The elements wait for the file, so a stalled request falls back to the URL instead of leaving the submit button disabled.
+		let timer;
+		const timeout = new Promise( resolve => {
+			timer = setTimeout( () => resolve( font ), 3000 );
+		} );
+		return Promise.race( [ read, timeout ] ).finally( () => clearTimeout( timer ) );
 	}
 
 	/**
