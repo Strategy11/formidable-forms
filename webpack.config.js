@@ -8,7 +8,8 @@ const TerserPlugin = require( 'terser-webpack-plugin' );
 const fs = require( 'fs' );
 
 // Generate web component SCSS entries: every .scss file directly inside each web component folder.
-const webComponentsDir = './js/src/web-components';
+// Resolve from this file, since add-ons load this config from their own folder and these entries are Lite's.
+const webComponentsDir = path.resolve( __dirname, 'js/src/web-components' );
 const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes: true } )
   .filter( dir => dir.isDirectory() )
   .reduce( ( scssList, dir ) => {
