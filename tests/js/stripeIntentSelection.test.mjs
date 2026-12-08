@@ -32,6 +32,7 @@ const stripeFunctions = readFunctions( [
 	'isSetupIntentMounted',
 	'isRecurring',
 	'getIntentInputForSecret',
+	'stripeLinkMountIsInDocument',
 	'handleAmountResponse'
 ] );
 
@@ -80,9 +81,10 @@ const oneTimeAndRecurring = [
  * @return {Object} The loaded functions and what they did.
  */
 function loadStripe( settings = oneTimeAndRecurring ) {
-	const state = { remounted: false, fetched: 0 };
+	const state = { remounted: false, fetched: 0, attached: true };
 	const context = {
 		frm_stripe_vars: { settings },
+		document: { contains: () => state.attached },
 		elements: { fetchUpdates: () => state.fetched++ },
 		remountStripeLinkElements: input => {
 			state.remounted = input;
@@ -91,6 +93,7 @@ function loadStripe( settings = oneTimeAndRecurring ) {
 	const code = `const SETUP_INTENT_PREFIX = 'seti_';
 let mountedIntentInput = false;
 let isStripeLink = true;
+let stripeLinkMount = false;
 ${ stripeFunctions }
 ({
 	getIntentInputToMount,
@@ -99,6 +102,7 @@ ${ stripeFunctions }
 	handleAmountResponse,
 	mount: input => {
 		mountedIntentInput = input;
+		stripeLinkMount = { cardElement: {} };
 	}
 })`;
 	return { ...runInNewContext( code, context ), state };
@@ -176,4 +180,17 @@ test( 'Stripe only refreshes the elements when the mounted intent stays active a
 
 	stripe.handleAmountResponse( '', form );
 	assert.equal( stripe.state.fetched, 1 );
+} );
+
+test( 'Stripe ignores an amount response that arrives after a page change replaced the elements', () => {
+	const payment = intentInput( 'pi_1_secret_b', { 'data-action': '11', 'data-active': '1' } );
+	const form = intentForm( [ payment ] );
+	const stripe = loadStripe();
+
+	stripe.mount( payment );
+	stripe.state.attached = false;
+	stripe.handleAmountResponse( { success: true, data: { intents: [ { id: payment.value, action: 11, active: true, changed: true } ] } }, form );
+
+	assert.equal( stripe.state.remounted, false );
+	assert.equal( stripe.state.fetched, 0 );
 } );

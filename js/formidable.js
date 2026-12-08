@@ -1986,6 +1986,10 @@ function frmFrontFormJS() {
 			return;
 		}
 
+		if ( focusFieldErrorFromEvent( errors[ 0 ].closest( '.frm_form_field' ), errors[ 0 ], 'firstError' ) ) {
+			return;
+		}
+
 		let element = errors[ 0 ];
 		let timeoutCallback;
 		do {
@@ -2077,6 +2081,10 @@ function frmFrontFormJS() {
 		event.preventDefault();
 		container.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 
+		if ( focusFieldErrorFromEvent( container, container.querySelector( '.frm_error, [data-frm-error]' ), 'summaryLink' ) ) {
+			return;
+		}
+
 		const input = getFocusableInputInField( container );
 
 		if ( input ) {
@@ -2088,6 +2096,50 @@ function frmFrontFormJS() {
 		// which is still better than leaving focus on the summary link.
 		container.setAttribute( 'tabindex', '-1' );
 		focusInput( container );
+	}
+
+	/**
+	 * Let add-ons decide where focus goes for a field with an error, before the built-in rules run.
+	 *
+	 * Fires the frmFocusFieldError event on the document. A listener reads event.frmData and either:
+	 * - sets frmData.input to the element to focus, and Formidable focuses it (waiting if it is hidden), or
+	 * - moves focus itself and sets frmData.handled to true.
+	 *
+	 * When no listener responds, the built-in rules run as before, so add-ons that don't listen,
+	 * and older add-on versions, keep working. Field types that live in add-ons can move their focus
+	 * rules into a listener over time, while the built-in rule stays as the fallback for older versions.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement|null} container Field container with the error.
+	 * @param {HTMLElement|null} error     The error message element, when known.
+	 * @param {string}           source    What is moving focus: 'firstError' after a submit, or 'summaryLink' for an error summary link.
+	 * @return {boolean} True when a listener chose where focus goes.
+	 */
+	function focusFieldErrorFromEvent( container, error, source ) {
+		if ( ! container ) {
+			return false;
+		}
+
+		const data = {
+			container,
+			error,
+			source,
+			input: null,
+			handled: false
+		};
+		triggerCustomEvent( document, 'frmFocusFieldError', data );
+
+		if ( data.handled ) {
+			return true;
+		}
+
+		if ( data.input instanceof HTMLElement ) {
+			focusInput( data.input );
+			return true;
+		}
+
+		return false;
 	}
 
 	/**

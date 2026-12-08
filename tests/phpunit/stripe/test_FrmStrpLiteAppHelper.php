@@ -16,6 +16,25 @@ class test_FrmStrpLiteAppHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * A stored payment uses the mode it was made in. A record without a test column uses the active mode.
+	 *
+	 * @covers FrmStrpLiteAppHelper::get_mode_for_payment
+	 */
+	public function test_get_mode_for_payment() {
+		add_filter(
+			'frm_strp_active_mode',
+			function () {
+				return 'live';
+			}
+		);
+
+		$this->assertSame( 'test', FrmStrpLiteAppHelper::get_mode_for_payment( (object) array( 'test' => '1' ) ) );
+		$this->assertSame( 'live', FrmStrpLiteAppHelper::get_mode_for_payment( (object) array( 'test' => '0' ) ) );
+		$this->assertSame( 'live', FrmStrpLiteAppHelper::get_mode_for_payment( (object) array( 'id' => 1 ) ) );
+		$this->assertSame( 'live', FrmStrpLiteAppHelper::get_mode_for_payment( false ) );
+	}
+
+	/**
 	 * @covers FrmStrpLiteAppHelper::active_mode
 	 */
 	public function test_active_mode() {

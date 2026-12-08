@@ -13,15 +13,21 @@ class FrmStrpLiteApiHelper {
 	 * The payments submodule calls this function.
 	 * This function exists so payments can be refunded when Authorize.Net is active.
 	 *
-	 * @param int $payment_id
+	 * @since x.x Added the $args parameter. Refunds in the mode the payment was made in.
+	 *
+	 * @param int|string $payment_id The Stripe charge or payment intent id.
+	 * @param array      $args       Includes 'payment', the payment row being refunded, when the payments submodule passes it.
 	 *
 	 * @return bool
 	 */
-	public static function refund_payment( $payment_id ) {
+	public static function refund_payment( $payment_id, $args = array() ) {
 		if ( ! class_exists( 'FrmStrpLiteConnectApiAdapter' ) ) {
 			require __DIR__ . '/FrmStrpLiteConnectApiAdapter.php';
 		}
-		return FrmStrpLiteConnectApiAdapter::refund_payment( $payment_id );
+
+		$mode = ! empty( $args['payment'] ) ? FrmStrpLiteAppHelper::get_mode_for_payment( $args['payment'] ) : 'auto';
+
+		return FrmStrpLiteConnectApiAdapter::refund_payment( $payment_id, $mode );
 	}
 
 	/**
@@ -36,6 +42,10 @@ class FrmStrpLiteApiHelper {
 		if ( ! class_exists( 'FrmStrpLiteConnectApiAdapter' ) ) {
 			require __DIR__ . '/FrmStrpLiteConnectApiAdapter.php';
 		}
-		return FrmStrpLiteConnectApiAdapter::cancel_subscription( $sub_id );
+
+		$subscription = ( new FrmTransLiteSubscription() )->get_one_by( $sub_id, 'sub_id' );
+		$mode         = $subscription ? FrmStrpLiteAppHelper::get_mode_for_payment( $subscription ) : 'auto';
+
+		return FrmStrpLiteConnectApiAdapter::cancel_subscription( $sub_id, $mode );
 	}
 }

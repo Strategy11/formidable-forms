@@ -123,6 +123,8 @@
 		<exclude-pattern>controllers/FrmFormActionsController.php</exclude-pattern>
 		<exclude-pattern>paypal/controllers/FrmPayPalLiteActionsController.php</exclude-pattern>
 		<exclude-pattern>paypal/helpers/FrmPayPalLiteConnectHelper.php</exclude-pattern>
+		<exclude-pattern>stripe/helpers/FrmStrpLiteConnectHelper.php</exclude-pattern>
+		<exclude-pattern>stripe/models/FrmStrpLiteAuth.php</exclude-pattern>
 	</rule>
 
 	<rule ref="WordPress.PHP.DevelopmentFunctions.error_log_error_log">
