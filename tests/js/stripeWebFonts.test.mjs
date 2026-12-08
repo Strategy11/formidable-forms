@@ -65,7 +65,11 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 		parentElement: null,
 		closest: () => null
 	};
-	const form = { querySelector: selector => '.frm-card-element' === selector ? card : { value: '1' } };
+	const intent = { value: '1', getAttribute: () => null };
+	const form = {
+		querySelector: selector => '.frm-card-element' === selector ? card : intent,
+		querySelectorAll: () => [ intent ]
+	};
 	const document = {
 		baseURI: 'https://site.test/shop/',
 		fonts: pageFonts.map( family => ( { family } ) ),

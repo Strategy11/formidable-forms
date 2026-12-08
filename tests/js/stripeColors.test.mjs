@@ -19,7 +19,11 @@ async function getStripeColor( color, backgrounds = [] ) {
 		parentElement: backgrounds.reduceRight( ( parentElement, backgroundColor ) => ( { parentElement, backgroundColor } ), null ),
 		closest: () => null
 	};
-	const form = { querySelector: selector => '.frm-card-element' === selector ? card : { value: '1' } };
+	const intentInput = { value: '1', getAttribute: () => '' };
+	const form = {
+		querySelector: selector => '.frm-card-element' === selector ? card : intentInput,
+		querySelectorAll: () => [ intentInput ]
+	};
 	const document = {
 		getElementsByClassName: () => [ card ],
 		querySelector: selector => '.frm-card-element' === selector ? card : form
