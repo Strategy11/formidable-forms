@@ -9,6 +9,9 @@ class FrmStrpLiteHooksController {
 	 * @return void
 	 */
 	public static function load_hooks() {
+		// Gateway fields are hidden from the entries list whether or not the Stripe add on is active.
+		add_filter( 'frm_fields_in_entries_list_table', 'FrmStrpLiteHooksController::remove_gateway_fields_from_entries_list' );
+
 		if ( class_exists( 'FrmStrpHooksController', false ) ) {
 			// Exit early, let the Stripe add on handle everything.
 			return;
@@ -32,24 +35,6 @@ class FrmStrpLiteHooksController {
 		add_filter( 'frm_pro_show_card_callback', 'FrmStrpLiteActionsController::maybe_show_card', 10, 2 );
 		add_filter( 'frm_trans_settings_for_js', 'FrmStrpLiteActionsController::add_logic_fields_to_js_vars', 10, 2 );
 
-		// This filter hides gateway fields from the entries list.
-		add_filter(
-			'frm_fields_in_entries_list_table',
-			function ( $form_cols ) {
-				return array_filter(
-					$form_cols,
-					/**
-					 * @param stdClass $form_col
-					 *
-					 * @return bool
-					 */
-					function ( $form_col ) {
-						return 'gateway' !== $form_col->type;
-					}
-				);
-			}
-		);
-
 		add_filter( 'frm_payment_gateways', 'FrmStrpLiteAppController::add_gateway' );
 		add_filter( 'frm_validate_credit_card_field_entry', 'FrmStrpLiteActionsController::remove_cc_validation', 20, 3 );
 
@@ -59,16 +44,40 @@ class FrmStrpLiteHooksController {
 	}
 
 	/**
+	 * Hide gateway fields from the entries list.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $form_cols The field objects shown as entries list columns.
+	 *
+	 * @return array
+	 */
+	public static function remove_gateway_fields_from_entries_list( $form_cols ) {
+		return array_filter(
+			$form_cols,
+			/**
+			 * @param stdClass $form_col
+			 *
+			 * @return bool
+			 */
+			function ( $form_col ) {
+				return 'gateway' !== $form_col->type;
+			}
+		);
+	}
+
+	/**
 	 * Could this request be a Stripe Connect return trip or one of the Connect AJAX actions?
 	 *
 	 * Used to keep FrmStrpLiteConnectHelper out of ordinary page views. The helper still runs
 	 * its own narrower checks, this only decides whether it is worth loading at all.
 	 *
 	 * @since 7.0
+	 * @since x.x This is public so the Stripe add on can use the same check.
 	 *
 	 * @return bool
 	 */
-	private static function request_may_be_for_stripe_connect() {
+	public static function request_may_be_for_stripe_connect() {
 		// These two query arguments are also checked in FrmStrpLiteConnectHelper, by
 		// user_landed_on_the_return_url and user_landed_on_the_oauth_return_url.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
@@ -80,6 +89,12 @@ class FrmStrpLiteHooksController {
 	 * @return void
 	 */
 	public static function load_admin_hooks() {
+		if ( defined( 'DOING_AJAX' ) ) {
+			// The Stripe Connect server calls this while connecting an account. The Stripe add on
+			// connects through Lite too, so it is registered whether or not the add on is active.
+			add_action( 'wp_ajax_nopriv_frm_strp_lite_verify', 'FrmStrpLiteConnectHelper::verify' );
+		}
+
 		if ( class_exists( 'FrmStrpHooksController', false ) ) {
 			// Exit early, let the Stripe add on handle everything.
 			return;
@@ -116,8 +131,5 @@ class FrmStrpLiteHooksController {
 		// Stripe link.
 		add_action( 'wp_ajax_nopriv_frmstrplinkreturn', 'FrmStrpLiteLinkController::handle_return_url' );
 		add_action( 'wp_ajax_frmstrplinkreturn', 'FrmStrpLiteLinkController::handle_return_url' );
-
-		// Stripe Lite.
-		add_action( 'wp_ajax_nopriv_frm_strp_lite_verify', 'FrmStrpLiteConnectHelper::verify' );
 	}
 }

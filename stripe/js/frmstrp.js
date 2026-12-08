@@ -1,6 +1,7 @@
 ( function() {
 	const SETUP_INTENT_PREFIX = 'seti_';
-	let stripeRequiresHttps = false;
+	// Why Stripe cannot load on this page, like an HTTP page in live mode or a blocked Stripe.js. Empty when it can.
+	let stripeLoadError = '';
 	let thisForm = false;
 	let formID = 0;
 	let event = false;
@@ -49,8 +50,8 @@
 
 		if ( shouldProcessForm() ) {
 			e.preventDefault();
-			if ( stripeRequiresHttps ) {
-				showHttpsError();
+			if ( stripeLoadError ) {
+				showStripeLoadError();
 				return;
 			}
 			event = e;
@@ -108,6 +109,24 @@
 		} );
 
 		return cardElement || root.querySelector( '.frm-card-element' );
+	}
+
+	/**
+	 * Get the error element of the Payment field Stripe is rendered into, so a message does not
+	 * land in another gateway's or another action's Payment field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Document|HTMLElement} root The document or form to look in.
+	 * @return {HTMLElement|null} The error element.
+	 */
+	function getCardErrorElement( root ) {
+		const mountedCardElement = stripeLinkMount ? stripeLinkMount.cardElement : null;
+		const cardElement = mountedCardElement && root.contains( mountedCardElement ) ? mountedCardElement : getCardElement( root );
+		const selector = '.frm-card-errors';
+		const errorElement = cardElement ? cardElement.parentNode.querySelector( selector ) : null;
+
+		return errorElement || root.querySelector( selector );
 	}
 
 	/**
@@ -290,7 +309,7 @@
 
 			// Don't show validation_error here as those are added automatically to the email and postal code fields, etc.
 			if ( 'card_error' === error.type || 'invalid_request_error' === error.type || 'form_submit_error' === error.type ) {
-				const cardErrors = object.querySelector( '.frm-card-errors' );
+				const cardErrors = getCardErrorElement( object );
 				if ( cardErrors ) {
 					cardErrors.textContent = error.message;
 				}
@@ -311,29 +330,236 @@
 		 * Check the event content for any possible errors.
 		 * Some types of errors will appear here, like the errors added when calling FrmStrpLiteActionsController::trigger_gateway.
 		 *
+		 * Stripe Link receives the response through frmSubmitEvent instead of replacing the form.
+		 * Copy field errors from the response onto the live form and stop the payment confirmation,
+		 * including when custom error markup or a missing container keeps an error from showing.
+		 *
 		 * @since 6.10
+		 * @since x.x Field errors in the response stop the payment and are shown on their fields.
 		 *
 		 * @param {CustomEvent} event
 		 * @return {boolean} True if no errors found in event data.
 		 */
 		function checkEventDataForError( event ) {
-			if ( ! event.frmData || ! event.frmData.content.length || ! event.frmData.content.includes( '<div class="frm_error_style' ) ) {
+			clearFieldErrors();
+
+			if ( ! event.frmData || ! event.frmData.content ) {
 				return true;
 			}
 
 			const element = document.createElement( 'div' );
+			const blankFieldSelector = '.frm_blank_field';
 			element.innerHTML = event.frmData.content;
 
+			const fieldErrors = Array.from(
+				element.querySelectorAll( '.frm_form_field .frm_error, .frm_form_field [data-frm-error], .frm_form_field [role="alert"]' )
+			).filter( fieldError => fieldError.textContent.trim() );
+			const hasFieldErrors = fieldErrors.length > 0 || !! element.querySelector( blankFieldSelector );
+			const applied = applyFieldErrors( fieldErrors );
 			const error = element.querySelector( '.frm_error_style' );
+
 			if ( error ) {
 				handleConfirmPaymentError( {
 					type: 'form_submit_error',
 					message: error.textContent
 				} );
-				return false;
+			} else if ( hasFieldErrors ) {
+				// Stop confirmation even when the response's field cannot be matched.
+				if ( applied ) {
+					// The errors are shown on their fields, so drop a message left by an earlier attempt.
+					const cardErrors = getCardErrorElement( object );
+					if ( cardErrors ) {
+						cardErrors.textContent = '';
+					}
+				}
+
+				handleConfirmPaymentError( {
+					type: applied ? 'field_validation_error' : 'form_submit_error',
+					message: fieldErrors.map( fieldError => fieldError.textContent ).join( ' ' ) || frm_stripe_vars.default_error
+				} );
+			} else {
+				return true;
 			}
 
-			return true;
+			const firstInvalidField = object.querySelector( blankFieldSelector );
+			if ( firstInvalidField && 'function' === typeof frmFrontForm.scrollToID ) {
+				frmFrontForm.scrollToID( firstInvalidField.id );
+			}
+
+			maybeFocusFirstError();
+
+			return false;
+		}
+
+		/**
+		 * Move focus to the first field error, the same way Formidable does after its own AJAX
+		 * submit, so a keyboard or screen reader user lands on what needs fixing.
+		 *
+		 * @since x.x
+		 *
+		 * @return {void}
+		 */
+		function maybeFocusFirstError() {
+			const config = getErrorConfig();
+
+			if ( config.focusErrorSummary ) {
+				const summary = object.querySelector( '[data-frm-error-summary]' );
+				if ( summary ) {
+					summary.focus();
+					return;
+				}
+			}
+
+			if ( ! config.focusFirstError && ! config.focusErrorSummary ) {
+				return;
+			}
+
+			const invalidInput = object.querySelector( '.frm_blank_field input[aria-invalid="true"], .frm_blank_field select[aria-invalid="true"], .frm_blank_field textarea[aria-invalid="true"]' );
+			if ( invalidInput ) {
+				invalidInput.focus();
+			}
+		}
+
+		/**
+		 * Get the form's error focus settings, falling back to the site wide setting.
+		 *
+		 * @since x.x
+		 *
+		 * @return {{focusFirstError: boolean, focusErrorSummary: boolean}} The focus settings.
+		 */
+		function getErrorConfig() {
+			const fallback = {
+				focusFirstError: !! window.frm_js?.focus_first_error,
+				focusErrorSummary: false
+			};
+			const formContainer = object.closest( '.frm-show-form' );
+
+			if ( ! formContainer || ! formContainer.dataset.frmErrorConfig ) {
+				return fallback;
+			}
+
+			try {
+				return Object.assign( fallback, JSON.parse( formContainer.dataset.frmErrorConfig ) );
+			} catch {
+				return fallback;
+			}
+		}
+
+		/**
+		 * Copy field errors from the response onto the live form's matching fields, the same way
+		 * Formidable's own AJAX submit does.
+		 *
+		 * @since x.x
+		 *
+		 * @param {HTMLElement[]} errors Field error elements from the response HTML.
+		 * @return {boolean} True if at least one field error was applied.
+		 */
+		function applyFieldErrors( errors ) {
+			let applied = false;
+
+			each(
+				errors,
+				function( error, index ) {
+					const container = error.closest( '.frm_form_field' );
+					const liveContainer = container?.id ? object.querySelector( `#${ container.id }` ) : null;
+
+					if ( ! liveContainer ) {
+						return;
+					}
+
+					const liveError = error.cloneNode( true );
+					if ( ! liveError.id ) {
+						liveError.id = `frm_error_${ liveContainer.id }_${ index }`;
+					}
+					liveError.setAttribute( 'data-frm-error', '' );
+					liveError.setAttribute( 'data-frm-stripe-error', '' );
+					liveContainer.classList.add( 'frm_blank_field' );
+					liveContainer.append( liveError );
+
+					each(
+						liveContainer.querySelectorAll( 'input, select, textarea' ),
+						function( input ) {
+							const describedBy = input.getAttribute( 'aria-describedby' );
+
+							input.setAttribute( 'aria-invalid', 'true' );
+							setGroupInvalid( input, 'true' );
+
+							if ( ! describedBy ) {
+								input.setAttribute( 'aria-describedby', liveError.id );
+							} else if ( ! describedBy.split( ' ' ).includes( liveError.id ) ) {
+								input.setAttribute( 'aria-describedby', `${ describedBy } ${ liveError.id }` );
+							}
+						}
+					);
+
+					applied = true;
+				}
+			);
+
+			return applied;
+		}
+
+		/**
+		 * Remove the field errors applyFieldErrors added, so a second failed attempt doesn't stack
+		 * duplicate messages, and a field that's since been fixed is no longer announced as invalid.
+		 *
+		 * @since x.x
+		 *
+		 * @return {void}
+		 */
+		function clearFieldErrors() {
+			each(
+				object.querySelectorAll( '[data-frm-stripe-error]' ),
+				function( error ) {
+					const container = error.closest( '.frm_form_field' );
+
+					each(
+						container ? container.querySelectorAll( 'input, select, textarea' ) : [],
+						function( input ) {
+							const describedBy = input.getAttribute( 'aria-describedby' );
+
+							input.setAttribute( 'aria-invalid', 'false' );
+							setGroupInvalid( input, 'false' );
+
+							if ( describedBy ) {
+								const remaining = describedBy.split( ' ' ).filter( id => id !== error.id ).join( ' ' );
+
+								if ( remaining ) {
+									input.setAttribute( 'aria-describedby', remaining );
+								} else {
+									input.removeAttribute( 'aria-describedby' );
+								}
+							}
+						}
+					);
+
+					error.remove();
+
+					if ( container ) {
+						container.classList.remove( 'frm_blank_field' );
+					}
+				}
+			);
+		}
+
+		/**
+		 * Set aria-invalid on the group a radio button or checkbox belongs to.
+		 *
+		 * @since x.x
+		 *
+		 * @param {HTMLElement} input The input in the group.
+		 * @param {string}      value 'true' or 'false'.
+		 * @return {void}
+		 */
+		function setGroupInvalid( input, value ) {
+			if ( ! [ 'radio', 'checkbox' ].includes( input.type ) ) {
+				return;
+			}
+
+			const group = input.closest( '[role="radiogroup"], [role="group"]' );
+			if ( group ) {
+				group.setAttribute( 'aria-invalid', value );
+			}
 		}
 	}
 
@@ -591,7 +817,8 @@
 		let lastNameID = '';
 
 		const cardObject = {};
-		const { settings } = frm_stripe_vars;
+		// Only read the name fields mapped in Stripe actions, so a later PayPal or Square action's mapping is not used.
+		const settings = getStripeSettings();
 
 		/**
 		 * Gets first, middle or last name from the given field.
@@ -833,11 +1060,13 @@
 			}
 		} );
 
-		if ( ! isStripeLink ) {
+		if ( ! isStripeLink || ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) ) {
+			// Skip a response that comes back after an AJAX page change replaced the mounted elements.
 			return;
 		}
 
-		if ( activeInput && activeInput !== mountedIntentInput ) {
+		// Compare the client secrets, since an AJAX page change can replace the input with a copy.
+		if ( activeInput && ( ! mountedIntentInput || activeInput.value !== mountedIntentInput.value ) ) {
 			// Conditional logic moved the payment onto the other intent. New elements read the new
 			// amount themselves, so there is nothing left for fetchUpdates() to do.
 			remountStripeLinkElements( activeInput );
@@ -847,6 +1076,18 @@
 		if ( amountChanged && elements ) {
 			elements.fetchUpdates();
 		}
+	}
+
+	/**
+	 * Check if the Stripe Link elements are still on the page.
+	 * An AJAX page change replaces the form, which leaves the mounted elements detached.
+	 *
+	 * @since x.x
+	 *
+	 * @return {boolean} True when the mounted elements are still in the document.
+	 */
+	function stripeLinkMountIsInDocument() {
+		return !! stripeLinkMount && document.contains( stripeLinkMount.cardElement );
 	}
 
 	/**
@@ -901,8 +1142,8 @@
 	}
 
 	function loadElements() {
-		if ( stripeRequiresHttps ) {
-			showHttpsError();
+		if ( stripeLoadError ) {
+			showStripeLoadError();
 			return;
 		}
 
@@ -930,6 +1171,12 @@
 		}
 
 		mountedIntentInput = intentField;
+
+		// New elements start empty. Flags left over from an earlier mount would let a submit through with no payment method.
+		linkAuthenticationElementIsComplete = false;
+		linkAuthenticationElementIsEmpty = true;
+		stripeLinkElementIsComplete = false;
+		lastBillingDetails = '';
 
 		disableSubmit( stripeLinkForm );
 		loadStripeLinkElements( intentField.value );
@@ -987,7 +1234,7 @@
 			}
 
 			stripeLinkFonts = fonts;
-			elements = frmstripe.elements( { clientSecret, appearance, fonts } );
+			elements = createLinkElements( clientSecret, appearance, cardElement );
 			isStripeLink = true;
 
 			insertAuthenticationElement( cardElement );
@@ -1012,6 +1259,34 @@
 		} else {
 			mountElements( fonts );
 		}
+	}
+
+	/**
+	 * Create the Stripe Elements group for Stripe Link, with the web fonts the style uses.
+	 * If Stripe rejects a font source, the elements are created again without web fonts.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string}      clientSecret The intent client secret.
+	 * @param {Object}      appearance   The appearance settings.
+	 * @param {HTMLElement} cardElement  The Payment field element, used to rebuild the appearance.
+	 * @return {Object} The Stripe Elements group.
+	 */
+	function createLinkElements( clientSecret, appearance, cardElement ) {
+		const fonts = stripeLinkFonts || [];
+
+		if ( fonts.length ) {
+			try {
+				return frmstripe.elements( { clientSecret, appearance, fonts } );
+			} catch {
+				// Stripe rejected a font source. Fall back to the font stack without web fonts.
+				webFontSources = [];
+				stripeLinkFonts = [];
+				appearance = getStripeAppearance( cardElement );
+			}
+		}
+
+		return frmstripe.elements( { clientSecret, appearance, fonts: [] } );
 	}
 
 	/**
@@ -1080,7 +1355,7 @@
 		disableSubmit( stripeLinkMount.cardElement.closest( 'form' ) );
 
 		mountedIntentInput = input;
-		elements = frmstripe.elements( { clientSecret: input.value, appearance: getStripeAppearance( stripeLinkMount.cardElement ), fonts: stripeLinkFonts } );
+		elements = createLinkElements( input.value, getStripeAppearance( stripeLinkMount.cardElement ), stripeLinkMount.cardElement );
 
 		createAuthenticationElement( email );
 		createPaymentElement();
@@ -1217,7 +1492,20 @@
 		if ( addAboveCardElement ) {
 			// If no email field is found, add the email field above the credit card.
 			const cardFieldContainer = cardElement.closest( '.frm_form_field' );
-			cardFieldContainer.parentNode.insertBefore( authenticationMountTarget, cardFieldContainer );
+
+			if ( isConversationalForm( cardElement ) ) {
+				// A conversational form shows the email as its own question, before the payment field.
+				cardFieldContainer.parentNode.insertBefore( authenticationMountTarget, cardFieldContainer );
+			} else if ( usesLabelGridLayout( cardFieldContainer ) ) {
+				// Keep the generated email inside the field that conditional logic toggles.
+				// Left, right and inline labels make the field a grid, so put the email in the input column.
+				// Drop the field classes so the grid CSS does not span the mount across all 12 columns.
+				authenticationMountTarget.classList.remove( 'frm_form_field', 'form-field' );
+				cardElement.before( authenticationMountTarget );
+			} else {
+				// Keep the generated email inside the field that conditional logic toggles.
+				cardFieldContainer.prepend( authenticationMountTarget );
+			}
 
 			triggerCustomEvent(
 				document,
@@ -1609,15 +1897,14 @@
 			}
 
 			const family = normalizeFontFamily( rule.style.getPropertyValue( 'font-family' ) );
-			const src = rule.style.getPropertyValue( 'src' );
+			const src = getAbsoluteFontSrc( rule.style.getPropertyValue( 'src' ), baseUrl );
 			if ( ! src || ! families.includes( family ) ) {
 				return;
 			}
 
 			const font = {
 				family: rule.style.getPropertyValue( 'font-family' ).trim().replace( /^['"]|['"]$/g, '' ),
-				// Stripe loads the font from its own iframe, so relative paths have to be made absolute.
-				src: src.replace( /url\((['"]?)([^'")]+)\1\)/g, ( match, quote, url ) => `url("${ new URL( url, baseUrl ).href }")` )
+				src
 			};
 			const descriptors = {
 				weight: 'font-weight',
@@ -1633,6 +1920,39 @@
 			} );
 			sources.push( { family, font } );
 		} );
+	}
+
+	/**
+	 * Make the URLs in an `@font-face` src absolute, since the Stripe iframe is on another origin.
+	 * Stripe only loads font files over https. A file from this site is read and passed as a data URL
+	 * by maybeInlineFontFile(), so it can be used on an http page too.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string} src     The src descriptor.
+	 * @param {string} baseUrl The URL that relative URLs resolve against.
+	 * @return {string} The src with absolute URLs, or an empty string when Stripe can't load a URL in it.
+	 */
+	function getAbsoluteFontSrc( src, baseUrl ) {
+		let usable = src.includes( 'url(' );
+
+		const absoluteSrc = src.replace( /url\((['"]?)([^'")]+)\1\)/g, ( match, quote, path ) => {
+			let url;
+			try {
+				url = new URL( path, baseUrl );
+			} catch {
+				usable = false;
+				return match;
+			}
+
+			if ( 'https:' !== url.protocol && url.origin !== window.location.origin ) {
+				usable = false;
+			}
+
+			return `url("${ url.href }")`;
+		} );
+
+		return usable ? absoluteSrc : '';
 	}
 
 	/**
@@ -1656,9 +1976,17 @@
 		}
 
 		// The css2 API repeats the family parameter, the older css API separates families with a pipe.
+		// Bunny Fonts' css format uses a hyphenated slug, like family=open-sans:400,700, so both names are listed.
 		const families = [];
 		url.searchParams.getAll( 'family' ).forEach( param => {
-			param.split( '|' ).forEach( family => families.push( normalizeFontFamily( family.split( ':' )[ 0 ] ) ) );
+			param.split( '|' ).forEach( family => {
+				const name = normalizeFontFamily( family.split( ':' )[ 0 ] );
+				families.push( name );
+
+				if ( name.includes( '-' ) ) {
+					families.push( name.replace( /-/g, ' ' ) );
+				}
+			} );
 		} );
 		return families;
 	}
@@ -1797,9 +2125,16 @@
 	 * @return {void}
 	 */
 	function insertPaymentElement( cardElement ) {
+		const paymentMountTarget = createMountTarget( 'frm-payment-element' );
+
+		if ( ! isConversationalForm( cardElement ) && usesLabelGridLayout( cardElement.closest( '.frm_form_field' ) ) ) {
+			// Like the Link email, drop the field classes so the grid CSS keeps the mount in the input column.
+			paymentMountTarget.classList.remove( 'frm_form_field', 'form-field' );
+		}
+
 		// Add the payment element above the credit card field.
 		// With Stripe Link this is used instead of a Credit Card field (it still includes Credit Card fields).
-		cardElement.parentNode.insertBefore( createMountTarget( 'frm-payment-element' ), cardElement );
+		cardElement.parentNode.insertBefore( paymentMountTarget, cardElement );
 
 		createPaymentElement();
 		listenForBillingDetailsChanges( cardElement.closest( 'form' ) );
@@ -2150,6 +2485,16 @@
 	 * @return {void}
 	 */
 	function onPageChange() {
+		if ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) {
+			// The form was replaced, so the mounted elements are gone. A page with the Payment field mounts again from scratch.
+			isStripeLink = false;
+			mountedIntentInput = false;
+			stripeLinkMount = false;
+			linkAuthElement = false;
+			linkPaymentElement = false;
+			linkEmailMount = false;
+		}
+
 		loadElements();
 		runConditionalLogicOnPaymentFailure();
 	}
@@ -2190,6 +2535,37 @@
 	}
 
 	/**
+	 * Left, right and inline label positions lay the field out as a grid with a label column.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element|null} fieldContainer The .frm_form_field container of a field.
+	 * @return {boolean} True when the field uses a label column.
+	 */
+	function usesLabelGridLayout( fieldContainer ) {
+		if ( ! fieldContainer ) {
+			return false;
+		}
+
+		return [ 'frm_left_container', 'frm_right_container', 'frm_inline_container' ].some(
+			className => fieldContainer.classList.contains( className )
+		);
+	}
+
+	/**
+	 * Check if a field is in a conversational form, where each field shows as its own question.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} element An element inside the form.
+	 * @return {boolean} True for a conversational form.
+	 */
+	function isConversationalForm( element ) {
+		const fieldsContainer = element.closest( '.frm_fields_container' );
+		return Boolean( fieldsContainer && fieldsContainer.classList.contains( 'frm_chat_form' ) );
+	}
+
+	/**
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
 	 *
 	 * @param {Array|NodeList} items
@@ -2221,8 +2597,8 @@
 					return;
 				}
 
-				const input = fieldContainer.querySelector( 'input[name^=item_meta]' );
-				if ( input && '' !== input.value ) {
+				const input = getValuedInputForField( fieldContainer );
+				if ( input ) {
 					priceChanged( null, input, fieldId );
 				}
 			}
@@ -2230,13 +2606,47 @@
 	}
 
 	/**
-	 * Explain why live Stripe payments cannot load on an HTTP page.
+	 * Find the input in a field container that has a value.
+	 * Only a checked radio button or checkbox counts, since every option has a value.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} fieldContainer The field's container.
+	 * @return {HTMLElement|false} The input, or false when no input has a value.
+	 */
+	function getValuedInputForField( fieldContainer ) {
+		let matched = false;
+
+		each(
+			fieldContainer.querySelectorAll( '[name^="item_meta"]' ),
+			function( input ) {
+				if ( 'radio' === input.type || 'checkbox' === input.type ) {
+					if ( input.checked ) {
+						matched = input;
+						return false;
+					}
+					return;
+				}
+
+				if ( '' !== input.value ) {
+					matched = input;
+					return false;
+				}
+			}
+		);
+
+		return matched;
+	}
+
+	/**
+	 * Explain why Stripe payments cannot load, like on an HTTP page in live mode or when Stripe.js is blocked.
 	 *
 	 * @since 7.0
+	 * @since x.x Renamed from showHttpsError, and shows any reason Stripe could not load.
 	 *
 	 * @return {void}
 	 */
-	function showHttpsError() {
+	function showStripeLoadError() {
 		document.querySelectorAll( '.frm-show-form' ).forEach( form => {
 			const formId = form.querySelector( 'input[name="form_id"]' );
 			if ( ! formId || formId.value !== String( frm_stripe_vars.form_id ) ) {
@@ -2244,7 +2654,7 @@
 			}
 
 			form.querySelectorAll( '.frm-card-errors' ).forEach( error => {
-				error.textContent = frm_stripe_vars.https_error;
+				error.textContent = stripeLoadError;
 			} );
 		} );
 	}
@@ -2301,7 +2711,8 @@
 	 * @return {Promise<void>} Resolves once the cleanup request has finished, or right away when there is nothing to clean up.
 	 */
 	async function checkFailedPayment( form, error ) {
-		if ( 'form_submit_error' === error.type ) {
+		if ( 'form_submit_error' === error.type || 'field_validation_error' === error.type ) {
+			// The form did not pass validation, so no payment was attempted.
 			return;
 		}
 
@@ -2354,16 +2765,25 @@
 				stripeAccount: frm_stripe_vars.account_id
 			};
 
-			stripeRequiresHttps = window.location.protocol === 'http:' && frm_stripe_vars.publishable_key.startsWith( 'pk_live_' );
-			if ( ! stripeRequiresHttps ) {
+			if ( window.location.protocol === 'http:' && frm_stripe_vars.publishable_key.startsWith( 'pk_live_' ) ) {
+				stripeLoadError = frm_stripe_vars.https_error;
+			} else if ( 'undefined' === typeof Stripe ) {
+				// Stripe.js was blocked or failed to load. Tell the payer instead of submitting without a payment.
+				stripeLoadError = frm_stripe_vars.load_error;
+			}
+
+			if ( ! stripeLoadError ) {
 				frmstripe = Stripe( frm_stripe_vars.publishable_key, stripeParams );
 			}
 			loadElements();
 			jQuery( document ).on( 'frmPageChanged', onPageChange );
 			jQuery( document ).off( 'submit.formidable', '.frm-show-form' );
 			jQuery( document ).on( 'submit.frmstrp', '.frm-show-form', validateForm );
-			jQuery( document ).on( 'frmFieldChanged', priceChanged );
-			checkPriceFieldsOnLoad();
+
+			if ( ! stripeLoadError ) {
+				jQuery( document ).on( 'frmFieldChanged', priceChanged );
+				checkPriceFieldsOnLoad();
+			}
 		}
 	);
 

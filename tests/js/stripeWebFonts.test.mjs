@@ -50,7 +50,7 @@ function crossOriginSheet( href ) {
  * @param {boolean}       args.fetchFails  Whether reading a font file from the site fails.
  * @param {boolean}       args.fetchHangs  Whether reading a font file from the site never finishes. Timers then run right away.
  * @param {boolean}       args.pageChange  Whether a frmPageChanged event fires while the first load waits for a font file.
- * @return {Promise<{options: Object, async: boolean, fetched: Array<string>, mounts: number, timers: Array<number>}>} The options, whether they were sent after a font file was read, and how often the elements were created.
+ * @return {Promise<{options: Object, async: boolean, fetched: Array<string>, mounts: number, timers: Array<number>, retried: Array<Object>}>} The options, whether they were sent after a font file was read, how often the elements were created, and the options of each retry without web fonts.
  */
 async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [], fetchFails = false, fetchHangs = false, pageChange = false } ) {
 	let resolveOptions;
@@ -60,6 +60,8 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 	const fetched = [];
 	const timers = [];
 	let mounts = 0;
+	let retryOptions = false;
+	const retried = [];
 	const captured = new Error( 'Stripe options captured' );
 	const card = {
 		parentElement: null,
@@ -97,7 +99,15 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 	} );
 	const Stripe = () => ( {
 		elements: options => {
-			mounts++;
+			// Every call here throws, so a call with web fonts is followed by the retry without them. Count each creation once.
+			if ( options.fonts?.length || ! retryOptions ) {
+				mounts++;
+			}
+			if ( options.fonts?.length ) {
+				retryOptions = true;
+			} else if ( retryOptions ) {
+				retried.push( options );
+			}
 			resolveOptions( options );
 			// Stop at the Stripe API boundary before mounting unrelated iframe controls.
 			throw captured;
@@ -170,7 +180,7 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 		const timeout = new Promise( ( resolve, reject ) => nativeSetTimeout( () => reject( new Error( 'stripe.elements() was not called' ) ), 1000 ) );
 		const options = await Promise.race( [ optionsSent, timeout ] );
 		await new Promise( resolve => setImmediate( resolve ) );
-		return { options, async: isAsync, fetched, mounts, timers };
+		return { options, async: isAsync, fetched, mounts, timers, retried };
 	} finally {
 		// Node loads the script as CommonJS and caches it when it finishes without throwing, so the next test would not run it again.
 		delete require.cache[ scriptPath ];
@@ -320,4 +330,16 @@ test( 'Stripe elements are created once when the page changes while a font file 
 	assert.equal( fetched.length, 2 );
 	assert.equal( mounts, 1 );
 	assert.deepEqual( options.fonts, [ { family: 'Pacifico', src: 'url("data:font/woff2;base64,QUJD")' } ] );
+} );
+
+test( 'Stripe creates the elements again without web fonts when it rejects a font source', async () => {
+	const { options, retried } = await getElementsOptions( {
+		fontFamily: 'Pacifico, serif',
+		styleSheets: [ { href: null, cssRules: [ fontFace( { 'font-family': 'Pacifico', src: 'url(https://cdn.test/fonts/pacifico.woff2)' } ) ] } ],
+		pageFonts: [ 'Pacifico' ]
+	} );
+	assert.equal( options.fonts.length, 1 );
+	assert.equal( retried.length, 1 );
+	assert.deepEqual( retried[ 0 ].fonts, [] );
+	assert.equal( retried[ 0 ].clientSecret, options.clientSecret );
 } );
