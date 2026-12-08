@@ -196,6 +196,17 @@ class FrmWelcomeTourController {
 	}
 
 	/**
+	 * Gets the number of steps in the checklist.
+	 *
+	 * @since x.x
+	 *
+	 * @return int
+	 */
+	public static function get_step_count() {
+		return count( self::get_steps()['keys'] );
+	}
+
+	/**
 	 * Fills the steps with the completed data.
 	 *
 	 * @param array $steps The steps to fill.

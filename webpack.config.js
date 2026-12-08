@@ -69,6 +69,7 @@ const entries = {
     'formidable-settings-components': './js/src/settings-components/index.js',
     'formidable-web-components': './js/src/web-components/index.js',
     'welcome-tour': './js/src/welcome-tour',
+    'help-launcher': './js/src/help-launcher',
   },
   // SCSS entries
   scss: {
@@ -80,6 +81,7 @@ const entries = {
     // Dynamically generated web component SCSS files
     frm_testing_mode: './resources/scss/test-mode/frm_testing_mode.scss',
     'admin/welcome-tour': './resources/scss/admin/welcome-tour.scss',
+    'admin/help-launcher': './resources/scss/admin/help-launcher.scss',
     ...webComponentScssFiles
   }
 };
