@@ -80,7 +80,6 @@ class FrmHelpLauncherController {
 	private static function should_show() {
 		$should_show = FrmAppHelper::is_formidable_branding()
 		&& FrmAppHelper::is_formidable_admin()
-		&& ! FrmAppHelper::is_style_editor_page()
 		&& ! FrmAppHelper::is_admin_page( 'formidable-views-editor' )
 		&& ! FrmOnboardingWizardController::is_onboarding_wizard_page();
 
@@ -157,7 +156,8 @@ class FrmHelpLauncherController {
 	 * @return string
 	 */
 	public static function add_admin_body_class( $classes ) {
-		return $classes . ' frm-launcher-on';
+		// The style editor keeps its own "View sample form" button in the corner: Help stacks above it.
+		return $classes . ' frm-launcher-on' . ( FrmAppHelper::is_style_editor_page() ? ' frm-launcher-stacked' : '' );
 	}
 
 	/**

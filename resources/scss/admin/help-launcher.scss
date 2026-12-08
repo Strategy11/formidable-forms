@@ -689,6 +689,35 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	}
 }
 
+// Style editor: Help sits above its "View sample form" button (40px in, 20px up, 37px tall).
+$stacked-end: 40px;
+$stacked-bottom: 20px + 37px + $launcher-gap;
+
+.frm-launcher-stacked {
+
+	.frm-launcher {
+		inset-inline-end: $stacked-end;
+		inset-block-end: $stacked-bottom;
+	}
+
+	.frm-launcher__menu,
+	.frm-launcher__card,
+	&.frm-launcher-on .frm-welcome-tour .frm-checklist,
+	&.frm-launcher-on #frm-plugin-feedback {
+		inset: auto $stacked-end ($stacked-bottom + $launcher-button + $launcher-gap) auto !important;
+	}
+
+	&.rtl {
+
+		.frm-launcher__menu,
+		.frm-launcher__card,
+		&.frm-launcher-on .frm-welcome-tour .frm-checklist,
+		&.frm-launcher-on #frm-plugin-feedback {
+			inset: auto auto ($stacked-bottom + $launcher-button + $launcher-gap) $stacked-end !important;
+		}
+	}
+}
+
 @media (max-width: 782px) {
 
 	.frm-launcher {
