@@ -112,6 +112,8 @@ function buildForm( firstFieldId, secondFieldId ) {
 const stripeFunctions = readFunctions( '../../stripe/js/frmstrp.js', [
 	'each',
 	'getStripeSettings',
+	'getSettingForAction',
+	'getActiveStripeSetting',
 	'getCardElement',
 	'paymentFieldIsConditionallyHidden',
 	'listenForFieldMutations',
@@ -164,6 +166,7 @@ let running = 100;
 let linkAuthenticationElementIsComplete = false;
 let stripeLinkElementIsComplete = false;
 let failedPaymentCleanupPending = false;
+let mountedIntentInput = false;
 const triggerCustomEvent = () => {};
 ${ stripeFunctions }
 ({

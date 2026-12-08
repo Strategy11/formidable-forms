@@ -550,6 +550,7 @@ class FrmStrpLiteLinkController {
 	 * Check if an intent matches a form action.
 	 *
 	 * @since 6.29
+	 * @since x.x Also matches an action listed in the metadata of a shared intent.
 	 *
 	 * @param object  $intent
 	 * @param WP_Post $action
@@ -557,12 +558,7 @@ class FrmStrpLiteLinkController {
 	 * @return bool
 	 */
 	private static function intent_matches_form_action( $intent, $action ) {
-		if ( ! isset( $intent->metadata ) || ! is_object( $intent->metadata ) || empty( $intent->metadata->action ) ) {
-			// Avoid false positive if the intent is missing metadata.
-			return true;
-		}
-
-		return (int) $intent->metadata->action === $action->ID;
+		return FrmStrpLiteFormIntentHelper::intent_matches_action( $intent, $action );
 	}
 
 	/**

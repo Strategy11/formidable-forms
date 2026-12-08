@@ -9,10 +9,32 @@
 	let elements;
 	let isStripeLink = false;
 	let linkAuthenticationElementIsComplete = false;
+	let linkAuthenticationElementIsEmpty = true;
 	let stripeLinkElementIsComplete = false;
 	let linkSubmitController = false;
 	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
+	let webFontSources = false;
+	let stripeLinkLoads = 0;
+	// The fonts option the first Stripe Link mount used, so a remount does not read the font files again.
+	let stripeLinkFonts;
+	// The intent input the Stripe Link elements are mounted against.
+	let mountedIntentInput = false;
+	// What the first Stripe Link mount put in place, so a switch to another intent can mount new
+	// elements into the same targets instead of rearranging the form again.
+	let stripeLinkMount = false;
+	let linkAuthElement = false;
+	let linkPaymentElement = false;
+	// The mapped Email field, its input and the Stripe email mount, used to show errors under the Stripe email.
+	let linkEmailMount = false;
+	// The billing details last sent to the Payment Element, so an unchanged value is not sent again.
+	let lastBillingDetails = '';
+	let billingDetailsTimer = 0;
+	// Forms already listening for name and address changes, so a remount does not add a second listener.
+	const formsListeningForBillingDetails = new WeakSet();
+
+	// How long to wait after the last keystroke in a mapped name or address field before updating Stripe.
+	const BILLING_DETAILS_DELAY = 300;
 
 	const triggerCustomEvent = function( el, eventName, data ) {
 		frmFrontForm.triggerCustomEvent( el, eventName, data );
@@ -77,8 +99,8 @@
 	function getCardElement( root ) {
 		let cardElement = null;
 
-		each( getStripeSettings(), function( setting ) {
-			const fieldId = parseInt( setting.credit_card, 10 );
+		each( [ getActiveStripeSetting() ].concat( getStripeSettings() ), function( setting ) {
+			const fieldId = setting ? parseInt( setting.credit_card, 10 ) : 0;
 			if ( fieldId ) {
 				cardElement = root.querySelector( `#frm_field_${ fieldId }_container .frm-card-element` );
 			}
@@ -235,7 +257,9 @@
 
 			params = addBillingDetailsToParams( params, meta );
 
-			const confirmFunction = isRecurring() ? 'confirmSetup' : 'confirmPayment';
+			// A setup intent has to be confirmed with confirmSetup and a payment intent with
+			// confirmPayment, so the mounted intent decides, not whether any action is recurring.
+			const confirmFunction = isSetupIntentMounted() ? 'confirmSetup' : 'confirmPayment';
 			const billingDetails = params.confirmParams.payment_method_data.billing_details;
 
 			if ( 'confirmPayment' === confirmFunction && billingDetails.address?.line1?.trim() && billingDetails.name?.trim() ) {
@@ -430,6 +454,100 @@
 	}
 
 	/**
+	 * Get the intent input the payment element should be mounted to.
+	 *
+	 * A form creates one intent per intent type, so there can be a payment intent and a setup intent
+	 * on the same form, and confirming the wrong one charges the wrong thing. Only the server can
+	 * read the actions' conditional logic, so it marks the paying action's intent with data-active.
+	 *
+	 * The fallbacks cover an intent rendered without data-active: the first input whose action is a
+	 * known Stripe action, then the first input.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} form
+	 * @param {number}      formId
+	 * @return {HTMLElement|false} The intent input, or false when the form has none.
+	 */
+	function getIntentInputToMount( form, formId ) {
+		const inputs = form.querySelectorAll( `input[name="frmintent${ formId }[]"]` );
+
+		if ( ! inputs.length ) {
+			return false;
+		}
+
+		const active = form.querySelector( `input[name="frmintent${ formId }[]"][data-active="1"]` );
+
+		if ( active ) {
+			return active;
+		}
+
+		let matched = false;
+
+		each( inputs, function( input ) {
+			if ( getSettingForAction( input.getAttribute( 'data-action' ) ) ) {
+				matched = input;
+				return false;
+			}
+		} );
+
+		return matched || inputs[ 0 ];
+	}
+
+	/**
+	 * Get the payment action settings for an action id.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string|number} actionId
+	 * @return {Object|false} The action settings, or false when no Stripe action has this id.
+	 */
+	function getSettingForAction( actionId ) {
+		if ( ! actionId ) {
+			return false;
+		}
+
+		let matched = false;
+
+		each( getStripeSettings(), function( setting ) {
+			if ( parseInt( setting.id, 10 ) === parseInt( actionId, 10 ) ) {
+				matched = setting;
+				return false;
+			}
+		} );
+
+		return matched;
+	}
+
+	/**
+	 * Get the settings for the action the mounted intent was priced for.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Object|false} The action settings, or false when there are no Stripe actions.
+	 */
+	function getActiveStripeSetting() {
+		const setting = mountedIntentInput && getSettingForAction( mountedIntentInput.getAttribute( 'data-action' ) );
+
+		return setting || getStripeSettings()[ 0 ] || false;
+	}
+
+	/**
+	 * Check if the mounted intent is a setup intent.
+	 *
+	 * @since x.x
+	 *
+	 * @return {boolean} True when a setup intent is mounted.
+	 */
+	function isSetupIntentMounted() {
+		if ( mountedIntentInput ) {
+			return mountedIntentInput.value.startsWith( SETUP_INTENT_PREFIX );
+		}
+
+		return isRecurring();
+	}
+
+	/**
 	 * Check if the stripe setting is for a recurring payment.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
@@ -578,6 +696,12 @@
 			if ( -1 !== setting.fields ) {
 				each( setting.fields, addFieldDataToPriceFieldsArray );
 			}
+
+			// Conditional logic fields decide which action is paying, so a change to one of them can
+			// change the intent or the amount even when no action uses a shortcode amount.
+			if ( setting.logic_fields ) {
+				each( setting.logic_fields, addFieldDataToPriceFieldsArray );
+			}
 		}
 
 		function addFieldDataToPriceFieldsArray( field ) {
@@ -655,11 +779,96 @@
 				nonce: frm_stripe_vars.nonce
 			};
 			postAjax( data, response => {
-				if ( response?.success && response.data?.intents?.some( intent => intent.changed ) && elements ) {
-					elements.fetchUpdates();
-				}
+				handleAmountResponse( response, form.get( 0 ) );
 			} );
 		};
+	}
+
+	/**
+	 * Handle the response from the amount update request.
+	 *
+	 * The response says which action each intent is priced for, and which intent is the one being
+	 * paid. When conditional logic moves the payment to the other intent, the elements are mounted
+	 * again against it. Otherwise the elements re-read the intent when its amount changed.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Object|string} response
+	 * @param {HTMLElement}   form
+	 * @return {void}
+	 */
+	function handleAmountResponse( response, form ) {
+		if ( ! response?.success || ! response.data?.intents ) {
+			return;
+		}
+
+		let amountChanged = false;
+		let activeInput = false;
+
+		each( response.data.intents, function( intent ) {
+			if ( ! intent?.id ) {
+				return;
+			}
+
+			const input = getIntentInputForSecret( form, intent.id );
+
+			if ( ! input ) {
+				return;
+			}
+
+			if ( intent.action ) {
+				input.setAttribute( 'data-action', intent.action );
+			}
+
+			if ( undefined !== intent.active ) {
+				input.setAttribute( 'data-active', intent.active ? '1' : '0' );
+
+				if ( intent.active ) {
+					activeInput = input;
+				}
+			}
+
+			if ( intent.changed ) {
+				amountChanged = true;
+			}
+		} );
+
+		if ( ! isStripeLink ) {
+			return;
+		}
+
+		if ( activeInput && activeInput !== mountedIntentInput ) {
+			// Conditional logic moved the payment onto the other intent. New elements read the new
+			// amount themselves, so there is nothing left for fetchUpdates() to do.
+			remountStripeLinkElements( activeInput );
+			return;
+		}
+
+		if ( amountChanged && elements ) {
+			elements.fetchUpdates();
+		}
+	}
+
+	/**
+	 * Find the intent input holding a client secret.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} form
+	 * @param {string}      clientSecret
+	 * @return {HTMLElement|false} The matching input, or false when there is none.
+	 */
+	function getIntentInputForSecret( form, clientSecret ) {
+		let matched = false;
+
+		each( form.querySelectorAll( '[name^="frmintent"]' ), function( input ) {
+			if ( input.value === clientSecret ) {
+				matched = input;
+				return false;
+			}
+		} );
+
+		return matched;
 	}
 
 	function postAjax( data, success ) {
@@ -714,11 +923,13 @@
 		}
 
 		const formId = parseInt( stripeLinkForm.querySelector( 'input[name="form_id"]' ).value );
-		const intentField = stripeLinkForm.querySelector( `input[name="frmintent${ formId }[]"]` );
+		const intentField = getIntentInputToMount( stripeLinkForm, formId );
 
 		if ( ! intentField ) {
 			return false;
 		}
+
+		mountedIntentInput = intentField;
 
 		disableSubmit( stripeLinkForm );
 		loadStripeLinkElements( intentField.value );
@@ -766,9 +977,53 @@
 			return;
 		}
 
-		const backdrop = getBackdropColor( cardElement );
+		const appearance = getStripeAppearance( cardElement );
 
-		// Customize the Stripe elements using the Stripe Appearance API.
+		// A frmPageChanged event while a font file is read starts another load, and only the latest one mounts.
+		const load = ++stripeLinkLoads;
+		const mountElements = fonts => {
+			if ( load !== stripeLinkLoads ) {
+				return;
+			}
+
+			stripeLinkFonts = fonts;
+			elements = frmstripe.elements( { clientSecret, appearance, fonts } );
+			isStripeLink = true;
+
+			insertAuthenticationElement( cardElement );
+			insertPaymentElement( cardElement );
+
+			const form = cardElement.closest( 'form' );
+			if ( form ) {
+				listenForFieldMutations( form, cardElement );
+			}
+
+			triggerCustomEvent(
+				document,
+				'frmStripeLiteLoadElements',
+				{ cardElement }
+			);
+		};
+
+		const fonts = getStripeFonts();
+		if ( fonts.some( font => font instanceof Promise ) ) {
+			// Wait for this site's font files to be read, so they can be passed to Stripe.
+			Promise.all( fonts ).then( mountElements );
+		} else {
+			mountElements( fonts );
+		}
+	}
+
+	/**
+	 * Customize the Stripe elements using the Stripe Appearance API.
+	 *
+	 * @since x.x Moved out of loadStripeLinkElements() so a remount reuses the same appearance.
+	 *
+	 * @param {HTMLElement} cardElement
+	 * @return {Object} The appearance settings for Stripe Elements.
+	 */
+	function getStripeAppearance( cardElement ) {
+		const backdrop = getBackdropColor( cardElement );
 		const appearance = {
 			theme: 'stripe',
 			variables: {
@@ -785,22 +1040,72 @@
 			appearance.variables.colorPrimary = maybeAdjustColorForStripe( primaryColor, backdrop );
 		}
 
-		elements = frmstripe.elements( { clientSecret, appearance } );
-		isStripeLink = true;
+		addContainerBackgrounds( appearance.rules, backdrop );
 
-		insertAuthenticationElement( cardElement );
-		insertPaymentElement( cardElement );
+		return appearance;
+	}
 
-		const form = cardElement.closest( 'form' );
-		if ( form ) {
-			listenForFieldMutations( form, cardElement );
+	/**
+	 * Mount the Stripe Link elements against a different intent.
+	 *
+	 * Stripe ties an Elements group to one client secret, so the only way to follow a switch between
+	 * a payment intent and a setup intent is to destroy the elements and build them again. The email
+	 * already typed is carried across, since the rebuilt Link Authentication Element starts empty.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} input The intent input to mount instead.
+	 * @return {void}
+	 */
+	function remountStripeLinkElements( input ) {
+		if ( ! stripeLinkMount || ! input?.value ) {
+			return;
 		}
 
-		triggerCustomEvent(
-			document,
-			'frmStripeLiteLoadElements',
-			{ cardElement }
-		);
+		const email = stripeLinkMount.emailInput?.value || '';
+
+		each( [ linkAuthElement, linkPaymentElement ], function( element ) {
+			if ( element && 'function' === typeof element.destroy ) {
+				element.destroy();
+			}
+		} );
+
+		linkAuthElement = false;
+		linkPaymentElement = false;
+
+		// The new elements start empty, so the form is not ready to submit until they are complete
+		// again. Leaving these true would let a submit through with no payment method.
+		linkAuthenticationElementIsComplete = false;
+		stripeLinkElementIsComplete = false;
+		disableSubmit( stripeLinkMount.cardElement.closest( 'form' ) );
+
+		mountedIntentInput = input;
+		elements = frmstripe.elements( { clientSecret: input.value, appearance: getStripeAppearance( stripeLinkMount.cardElement ), fonts: stripeLinkFonts } );
+
+		createAuthenticationElement( email );
+		createPaymentElement();
+	}
+
+	/**
+	 * Match the boxes Stripe draws around payment methods to the form background.
+	 * Without this, the stripe theme fills them with colorBackground, the same color as the inputs.
+	 * A background set with the frm_stripe_appearance_rules filter is kept.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Object}        rules    Appearance rules to add to.
+	 * @param {Array<number>} backdrop RGB channels of the background behind the payment field.
+	 * @return {void}
+	 */
+	function addContainerBackgrounds( rules, backdrop ) {
+		const backgroundColor = `rgb(${ backdrop.join( ', ' ) })`;
+
+		[ '.AccordionItem', '.Block', '.Tab' ].forEach( selector => {
+			if ( rules[ selector ]?.backgroundColor ) {
+				return;
+			}
+			rules[ selector ] = { ...rules[ selector ], backgroundColor };
+		} );
 	}
 
 	/**
@@ -925,8 +1230,37 @@
 			);
 		}
 
+		linkEmailMount = {
+			emailField,
+			emailInput,
+			authenticationMountTarget
+		};
+
 		const defaultEmailValue = false !== emailField ? getSettingFieldValue( emailField ) : '';
-		const authenticationElement = elements.create(
+
+		// Everything above rearranges the form and must happen once. Creating the Stripe element is
+		// separate because switching to another intent has to do it again against the same targets.
+		stripeLinkMount = {
+			cardElement,
+			emailInput,
+			authenticationMountTarget
+		};
+
+		createAuthenticationElement( defaultEmailValue );
+	}
+
+	/**
+	 * Create and mount the Link Authentication Element against the current intent.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string} defaultEmailValue
+	 * @return {void}
+	 */
+	function createAuthenticationElement( defaultEmailValue ) {
+		const { cardElement, emailInput, authenticationMountTarget } = stripeLinkMount;
+
+		linkAuthElement = elements.create(
 			'linkAuthentication',
 			{
 				defaultValues: {
@@ -934,18 +1268,25 @@
 				}
 			}
 		);
-		authenticationElement.mount( '.frm-link-authentication-element' );
-		authenticationElement.on( 'change', getAuthenticationChangeHandler( cardElement, emailInput ) );
+		linkAuthElement.mount( '.frm-link-authentication-element' );
+		linkAuthElement.on( 'change', getAuthenticationChangeHandler( cardElement, emailInput ) );
+		linkAuthElement.on( 'blur', validateLinkAuthenticationElement );
 
 		/**
 		 * Stripe does not support the red required asterisk that we show on our other fields.
 		 * So we add one ourselves positioned absolute on top of the iframe.
 		 */
-		authenticationElement.on( 'ready', function() {
+		linkAuthElement.on( 'ready', function() {
 			authenticationMountTarget.style.position = 'relative';
 
+			if ( authenticationMountTarget.querySelector( '.frm_required' ) ) {
+				// Remounting against another intent fires 'ready' again, and the asterisk from the
+				// previous mount is still there.
+				return;
+			}
+
 			const requiredIndicator = document.createElement( 'span' );
-			requiredIndicator.textContent = '*';
+			requiredIndicator.textContent = getEmailRequiredIndicator( cardElement );
 			requiredIndicator.className = 'frm_required';
 			requiredIndicator.style.position = 'absolute';
 			requiredIndicator.style.fontSize = 'var(--font-size)';
@@ -956,6 +1297,131 @@
 			requiredIndicator.setAttribute( 'aria-hidden', 'true' );
 			authenticationMountTarget.append( requiredIndicator );
 		} );
+	}
+
+	/**
+	 * Get the required indicator for the Stripe email, matching the mapped Email field.
+	 * An optional field has an empty indicator, so fall back to another field in the form, then '*'.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} cardElement
+	 * @return {string} The indicator text.
+	 */
+	function getEmailRequiredIndicator( cardElement ) {
+		const { emailField } = linkEmailMount;
+		const form = cardElement.closest( 'form' );
+		const indicators = [];
+
+		if ( emailField && 'hidden' !== emailField.getAttribute( 'type' ) ) {
+			indicators.push( emailField.querySelector( '.frm_required' ) );
+		}
+		if ( form ) {
+			indicators.push( ...form.querySelectorAll( '.frm_primary_label .frm_required' ) );
+		}
+
+		for ( const indicator of indicators ) {
+			const text = indicator ? indicator.textContent.trim() : '';
+			if ( text ) {
+				return text;
+			}
+		}
+
+		return '*';
+	}
+
+	/**
+	 * Show a Formidable error under the Stripe email when it is left empty or invalid.
+	 * Stripe only outlines the input inside its iframe, which is not announced to screen readers.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function validateLinkAuthenticationElement() {
+		if ( linkAuthenticationElementIsComplete ) {
+			removeLinkAuthenticationError();
+			return;
+		}
+
+		const { emailInput } = linkEmailMount;
+		const messageType = linkAuthenticationElementIsEmpty ? 'reqmsg' : 'invmsg';
+		let message = emailInput?.dataset?.[ messageType ] || '';
+
+		if ( ! message ) {
+			message = linkAuthenticationElementIsEmpty ? frm_stripe_vars.email_blank_msg : frm_stripe_vars.email_invalid_msg;
+		}
+
+		showLinkAuthenticationError( message );
+	}
+
+	/**
+	 * Get the field container that holds errors for the Stripe email.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Element} The field container to add the error to.
+	 */
+	function getLinkAuthenticationErrorContainer() {
+		const { emailField, authenticationMountTarget } = linkEmailMount;
+		if ( emailField?.classList?.contains( 'frm_form_field' ) ) {
+			return emailField;
+		}
+		return authenticationMountTarget;
+	}
+
+	/**
+	 * Add or replace the error under the Stripe email, using the markup Formidable uses for field errors.
+	 * The input is inside Stripe's iframe and cannot point to the error with aria-describedby,
+	 * so the error always gets role="alert" to be announced.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string} message
+	 * @return {void}
+	 */
+	function showLinkAuthenticationError( message ) {
+		const container = getLinkAuthenticationErrorContainer();
+		const { emailInput } = linkEmailMount;
+		const existing = container.querySelector( ':scope > .frm_error' );
+
+		if ( existing && existing.textContent === message ) {
+			// Inserting the same alert again would repeat the announcement on every blur.
+			return;
+		}
+
+		removeLinkAuthenticationError();
+
+		const error = document.createElement( 'div' );
+		error.className = 'frm_error';
+		error.id = emailInput?.id ? `frm_error_${ emailInput.id }` : 'frm_error_field_stripe_link_email';
+		error.setAttribute( 'role', 'alert' );
+		error.setAttribute( 'data-frm-error', '' );
+		error.textContent = message;
+
+		container.classList.add( 'frm_blank_field' );
+		container.append( error );
+	}
+
+	/**
+	 * Remove the error under the Stripe email.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function removeLinkAuthenticationError() {
+		if ( ! linkEmailMount ) {
+			return;
+		}
+
+		const container = getLinkAuthenticationErrorContainer();
+		const error = container.querySelector( ':scope > .frm_error' );
+
+		container.classList.remove( 'frm_blank_field' );
+		if ( error ) {
+			error.remove();
+		}
 	}
 
 	/**
@@ -977,8 +1443,8 @@
 	}
 
 	/**
-	 * Remove families that the page loads as web fonts from a font stack.
-	 * The Stripe iframe does not load them, so it falls back to the rest of the stack.
+	 * Remove families that the page loads as web fonts from a font stack, unless they are passed to Stripe.
+	 * The Stripe iframe only loads the web fonts from getWebFontSources(), so it falls back to the rest of the stack for others.
 	 *
 	 * @since 6.35
 	 *
@@ -986,10 +1452,215 @@
 	 * @return {string} The font stack without web fonts.
 	 */
 	function removeWebFonts( fontFamily ) {
-		const unquote = family => family.trim().replace( /^['"]|['"]$/g, '' ).toLowerCase();
-		const webFonts = Array.from( document.fonts, font => unquote( font.family ) );
-		const families = fontFamily.split( ',' ).filter( family => family.trim() && ! webFonts.includes( unquote( family ) ) );
+		const webFonts = Array.from( document.fonts, font => normalizeFontFamily( font.family ) );
+		const stripeFonts = getWebFontSources().map( source => source.family );
+		const families = fontFamily.split( ',' ).filter( family => {
+			const name = normalizeFontFamily( family );
+			return name && ( stripeFonts.includes( name ) || ! webFonts.includes( name ) );
+		} );
 		return families.length ? families.map( family => family.trim() ).join( ', ' ) : 'sans-serif';
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param {string} family A font family name, quoted or not.
+	 * @return {string} The lowercase family name without quotes.
+	 */
+	function normalizeFontFamily( family ) {
+		return family.trim().replace( /^['"]|['"]$/g, '' ).toLowerCase();
+	}
+
+	/**
+	 * Get the families in the form style's Input and Label font stacks.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<string>} Normalized family names.
+	 */
+	function getStyleFontFamilies() {
+		const families = [];
+		[ '.Input', '.Label' ].forEach( selector => {
+			const fontFamily = frm_stripe_vars.appearanceRules[ selector ]?.fontFamily || '';
+			fontFamily.split( ',' ).forEach( family => families.push( normalizeFontFamily( family ) ) );
+		} );
+		return families.filter( Boolean );
+	}
+
+	/**
+	 * Get the page's web fonts that the form style uses, as Stripe font sources.
+	 * The Stripe iframe can't use fonts loaded by the page, so they are passed to stripe.elements() with the fonts option.
+	 * Same-site stylesheets are read for their `@font-face` rules. Cross-origin ones can't be read, so only Google Fonts and Bunny Fonts stylesheets are passed, as CSS URLs.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<{family: string, font: Object}>} Each source and the normalized family name it loads.
+	 */
+	function getWebFontSources() {
+		if ( webFontSources ) {
+			return webFontSources;
+		}
+
+		const families = getStyleFontFamilies();
+		webFontSources = [];
+		if ( families.length ) {
+			Array.from( document.styleSheets ).forEach( sheet => addSheetFontSources( sheet, families, webFontSources ) );
+		}
+		return webFontSources;
+	}
+
+	/**
+	 * Get the fonts option for stripe.elements().
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<Object|Promise<Object>>} Stripe font sources, with a promise for each font file read from this site.
+	 */
+	function getStripeFonts() {
+		// A stylesheet that loads several families is one source, so it is only passed once.
+		const fonts = Array.from( new Set( getWebFontSources().map( source => source.font ) ) );
+		return fonts.map( maybeInlineFontFile );
+	}
+
+	/**
+	 * Pass a font file from this site to Stripe as a data URL.
+	 * The Stripe iframe loads font files cross-origin, so a file served without a CORS header that allows js.stripe.com would not load.
+	 * The page has usually loaded the file already, so it comes from the browser cache.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Object} font A Stripe font source.
+	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read within 3 seconds.
+	 */
+	function maybeInlineFontFile( font ) {
+		const match = font.src?.match( /url\("([^"]+)"\)(\s*format\([^)]*\))?/ );
+		if ( ! match || new URL( match[ 1 ] ).origin !== window.location.origin ) {
+			return font;
+		}
+
+		const read = fetch( match[ 1 ] )
+			.then( response => response.ok ? response.blob() : Promise.reject( response.status ) )
+			.then( blob => new Promise( ( resolve, reject ) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve( reader.result );
+				reader.onerror = reject;
+				reader.readAsDataURL( blob );
+			} ) )
+			.then( dataUrl => Object.assign( {}, font, { src: `url("${ dataUrl }")${ match[ 2 ] || '' }` } ) )
+			.catch( () => font );
+
+		// The elements wait for the file, so a stalled request falls back to the URL instead of leaving the submit button disabled.
+		let timer;
+		const timeout = new Promise( resolve => {
+			timer = setTimeout( () => resolve( font ), 3000 );
+		} );
+		return Promise.race( [ read, timeout ] ).finally( () => clearTimeout( timer ) );
+	}
+
+	/**
+	 * Add the font sources for the given families from a stylesheet.
+	 *
+	 * @since x.x
+	 *
+	 * @param {CSSStyleSheet}                         sheet
+	 * @param {Array<string>}                         families Normalized family names to look for.
+	 * @param {Array<{family: string, font: Object}>} sources  The list to add to.
+	 * @return {void}
+	 */
+	function addSheetFontSources( sheet, families, sources ) {
+		let rules;
+		try {
+			rules = sheet.cssRules;
+		} catch ( e ) {
+			// A cross-origin stylesheet can't be read, but Stripe can load a font service's CSS itself.
+			const font = { cssSrc: sheet.href };
+			getFontServiceFamilies( sheet.href ).filter( family => families.includes( family ) ).forEach( family => {
+				sources.push( { family, font } );
+			} );
+			return;
+		}
+
+		addRuleFontSources( rules, sheet.href || document.baseURI, families, sources );
+	}
+
+	/**
+	 * Add the font sources for the given families from a list of CSS rules, including nested and imported rules.
+	 *
+	 * @since x.x
+	 *
+	 * @param {CSSRuleList}                           rules
+	 * @param {string}                                baseUrl  The URL relative font file paths are resolved against.
+	 * @param {Array<string>}                         families Normalized family names to look for.
+	 * @param {Array<{family: string, font: Object}>} sources  The list to add to.
+	 * @return {void}
+	 */
+	function addRuleFontSources( rules, baseUrl, families, sources ) {
+		Array.from( rules ).forEach( rule => {
+			if ( rule.styleSheet ) {
+				addSheetFontSources( rule.styleSheet, families, sources );
+				return;
+			}
+
+			if ( ! ( rule instanceof CSSFontFaceRule ) ) {
+				if ( rule.cssRules ) {
+					addRuleFontSources( rule.cssRules, baseUrl, families, sources );
+				}
+				return;
+			}
+
+			const family = normalizeFontFamily( rule.style.getPropertyValue( 'font-family' ) );
+			const src = rule.style.getPropertyValue( 'src' );
+			if ( ! src || ! families.includes( family ) ) {
+				return;
+			}
+
+			const font = {
+				family: rule.style.getPropertyValue( 'font-family' ).trim().replace( /^['"]|['"]$/g, '' ),
+				// Stripe loads the font from its own iframe, so relative paths have to be made absolute.
+				src: src.replace( /url\((['"]?)([^'")]+)\1\)/g, ( match, quote, url ) => `url("${ new URL( url, baseUrl ).href }")` )
+			};
+			const descriptors = {
+				weight: 'font-weight',
+				style: 'font-style',
+				unicodeRange: 'unicode-range',
+				display: 'font-display'
+			};
+			Object.keys( descriptors ).forEach( key => {
+				const value = rule.style.getPropertyValue( descriptors[ key ] ).trim();
+				if ( value ) {
+					font[ key ] = value;
+				}
+			} );
+			sources.push( { family, font } );
+		} );
+	}
+
+	/**
+	 * Get the families a Google Fonts or Bunny Fonts stylesheet URL loads.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string|null} href Stylesheet URL.
+	 * @return {Array<string>} Normalized family names, empty for any other URL.
+	 */
+	function getFontServiceFamilies( href ) {
+		let url;
+		try {
+			url = new URL( href );
+		} catch ( e ) {
+			return [];
+		}
+
+		if ( 'https:' !== url.protocol || ! [ 'fonts.googleapis.com', 'fonts.bunny.net' ].includes( url.hostname ) ) {
+			return [];
+		}
+
+		// The css2 API repeats the family parameter, the older css API separates families with a pipe.
+		const families = [];
+		url.searchParams.getAll( 'family' ).forEach( param => {
+			param.split( '|' ).forEach( family => families.push( normalizeFontFamily( family.split( ':' )[ 0 ] ) ) );
+		} );
+		return families;
 	}
 
 	/**
@@ -1051,6 +1722,12 @@
 
 		return function( event ) {
 			linkAuthenticationElementIsComplete = event.complete;
+			linkAuthenticationElementIsEmpty = event.empty;
+
+			if ( linkAuthenticationElementIsComplete ) {
+				// Clear an error from an earlier blur as soon as the email is valid.
+				removeLinkAuthenticationError();
+			}
 
 			if ( linkAuthenticationElementIsComplete && emailInput !== undefined ) {
 				syncEmailInput( event.value.email );
@@ -1106,8 +1783,8 @@
 	 * @return {string} Layout type for Stripe elements.
 	 */
 	function getLayout() {
-		const settings = getStripeSettings()[ 0 ];
-		return settings.layout || 'tabs';
+		const settings = getActiveStripeSetting();
+		return settings?.layout || 'tabs';
 	}
 
 	/**
@@ -1124,22 +1801,38 @@
 		// With Stripe Link this is used instead of a Credit Card field (it still includes Credit Card fields).
 		cardElement.parentNode.insertBefore( createMountTarget( 'frm-payment-element' ), cardElement );
 
-		const paymentElement = elements.create(
+		createPaymentElement();
+		listenForBillingDetailsChanges( cardElement.closest( 'form' ) );
+	}
+
+	/**
+	 * Create and mount the Payment Element against the current intent.
+	 *
+	 * Separate from insertPaymentElement() so it can run again when the form switches to a
+	 * different intent, reusing the mount target the first mount inserted.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function createPaymentElement() {
+		const { cardElement } = stripeLinkMount;
+		const billingDetails = getBillingDetailsDefault();
+
+		linkPaymentElement = elements.create(
 			'payment',
 			{
 				layout: {
 					type: getLayout()
 				},
 				defaultValues: {
-					billingDetails: {
-						name: getFullNameValueDefault(),
-						phone: ''
-					}
+					billingDetails
 				}
 			}
 		);
-		paymentElement.mount( '.frm-payment-element' );
-		paymentElement.on( 'change', handlePaymentElementChange );
+		lastBillingDetails = JSON.stringify( billingDetails );
+		linkPaymentElement.mount( '.frm-payment-element' );
+		linkPaymentElement.on( 'change', handlePaymentElementChange );
 
 		function handlePaymentElementChange( event ) {
 			stripeLinkElementIsComplete = event.complete;
@@ -1152,6 +1845,119 @@
 				}
 			);
 		}
+	}
+
+	/**
+	 * Keep the Payment Element's name and country in step with the mapped form fields.
+	 * Stripe only reads defaultValues when the element is created, so send them again on change.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} form
+	 * @return {void}
+	 */
+	function listenForBillingDetailsChanges( form ) {
+		if ( ! form || formsListeningForBillingDetails.has( form ) ) {
+			return;
+		}
+
+		formsListeningForBillingDetails.add( form );
+
+		const handler = changeEvent => {
+			if ( ! isBillingDetailsInput( changeEvent.target ) ) {
+				return;
+			}
+			clearTimeout( billingDetailsTimer );
+			billingDetailsTimer = setTimeout( updateBillingDetails, BILLING_DETAILS_DELAY );
+		};
+
+		form.addEventListener( 'input', handler );
+		form.addEventListener( 'change', handler );
+	}
+
+	/**
+	 * Check if an input belongs to a field mapped to the Stripe name or address settings.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} input
+	 * @return {boolean} True if the input is in a mapped field.
+	 */
+	function isBillingDetailsInput( input ) {
+		const fieldContainer = 'function' === typeof input?.closest ? input.closest( '.frm_form_field' ) : null;
+		if ( ! fieldContainer ) {
+			return false;
+		}
+
+		// A name or address field is a combo field, so check the outer container too.
+		const outerContainer = fieldContainer.parentElement ? fieldContainer.parentElement.closest( '.frm_form_field' ) : null;
+
+		return [ 'first_name', 'last_name', 'address' ].some( settingKey => {
+			const settingField = checkForStripeSettingField( settingKey );
+			return settingField && ( settingField === fieldContainer || settingField === outerContainer );
+		} );
+	}
+
+	/**
+	 * Send the current name and country to the Payment Element.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function updateBillingDetails() {
+		const billingDetails = getBillingDetailsDefault();
+		const serialized = JSON.stringify( billingDetails );
+
+		if ( ! linkPaymentElement || serialized === lastBillingDetails ) {
+			return;
+		}
+
+		lastBillingDetails = serialized;
+		// Stripe merges update() options shallowly, so the whole billingDetails object is sent each time.
+		linkPaymentElement.update( { defaultValues: { billingDetails } } );
+	}
+
+	/**
+	 * Get the billing details to prefill in the Payment Element.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Object} Name, phone and, when known, the address country.
+	 */
+	function getBillingDetailsDefault() {
+		const billingDetails = {
+			name: getFullNameValueDefault(),
+			phone: ''
+		};
+		const country = getCountryCodeDefault();
+
+		if ( country ) {
+			billingDetails.address = { country };
+		}
+
+		return billingDetails;
+	}
+
+	/**
+	 * Get the two letter code of the country picked in the mapped Address field.
+	 *
+	 * @since x.x
+	 *
+	 * @return {string} The country code, or an empty string if there is none.
+	 */
+	function getCountryCodeDefault() {
+		const addressField = checkForStripeSettingField( 'address' );
+		if ( ! addressField || 'hidden' === addressField.getAttribute( 'type' ) ) {
+			return '';
+		}
+
+		const countryDropdown = addressField.querySelector( 'select[name$="[country]"]' );
+		if ( ! countryDropdown?.selectedOptions.length ) {
+			return '';
+		}
+
+		return countryDropdown.selectedOptions[ 0 ].getAttribute( 'data-code' ) || '';
 	}
 
 	/**
@@ -1225,13 +2031,27 @@
 		const nameValues = [];
 		const firstNameField = checkForStripeSettingField( 'first_name' );
 		if ( false !== firstNameField ) {
-			nameValues.push( getSettingFieldValue( firstNameField ) );
+			nameValues.push( getNameSettingFieldValue( firstNameField, 'first' ) );
 		}
 		const lastNameField = checkForStripeSettingField( 'last_name' );
 		if ( false !== lastNameField ) {
-			nameValues.push( getSettingFieldValue( lastNameField ) );
+			nameValues.push( getNameSettingFieldValue( lastNameField, 'last' ) );
 		}
-		return nameValues.join( ' ' );
+		return nameValues.filter( Boolean ).join( ' ' );
+	}
+
+	/**
+	 * Get a mapped name value. A Name field holds both parts, so read the matching sub field.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Element} field        Field container or hidden input.
+	 * @param {string}  subFieldName 'first' or 'last'.
+	 * @return {string} The name, or the field value when it is not a Name field.
+	 */
+	function getNameSettingFieldValue( field, subFieldName ) {
+		const subFieldInput = 'hidden' !== field.getAttribute( 'type' ) ? field.querySelector( `.frm_combo_inputs_container .frm_form_subfield-${ subFieldName } input` ) : null;
+		return subFieldInput ? subFieldInput.value : getSettingFieldValue( field );
 	}
 
 	/**
@@ -1260,7 +2080,7 @@
 	}
 
 	/**
-	 * @param {string} settingKey supports 'first_name', 'last_name', and 'email'.
+	 * @param {string} settingKey supports 'first_name', 'last_name', 'address', and 'email'.
 	 * @return {Element|false} Setting field element or false.
 	 */
 	function checkForStripeSettingField( settingKey ) {
