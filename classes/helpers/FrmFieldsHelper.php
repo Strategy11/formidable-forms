@@ -436,7 +436,7 @@ class FrmFieldsHelper {
 			$value = sanitize_text_field( $_POST['field_options'][ $setting ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.NonceVerification.Missing, SlevomatCodingStandard.Files.LineLength.LineTooLong
 		} else {
 			$value = wp_unslash( $_POST['field_options'][ $setting ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Missing, SlevomatCodingStandard.Files.LineLength.LineTooLong
-			FrmAppHelper::sanitize_value( 'wp_kses_post', $value );
+			FrmAppHelper::sanitize_value( 'FrmAppHelper::kses_post', $value );
 		}
 	}
 
@@ -1036,7 +1036,7 @@ class FrmFieldsHelper {
 			$value = trim( $value );
 		}
 
-		FrmAppHelper::sanitize_value( 'wp_kses_post', $value );
+		FrmAppHelper::sanitize_value( 'FrmAppHelper::kses_post', $value );
 
 		return $value;
 	}

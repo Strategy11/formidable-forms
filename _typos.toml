@@ -57,6 +57,8 @@ PN = "PN"
 Ot = "Ot"
 # This is used in a Sniff to reference a PHP function that does exist.
 writeable = "writeable"
+# `ambien` is a real denylist word, used in a spam check test for words inside ordinary text.
+ambien = "ambien"
 
 [default.extend-identifiers]
 66afe9 = "66afe9"
