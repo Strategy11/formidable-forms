@@ -1011,7 +1011,7 @@ class FrmAppHelper {
 	public static function sanitize_with_html( &$value ) {
 		if ( current_user_can( 'frm_edit_entries' ) || current_user_can( 'administrator' ) ) {
 			// Only strip unsafe HTML like scripts for a privileged user submitting a form.
-			self::sanitize_value( 'wp_kses_post', $value );
+			self::sanitize_value( self::class . '::kses_post', $value );
 		} else {
 			self::sanitize_value( self::class . '::strip_most_html', $value );
 		}
@@ -1051,7 +1051,7 @@ class FrmAppHelper {
 		 */
 		$allowed_html = apply_filters( 'frm_allowed_form_input_html', $allowed_html );
 
-		return wp_kses( $value, $allowed_html );
+		return wp_kses( self::escape_less_than( $value ), $allowed_html );
 	}
 
 	/**
@@ -1135,7 +1135,41 @@ class FrmAppHelper {
 	 * @return string
 	 */
 	public static function kses( $value, $allowed = array() ) {
-		return wp_kses( $value, self::allowed_html( $allowed ) );
+		return wp_kses( self::escape_less_than( $value ), self::allowed_html( $allowed ) );
+	}
+
+	/**
+	 * Sanitize the value with wp_kses_post without losing text after a stray "<".
+	 *
+	 * @since x.x
+	 *
+	 * @param string $value The value to sanitize.
+	 *
+	 * @return string
+	 */
+	public static function kses_post( $value ) {
+		return wp_kses_post( self::escape_less_than( $value ) );
+	}
+
+	/**
+	 * Encode each "<" that does not open a complete tag, so kses keeps the text after it.
+	 *
+	 * Since WordPress 7.2, kses reads "x<y then z" as an unclosed tag and drops everything after "<".
+	 * Earlier versions encoded the "<" instead. This gives the same result on every version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
+	 * @since x.x
+	 *
+	 * @param mixed $value The value about to be passed to kses.
+	 *
+	 * @return mixed
+	 */
+	private static function escape_less_than( $value ) {
+		if ( ! is_string( $value ) || ! str_contains( $value, '<' ) ) {
+			return $value;
+		}
+
+		return wp_pre_kses_less_than( $value );
 	}
 
 	/**
