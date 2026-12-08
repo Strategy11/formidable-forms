@@ -14,6 +14,38 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmAbilitiesHelper {
 
 	/**
+	 * Build the field options input schema for field and form writes.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $description Merge behavior for this ability.
+	 *
+	 * @return array
+	 */
+	public static function get_field_options_schema( $description ) {
+		$schema = array(
+			'type'        => 'object',
+			'description' => $description,
+		);
+
+		/**
+		 * Describe optional settings for MCP clients. Identify the applicable field
+		 * type in each property's description, since updates can omit the field type.
+		 *
+		 * @since x.x
+		 *
+		 * @param array $properties JSON Schema properties keyed by stored option name.
+		 */
+		$properties = apply_filters( 'frm_mcp_field_options_properties', array() );
+
+		if ( is_array( $properties ) && $properties ) {
+			$schema['properties'] = $properties;
+		}
+
+		return $schema;
+	}
+
+	/**
 	 * Register one ability, unless the name is already taken.
 	 *
 	 * Every Formidable family ability goes through here. The Abilities API
