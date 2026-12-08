@@ -72,6 +72,7 @@ $panel-bottom: $launcher-offset + $launcher-button + $launcher-gap;
 }
 
 .frm-launcher.is-menu {
+
 	.frm-launcher__icon.is-help {
 		opacity: 0;
 		transform: scale(0.25) rotate(45deg);
@@ -138,6 +139,7 @@ $panel-bottom: $launcher-offset + $launcher-button + $launcher-gap;
 }
 
 .rtl {
+
 	.frm-launcher__menu,
 	.frm-launcher__card,
 	&.frm-launcher-on .frm-welcome-tour .frm-checklist,
@@ -489,6 +491,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 }
 
 .frm-whats-new.is-open {
+
 	.frm-whats-new__backdrop,
 	.frm-whats-new__dialog {
 		opacity: 1;
@@ -550,7 +553,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 		height: 84px;
 		border-radius: calc(var(--medium-radius) * 1.25);
 		background: radial-gradient(70% 70% at 62% 80%, var(--primary-300) 0%, var(--primary-500) 45%, var(--primary-700) 100%);
-		box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.55), 0 0 0 1px var(--primary-700), 0 12px 24px -6px color-mix(in srgb, var(--primary-500) 45%, transparent);
+		box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.55), 0 0 0 1px var(--primary-700), 0 12px 24px -6px color-mix(in sRGB, var(--primary-500) 45%, transparent);
 		color: #fff;
 		transition-delay: 0s;
 
@@ -565,6 +568,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 
 // The side tiles fan out from behind the sparkle as the modal opens.
 .frm-whats-new:not(.is-open) {
+
 	.frm-whats-new__tile.is-left {
 		opacity: 0;
 		transform: translate(34px, 9px) rotate(0);
@@ -686,6 +690,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 }
 
 @media (max-width: 782px) {
+
 	.frm-launcher {
 		inset-inline-end: 12px;
 		inset-block-end: 12px;
@@ -700,6 +705,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	}
 
 	.rtl {
+
 		.frm-launcher__menu,
 		.frm-launcher__card,
 		&.frm-launcher-on .frm-welcome-tour .frm-checklist,
@@ -710,6 +716,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
 	.frm-launcher__button,
 	.frm-launcher__icon,
 	.frm-launcher__menu,

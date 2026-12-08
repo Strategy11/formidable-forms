@@ -10,7 +10,8 @@
 		"**/frm-legacy-paypal.css",
 		"**/font_icons.css",
 		"**/frm_testing_mode.css",
-		"**/welcome-tour.css"
+		"**/welcome-tour.css",
+		"**/help-launcher.css"
 	],
 	"rules": {
 		"no-descending-specificity": null,

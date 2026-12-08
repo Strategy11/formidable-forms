@@ -46,6 +46,7 @@ export default [
 			'js/formidable-settings-components.js',
 			'js/formidable-web-components.js',
 			'js/frm_testing_mode.js',
+			'js/help-launcher.js',
 			'js/welcome-tour.js',
 			'*.config.js',
 			'*.config.mjs',
