@@ -136,6 +136,47 @@ class FrmStrpLiteAppHelper {
 	}
 
 	/**
+	 * Get the Stripe mode a stored payment or subscription was made in.
+	 * A record from before the test column existed uses the active mode.
+	 *
+	 * @since x.x
+	 *
+	 * @param false|object $record A stored payment or subscription.
+	 *
+	 * @return string 'live' or 'test'.
+	 */
+	public static function get_mode_for_payment( $record ) {
+		if ( $record && isset( $record->test ) ) {
+			return $record->test ? 'test' : 'live';
+		}
+
+		return self::active_mode();
+	}
+
+	/**
+	 * Look up an intent by id when its mode is not yet known. The Test Mode add-on
+	 * may add a recent preview payment's mode through frm_strp_lookup_modes.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $intent_id       The payment or setup intent id.
+	 * @param bool   $is_setup_intent True to look up a setup intent.
+	 *
+	 * @return false|object
+	 */
+	public static function get_intent_across_modes( $intent_id, $is_setup_intent = false ) {
+		foreach ( self::get_event_lookup_modes() as $mode ) {
+			$intent = $is_setup_intent ? FrmStrpLiteConnectApiAdapter::get_setup_intent( $intent_id, $mode ) : FrmStrpLiteConnectApiAdapter::get_intent( $intent_id, $mode );
+
+			if ( is_object( $intent ) ) {
+				return $intent;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Add education about Stripe fees.
 	 *
 	 * @param string             $content UTM Content for the admin upgrade link.
