@@ -21,7 +21,8 @@ const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes:
 }, {});
 
 // Bundle each translation separately. English is included in the widget.
-const altchaLocaleDir = './node_modules/altcha/dist/i18n';
+// Resolve from this file, since add-ons load this config from their own folder.
+const altchaLocaleDir = path.resolve( __dirname, 'node_modules/altcha/dist/i18n' );
 const altchaTranslations = fs.readdirSync( altchaLocaleDir )
   .filter( file => /^[a-z]{2}(?:-[a-z\d]+)?\.js$/.test( file ) && file !== 'en.js' )
   .reduce( ( translations, file ) => {
