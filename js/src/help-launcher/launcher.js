@@ -126,6 +126,8 @@ export function initializeLauncher( root, settings, whatsNew ) {
 		show( back );
 	};
 
+	const menuItems = () => [ ...menu.querySelectorAll( '[role="menuitem"]' ) ].filter( item => ! item.hidden && ! item.closest( '[hidden]' ) );
+
 	button.addEventListener( 'click', () => {
 		if ( 'menu' === open ) {
 			closeMenu();
@@ -133,6 +135,8 @@ export function initializeLauncher( root, settings, whatsNew ) {
 		}
 		returnTo = open;
 		show( 'menu' );
+		// Keyboard users land in the menu (the menu sits before the button in the page).
+		menuItems()[ 0 ]?.focus( { preventScroll: true } );
 	} );
 
 	menu.addEventListener( 'click', event => {
@@ -182,6 +186,26 @@ export function initializeLauncher( root, settings, whatsNew ) {
 
 	document.addEventListener( 'keydown', event => {
 		if ( 'Escape' === event.key && 'menu' === open ) {
+			closeMenu();
+			button.focus();
+		}
+	} );
+
+	// Menu keys: arrows and Home/End move between items, Tab leaves the menu back to the button.
+	menu.addEventListener( 'keydown', event => {
+		const items = menuItems();
+		const index = items.indexOf( document.activeElement );
+		const moves = {
+			ArrowDown: index + 1,
+			ArrowUp: index - 1,
+			Home: 0,
+			End: items.length - 1,
+		};
+		if ( event.key in moves ) {
+			event.preventDefault();
+			items[ ( moves[ event.key ] + items.length ) % items.length ]?.focus();
+		} else if ( 'Tab' === event.key ) {
+			event.preventDefault();
 			closeMenu();
 			button.focus();
 		}

@@ -215,6 +215,11 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 		box-shadow: none;
 	}
 
+	&:focus-visible {
+		outline: 2px solid var(--primary-500);
+		outline-offset: -2px;
+	}
+
 	> svg {
 		flex: none;
 		color: var(--grey-500);
@@ -374,12 +379,17 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	border: 0;
 	border-radius: 6px;
 	background: none;
-	color: var(--grey-400);
+	color: var(--grey-500);
 	cursor: pointer;
 
 	&:hover {
 		background: var(--grey-50);
 		color: var(--grey-700);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--primary-500);
+		outline-offset: 1px;
 	}
 
 	svg {
@@ -415,6 +425,11 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	&:focus {
 		background: var(--primary-600);
 		color: #fff;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--primary-500);
+		outline-offset: 2px;
 	}
 
 	&:active {
@@ -659,11 +674,14 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 		display: inline-flex !important;
 		align-items: center;
 		justify-content: center;
-		height: 44px;
-		border-radius: 999px !important;
 		font-size: 14px;
 		font-weight: 500;
 		text-decoration: none;
+
+		&:focus-visible {
+			outline: 2px solid var(--primary-500);
+			outline-offset: 2px;
+		}
 	}
 }
 
@@ -671,6 +689,23 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	.frm-launcher {
 		inset-inline-end: 12px;
 		inset-block-end: 12px;
+	}
+
+	// The panels follow the button in, keeping the same 12px gap above it.
+	.frm-launcher__menu,
+	.frm-launcher__card,
+	.frm-launcher-on .frm-welcome-tour .frm-checklist,
+	.frm-launcher-on #frm-plugin-feedback {
+		inset: auto 12px calc(#{$panel-bottom} - 12px) auto !important;
+	}
+
+	.rtl {
+		.frm-launcher__menu,
+		.frm-launcher__card,
+		&.frm-launcher-on .frm-welcome-tour .frm-checklist,
+		&.frm-launcher-on #frm-plugin-feedback {
+			inset: auto auto calc(#{$panel-bottom} - 12px) 12px !important;
+		}
 	}
 }
 
