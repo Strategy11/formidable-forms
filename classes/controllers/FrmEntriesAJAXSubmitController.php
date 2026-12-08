@@ -43,19 +43,25 @@ class FrmEntriesAJAXSubmitController {
 		$form_id = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
 
 		if ( ! $form_id ) {
-			wp_send_json( $response );
+			// phpcs:ignore Formidable.CodeAnalysis.PreferWpSendJson -- Old cached formidable.js parses this as text, a JSON Content-Type would break it.
+			echo json_encode( $response );
+			wp_die();
 		}
 
 		$form = FrmForm::getOne( $form_id );
 
 		if ( ! $form ) {
-			wp_send_json( $response );
+			// phpcs:ignore Formidable.CodeAnalysis.PreferWpSendJson -- Old cached formidable.js parses this as text, a JSON Content-Type would break it.
+			echo json_encode( $response );
+			wp_die();
 		}
 
 		if ( ! FrmForm::is_ajax_on( $form ) ) {
 			// This continues in the Pro version as it is required for other features including in-place edit.
 			// In Lite, if AJAX submit is not on, just exit early as this function is getting called incorrectly.
-			wp_send_json( $response );
+			// phpcs:ignore Formidable.CodeAnalysis.PreferWpSendJson -- Old cached formidable.js parses this as text, a JSON Content-Type would break it.
+			echo json_encode( $response );
+			wp_die();
 		}
 
 		$errors = FrmEntryValidate::validate( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -109,7 +115,9 @@ class FrmEntriesAJAXSubmitController {
 
 		$response = self::check_for_failed_form_submission( $response, $form );
 
-		wp_send_json( $response );
+		// phpcs:ignore Formidable.CodeAnalysis.PreferWpSendJson -- Old cached formidable.js parses this as text, a JSON Content-Type would break it.
+		echo json_encode( $response );
+		wp_die();
 	}
 
 	/**
