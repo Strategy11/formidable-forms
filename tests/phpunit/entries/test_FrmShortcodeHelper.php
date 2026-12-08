@@ -74,5 +74,20 @@ class test_FrmShortcodeHelper extends FrmUnitTest {
 			FrmShortcodeHelper::remove_inline_conditions( false, 'form_name', '', $no_title );
 			$this->assertSame( $code['no_title'], $no_title );
 		}
+
+		// A null replacement removes the tag without a str_replace() deprecation notice.
+		$null_html = 'Before [form_name] After';
+		$errors    = array();
+		set_error_handler(
+			static function ( $errno, $errstr ) use ( &$errors ) {
+				$errors[] = $errstr;
+				return true;
+			}
+		);
+		FrmShortcodeHelper::remove_inline_conditions( true, 'form_name', null, $null_html );
+		restore_error_handler();
+
+		$this->assertSame( array(), $errors );
+		$this->assertSame( 'Before  After', $null_html );
 	}
 }

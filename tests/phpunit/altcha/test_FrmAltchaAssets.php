@@ -8,7 +8,7 @@
 /**
  * @group altcha
  */
-class test_FrmAltchaAssets extends WP_UnitTestCase {
+class test_FrmAltchaAssets extends FrmUnitTest {
 
 	/**
 	 * Language selected for the current request.
@@ -39,7 +39,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 		global $wp_scripts;
 
 		$previous_scripts = $wp_scripts;
-		$wp_scripts       = null;
+		$wp_scripts       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$this->language   = $language;
 		add_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );
 
@@ -71,7 +71,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 			}
 		} finally {
 			remove_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );
-			$wp_scripts = $previous_scripts;
+			$wp_scripts = $previous_scripts; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
 	}
 
