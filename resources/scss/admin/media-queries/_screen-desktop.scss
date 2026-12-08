@@ -35,7 +35,10 @@
 
 	#frm_bs_dropdown .frm_bstooltip {
 
-		/* There isn't enough room for the title on a screen this size so just hide it. */
-		display: none !important;
+		/* There isn't enough room for the title on a screen this size, so hide it visually but keep it as the form switcher's accessible name. */
+		position: absolute !important;
+		width: 1px;
+		height: 1px;
+		clip-path: inset(50%);
 	}
 }
