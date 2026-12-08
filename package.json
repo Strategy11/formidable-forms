@@ -14,7 +14,7 @@
 		"test:js": "node --test tests/js/*.test.mjs",
 		"package-plugin": "./bin/build-plugin.sh formidable",
 		"set-version": "./bin/set-version.sh formidable formidable classes/helpers/FrmAppHelper",
-		"minimize": "npx google-closure-compiler --js=js/formidable.js --js_output_file=js/formidable.min.js --compilation_level=WHITESPACE && npx google-closure-compiler --js=stripe/js/frmstrp.js --js_output_file=stripe/js/frmstrp.min.js --compilation_level=WHITESPACE",
+		"minimize": "terser js/formidable.js -o js/formidable.min.js && terser stripe/js/frmstrp.js -o stripe/js/frmstrp.min.js",
 		"zip": "./bin/zip-plugin.sh formidable",
 		"git-release": "./bin/git-release.sh formidable formidable-forms",
 		"makepot": "wp i18n make-pot . languages/formidable.pot --skip-audit",
@@ -24,7 +24,7 @@
 		"phpunit": "./vendor/bin/phpunit",
 		"phpcs": "./vendor/bin/phpcs --parallel=10 ./",
 		"phpcbf": "./vendor/bin/phpcbf --parallel=10 ./",
-		"env": "wp-env",
+		"env": "npx --yes @wordpress/env@11",
 		"e2e:run": "cypress run --config-file cypress.config.js",
 		"e2e:githubrun": "cypress run --config-file cypress.config.js --env FORMIDABLE_FOLDER=formidable-forms"
 	},
@@ -46,7 +46,6 @@
 		"@stylistic/eslint-plugin": "^5.10.0",
 		"@wordpress/babel-plugin-makepot": "^5.25.0",
 		"@wordpress/browserslist-config": "^5.30.0",
-		"@wordpress/env": "^11.8.0",
 		"@wordpress/eslint-plugin": "^24.2.0",
 		"@wordpress/stylelint-config": "^23.31.0",
 		"axe-core": "^4.9.1",
@@ -70,13 +69,13 @@
 		"oxlint": "^1.59.0",
 		"prettier": "^3.8.1",
 		"stylelint": "^16.26.1",
-		"stylelint-scss": "^6.14.0"
+		"stylelint-scss": "^6.14.0",
+		"terser": "^5.46.0"
 	},
 	"optionalDependencies": {
 		"babel-loader": "9.2.1",
 		"css-loader": "6.2.0",
 		"css-unicode-loader": "^1.0.3",
-		"google-closure-compiler": "^20240317.0.0",
 		"mini-css-extract-plugin": "^2.9.2",
 		"sass-embedded": "1.108.2",
 		"sass-loader": "16.0.3",

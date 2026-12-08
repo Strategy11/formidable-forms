@@ -96,7 +96,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 *
 	 * @param int|string $form_id
 	 *
-	 * @return array
+	 * @return WP_Post[]
 	 */
 	public static function get_actions_before_submit( $form_id ) {
 		$payment_actions = self::get_actions_for_form( $form_id );
@@ -594,19 +594,40 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 
 		$style_settings = self::get_style_settings_for_form( $form_id );
 		$stripe_vars    = array(
-			'publishable_key' => $publishable,
-			'https_error'     => __( 'Stripe payments require HTTPS. Please use a secure URL or contact the site administrator.', 'formidable' ),
-			'form_id'         => $form_id,
-			'nonce'           => wp_create_nonce( 'frm_strp_ajax' ),
-			'ajax'            => esc_url_raw( FrmAppHelper::get_ajax_url() ),
-			'settings'        => $action_settings,
-			'locale'          => self::get_locale(),
-			'baseFontSize'    => $style_settings['field_font_size'],
-			'appearanceRules' => self::get_appearance_rules( $style_settings ),
-			'account_id'      => FrmStrpLiteConnectHelper::get_account_id(),
+			'publishable_key'   => $publishable,
+			'https_error'       => __( 'Stripe payments require HTTPS. Please use a secure URL or contact the site administrator.', 'formidable' ),
+			// Used under the Stripe email when the mapped Email field has no message of its own.
+			'email_blank_msg'   => __( 'Email cannot be blank.', 'formidable' ),
+			'email_invalid_msg' => __( 'Email is invalid.', 'formidable' ),
+			'form_id'           => $form_id,
+			'nonce'             => wp_create_nonce( 'frm_strp_ajax' ),
+			'ajax'              => esc_url_raw( FrmAppHelper::get_ajax_url() ),
+			'settings'          => $action_settings,
+			'locale'            => self::get_locale(),
+			'baseFontSize'      => $style_settings['field_font_size'],
+			'appearanceRules'   => self::get_appearance_rules( $style_settings ),
+			'account_id'        => FrmStrpLiteConnectHelper::get_account_id(),
 		);
 
 		wp_localize_script( 'formidable-stripe', 'frm_stripe_vars', $stripe_vars );
+	}
+
+	/**
+	 * Pass the fields an action's conditional logic reads to JavaScript.
+	 *
+	 * A change to any of them can select a different action, and so a different intent or amount,
+	 * even when no amount uses a field shortcode.
+	 *
+	 * @since x.x
+	 *
+	 * @param array   $js_vars        The action settings passed to JavaScript.
+	 * @param WP_Post $payment_action The payment action the settings belong to.
+	 *
+	 * @return array
+	 */
+	public static function add_logic_fields_to_js_vars( $js_vars, $payment_action ) {
+		$js_vars['logic_fields'] = FrmStrpLiteFormIntentHelper::get_logic_field_ids( $payment_action );
+		return $js_vars;
 	}
 
 	/**
