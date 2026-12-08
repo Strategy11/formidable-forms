@@ -154,6 +154,8 @@ class FrmHooksController {
 		FrmMcpController::load_hooks();
 		FrmAbilitiesController::load_hooks();
 
+		FrmAddonsController::load_hooks();
+
 		// GDPR
 		add_filter( 'frm_is_field_required', 'FrmFieldGdpr::force_required_field', 10, 2 );
 	}
