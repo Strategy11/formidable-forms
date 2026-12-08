@@ -216,6 +216,72 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * WP-Cron, WP-CLI and automatic updates rebuild the update_plugins transient outside of wp-admin.
+	 *
+	 * @covers FrmAddonsController::load_hooks
+	 *
+	 * @return void
+	 */
+	public function test_update_check_is_registered_outside_admin() {
+		$this->assertFalse( is_admin(), 'This test needs a request outside of wp-admin.' );
+		$this->assertSame( 10, has_filter( 'pre_set_site_transient_update_plugins', 'FrmAddonsController::check_update' ) );
+	}
+
+	/**
+	 * A licensed update must reach the transient when it is rebuilt outside of wp-admin.
+	 *
+	 * @covers FrmAddonsController::check_update
+	 *
+	 * @return void
+	 */
+	public function test_update_is_added_when_the_transient_is_rebuilt_outside_admin() {
+		$license_key      = 'fixture-license';
+		$addon            = new stdClass();
+		$addon->store_url = 'https://formidableforms.com';
+		$addon->license   = $license_key;
+		$register         = static function ( $plugins ) use ( $addon ) {
+			$plugins['formidable_pro'] = $addon;
+			return $plugins;
+		};
+		$feed             = array(
+			'93790' => array(
+				'title'       => 'Formidable Forms',
+				'plugin'      => 'formidable/formidable.php',
+				'new_version' => '999.0',
+				'package'     => 'https://downloads.formidableforms.com/fixture.zip',
+			),
+		);
+		$request          = static function () use ( $feed ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( $feed ),
+				'headers'  => array(),
+			);
+		};
+		$api              = new FrmFormApi( $license_key );
+		$api->reset_cached();
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+		add_filter( 'frm_installed_addons', $register );
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			set_site_transient( 'update_plugins', new stdClass() );
+			$transient = get_site_transient( 'update_plugins' );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+			remove_filter( 'frm_installed_addons', $register );
+			remove_filter( 'pre_http_request', $request );
+			$api->reset_cached();
+			delete_site_transient( 'update_plugins' );
+		}
+
+		$this->assertFalse( is_admin() );
+		$this->assertArrayHasKey( 'formidable/formidable.php', $transient->response ?? array(), 'The update should be in the transient.' );
+		$this->assertSame( '999.0', $transient->response['formidable/formidable.php']->new_version );
+	}
+
+	/**
 	 * Build a stand-in for an installed add-on that needs its own license.
 	 *
 	 * @param string $name The add-on name shown in the license settings.

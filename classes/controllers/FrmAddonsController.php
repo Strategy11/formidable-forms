@@ -30,13 +30,24 @@ class FrmAddonsController {
 	private static $prepared_addons = array();
 
 	/**
+	 * Add Pro and add-on updates to the update_plugins transient on every request.
+	 * WP-Cron, WP-CLI and automatic updates rebuild it outside of wp-admin.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function load_hooks() {
+		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
+	}
+
+	/**
 	 * @since 6.15
 	 *
 	 * @return void
 	 */
 	public static function load_admin_hooks() {
 		add_action( 'admin_menu', self::class . '::menu', 100 );
-		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
 
 		if ( ! FrmAppHelper::is_admin_page( 'formidable-addons' ) ) {
 			return;
@@ -58,6 +69,7 @@ class FrmAddonsController {
 		$version         = FrmAppHelper::plugin_version();
 		$js_dependencies = array(
 			'wp-i18n',
+			'wp-dom-ready',
 			// This prevents a console error "wp.hooks is undefined" in WP versions older than 5.7.
 			'wp-hooks',
 			'formidable_dom',
@@ -459,8 +471,10 @@ class FrmAddonsController {
 	 */
 	public static function get_plugins_for_license_settings() {
 		$plugins = apply_filters( 'frm_installed_addons', array() );
+
 		foreach ( $plugins as $slug => $plugin ) {
 			$is_pro = 'formidable_pro' === $slug || 'Formidable Pro' === $plugin->plugin_name;
+
 			if ( $is_pro || $plugin->is_parent_licence || ! $plugin->needs_license || ! empty( $plugin->is_boost ) ) {
 				unset( $plugins[ $slug ] );
 			}
