@@ -125,6 +125,42 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	}
 
 	/**
+	 * Show the refund link as a sidebar action, matching the Edit and Delete rows.
+	 * Only complete payments with a receipt can be refunded.
+	 * When a gateway filters the link into anything other than a single anchor,
+	 * the filtered markup is shown as is so the action is never lost.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $payment The payment row.
+	 *
+	 * @return void
+	 */
+	public static function show_refund_action( $payment ) {
+		if ( ! isset( $payment->status ) || 'complete' !== $payment->status || empty( $payment->receipt_id ) ) {
+			return;
+		}
+
+		$link = trim( self::refund_link( $payment ) );
+
+		if ( '' === $link ) {
+			return;
+		}
+
+		echo '<div class="misc-pub-section">';
+
+		if ( preg_match( '/^(<a\b[^>]*>)[^<]*<\/a>$/i', $link, $matches ) ) {
+			FrmTransLiteAppHelper::echo_confirmation_link( $matches[1] );
+			FrmAppHelper::icon_by_class( 'frmfont frm_back' );
+			echo ' <span class="frm_link_label">' . esc_html__( 'Refund Payment', 'formidable' ) . '</span></a>';
+		} else {
+			FrmTransLiteAppHelper::echo_confirmation_link( $link );
+		}
+
+		echo '<div class="clear"></div></div>';
+	}
+
+	/**
 	 * Show a link to a payment entry (unless it is deleted).
 	 *
 	 * @param object $payment
