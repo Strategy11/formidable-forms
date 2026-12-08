@@ -106,7 +106,13 @@ class FrmStrpLiteEventsController {
 			$status_changed = ! $is_partial_refund && FrmTransLiteAppHelper::claim_payment_status_change( $payment->id, $this->status );
 			$updated        = $frm_payment->update( $payment->id, $payment_values );
 
-			if ( $status_changed && false !== $updated ) {
+			if ( false === $updated ) {
+				FrmTransLiteLog::log_message( 'Stripe Webhook Message', 'Unable to save the note and values for payment ' . $payment->id . '.' );
+			}
+
+			if ( $status_changed ) {
+				// The status is already saved, so no later request can claim it again. Run the triggers
+				// now, even if the note could not be saved, or they never run.
 				$run_triggers = true;
 			}
 		}//end if

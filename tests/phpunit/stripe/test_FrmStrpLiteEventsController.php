@@ -152,6 +152,65 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 	}
 
 	/**
+	 * The payment actions still run when the status is claimed but the note and values fail to save.
+	 * The claim already changed the status, so no later request could run them.
+	 *
+	 * @covers FrmStrpLiteEventsController::set_payment_status
+	 */
+	public function test_set_payment_status_runs_actions_when_update_fails() {
+		add_filter( 'pre_http_request', array( $this, 'block_http_request' ) );
+
+		$form       = $this->factory->form->create_and_get();
+		$entry      = $this->factory->entry->create_and_get( $this->factory->field->generate_entry_array( $form ) );
+		$payment_id = $this->create_payment( 'pending', 'pi_update_fails', $entry->id );
+		$fired      = $this->count_status_actions( 'complete' );
+
+		// Drop the full row update that $wpdb->update() builds, and keep the conditional status claim.
+		$fail_update = function ( $query ) {
+			return str_contains( $query, 'frm_payments` SET `' ) ? '' : $query;
+		};
+		add_filter( 'query', $fail_update );
+		$this->run_set_payment_status( 'complete', 'pi_update_fails' );
+		remove_filter( 'query', $fail_update );
+
+		$this->assertSame( 'complete', ( new FrmTransLitePayment() )->get_one( $payment_id )->status );
+		$this->assertSame( 1, $fired->count() );
+	}
+
+	/**
+	 * A failed payment event is ignored while the intent can still finish, so a paid order is not marked failed.
+	 *
+	 * @covers FrmStrpLiteEventsController::handle_event
+	 * @covers FrmStrpLiteEventsController::is_waiting_for_3d_secure_to_finish
+	 */
+	public function test_failed_payment_event_waits_for_3d_secure() {
+		$this->set_connect_account( 'test' );
+		$controller = new FrmStrpLiteEventsController();
+		$this->set_private_property( $controller, 'mode', 'test' );
+
+		$payment_id = $this->create_payment( 'pending', 'pi_needs_action' );
+		$this->respond_to_connect_requests(
+			array(
+				'id'     => 'pi_needs_action',
+				'status' => 'succeeded',
+			)
+		);
+		$this->run_failed_payment_event( $controller, 'pi_needs_action' );
+		$this->assertSame( 'pending', ( new FrmTransLitePayment() )->get_one( $payment_id )->status );
+
+		remove_all_filters( 'pre_http_request' );
+		$payment_id = $this->create_payment( 'pending', 'pi_needs_method' );
+		$this->respond_to_connect_requests(
+			array(
+				'id'     => 'pi_needs_method',
+				'status' => 'requires_payment_method',
+			)
+		);
+		$this->run_failed_payment_event( $controller, 'pi_needs_method' );
+		$this->assertSame( 'failed', ( new FrmTransLitePayment() )->get_one( $payment_id )->status );
+	}
+
+	/**
 	 * Events the server groups by mode are kept in their group. Any others are checked in the polled mode.
 	 *
 	 * @covers FrmStrpLiteConnectHelper::get_unprocessed_events_by_mode
@@ -248,6 +307,28 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 			)
 		);
 		$this->run_private_method( array( $controller, 'set_payment_status' ), array() );
+	}
+
+	/**
+	 * @param FrmStrpLiteEventsController $controller
+	 * @param string                      $intent_id
+	 *
+	 * @return void
+	 */
+	private function run_failed_payment_event( $controller, $intent_id ) {
+		$event               = new stdClass();
+		$event->type         = 'payment_intent.payment_failed';
+		$event->data         = new stdClass();
+		$event->data->object = (object) array(
+			'id'              => $intent_id,
+			'object'          => 'payment_intent',
+			'amount'          => 1000,
+			'amount_refunded' => 0,
+		);
+
+		$this->set_private_property( $controller, 'event', $event );
+		$this->set_private_property( $controller, 'charge', null );
+		$this->run_private_method( array( $controller, 'handle_event' ), array() );
 	}
 
 	/**
