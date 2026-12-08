@@ -227,10 +227,20 @@ module.exports = function createShortcodes( { builderPage, frmAdminJs, triggerCh
 			key.classList.add( 'frm_hidden' );
 			triggerEvent( key, 'change' );
 		} else {
+			if ( key.options.length === 1 && id.options.length > 1 ) {
+				const options = document.createDocumentFragment();
+				for ( const option of id.options ) {
+					if ( option.hasAttribute( 'data-key' ) ) {
+						options.append( new Option( option.textContent, option.dataset.key ) );
+					}
+				}
+				key.append( options );
+			}
 			id.classList.add( 'frm_hidden' );
 			key.classList.remove( 'frm_hidden' );
 			triggerEvent( id, 'change' );
 		}
+		setLogicExample();
 	}
 
 	function setLogicExample() {

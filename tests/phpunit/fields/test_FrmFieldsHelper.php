@@ -201,6 +201,26 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Since WordPress 7.2, kses drops all text after a "<" followed by a letter.
+	 * Both sides of a comparison were cut the same way, so different values could match.
+	 * The pre_kses filter reproduces that on every WordPress version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
+	 * @see FrmFieldsHelper::value_meets_condition
+	 */
+	public function test_value_meets_condition_keeps_text_after_less_than() {
+		$drop_text_after_unclosed_tag = static function ( $content ) {
+			return preg_replace( '/<[a-zA-Z][^>]*$/s', '', $content );
+		};
+		add_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+
+		$this->assertFalse( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then q' ) );
+		$this->assertTrue( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then z' ) );
+
+		remove_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+	}
+
+	/**
 	 * Covers FrmFieldsHelper::get_draft_field_results
 	 */
 	public function test_get_draft_field_results() {
