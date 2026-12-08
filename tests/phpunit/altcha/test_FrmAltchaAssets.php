@@ -8,7 +8,7 @@
 /**
  * @group altcha
  */
-class test_FrmAltchaAssets extends WP_UnitTestCase {
+class test_FrmAltchaAssets extends FrmUnitTest {
 
 	/**
 	 * Language selected for the current request.
@@ -34,11 +34,12 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 	 * @param string $language    Selected widget language.
 	 * @param string $translation Expected translation filename, or empty for English.
 	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'translation_cases' )]
 	public function test_translation_dependency( $language, $translation ) {
 		global $wp_scripts;
 
 		$previous_scripts = $wp_scripts;
-		$wp_scripts       = null;
+		$wp_scripts       = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$this->language   = $language;
 		add_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );
 
@@ -70,7 +71,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 			}
 		} finally {
 			remove_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );
-			$wp_scripts = $previous_scripts;
+			$wp_scripts = $previous_scripts; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
 	}
 
@@ -83,6 +84,7 @@ class test_FrmAltchaAssets extends WP_UnitTestCase {
 	 * @param string $language    Selected widget language.
 	 * @param string $translation Expected translation filename, or empty for English.
 	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'translation_cases' )]
 	public function test_widget_language_matches_loaded_translation( $language, $translation ) {
 		$this->language = $language;
 		add_filter( 'frm_altcha_language', array( $this, 'filter_language' ) );
