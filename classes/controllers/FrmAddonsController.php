@@ -30,13 +30,24 @@ class FrmAddonsController {
 	private static $prepared_addons = array();
 
 	/**
+	 * Add Pro and add-on updates to the update_plugins transient on every request.
+	 * WP-Cron, WP-CLI and automatic updates rebuild it outside of wp-admin.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function load_hooks() {
+		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
+	}
+
+	/**
 	 * @since 6.15
 	 *
 	 * @return void
 	 */
 	public static function load_admin_hooks() {
 		add_action( 'admin_menu', self::class . '::menu', 100 );
-		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
 
 		if ( ! FrmAppHelper::is_admin_page( 'formidable-addons' ) ) {
 			return;
