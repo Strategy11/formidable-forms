@@ -2,9 +2,9 @@
 Contributors: formidableforms, sswells, srwells
 Tags: form builder, contact form, contact form plugin, ai form builder, forms
 Requires at least: 6.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 7.1.1
+Stable tag: 7.2
 
 The drag and drop AI form builder for contact forms, multi-step forms, payment forms, quizzes, polls, surveys, calculators, and web apps.
 
@@ -366,6 +366,46 @@ Using our Zapier integration, you can easily connect your website with over 5,00
 See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/integrations).
 
 == Changelog ==
+= 7.2 =
+* New: ALTCHA is now available as a built-in CAPTCHA that needs no account or API keys, and it is the default when no CAPTCHA keys are saved. Existing CAPTCHA fields on sites with no saved keys will now show ALTCHA and require it to submit.
+* New: The builder sidebar has a new Outline tab that lists pages, sections and fields in order, with search.
+* New: Dropdowns can now sort their options into option groups, including from Bulk Edit Options using ## Group name lines.
+* New: About 30 more style settings, including label, description and submit button settings, now update instantly in the visual styler preview.
+* New: Page and View dropdowns now show the ID next to each title.
+* New: The builder sidebar tabs and text previews now work better with a keyboard and screen readers.
+* New: The frm_field_updated action now receives the previous form ID as a second argument.
+* Performance: The generated stylesheet is much smaller on sites with many styles.
+* Performance: Admin JavaScript now loads by screen, so most admin pages load much less JavaScript.
+* Performance: The builder now loads large forms faster.
+* Performance: Saving settings on a large form no longer updates every field when nothing has changed.
+* Performance: Saving an entry no longer rewrites values that have not changed, making draft saves on large forms faster.
+* Performance: The visual styler now loads faster, and the browser caches its CSS until a style is saved.
+* Performance: Product totals no longer slow down long forms with many dropdowns.
+* Performance: The Import/Export page now loads faster on sites with many forms.
+* Performance: Global Settings no longer waits on a request to GitHub for the MCP skill release while the page loads.
+* Fix: On WordPress 7.2, text after a stray < character would be removed when saving entries and settings.
+* Fix: On WordPress 7.2, Bulk Edit Options would drop every option after the first one containing a < character.
+* Fix: Stripe, PayPal and Square could load into the wrong Payment field when more than one gateway was used on the same form.
+* Fix: Forms with more than 200 fields could lose their last fields when part of the cache was missing, and the builder could add a second submit button.
+* Fix: Email addresses could be flagged as spam when they contained a word from the bundled denylist.
+* Fix: Saving a draft could flag the entry as spam when CAPTCHA spam handling was set to save spam entries.
+* Fix: URL fields only validated the first part of a host name, so some invalid URLs were accepted.
+* Fix: The PayPal button would always show as gold when Blue was selected.
+* Fix: The Submit button would stay disabled after closing the PayPal or Venmo pop-up and then choosing Credit Card.
+* Fix: PayPal subscriptions could show No payment methods available when the action was saved with a Card only layout.
+* Fix: The Stripe-only Capture Payment setting would show for PayPal and Square after switching from Recurring back to One-time.
+* Fix: A refunded payment would still show as Completed until the page was reloaded.
+* Fix: 14 countries in the Address dropdown had no country code, so Stripe customers created from those addresses had no country.
+* Fix: Fields added quickly in the builder could be saved out of order.
+* Fix: Hidden columns on admin list pages would reset when the inbox unread count changed.
+* Fix: A calculation's field list would include the field being edited, allowing it to reference itself.
+* Fix: In Pro, the frmEndFormLoading event would not fire after going to a previous page, and buttons could stay disabled.
+* Fix: JavaScript strings, including block titles and descriptions, could not be translated on translate.wordpress.org.
+* Fix: On the entries list for all forms, the entry link would wrap the Form column link.
+* Fix: An Undefined variable $submit_padding PHP warning has been fixed for styles saved in older versions.
+* Fix: A str_replace(): Passing null to parameter #2 ($replace) of type array|string is deprecated message has been fixed.
+* The s11-fp icon font has been reduced to the four icons still used by add-ons, helping to reduce the file size of this plugin.
+
 = 7.1.1 =
 * Fix: Invisible reCAPTCHA v2 no longer blocks form submission when "Allow multiple reCAPTCHAs" is off.
 * Fix: Clicking "Click here to set up progress indicator" in the form builder no longer causes an error, and the Rootline settings now open.
@@ -426,56 +466,6 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 * Fix: The Square script no longer shows a Missing Dependencies warning in the visual styler.
 * Fix: The list-entries, list-forms, list-fields, list-payments, and list-subscriptions abilities now return correct defaults and no longer error on star rating or scale fields, spam entries, or a missing payments table.
 * Fix: The create-field and update-field abilities skipped the settings clean-up that the builder runs.
-
-= 7.0 =
-* Security: Additional permission checks have been added to prevent unauthorized plugin installations.
-* Security: Download URL validation has been hardened to prevent downloads from untrusted sources.
-* New: Built-in MCP support now lets AI assistants manage forms, entries, styles, actions, payments, and subscriptions.
-* New: Suspected spam can now be saved for review instead of blocking submissions.
-* New: Entries can now be marked as spam or not spam, with details about failed spam checks.
-* New: Autocomplete settings are now available in Lite.
-* New: Validation errors now include a clickable summary that focuses the input needing correction.
-* New: Default validation messages now provide guidance for email addresses, URLs, phone numbers, and numbers.
-* New: Name and Address inputs now display more specific validation errors for missing parts.
-* New: Form settings now include a GDPR section.
-* New: Style classes can now be renamed in the visual styler.
-* New: Global Settings now warns before leaving with unsaved changes.
-* New: PayPal Commerce actions now support conditional logic.
-* New: Website/URL inputs now include an option to accept international domain names.
-* New: Clicking a section header in the builder now selects the whole section.
-* New: Keyboard navigation, screen reader support, and color contrast have been improved across admin pages.
-* New: Payment connection errors now explain when the selected gateway or mode needs to be connected.
-* New: A new frm_show_clickable_field_errors filter has been added for disabling the validation error summary.
-* New: New frm_before_entry_meta_change, frm_after_entry_meta_change, and frm_entry_meta_write_failed hooks have been added for tracking entry data changes.
-* New: New frm_prepare_other_input and frm_include_other_input hooks have been added for customizing Other option text boxes.
-* New: A form can now have more than one Stripe Link action. A one-time and a recurring action each get their own Stripe intent, and each payment keeps the action that created it.
-* New: On multi-page forms, a Stripe intent is now only created when the buyer reaches the page with the payment field, so skipped pages don't leave unused intents.
-* New: Shipping details are now sent to Stripe for one-time payments when the billing name and address are filled in.
-* New: A clear error now shows when live Stripe payments are used on a page that isn't HTTPS.
-* New: The Stripe card and Link inputs now use the form style's input font, and fall back to defaults when a form has no style.
-* Performance: The builder now loads faster and uses less memory when editing large forms.
-* Performance: The form switcher, form templates page, and forms list now use faster database queries.
-* Fix: Stripe Link payments could not be retried after a failed payment.
-* Fix: Stripe Link payment descriptions could remain blank when buyers did not return after paying.
-* Fix: Stripe subscriptions could fail with a No such price error.
-* Fix: Stripe payment amounts would not refresh correctly after pricing changes.
-* Fix: The license status shown while connecting would be wrong.
-* Fix: Resetting styles would use the wrong defaults and leave Quick Settings colors unchanged.
-* Fix: Spam and form errors would reload the page instead of showing on the form when submitting with AJAX.
-* Fix: In Pro, custom validation errors would remain visible after correcting a value.
-* Fix: Single Product names and prices would not update immediately in the builder preview.
-* Fix: Selecting groups inside a section could unexpectedly clear other selections in the builder.
-* Fix: AJAX submission success messages would not receive focus for screen reader users.
-* Fix: In Pro, validation errors in repeaters would not correctly set aria-invalid.
-* Fix: Stripe Link payments can now be retried after a failure. The failed payment is marked failed, its entry is removed, and the submit button stays disabled until cleanup finishes.
-* Fix: A payment left pending by an earlier failed attempt no longer blocks a retry on the same intent.
-* Fix: Stripe Link payment descriptions are now filled in by the webhook when the buyer never returns to the site.
-* Fix: Stripe subscriptions no longer fail with a No such price error when the plan needs to be created.
-* Fix: The Stripe amount now refreshes after a conditional pricing change, and Stripe is only called when the amount actually changed.
-* Fix: A returning Stripe Link payment now uses the action saved on the payment, even if the form's settings changed after the buyer submitted.
-* Fix: Stripe webhook events that belong to another site or plugin are now ignored instead of returning errors and being passed on as handled.
-* Fix: A subscription cancel event for a subscription that isn't on this site no longer causes an error.
-* Fix: Posted Stripe client secrets are now checked against Stripe before they're trusted.
 
 [See changelog for all versions](https://raw.githubusercontent.com/Strategy11/formidable-forms/master/changelog.txt)
 
