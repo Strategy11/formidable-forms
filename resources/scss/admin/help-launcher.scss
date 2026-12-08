@@ -539,9 +539,11 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 		color: #fff;
 		transition-delay: 0s;
 
+		// The Formidable mark, in white, lifted off the glossy tile.
 		svg {
-			width: 36px;
-			height: 36px;
+			width: 44px;
+			height: 44px;
+			filter: drop-shadow(0 1px 1.5px rgba(1, 60, 140, 0.35));
 		}
 	}
 }
