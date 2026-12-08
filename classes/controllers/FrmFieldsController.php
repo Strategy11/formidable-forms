@@ -568,9 +568,15 @@ class FrmFieldsController {
 
 		$field = FrmFieldsHelper::setup_edit_vars( $field );
 
-		$opts = FrmAppHelper::get_param( 'opts', '', 'post', 'wp_kses_post' );
+		// Sanitize each line on its own. A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
+		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
 		$opts = explode( "\n", rtrim( $opts, "\n" ) );
-		$opts = array_map( 'trim', $opts );
+		$opts = array_map(
+			static function ( $opt ) {
+				return trim( FrmAppHelper::kses_post( $opt ) );
+			},
+			$opts
+		);
 
 		$separate                = FrmAppHelper::get_param( 'separate', '', 'post', 'sanitize_text_field' );
 		$field['separate_value'] = $separate === 'true';

@@ -191,12 +191,11 @@ class FrmAbilitiesFieldsController {
 							'type'        => 'string',
 							'description' => __( 'Placeholder text shown in empty fields.', 'formidable' ),
 						),
-						'field_options' => array(
-							'type'        => 'object',
-							'description' => __(
+						'field_options' => FrmAbilitiesHelper::get_field_options_schema(
+							__(
 								'Field options, merged over the type defaults: format, minnum, maxnum, step, classes, conditional logic, calculations, and the rest.',
 								'formidable'
-							),
+							)
 						),
 					),
 				),
@@ -263,12 +262,11 @@ class FrmAbilitiesFieldsController {
 								'formidable'
 							),
 						),
-						'field_options' => array(
-							'type'        => 'object',
-							'description' => __(
+						'field_options' => FrmAbilitiesHelper::get_field_options_schema(
+							__(
 								'Field options, merged into the ones already stored. Send only the keys to change. A key sent empty is cleared.',
 								'formidable'
-							),
+							)
 						),
 						'default_value' => array(
 							'type'        => 'string',

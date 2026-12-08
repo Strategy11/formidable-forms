@@ -399,6 +399,8 @@ class FrmStyleCssMerger {
 	 * would have to move to share a position is renamed so it stays with its own style.
 	 * No rule is placed ahead of an earlier rule that is not scoped to its own style, like
 	 * custom CSS or `.frm_form_submit_style`, when the two could compete in the cascade.
+	 * A rule that is not scoped to its own style is also never placed ahead of a rule from
+	 * an earlier style that it could compete with, since it applies to that style's forms too.
 	 *
 	 * @since x.x
 	 *
@@ -413,6 +415,8 @@ class FrmStyleCssMerger {
 		$order = array();
 		// Rules not scoped to their style printed so far, grouped by the properties they set.
 		$unscoped_rules = array();
+		// Every rule from the styles before the current one, grouped like the unscoped rules.
+		$earlier_rules = array();
 
 		foreach ( $sequences as $index => $rules ) {
 			$positions = array_flip( $order );
@@ -434,6 +438,10 @@ class FrmStyleCssMerger {
 					$key .= "\x05" . $index;
 				}
 
+				if ( ! $rule['scoped'] ) {
+					$barrier = max( $barrier, self::get_barrier( $rule, $positions, $earlier_rules ) );
+				}
+
 				$cursor = max( $cursor, $barrier );
 
 				array_splice( $order, $cursor + 1, 0, array( $key ) );
@@ -447,6 +455,10 @@ class FrmStyleCssMerger {
 			}//end foreach
 
 			$sequences[ $index ] = $renamed;
+
+			foreach ( $renamed as $key => $rule ) {
+				self::add_unscoped_rule( $earlier_rules, $key, $rule );
+			}
 		}//end foreach
 
 		return $order;
@@ -569,9 +581,9 @@ class FrmStyleCssMerger {
 	/**
 	 * @since x.x
 	 *
-	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules grouped by property and importance. Updated.
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Rules grouped by property and importance. Updated.
 	 * @param string                                                                      $key            The rule's key in the order.
-	 * @param array                                                                       $rule           A rule that is not scoped to its style.
+	 * @param array                                                                       $rule           The rule to add.
 	 *
 	 * @return void
 	 */
@@ -780,6 +792,21 @@ class FrmStyleCssMerger {
 	 * @return string
 	 */
 	private static function class_selector( $selector, $classes ) {
+		// Repeated classes in one selector must all refer to the same style.
+		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
+			foreach ( FrmCssSelectorHelper::split_selector_list( $selector ) as $part ) {
+				if ( substr_count( $part, self::PLACEHOLDER ) > 1 ) {
+					$selectors = array();
+
+					foreach ( $classes as $class ) {
+						$selectors[] = str_replace( self::PLACEHOLDER, $class, $selector );
+					}
+
+					return implode( ',', $selectors );
+				}
+			}
+		}
+
 		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
 		return str_replace( self::PLACEHOLDER, $replacement, $selector );
 	}

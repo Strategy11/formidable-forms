@@ -66,7 +66,9 @@ class FrmHooksController {
 		add_filter( 'widget_text', 'do_shortcode' );
 
 		add_action( 'frm_enqueue_form_scripts', 'FrmAltchaController::maybe_enqueue_for_form' );
-		add_filter( 'frm_validate_entry', 'FrmAltchaController::claim_solution', 999 );
+		// Spend the solution after every other validator, so a later error never leaves the visitor with a spent solution.
+		add_filter( 'frm_validate_entry', 'FrmAltchaController::claim_solution', PHP_INT_MAX );
+		add_filter( 'frm_entries_before_create', 'FrmAltchaController::release_solutions', PHP_INT_MAX );
 		add_filter( 'frm_validate_captcha_field_entry', 'FrmAltchaController::missing_solution_message', 10, 4 );
 		add_filter( 'frm_usage_snapshot', 'FrmAltchaUsageHelper::add_snapshot_data' );
 		add_action( FrmAltchaReplayHelper::PURGE_HOOK, 'FrmAltchaReplayHelper::purge' );
@@ -151,6 +153,8 @@ class FrmHooksController {
 		// site where an API add-on that predates the move still owns them.
 		FrmMcpController::load_hooks();
 		FrmAbilitiesController::load_hooks();
+
+		FrmAddonsController::load_hooks();
 
 		// GDPR
 		add_filter( 'frm_is_field_required', 'FrmFieldGdpr::force_required_field', 10, 2 );
