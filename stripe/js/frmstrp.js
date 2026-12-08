@@ -13,6 +13,7 @@
 	let linkSubmitController = false;
 	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
+	let webFontSources = false;
 
 	const triggerCustomEvent = function( el, eventName, data ) {
 		frmFrontForm.triggerCustomEvent( el, eventName, data );
@@ -785,22 +786,32 @@
 			appearance.variables.colorPrimary = maybeAdjustColorForStripe( primaryColor, backdrop );
 		}
 
-		elements = frmstripe.elements( { clientSecret, appearance } );
-		isStripeLink = true;
+		const mountElements = fonts => {
+			elements = frmstripe.elements( { clientSecret, appearance, fonts } );
+			isStripeLink = true;
 
-		insertAuthenticationElement( cardElement );
-		insertPaymentElement( cardElement );
+			insertAuthenticationElement( cardElement );
+			insertPaymentElement( cardElement );
 
-		const form = cardElement.closest( 'form' );
-		if ( form ) {
-			listenForFieldMutations( form, cardElement );
+			const form = cardElement.closest( 'form' );
+			if ( form ) {
+				listenForFieldMutations( form, cardElement );
+			}
+
+			triggerCustomEvent(
+				document,
+				'frmStripeLiteLoadElements',
+				{ cardElement }
+			);
+		};
+
+		const fonts = getStripeFonts();
+		if ( fonts.some( font => font instanceof Promise ) ) {
+			// Wait for this site's font files to be read, so they can be passed to Stripe.
+			Promise.all( fonts ).then( mountElements );
+		} else {
+			mountElements( fonts );
 		}
-
-		triggerCustomEvent(
-			document,
-			'frmStripeLiteLoadElements',
-			{ cardElement }
-		);
 	}
 
 	/**
@@ -977,8 +988,8 @@
 	}
 
 	/**
-	 * Remove families that the page loads as web fonts from a font stack.
-	 * The Stripe iframe does not load them, so it falls back to the rest of the stack.
+	 * Remove families that the page loads as web fonts from a font stack, unless they are passed to Stripe.
+	 * The Stripe iframe only loads the web fonts from getWebFontSources(), so it falls back to the rest of the stack for others.
 	 *
 	 * @since 6.35
 	 *
@@ -986,10 +997,208 @@
 	 * @return {string} The font stack without web fonts.
 	 */
 	function removeWebFonts( fontFamily ) {
-		const unquote = family => family.trim().replace( /^['"]|['"]$/g, '' ).toLowerCase();
-		const webFonts = Array.from( document.fonts, font => unquote( font.family ) );
-		const families = fontFamily.split( ',' ).filter( family => family.trim() && ! webFonts.includes( unquote( family ) ) );
+		const webFonts = Array.from( document.fonts, font => normalizeFontFamily( font.family ) );
+		const stripeFonts = getWebFontSources().map( source => source.family );
+		const families = fontFamily.split( ',' ).filter( family => {
+			const name = normalizeFontFamily( family );
+			return name && ( stripeFonts.includes( name ) || ! webFonts.includes( name ) );
+		} );
 		return families.length ? families.map( family => family.trim() ).join( ', ' ) : 'sans-serif';
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param {string} family A font family name, quoted or not.
+	 * @return {string} The lowercase family name without quotes.
+	 */
+	function normalizeFontFamily( family ) {
+		return family.trim().replace( /^['"]|['"]$/g, '' ).toLowerCase();
+	}
+
+	/**
+	 * Get the families in the form style's Input and Label font stacks.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<string>} Normalized family names.
+	 */
+	function getStyleFontFamilies() {
+		const families = [];
+		[ '.Input', '.Label' ].forEach( selector => {
+			const fontFamily = frm_stripe_vars.appearanceRules[ selector ]?.fontFamily || '';
+			fontFamily.split( ',' ).forEach( family => families.push( normalizeFontFamily( family ) ) );
+		} );
+		return families.filter( Boolean );
+	}
+
+	/**
+	 * Get the page's web fonts that the form style uses, as Stripe font sources.
+	 * The Stripe iframe can't use fonts loaded by the page, so they are passed to stripe.elements() with the fonts option.
+	 * Same-site stylesheets are read for their `@font-face` rules. Cross-origin ones can't be read, so only Google Fonts and Bunny Fonts stylesheets are passed, as CSS URLs.
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<{family: string, font: Object}>} Each source and the normalized family name it loads.
+	 */
+	function getWebFontSources() {
+		if ( webFontSources ) {
+			return webFontSources;
+		}
+
+		const families = getStyleFontFamilies();
+		webFontSources = [];
+		if ( families.length ) {
+			Array.from( document.styleSheets ).forEach( sheet => addSheetFontSources( sheet, families, webFontSources ) );
+		}
+		return webFontSources;
+	}
+
+	/**
+	 * Get the fonts option for stripe.elements().
+	 *
+	 * @since x.x
+	 *
+	 * @return {Array<Object|Promise<Object>>} Stripe font sources, with a promise for each font file read from this site.
+	 */
+	function getStripeFonts() {
+		// A stylesheet that loads several families is one source, so it is only passed once.
+		const fonts = Array.from( new Set( getWebFontSources().map( source => source.font ) ) );
+		return fonts.map( maybeInlineFontFile );
+	}
+
+	/**
+	 * Pass a font file from this site to Stripe as a data URL.
+	 * The Stripe iframe loads font files cross-origin, so a file served without a CORS header that allows js.stripe.com would not load.
+	 * The page has usually loaded the file already, so it comes from the browser cache.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Object} font A Stripe font source.
+	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read.
+	 */
+	function maybeInlineFontFile( font ) {
+		const match = font.src?.match( /url\("([^"]+)"\)(\s*format\([^)]*\))?/ );
+		if ( ! match || new URL( match[ 1 ] ).origin !== window.location.origin ) {
+			return font;
+		}
+
+		return fetch( match[ 1 ] )
+			.then( response => response.ok ? response.blob() : Promise.reject( response.status ) )
+			.then( blob => new Promise( ( resolve, reject ) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve( reader.result );
+				reader.onerror = reject;
+				reader.readAsDataURL( blob );
+			} ) )
+			.then( dataUrl => Object.assign( {}, font, { src: `url("${ dataUrl }")${ match[ 2 ] || '' }` } ) )
+			.catch( () => font );
+	}
+
+	/**
+	 * Add the font sources for the given families from a stylesheet.
+	 *
+	 * @since x.x
+	 *
+	 * @param {CSSStyleSheet}                         sheet
+	 * @param {Array<string>}                         families Normalized family names to look for.
+	 * @param {Array<{family: string, font: Object}>} sources  The list to add to.
+	 * @return {void}
+	 */
+	function addSheetFontSources( sheet, families, sources ) {
+		let rules;
+		try {
+			rules = sheet.cssRules;
+		} catch ( e ) {
+			// A cross-origin stylesheet can't be read, but Stripe can load a font service's CSS itself.
+			const font = { cssSrc: sheet.href };
+			getFontServiceFamilies( sheet.href ).filter( family => families.includes( family ) ).forEach( family => {
+				sources.push( { family, font } );
+			} );
+			return;
+		}
+
+		addRuleFontSources( rules, sheet.href || document.baseURI, families, sources );
+	}
+
+	/**
+	 * Add the font sources for the given families from a list of CSS rules, including nested and imported rules.
+	 *
+	 * @since x.x
+	 *
+	 * @param {CSSRuleList}                           rules
+	 * @param {string}                                baseUrl  The URL relative font file paths are resolved against.
+	 * @param {Array<string>}                         families Normalized family names to look for.
+	 * @param {Array<{family: string, font: Object}>} sources  The list to add to.
+	 * @return {void}
+	 */
+	function addRuleFontSources( rules, baseUrl, families, sources ) {
+		Array.from( rules ).forEach( rule => {
+			if ( rule.styleSheet ) {
+				addSheetFontSources( rule.styleSheet, families, sources );
+				return;
+			}
+
+			if ( ! ( rule instanceof CSSFontFaceRule ) ) {
+				if ( rule.cssRules ) {
+					addRuleFontSources( rule.cssRules, baseUrl, families, sources );
+				}
+				return;
+			}
+
+			const family = normalizeFontFamily( rule.style.getPropertyValue( 'font-family' ) );
+			const src = rule.style.getPropertyValue( 'src' );
+			if ( ! src || ! families.includes( family ) ) {
+				return;
+			}
+
+			const font = {
+				family: rule.style.getPropertyValue( 'font-family' ).trim().replace( /^['"]|['"]$/g, '' ),
+				// Stripe loads the font from its own iframe, so relative paths have to be made absolute.
+				src: src.replace( /url\((['"]?)([^'")]+)\1\)/g, ( match, quote, url ) => `url("${ new URL( url, baseUrl ).href }")` )
+			};
+			const descriptors = {
+				weight: 'font-weight',
+				style: 'font-style',
+				unicodeRange: 'unicode-range',
+				display: 'font-display'
+			};
+			Object.keys( descriptors ).forEach( key => {
+				const value = rule.style.getPropertyValue( descriptors[ key ] ).trim();
+				if ( value ) {
+					font[ key ] = value;
+				}
+			} );
+			sources.push( { family, font } );
+		} );
+	}
+
+	/**
+	 * Get the families a Google Fonts or Bunny Fonts stylesheet URL loads.
+	 *
+	 * @since x.x
+	 *
+	 * @param {string|null} href Stylesheet URL.
+	 * @return {Array<string>} Normalized family names, empty for any other URL.
+	 */
+	function getFontServiceFamilies( href ) {
+		let url;
+		try {
+			url = new URL( href );
+		} catch ( e ) {
+			return [];
+		}
+
+		if ( 'https:' !== url.protocol || ! [ 'fonts.googleapis.com', 'fonts.bunny.net' ].includes( url.hostname ) ) {
+			return [];
+		}
+
+		// The css2 API repeats the family parameter, the older css API separates families with a pipe.
+		const families = [];
+		url.searchParams.getAll( 'family' ).forEach( param => {
+			param.split( '|' ).forEach( family => families.push( normalizeFontFamily( family.split( ':' )[ 0 ] ) ) );
+		} );
+		return families;
 	}
 
 	/**
