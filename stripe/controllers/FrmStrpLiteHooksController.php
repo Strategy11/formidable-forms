@@ -30,6 +30,7 @@ class FrmStrpLiteHooksController {
 		add_filter( 'frm_setup_edit_entry_vars', 'FrmStrpLiteAppController::maybe_delete_pay_entry', 20, 2 );
 
 		add_filter( 'frm_pro_show_card_callback', 'FrmStrpLiteActionsController::maybe_show_card', 10, 2 );
+		add_filter( 'frm_trans_settings_for_js', 'FrmStrpLiteActionsController::add_logic_fields_to_js_vars', 10, 2 );
 
 		// This filter hides gateway fields from the entries list.
 		add_filter(
