@@ -76,7 +76,7 @@ class FrmLegacyConditionalLogicHelper {
 			$value = trim( $value );
 		}
 
-		FrmAppHelper::sanitize_value( 'wp_kses_post', $value );
+		FrmAppHelper::sanitize_value( 'FrmAppHelper::kses_post', $value );
 
 		return $value;
 	}
