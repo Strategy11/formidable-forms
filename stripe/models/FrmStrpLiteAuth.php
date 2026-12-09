@@ -52,7 +52,15 @@ class FrmStrpLiteAuth {
 		$intent = $details['intent'];
 
 		if ( self::intent_has_failed_status( $intent ) ) {
-			$message = '<div class="frm_error_style">' . $intent->last_payment_error->message . '</div>';
+			$error   = ! empty( $intent->last_payment_error->message ) ? $intent->last_payment_error->message : self::get_message_for_stripe_link_code( 'payment_failed' );
+			$message = '<div class="frm_error_style">' . esc_html( $error ) . '</div>';
+			self::insert_error_message( $message, $html );
+			return $html;
+		}
+
+		if ( ! self::intent_went_through( $intent ) ) {
+			// 3D Secure or confirmation was not finished, so the success message would be wrong.
+			$message = '<div class="frm_error_style">' . esc_html( self::get_message_for_stripe_link_code( 'did_not_complete' ) ) . '</div>';
 			self::insert_error_message( $message, $html );
 			return $html;
 		}
@@ -395,6 +403,7 @@ class FrmStrpLiteAuth {
 		$entry->post_id  = 0;
 		$entry->id       = 0;
 		$entry->item_key = '';
+		$entry->ip       = '';
 		$entry->form_id  = $form_id;
 		$entry->metas    = array();
 
@@ -836,7 +845,9 @@ class FrmStrpLiteAuth {
 		$url = self::get_referer_url( $atts['entry_id'], false );
 
 		if ( false === $url ) {
-			$url = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
+			// Only follow the referer to this site. Other hosts of the same site, like a per-language
+			// domain, are allowed through the allowed_redirect_hosts filter.
+			$url = wp_validate_redirect( FrmAppHelper::get_server_value( 'HTTP_REFERER' ), home_url() );
 		}
 
 		return add_query_arg( array( 'frmstrp' => $atts['entry_id'] ), $url );
@@ -932,6 +943,20 @@ class FrmStrpLiteAuth {
 	 */
 	private static function intent_has_failed_status( $intent ) {
 		return in_array( $intent->status, array( 'requires_source', 'requires_payment_method', 'canceled' ), true );
+	}
+
+	/**
+	 * Check if a payment or setup intent was paid, authorized, or is processing.
+	 * An intent that still needs 3D Secure or confirmation has not been paid.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $intent
+	 *
+	 * @return bool
+	 */
+	private static function intent_went_through( $intent ) {
+		return in_array( $intent->status, array( 'succeeded', 'requires_capture', 'processing' ), true );
 	}
 
 	/**

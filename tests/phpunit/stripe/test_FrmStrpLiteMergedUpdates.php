@@ -253,6 +253,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'receipt_id' => 'pi_fixture',
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -260,8 +261,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);
@@ -298,6 +301,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
 				'test'       => 1,
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -305,8 +309,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);

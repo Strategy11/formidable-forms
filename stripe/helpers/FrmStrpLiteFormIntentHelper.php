@@ -366,7 +366,7 @@ class FrmStrpLiteFormIntentHelper {
 		);
 		$saved  = FrmStrpLiteAppHelper::call_stripe_helper_class( 'get_intent', $intent_id );
 
-		if ( ! is_object( $saved ) || $saved->client_secret !== $client_secret ) {
+		if ( ! is_object( $saved ) || ! FrmStrpLiteAppHelper::client_secret_matches( $saved, $client_secret ) ) {
 			return $details;
 		}
 
@@ -440,8 +440,10 @@ class FrmStrpLiteFormIntentHelper {
 	/**
 	 * Check if an entry was already submitted with this intent.
 	 *
-	 * Submitting creates a pending payment for the intent and sets its amount from the action that
-	 * ran. A failed payment lets the intent be priced again for the next attempt.
+	 * Submitting creates a payment for the intent and sets its amount from the action that ran. Any
+	 * payment row that has not failed counts, whatever its status, and whichever row is newest. Re-pricing
+	 * such an intent would let the payer confirm a lower amount than the one submitted. A failed
+	 * payment lets the intent be priced again for the next attempt.
 	 *
 	 * @since x.x
 	 *
@@ -450,10 +452,19 @@ class FrmStrpLiteFormIntentHelper {
 	 * @return bool
 	 */
 	private static function intent_was_submitted( $intent_id ) {
-		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
+		global $wpdb;
 
-		return is_object( $payment ) && 'pending' === $payment->status;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$payment_id = $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE receipt_id = %s AND NOT ( status <=> %s ) LIMIT 1',
+				$wpdb->prefix . 'frm_payments',
+				$intent_id,
+				'failed'
+			)
+		);
+
+		return ! empty( $payment_id );
 	}
 
 	/**

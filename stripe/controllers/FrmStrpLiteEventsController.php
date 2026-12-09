@@ -48,6 +48,27 @@ class FrmStrpLiteEventsController {
 	private $mode = 'auto';
 
 	/**
+	 * Find the local payment for the charge or PaymentIntent in this event.
+	 *
+	 * @since x.x
+	 *
+	 * @param FrmTransLitePayment $frm_payment The payments model.
+	 *
+	 * @return false|object|null
+	 */
+	private function get_payment_for_event( $frm_payment ) {
+		$payment = $this->charge ? $frm_payment->get_one_by( $this->charge, 'receipt_id' ) : false;
+
+		if ( ! $payment && 'charge' === ( $this->invoice->object ?? '' ) && ! empty( $this->invoice->payment_intent ) && is_string( $this->invoice->payment_intent ) ) {
+			// Payments made with a PaymentIntent save the intent ID as the receipt, not the charge ID.
+			// Without this, a refund or capture made in the Stripe dashboard never reaches the payment.
+			return $frm_payment->get_one_by( $this->invoice->payment_intent, 'receipt_id' );
+		}
+
+		return $payment;
+	}
+
+	/**
 	 * @return void
 	 */
 	private function set_payment_status() {
@@ -56,11 +77,7 @@ class FrmStrpLiteEventsController {
 		}
 
 		$frm_payment = new FrmTransLitePayment();
-		$payment     = false;
-
-		if ( $this->charge ) {
-			$payment = $frm_payment->get_one_by( $this->charge, 'receipt_id' );
-		}
+		$payment     = $this->get_payment_for_event( $frm_payment );
 
 		// Delayed events must not undo a successful payment or a full refund.
 		if ( $payment && ( 'refunded' === $payment->status || ( 'complete' === $payment->status && 'failed' === $this->status ) ) ) {
@@ -84,12 +101,21 @@ class FrmStrpLiteEventsController {
 				return;
 			}
 
+			if ( 'payment_intent.succeeded' === $this->event->type && ! FrmStrpLiteAppHelper::validate_payment_amount(
+				$payment,
+				// The Stripe Connect server sends the amount but not amount_received.
+				$this->invoice->amount_received ?? $this->invoice->amount ?? null,
+				$this->invoice->currency ?? ''
+			) ) {
+				return;
+			}
+
 			$payment_values    = (array) $payment;
 			$is_partial_refund = $this->is_partial_refund();
 
 			if ( $is_partial_refund ) {
 				$this->set_partial_refund( $payment_values );
-				$amount_refunded = number_format( $this->invoice->amount_refunded / 100, 2 );
+				$amount_refunded = $this->format_stripe_amount( $this->invoice->amount_refunded, $payment_values );
 				// translators: %s: The amount of money that was refunded.
 				$note = sprintf( __( 'Payment partially refunded %s', 'formidable' ), $amount_refunded );
 			} else {
@@ -417,7 +443,7 @@ class FrmStrpLiteEventsController {
 		$payment_values['expire_date'] = '0000-00-00';
 
 		foreach ( $this->invoice->lines->data as $line ) {
-			$payment_values['amount']      = number_format( $line->amount / 100, 2, '.', '' );
+			$payment_values['amount']      = $this->format_stripe_amount( $line->amount, $payment_values );
 			$payment_values['begin_date']  = gmdate( 'Y-m-d', $line->period->start );
 			$payment_values['expire_date'] = gmdate( 'Y-m-d', $line->period->end );
 		}
@@ -465,8 +491,30 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function set_partial_refund( &$payment_values ) {
-		$payment_values['amount'] = $this->invoice->amount - $this->invoice->amount_refunded;
-		$payment_values['amount'] = number_format( $payment_values['amount'] / 100, 2 );
+		$payment_values['amount'] = $this->format_stripe_amount( $this->invoice->amount - $this->invoice->amount_refunded, $payment_values );
+	}
+
+	/**
+	 * Convert an amount from Stripe, in the smallest currency unit, to the decimal amount saved in the payments table.
+	 *
+	 * A zero-decimal currency like JPY is already a whole amount and is not divided. The result never includes
+	 * a thousands separator, so an amount over 1,000 is not cut off when it is saved.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $amount         The amount from Stripe in the smallest currency unit.
+	 * @param array      $payment_values The local payment row, used for its action's currency when Stripe Connect leaves the currency out.
+	 *
+	 * @return string
+	 */
+	private function format_stripe_amount( $amount, $payment_values ) {
+		$currency = $this->invoice->currency ?? '';
+
+		if ( ! $currency ) {
+			$currency = FrmTransLiteAppHelper::get_action_setting( 'currency', array( 'payment' => $payment_values ) );
+		}
+
+		return FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, (object) array( 'post_content' => array( 'currency' => $currency ? $currency : 'usd' ) ) );
 	}
 
 	/**
@@ -814,7 +862,7 @@ class FrmStrpLiteEventsController {
 		}
 
 		$intent_id = $this->event->data->object->id;
-		$intent    = FrmStrpLiteConnectApiAdapter::get_intent( $intent_id, $this->mode );
+		$intent    = FrmStrpLiteAppHelper::get_intent_in_mode( $intent_id, $this->mode );
 
 		// A retry may already be processing or successful when an earlier failure arrives.
 		return is_object( $intent ) && in_array( $intent->status, array( 'requires_action', 'processing', 'requires_capture', 'succeeded' ), true );

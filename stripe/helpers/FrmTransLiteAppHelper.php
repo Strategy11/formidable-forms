@@ -477,8 +477,8 @@ class FrmTransLiteAppHelper {
 	 *
 	 * @since 6.5
 	 *
-	 * @param int|string $amount
-	 * @param WP_Post    $action
+	 * @param int|string       $amount
+	 * @param stdClass|WP_Post $action The payment action, or an object with the action settings in post_content.
 	 *
 	 * @return string
 	 */

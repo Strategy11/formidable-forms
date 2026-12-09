@@ -85,4 +85,124 @@ class FrmFieldPlacementHelper {
 
 		return FrmFieldFactory::get_field_type( $type )->allows_in_repeater();
 	}
+
+	/**
+	 * Set where a field created by an ability goes: inside its repeater section, and above the
+	 * form's submit field.
+	 *
+	 * @since x.x
+	 *
+	 * @param array    $prepared Prepared field data.
+	 * @param array    $field    Raw field input.
+	 * @param stdClass $form     The form the field is created on.
+	 *
+	 * @return array
+	 */
+	public static function position_new_field( $prepared, $field, $form ) {
+		$prepared = self::position_in_repeater( $prepared, $field, $form );
+		return self::keep_submit_last( $prepared, $field, $form );
+	}
+
+	/**
+	 * Slot a new repeater child field after the last field of its section.
+	 *
+	 * Repeater child fields sort into the parent form's field list purely by
+	 * field_order, so an order computed against the child form alone can land
+	 * before the repeater's own divider and render outside the section in the
+	 * builder. When the caller gives no explicit order, the field goes right
+	 * after the last field of its section and the fields that follow shift down.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array    $prepared Prepared field data.
+	 * @param array    $field    Raw field input.
+	 * @param stdClass $form     The form the field is created on.
+	 *
+	 * @return array
+	 */
+	private static function position_in_repeater( $prepared, $field, $form ) {
+		if ( isset( $field['field_order'] ) || empty( $form->parent_form_id ) ) {
+			return $prepared;
+		}
+
+		$parent_fields = FrmField::get_all_for_form( $form->parent_form_id, '', 'include' );
+		$section_order = 0;
+
+		foreach ( $parent_fields as $parent_field ) {
+			$form_select         = isset( $parent_field->field_options['form_select'] ) ? (int) $parent_field->field_options['form_select'] : 0;
+			$starts_this_section = 'divider' === $parent_field->type && $form_select === (int) $form->id;
+			$in_this_section     = (int) $parent_field->form_id === (int) $form->id;
+
+			if ( $starts_this_section || $in_this_section ) {
+				$section_order = max( $section_order, (int) $parent_field->field_order );
+			}
+		}
+
+		if ( ! $section_order ) {
+			return $prepared;
+		}
+
+		$prepared['field_order'] = $section_order + 1;
+
+		foreach ( $parent_fields as $parent_field ) {
+			if ( (int) $parent_field->field_order > $section_order ) {
+				FrmField::update( $parent_field->id, array( 'field_order' => (int) $parent_field->field_order + 1 ) );
+			}
+		}
+
+		return $prepared;
+	}
+
+	/**
+	 * Keep a form's submit field below a new field.
+	 *
+	 * Older forms and the builder can have a submit field, and it renders where
+	 * its field_order puts it. A new field is ordered after the highest existing
+	 * order, which is the submit field's, so without this it would show below the
+	 * submit button. A new field with no order takes the submit field's place, and
+	 * the submit field moves down after it.
+	 *
+	 * @since x.x
+	 *
+	 * @param array    $prepared Prepared field data.
+	 * @param array    $field    Raw field input.
+	 * @param stdClass $form     The form the field is created on.
+	 *
+	 * @return array
+	 */
+	private static function keep_submit_last( $prepared, $field, $form ) {
+		if ( 'submit' === $prepared['type'] || ! empty( $form->parent_form_id ) ) {
+			return $prepared;
+		}
+
+		$submit = FrmDb::get_row(
+			'frm_fields',
+			array(
+				'form_id' => (int) $form->id,
+				'type'    => 'submit',
+			),
+			'id, field_order',
+			array( 'order_by' => 'field_order DESC' )
+		);
+
+		if ( ! $submit ) {
+			return $prepared;
+		}
+
+		$submit_order = (int) $submit->field_order;
+		$field_order  = (int) $prepared['field_order'];
+
+		if ( $field_order < $submit_order ) {
+			return $prepared;
+		}
+
+		if ( ! isset( $field['field_order'] ) ) {
+			$field_order             = $submit_order;
+			$prepared['field_order'] = $field_order;
+		}
+
+		FrmField::update( (int) $submit->id, array( 'field_order' => $field_order + 1 ) );
+
+		return $prepared;
+	}
 }
