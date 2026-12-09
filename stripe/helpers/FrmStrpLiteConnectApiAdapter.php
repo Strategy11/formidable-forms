@@ -10,6 +10,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmStrpLiteConnectApiAdapter {
 
 	/**
+	 * Payment and setup intents already retrieved during this request, keyed by intent ID.
+	 * One submission can check the same intent from several places, and every check is a request
+	 * to the Connect server. An intent is forgotten as soon as this request changes it.
+	 *
+	 * @since x.x
+	 *
+	 * @var array<string, object>
+	 */
+	private static $intents = array();
+
+	/**
 	 * @return bool
 	 */
 	public static function initialize_api() {
@@ -69,6 +80,8 @@ class FrmStrpLiteConnectApiAdapter {
 	 * @return bool
 	 */
 	public static function refund_payment( $payment_id, $mode = 'auto' ) {
+		// The payment ID may be a charge ID, so the intent it belongs to isn't known.
+		self::forget_intents();
 		return FrmStrpLiteConnectHelper::refund_payment( $payment_id, $mode );
 	}
 
@@ -83,7 +96,17 @@ class FrmStrpLiteConnectApiAdapter {
 	 * @return mixed
 	 */
 	public static function get_intent( $payment_id, $mode = 'auto' ) {
-		return FrmStrpLiteConnectHelper::get_intent( $payment_id, $mode );
+		if ( ! isset( self::$intents[ $payment_id ] ) ) {
+			$intent = FrmStrpLiteConnectHelper::get_intent( $payment_id, $mode );
+
+			if ( ! is_object( $intent ) ) {
+				return $intent;
+			}
+
+			self::$intents[ $payment_id ] = $intent;
+		}
+
+		return self::$intents[ $payment_id ];
 	}
 
 	/**
@@ -249,6 +272,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * @return mixed
 	 */
 	public static function update_intent( $intent_id, $data, $mode = 'auto' ) {
+		self::forget_intent( $intent_id );
 		return FrmStrpLiteConnectHelper::update_intent( $intent_id, $data, $mode );
 	}
 
@@ -281,6 +305,41 @@ class FrmStrpLiteConnectApiAdapter {
 	 * @return false|object|string
 	 */
 	public static function get_setup_intent( $setup_id, $mode = 'auto' ) {
-		return FrmStrpLiteConnectHelper::get_setup_intent( $setup_id, $mode );
+		if ( ! isset( self::$intents[ $setup_id ] ) ) {
+			$setup_intent = FrmStrpLiteConnectHelper::get_setup_intent( $setup_id, $mode );
+
+			if ( ! is_object( $setup_intent ) ) {
+				return $setup_intent;
+			}
+
+			self::$intents[ $setup_id ] = $setup_intent;
+		}
+
+		return self::$intents[ $setup_id ];
+	}
+
+	/**
+	 * Drop an intent retrieved earlier in this request, so the next lookup gets its new state.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $intent_id The payment or setup intent ID.
+	 *
+	 * @return void
+	 */
+	private static function forget_intent( $intent_id ) {
+		unset( self::$intents[ $intent_id ] );
+	}
+
+	/**
+	 * Drop every intent retrieved earlier in this request. Use this when a change can't be tied to
+	 * one intent ID, or before work that needs the current state from Stripe, like each webhook event.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function forget_intents() {
+		self::$intents = array();
 	}
 }

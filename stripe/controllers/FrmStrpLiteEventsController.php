@@ -767,6 +767,12 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function handle_event() {
+		// One batch can have several events for the same intent. Each needs its current state from Stripe.
+		// When the adapter isn't loaded yet, nothing has been cached.
+		if ( class_exists( 'FrmStrpLiteConnectApiAdapter', false ) ) {
+			FrmStrpLiteConnectApiAdapter::forget_intents();
+		}
+
 		if ( $this->is_waiting_for_3d_secure_to_finish() ) {
 			return;
 		}

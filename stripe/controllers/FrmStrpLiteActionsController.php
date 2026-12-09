@@ -517,7 +517,11 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	}
 
 	/**
-	 * If this form submits with ajax, load the scripts on the first page.
+	 * Load the scripts on the first page of a form with a credit card field.
+	 *
+	 * Every Stripe Lite action uses Stripe Link, which turns on AJAX submit for the form
+	 * (see FrmStrpLiteLinkController::force_ajax_submit_for_stripe_link()), so a later page with the
+	 * Payment field arrives with AJAX and needs the scripts from the first page.
 	 *
 	 * @param array $params
 	 *

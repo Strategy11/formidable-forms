@@ -27,6 +27,9 @@ class FrmStrpLiteHooksController {
 			add_action( 'init', 'FrmStrpLiteConnectHelper::check_for_stripe_connect_webhooks' );
 		}
 
+		// A reconnect may be to a different Stripe account, so the last processed event no longer applies.
+		add_action( 'frm_disconnected_gateway', 'FrmStrpLiteConnectHelper::forget_last_processed_event_id', 10, 2 );
+
 		// Filters.
 		add_filter( 'frm_saved_errors', 'FrmStrpLiteAppController::maybe_add_payment_error', 10, 2 );
 		add_filter( 'frm_filter_final_form', 'FrmStrpLiteAuth::maybe_show_message' );

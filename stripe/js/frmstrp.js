@@ -15,6 +15,8 @@
 	let linkSubmitController = false;
 	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
+	// True while a Stripe Link payment is being submitted, so a price change cannot replace the filled Payment Element.
+	let linkSubmitting = false;
 	let webFontSources = false;
 	let stripeLinkLoads = 0;
 	// The fonts option the first Stripe Link mount used, so a remount does not read the font files again.
@@ -250,6 +252,14 @@
 	function stripeLinkSubmit( object, meta ) {
 		object.classList.add( 'frm_trigger_event_on_submit', 'frm_ajax_submit' );
 
+		// A price change remounts the Payment Element, which would throw away what the payer filled in.
+		// Cancel one that is waiting and ignore any response still on its way until this submit fails.
+		clearTimeout( priceChangedTimer );
+		linkSubmitting = true;
+		jQuery( document ).off( 'frmFormErrors.frmstrp' ).one( 'frmFormErrors.frmstrp', () => {
+			linkSubmitting = false;
+		} );
+
 		// Replace the previous listener even when validation did not trigger a submit event.
 		if ( linkSubmitController ) {
 			linkSubmitController.abort();
@@ -319,6 +329,7 @@
 			// Otherwise a fast retry could create a payment row that the cleanup then marks as failed.
 			failedPaymentCleanupPending = true;
 			const afterCleanup = () => {
+				linkSubmitting = false;
 				failedPaymentCleanupPending = false;
 				enableSubmit();
 				object.classList.remove( 'frm_loading_form' );
@@ -1060,8 +1071,8 @@
 			}
 		} );
 
-		if ( ! isStripeLink || ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) ) {
-			// Skip a response that comes back after an AJAX page change replaced the mounted elements.
+		if ( ! isStripeLink || linkSubmitting || ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) ) {
+			// Skip a response that comes back while paying, or after an AJAX page change replaced the mounted elements.
 			return;
 		}
 
@@ -1177,6 +1188,7 @@
 		linkAuthenticationElementIsEmpty = true;
 		stripeLinkElementIsComplete = false;
 		lastBillingDetails = '';
+		linkSubmitting = false;
 
 		disableSubmit( stripeLinkForm );
 		loadStripeLinkElements( intentField.value );
