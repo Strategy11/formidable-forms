@@ -54,18 +54,19 @@ class FrmStrpLiteEventsController {
 	 *
 	 * @param FrmTransLitePayment $frm_payment The payments model.
 	 *
-	 * @return false|object|null
+	 * @return false|object False when no local payment matches.
 	 */
 	private function get_payment_for_event( $frm_payment ) {
-		$payment = $this->charge ? $frm_payment->get_one_by( $this->charge, 'receipt_id' ) : false;
+		$payment   = $this->charge ? $frm_payment->get_one_by( $this->charge, 'receipt_id' ) : false;
+		$intent_id = 'charge' === ( $this->invoice->object ?? '' ) ? ( $this->invoice->payment_intent ?? '' ) : '';
 
-		if ( ! $payment && 'charge' === ( $this->invoice->object ?? '' ) && ! empty( $this->invoice->payment_intent ) && is_string( $this->invoice->payment_intent ) ) {
+		if ( ! is_object( $payment ) && $intent_id && is_string( $intent_id ) ) {
 			// Payments made with a PaymentIntent save the intent ID as the receipt, not the charge ID.
 			// Without this, a refund or capture made in the Stripe dashboard never reaches the payment.
-			return $frm_payment->get_one_by( $this->invoice->payment_intent, 'receipt_id' );
+			$payment = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
 		}
 
-		return $payment;
+		return is_object( $payment ) ? $payment : false;
 	}
 
 	/**

@@ -121,7 +121,7 @@ class FrmStrpLiteFormIntentHelper {
 	 *
 	 * @return array
 	 */
-	private static function get_action_settings( $action ) {
+	public static function get_action_settings( $action ) {
 		return is_array( $action->post_content ) ? $action->post_content : array();
 	}
 

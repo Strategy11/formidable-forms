@@ -284,7 +284,8 @@ class FrmStrpLiteLinkController {
 		}
 
 		// The plan helper expects the amount in the smallest currency unit, which is the decimal amount for JPY.
-		$amount     = FrmStrpLiteActionsController::prepare_amount( $payment->amount, array( 'currency' => $action->post_content['currency'] ) );
+		$settings   = FrmStrpLiteFormIntentHelper::get_action_settings( $action );
+		$amount     = FrmStrpLiteActionsController::prepare_amount( $payment->amount, array( 'currency' => $settings['currency'] ) );
 		$new_charge = array(
 			'customer'               => $customer_id,
 			'default_payment_method' => $payment_method_id,

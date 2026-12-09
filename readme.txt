@@ -367,10 +367,18 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 
 == Changelog ==
 = 7.2 =
+* Security: Stripe payment amounts are now checked against the amount Stripe collected before a payment gets marked as complete.
+* Security: More checks have been added when handling Stripe Link and 3D Secure return URLs.
+* Security: Stripe error messages are now escaped.
 * New: ALTCHA is now available as a built-in CAPTCHA that needs no account or API keys, and it is the default when no CAPTCHA keys are saved. Existing CAPTCHA fields on sites with no saved keys will now show ALTCHA and require it to submit.
 * New: The builder sidebar has a new Outline tab that lists pages, sections and fields in order, with search.
 * New: Dropdowns can now sort their options into option groups, including from Bulk Edit Options using ## Group name lines.
 * New: About 30 more style settings, including label, description and submit button settings, now update instantly in the visual styler preview.
+* New: Multiple Stripe Link actions with conditional logic are now supported, sharing a single payment intent.
+* New: Stripe Link now uses the web font and colors from the style.
+* New: Stripe Link now follows the Email field's required indicator.
+* New: A message is now shown when Stripe cannot load, like when Stripe.js is blocked.
+* New: Focus now moves to the error message or first invalid input after Stripe Link shows errors.
 * New: Page and View dropdowns now show the ID next to each title.
 * New: The builder sidebar tabs and text previews now work better with a keyboard and screen readers.
 * New: The frm_field_updated action now receives the previous form ID as a second argument.
@@ -379,6 +387,7 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 * Performance: The builder now loads large forms faster.
 * Performance: Saving settings on a large form no longer updates every field when nothing has changed.
 * Performance: Saving an entry no longer rewrites values that have not changed, making draft saves on large forms faster.
+* Performance: Far fewer requests are now made to the Stripe Connect API.
 * Performance: The visual styler now loads faster, and the browser caches its CSS until a style is saved.
 * Performance: Product totals no longer slow down long forms with many dropdowns.
 * Performance: The Import/Export page now loads faster on sites with many forms.
@@ -386,6 +395,21 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 * Fix: On WordPress 7.2, text after a stray < character would be removed when saving entries and settings.
 * Fix: On WordPress 7.2, Bulk Edit Options would drop every option after the first one containing a < character.
 * Fix: Stripe, PayPal and Square could load into the wrong Payment field when more than one gateway was used on the same form.
+* Fix: Payment actions like Successful Payment emails could run twice for the same Stripe payment.
+* Fix: Stripe payment amounts over 1,000 could be saved incorrectly.
+* Fix: Stripe subscription plans and renewal amounts were incorrect for zero decimal currencies like JPY.
+* Fix: Refunds and captures made in the Stripe dashboard would not update the payment status.
+* Fix: A delayed Stripe event could change a refunded payment, or move a completed payment back to failed.
+* Fix: Stripe refunds and cancellations could use the wrong mode after switching between test and live.
+* Fix: A success message could show before a 3D Secure check was finished.
+* Fix: Stripe Link payments set to capture later would be marked as failed on return.
+* Fix: Server-side validation errors would not show when using Stripe Link.
+* Fix: The Stripe Link email input would stay visible when conditional logic hid the Payment field.
+* Fix: A Stripe Link error could redirect to a blank page when no referring page was available.
+* Fix: Stripe Link would not display correctly in conversational forms or with some label layouts.
+* Fix: A retried Stripe payment could lose its customer.
+* Fix: The Refund and Cancel links would not come back after a failed request.
+* Fix: Fields added through MCP could be placed below the submit button.
 * Fix: Forms with more than 200 fields could lose their last fields when part of the cache was missing, and the builder could add a second submit button.
 * Fix: Email addresses could be flagged as spam when they contained a word from the bundled denylist.
 * Fix: Saving a draft could flag the entry as spam when CAPTCHA spam handling was set to save spam entries.
@@ -471,4 +495,4 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 
 == Upgrade Notice ==
 = 7.2 =
-Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.
+This version fixes a security-related bug. Upgrade immediately. Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.
