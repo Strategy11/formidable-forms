@@ -25,7 +25,8 @@ rm -rf $zipname
 if [ ! -z "$3" ]; then
 	destination="$3"
 	rm -rf $destination
-	rsync -avz --exclude 'node_modules' --exclude '*.git/*' --exclude 'tests' $source/ $destination/
+	# The zip leaves out the top-level vendor folder, so don't copy it (it can hold gigabytes of dev tools).
+	rsync -avz --exclude 'node_modules' --exclude '*.git/*' --exclude 'tests' --exclude '/vendor/' $source/ $destination/
 fi
 
 # TODO: there is no need to create a zip for the Lite version. Instead, rsync to the svn repo folder
