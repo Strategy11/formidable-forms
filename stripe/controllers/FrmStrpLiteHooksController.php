@@ -49,7 +49,7 @@ class FrmStrpLiteHooksController {
 	/**
 	 * Hide gateway fields from the entries list.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $form_cols The field objects shown as entries list columns.
 	 *
@@ -76,7 +76,7 @@ class FrmStrpLiteHooksController {
 	 * its own narrower checks, this only decides whether it is worth loading at all.
 	 *
 	 * @since 7.0
-	 * @since x.x This is public so the Stripe add on can use the same check.
+	 * @since 7.2 This is public so the Stripe add on can use the same check.
 	 *
 	 * @return bool
 	 */

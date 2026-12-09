@@ -14,7 +14,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * One submission can check the same intent from several places, and every check is a request
 	 * to the Connect server. An intent is forgotten as soon as this request changes it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array<string, object>
 	 */
@@ -28,7 +28,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $sub_id
 	 * @param string $mode   'auto', 'live', or 'test'.
@@ -72,7 +72,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $payment_id
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -88,7 +88,7 @@ class FrmStrpLiteConnectApiAdapter {
 	/**
 	 * Get the payment intent from Stripe
 	 *
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $payment_id
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -117,7 +117,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $options
 	 * @param string $mode    'auto', 'live', or 'test'.
@@ -193,7 +193,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param int    $user_id
 	 * @param string $mode    'auto', 'live', or 'test'.
@@ -217,7 +217,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $event_id
 	 * @param string $mode     'auto', 'live', or 'test'.
@@ -229,7 +229,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $plan
 	 * @param string $mode 'auto', 'live', or 'test'.
@@ -241,7 +241,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $new_charge
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -253,7 +253,7 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $new_charge
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -281,7 +281,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * This is called when a form is loaded.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string      $customer_id Customer ID beginning with cus_.
 	 * @param array|false $payment_method_types If false the types will defaults to array( 'card', 'link' ).
@@ -297,7 +297,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * Get a setup intent (used for Stripe link recurring payments).
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $setup_id
 	 * @param string $mode     'auto', 'live', or 'test'.
@@ -321,7 +321,7 @@ class FrmStrpLiteConnectApiAdapter {
 	/**
 	 * Drop an intent retrieved earlier in this request, so the next lookup gets its new state.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id The payment or setup intent ID.
 	 *
@@ -335,7 +335,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * Drop every intent retrieved earlier in this request. Use this when a change can't be tied to
 	 * one intent ID, or before work that needs the current state from Stripe, like each webhook event.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */

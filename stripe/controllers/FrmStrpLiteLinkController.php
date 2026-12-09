@@ -151,7 +151,7 @@ class FrmStrpLiteLinkController {
 	 * is the attempt being returned to. Rows created in the same second are told apart by their id,
 	 * which FrmTransLiteDb::get_one_by() does not do.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id A payment intent or setup intent id.
 	 *
@@ -390,7 +390,7 @@ class FrmStrpLiteLinkController {
 	 * This reads the payment loaded at the start of the request, so two requests at the same time
 	 * can both pass it. The claim made just before the subscription is created stops the second one.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object                        $payment
 	 * @param stdClass                      $entry
@@ -418,7 +418,7 @@ class FrmStrpLiteLinkController {
 	 * maybe_stop_repeated_recurring_return(), but only one of them can move the payment out of
 	 * pending, so only one creates a subscription.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object                        $payment
 	 * @param stdClass                      $entry
@@ -536,7 +536,7 @@ class FrmStrpLiteLinkController {
 	 * new customer on every submission, so a retry after a declined card would otherwise fail on
 	 * the customer the first attempt set. Keep that customer, and only update the amount.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param false|object $intent      The payment intent verify_intent() retrieved.
 	 * @param int|string   $amount      The amount in the smallest currency unit.
@@ -565,8 +565,8 @@ class FrmStrpLiteLinkController {
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
 	 * @since 7.0 Picks the posted intent that belongs to the running action instead of the first one.
-	 * @since x.x Takes the entry id, and leaves a pending payment for that same entry alone.
-	 * @since x.x Takes $verified_intent, which is set to the intent that passed verification.
+	 * @since 7.2 Takes the entry id, and leaves a pending payment for that same entry alone.
+	 * @since 7.2 Takes $verified_intent, which is set to the intent that passed verification.
 	 *
 	 * @param int|string   $form_id
 	 * @param WP_Post      $action          The payment action being verified.
@@ -639,7 +639,7 @@ class FrmStrpLiteLinkController {
 	 * Check if an intent matches a form action.
 	 *
 	 * @since 6.29
-	 * @since x.x Also matches an action listed in the metadata of a shared intent.
+	 * @since 7.2 Also matches an action listed in the metadata of a shared intent.
 	 *
 	 * @param object  $intent
 	 * @param WP_Post $action

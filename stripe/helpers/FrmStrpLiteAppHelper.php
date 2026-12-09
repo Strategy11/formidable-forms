@@ -139,7 +139,7 @@ class FrmStrpLiteAppHelper {
 	 * Get the Stripe mode a stored payment or subscription was made in.
 	 * A record from before the test column existed uses the active mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param false|object $record A stored payment or subscription.
 	 *
@@ -157,7 +157,7 @@ class FrmStrpLiteAppHelper {
 	 * Look up an intent by id when its mode is not yet known. The Test Mode add-on
 	 * may add a recent preview payment's mode through frm_strp_lookup_modes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id       The payment or setup intent id.
 	 * @param bool   $is_setup_intent True to look up a setup intent.
@@ -183,7 +183,7 @@ class FrmStrpLiteAppHelper {
 	 * mode passes its connection check. A webhook event can come from the other mode, and a polling request
 	 * may not have loaded the adapter yet, so load it here.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id       The payment or setup intent id.
 	 * @param string $mode            'live' or 'test'.
@@ -271,7 +271,7 @@ class FrmStrpLiteAppHelper {
 	 *
 	 * The secret is what proves a request came from the payer, so it is compared in constant time.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $intent        A payment intent or setup intent returned by Stripe.
 	 * @param mixed  $client_secret The client secret from the request.
@@ -289,7 +289,7 @@ class FrmStrpLiteAppHelper {
 	/**
 	 * Check the amount due for an open PaymentIntent, or the amount collected for a succeeded one when Stripe sends it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $payment The local payment row.
 	 * @param object $intent  The PaymentIntent returned by Stripe.
@@ -310,7 +310,7 @@ class FrmStrpLiteAppHelper {
 	 * Verify the Stripe amount against the submitted payment.
 	 * On a mismatch, an open payment is marked failed so it cannot be completed later.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object          $payment       The local payment row.
 	 * @param int|string|null $stripe_amount The amount from Stripe in minor units.

@@ -12,14 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Reports configuration only. No challenges, solutions, IP addresses or entry values are collected.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaUsageHelper {
 
 	/**
 	 * Add the ALTCHA settings when Formidable builds a usage snapshot.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $snapshot Formidable's usage snapshot.
 	 *

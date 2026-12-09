@@ -248,7 +248,7 @@ class FrmStrpLiteAuth {
 	 * Include hidden fields with payment intent IDs in the form.
 	 *
 	 * @since 6.5, introduced in v2.02 of the Stripe add on.
-	 * @since x.x Marks the intent that may be confirmed with data-active.
+	 * @since 7.2 Marks the intent that may be confirmed with data-active.
 	 *
 	 * @param array    $intents
 	 * @param stdClass $form
@@ -346,7 +346,7 @@ class FrmStrpLiteAuth {
 	 * the right one.
 	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
-	 * @since x.x Prices from the action selected by conditional logic, and reports which intent is active.
+	 * @since 7.2 Prices from the action selected by conditional logic, and reports which intent is active.
 	 *
 	 * @param int|string $form_id
 	 * @param array      $intents   Passed by reference. Each entry becomes an array describing the intent.
@@ -391,7 +391,7 @@ class FrmStrpLiteAuth {
 	 * Create an entry object with posted values.
 	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
-	 * @since x.x Takes a form id, so conditional logic can be read against the entry.
+	 * @since 7.2 Takes a form id, so conditional logic can be read against the entry.
 	 *
 	 * @param array      $form_data
 	 * @param int|string $form_id   Used when the form data has no form id of its own.
@@ -551,7 +551,7 @@ class FrmStrpLiteAuth {
 	 * Create a payment intent for Stripe link or when processing a payment before the entry is created.
 	 *
 	 * @since 3.0 This code was moved out of self::maybe_create_intents into a new function.
-	 * @since x.x Takes the actions sharing the intent so they can all be recorded on it.
+	 * @since 7.2 Takes the actions sharing the intent so they can all be recorded on it.
 	 *
 	 * @param WP_Post $action The action the intent is priced from, with a prepared amount.
 	 * @param array   $atts {
@@ -599,7 +599,7 @@ class FrmStrpLiteAuth {
 	/**
 	 * Check if the intent from a failed attempt can be reused instead of creating another one.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $intent
 	 * @param string $type   The intent type the form needs.
@@ -620,7 +620,7 @@ class FrmStrpLiteAuth {
 	 * The action objects come out of a cache shared with the rest of the request, so the amount is
 	 * set on a copy rather than on the cached post.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post  $action
 	 * @param stdClass $form
@@ -638,7 +638,7 @@ class FrmStrpLiteAuth {
 	/**
 	 * Build the metadata for a new intent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post $action
 	 * @param array   $atts   Includes 'form_id' and 'candidates' when the intent is shared.
@@ -896,7 +896,7 @@ class FrmStrpLiteAuth {
 	 * It is used for the redirect in FrmStrpLiteLinkRedirectHelper.
 	 * It is deleted after the redirect happens.
 	 *
-	 * @since x.x Moved from FrmStrpLiteLinkController and made public, so the Stripe add-on can reuse it.
+	 * @since 7.2 Moved from FrmStrpLiteLinkController and made public, so the Stripe add-on can reuse it.
 	 *
 	 * @param int $entry_id
 	 *
@@ -949,7 +949,7 @@ class FrmStrpLiteAuth {
 	 * Check if a payment or setup intent was paid, authorized, or is processing.
 	 * An intent that still needs 3D Secure or confirmation has not been paid.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $intent
 	 *

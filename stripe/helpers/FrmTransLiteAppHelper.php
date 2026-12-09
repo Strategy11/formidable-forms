@@ -33,7 +33,7 @@ class FrmTransLiteAppHelper {
 	 * Newer versions of Pro check if this method exists, and stop registering their callbacks
 	 * when it does, so Lite renders these settings instead.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $hook     The action Pro hooks into.
 	 * @param string $callback The Pro callback that renders the setting.
@@ -542,7 +542,7 @@ class FrmTransLiteAppHelper {
 	 * status triggers. This changes the row only when its status still matches,
 	 * and reports whether this request made the change.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $payment_id  The payment row id.
 	 * @param string     $new_status  The status to set.
@@ -583,7 +583,7 @@ class FrmTransLiteAppHelper {
 	 * Get the API helper class a gateway add-on registers, like FrmAuthNetApiHelper.
 	 * Gateway add-ons refund payments and cancel subscriptions through this class.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $gateway The gateway key, like 'authnet'.
 	 *

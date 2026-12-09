@@ -50,7 +50,7 @@ class FrmStrpLiteEventsController {
 	/**
 	 * Find the local payment for the charge or PaymentIntent in this event.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param FrmTransLitePayment $frm_payment The payments model.
 	 *
@@ -500,7 +500,7 @@ class FrmStrpLiteEventsController {
 	 * A zero-decimal currency like JPY is already a whole amount and is not divided. The result never includes
 	 * a thousands separator, so an amount over 1,000 is not cut off when it is saved.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $amount         The amount from Stripe in the smallest currency unit.
 	 * @param array      $payment_values The local payment row, used for its action's currency when Stripe Connect leaves the currency out.
@@ -529,7 +529,7 @@ class FrmStrpLiteEventsController {
 	/**
 	 * Process pending Connect events for each lookup mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -553,7 +553,7 @@ class FrmStrpLiteEventsController {
 	 * in the order they were logged, so an event that still needs a retry is always included in the next request.
 	 * Events for a mode that is not connected do not need processing, so they do not hold it back.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array{event_ids: array<string>, events_by_mode: array<string, array<string>>} $unprocessed_events
 	 * @param string                                                                        $polled_mode The Stripe mode the events were polled from.
@@ -599,7 +599,7 @@ class FrmStrpLiteEventsController {
 
 	/**
 	 * @since 6.5, introduced in v2.07 of the Stripe add on.
-	 * @since x.x Added the $mode_is_unknown parameter, and returns the event IDs that no longer need processing.
+	 * @since 7.2 Added the $mode_is_unknown parameter, and returns the event IDs that no longer need processing.
 	 *
 	 * @param array<string> $event_ids
 	 * @param string        $mode            The Stripe mode to process the events in.
@@ -624,7 +624,7 @@ class FrmStrpLiteEventsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 * @param bool   $mode_is_unknown True when the event may belong to a mode other than self::$mode.
@@ -672,7 +672,7 @@ class FrmStrpLiteEventsController {
 	 * the other mode counts as a failure each time it's polled, and is skipped after the last retry.
 	 * When it's found, self::$mode is changed so the event is handled with that mode's credentials.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 *
@@ -696,7 +696,7 @@ class FrmStrpLiteEventsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 *
@@ -857,7 +857,7 @@ class FrmStrpLiteEventsController {
 	 * Stripe sends payment_intent.payment_failed when an intent needs 3D Secure, or when an earlier
 	 * attempt failed before a retry. Don't mark the payment failed while the intent can still finish.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */

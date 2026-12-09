@@ -1078,7 +1078,7 @@ class FrmAppHelper {
 	/**
 	 * Sanitize the value with wp_kses_post without losing text after a stray "<".
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $value The value to sanitize.
 	 *
@@ -1095,7 +1095,7 @@ class FrmAppHelper {
 	 * Earlier versions encoded the "<" instead. This gives the same result on every version.
 	 *
 	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed $value The value about to be passed to kses.
 	 *
@@ -1983,7 +1983,7 @@ class FrmAppHelper {
 	/**
 	 * Format a page or View choice with a title and its ID.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object   $post     Post containing ID and post_title.
 	 * @param bool|int $truncate Maximum title length, or false for the full title.

@@ -51,7 +51,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * Amounts are left as they are stored. Each caller prepares the amount for the one action it
 	 * ends up using, so an already prepared amount is never prepared a second time.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $form_id
 	 *
@@ -76,7 +76,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * A submit-time caller needs this instead of get_intent_actions(). By submission time every page
 	 * has been reached, and the answer must not depend on which page is current in this request.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $form_id
 	 *
@@ -93,7 +93,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * title, and two actions are very often both named "Collect a Payment". Sorting by id instead
 	 * makes the winner the action that was created first.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post[] $actions
 	 *
@@ -115,7 +115,7 @@ class FrmStrpLiteFormIntentHelper {
 	 *
 	 * A form action stores its settings as an unserialized array in post_content.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post $action
 	 *
@@ -131,7 +131,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * A recurring action needs a setup intent, because the subscription is created after the
 	 * payment method has been saved. A one time action needs a payment intent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post $action
 	 *
@@ -145,7 +145,7 @@ class FrmStrpLiteFormIntentHelper {
 	/**
 	 * Group actions by the type of intent they need.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post[] $actions
 	 *
@@ -171,7 +171,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * Called with every action on the form, it says which single action is paying, which decides the
 	 * intent the browser mounts on a form that has both a payment and a setup intent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post[] $actions Candidate actions, lowest action id first.
 	 * @param stdClass  $entry   A false entry built from the posted values.
@@ -195,7 +195,7 @@ class FrmStrpLiteFormIntentHelper {
 	/**
 	 * Check if an action's conditional logic passes for a given entry.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post  $action
 	 * @param stdClass $entry
@@ -218,7 +218,7 @@ class FrmStrpLiteFormIntentHelper {
 	/**
 	 * Check if an intent may be used by an action that is running.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object  $intent
 	 * @param WP_Post $action
@@ -252,7 +252,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * action that may end up using this intent, so an action selected later by conditional logic
 	 * still matches.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $form_id
 	 * @param WP_Post    $active_action
@@ -280,7 +280,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * Stripe rejects a metadata value longer than 500 characters. A form with enough actions to
 	 * overflow this falls back to the single 'action' key.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $candidate_ids
 	 *
@@ -301,7 +301,7 @@ class FrmStrpLiteFormIntentHelper {
 	/**
 	 * Re-price a single intent from the action its conditional logic currently selects.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $client_secret
 	 * @param array  $atts {
@@ -412,7 +412,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * creates. An intent without them was not created by Formidable for this form, for example
 	 * one from another integration on the same Stripe account.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object    $intent     The intent retrieved from Stripe.
 	 * @param WP_Post[] $candidates The actions on this form that share the intent type.
@@ -445,7 +445,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * such an intent would let the payer confirm a lower amount than the one submitted. A failed
 	 * payment lets the intent be priced again for the next attempt.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id
 	 *
@@ -473,7 +473,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * These are passed to JavaScript so a change to any of them can select a different action and
 	 * intent, even when no amount uses a field shortcode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post $action
 	 *

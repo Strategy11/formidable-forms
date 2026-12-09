@@ -106,7 +106,7 @@ module.exports = function createFieldActions( {
 	/**
 	 * Add a loading row where a clicked field will go, at the end of the form above the submit button.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Object} jQuery object of the row that holds the field's place.
 	 */

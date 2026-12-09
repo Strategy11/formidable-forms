@@ -90,7 +90,7 @@ class FrmFieldPlacementHelper {
 	 * Set where a field created by an ability goes: inside its repeater section, and above the
 	 * form's submit field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.
@@ -162,7 +162,7 @@ class FrmFieldPlacementHelper {
 	 * submit button. A new field with no order takes the submit field's place, and
 	 * the submit field moves down after it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.

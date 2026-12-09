@@ -15,7 +15,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * a plan for every distinct amount, so the oldest are dropped first. A dropped plan only costs
 	 * one request to find it again.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -130,7 +130,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * Get the Stripe plan for an amount that comes from the entry. A plan is only created the first
 	 * time its settings are used, and its ID is saved so later subscriptions don't need another request.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $plan_opts
 	 *
@@ -163,7 +163,7 @@ class FrmStrpLiteSubscriptionHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array Stripe plan IDs keyed by mode and the plan ID that was requested.
 	 */
@@ -176,7 +176,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * A saved plan can go missing, like when it's deleted in Stripe or another account is connected.
 	 * Forget it so the next request creates it again.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $plan_id
 	 *
