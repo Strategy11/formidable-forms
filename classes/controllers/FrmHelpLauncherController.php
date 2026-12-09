@@ -418,7 +418,7 @@ class FrmHelpLauncherController {
 					'text'     => trim( wp_strip_all_tags( html_entity_decode( $match[2] ) ), " \u{00bb}" ),
 					'internal' => $internal,
 					// Like the floating links: following the link only dismisses the message when its markup says so.
-					'dismiss'  => false !== strpos( $match[0], 'frm_inbox_dismiss' ),
+					'dismiss'  => str_contains( $match[0], 'frm_inbox_dismiss' ),
 				);
 				break;
 			}

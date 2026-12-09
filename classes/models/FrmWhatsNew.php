@@ -124,9 +124,7 @@ class FrmWhatsNew {
 			if ( ! $url ) {
 				return null;
 			}
-		}
 
-		if ( ! $post ) {
 			$post = self::get_body( $url );
 		}
 
@@ -174,7 +172,7 @@ class FrmWhatsNew {
 		foreach ( $items[0] as $item ) {
 			if ( preg_match( $title, $item ) && preg_match( '/<link>\s*([^<\s]+)\s*<\/link>/', $item, $link ) ) {
 				$url = esc_url_raw( $link[1] );
-				return 0 === strpos( $url, 'https://formidableforms.com/' ) ? $url : '';
+				return str_starts_with( $url, 'https://formidableforms.com/' ) ? $url : '';
 			}
 		}
 
