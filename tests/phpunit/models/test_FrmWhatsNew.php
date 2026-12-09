@@ -94,10 +94,10 @@ class test_FrmWhatsNew extends FrmUnitTest {
 
 	public function test_fetch_reads_new_lines_from_the_release_post() {
 		$this->responses[ $this->post_url() ] = '<ul>'
-			. '<li>New: Help launcher</li>'
-			. '<li>Fix: A bug</li>'
-			. '<li class="x">New: <strong>Bold</strong> &amp; more</li>'
-			. '</ul>';
+		. '<li>New: Help launcher</li>'
+		. '<li>Fix: A bug</li>'
+		. '<li class="x">New: <strong>Bold</strong> &amp; more</li>'
+		. '</ul>';
 
 		FrmWhatsNew::fetch();
 
@@ -134,9 +134,9 @@ class test_FrmWhatsNew extends FrmUnitTest {
 		$feed_url = 'https://formidableforms.com/changelog/some-other-slug/';
 
 		$this->responses[ FrmWhatsNew::FEED_URL ] = '<rss><channel>'
-			. '<item><title>Formidable Forms v0.1</title><link>https://formidableforms.com/changelog/old/</link></item>'
-			. '<item><title><![CDATA[Formidable Forms v' . $release . '.0]]></title><link>' . $feed_url . '</link></item>'
-			. '</channel></rss>';
+		. '<item><title>Formidable Forms v0.1</title><link>https://formidableforms.com/changelog/old/</link></item>'
+		. '<item><title><![CDATA[Formidable Forms v' . $release . '.0]]></title><link>' . $feed_url . '</link></item>'
+		. '</channel></rss>';
 		$this->responses[ $feed_url ]             = '<li>New: From the feed</li>';
 
 		FrmWhatsNew::fetch();
@@ -146,10 +146,8 @@ class test_FrmWhatsNew extends FrmUnitTest {
 	}
 
 	public function test_fetch_ignores_a_feed_link_to_another_site() {
-		$release = $this->release();
-
-		$this->responses[ FrmWhatsNew::FEED_URL ] = '<rss><channel><item><title>Formidable Forms v' . $release . '</title>'
-			. '<link>https://example.com/changelog/</link></item></channel></rss>';
+		$this->responses[ FrmWhatsNew::FEED_URL ] = '<rss><channel><item><title>Formidable Forms v' . $this->release() . '</title>'
+		. '<link>https://example.com/changelog/</link></item></channel></rss>';
 
 		FrmWhatsNew::fetch();
 

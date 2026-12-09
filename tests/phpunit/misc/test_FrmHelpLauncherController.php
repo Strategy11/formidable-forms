@@ -207,7 +207,6 @@ class test_FrmHelpLauncherController extends FrmAjaxUnitTest {
 
 	public function test_get_promo_dismisses_when_the_link_carries_the_dismiss_class() {
 		$promo = $this->promo_with_cta( '<a href="https://formidableforms.com/real/" class="frm_inbox_dismiss">Go</a>' );
-
 		$this->assertTrue( $promo['cta']['dismiss'] );
 	}
 }
