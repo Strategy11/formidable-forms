@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T17:30:04+00:00\n"
+"POT-Creation-Date: 2026-12-09T20:27:57+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: formidable\n"
@@ -1276,13 +1276,13 @@ msgstr ""
 msgid "Whether this subscription was created in test mode. Null when unknown."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:116
-#: classes/controllers/FrmAddonsController.php:121
+#: classes/controllers/FrmAddonsController.php:135
+#: classes/controllers/FrmAddonsController.php:140
 msgid "Add-Ons/Boosts"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:135
-#: classes/controllers/FrmAddonsController.php:140
+#: classes/controllers/FrmAddonsController.php:154
+#: classes/controllers/FrmAddonsController.php:159
 #: classes/helpers/FrmFormsHelper.php:2054
 #: classes/views/applications/header.php:32
 #: classes/views/frm-fields/back-end/smart-values.php:24
@@ -1295,37 +1295,37 @@ msgstr ""
 msgid "Upgrade"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:180
+#: classes/controllers/FrmAddonsController.php:199
 msgid "Why Upgrade"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:340
+#: classes/controllers/FrmAddonsController.php:359
 msgid "Open forms and content in smart popups with various trigger options."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:341
+#: classes/controllers/FrmAddonsController.php:360
 msgid "Select custom or pre-set colors, including optional transparency"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:342
+#: classes/controllers/FrmAddonsController.php:361
 msgid "Update multiple entries at once, no CSV export/import needed."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:343
+#: classes/controllers/FrmAddonsController.php:362
 msgid "Reward submissions with emoji fountains and celebratory sounds."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:344
+#: classes/controllers/FrmAddonsController.php:363
 msgid "Add customized hover-and-tap help to any field."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:387
+#: classes/controllers/FrmAddonsController.php:406
 msgid "Available"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:394
-#: classes/controllers/FrmAddonsController.php:1371
-#: classes/controllers/FrmAddonsController.php:1381
+#: classes/controllers/FrmAddonsController.php:413
+#: classes/controllers/FrmAddonsController.php:1390
+#: classes/controllers/FrmAddonsController.php:1400
 #: classes/controllers/FrmTestModeController.php:360
 #: classes/helpers/FrmAppHelper.php:4138
 #: classes/views/styles/_field-colors.php:13
@@ -1333,55 +1333,55 @@ msgstr ""
 msgid "Active"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:400
+#: classes/controllers/FrmAddonsController.php:419
 msgid "All Add-Ons"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:428
+#: classes/controllers/FrmAddonsController.php:447
 msgid "Boosts"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:456
+#: classes/controllers/FrmAddonsController.php:475
 msgid "There are no plugins on your site that require a license"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1376
+#: classes/controllers/FrmAddonsController.php:1395
 #: classes/controllers/FrmTestModeController.php:361
 #: classes/helpers/FrmAppHelper.php:4139
 msgid "Installed"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1386
+#: classes/controllers/FrmAddonsController.php:1405
 #: classes/controllers/FrmTestModeController.php:362
 #: classes/helpers/FrmAppHelper.php:4140
 msgid "Not Installed"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1436
+#: classes/controllers/FrmAddonsController.php:1455
 msgid "Current user cannot delete plugins."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1510
+#: classes/controllers/FrmAddonsController.php:1529
 msgid "Sorry, your site requires FTP authentication. Please download plugins from FormidableForms.com and install them manually."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1706
+#: classes/controllers/FrmAddonsController.php:1725
 msgid "Your plugin has been activated. Would you like to save and reload the page now?"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1706
+#: classes/controllers/FrmAddonsController.php:1725
 msgid "Your plugin has been activated."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1852
+#: classes/controllers/FrmAddonsController.php:1871
 msgid "You do not have permission to install plugins."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1898
+#: classes/controllers/FrmAddonsController.php:1917
 msgid "The plugin download was not found."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1980
+#: classes/controllers/FrmAddonsController.php:1999
 #: classes/views/form-templates/modals/upgrade-modal.php:91
 #: classes/views/shared/reports-info.php:22
 #: js/admin/applications.js:405
@@ -1389,7 +1389,7 @@ msgstr ""
 msgid "Upgrade Now"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1987
+#: classes/controllers/FrmAddonsController.php:2006
 msgid "Get Boost"
 msgstr ""
 
@@ -6468,7 +6468,7 @@ msgstr ""
 #: classes/helpers/FrmStylesHelper.php:64
 #: classes/views/frm-fields/back-end/format-dropdown-options.php:19
 #: classes/views/frm-fields/back-end/phone/phone-type.php:33
-#: stripe/controllers/FrmStrpLiteEventsController.php:451
+#: stripe/controllers/FrmStrpLiteEventsController.php:452
 msgid "None"
 msgstr ""
 
@@ -11390,14 +11390,14 @@ msgstr ""
 
 #. translators: %s: The amount of money that was refunded.
 #: paypal/controllers/FrmPayPalLiteEventsController.php:276
-#: stripe/controllers/FrmStrpLiteEventsController.php:120
+#: stripe/controllers/FrmStrpLiteEventsController.php:121
 msgid "Payment partially refunded %s"
 msgstr ""
 
 #. translators: %s: The status of the payment.
 #. translators: %s: Payment status.
 #: paypal/controllers/FrmPayPalLiteEventsController.php:281
-#: stripe/controllers/FrmStrpLiteEventsController.php:125
+#: stripe/controllers/FrmStrpLiteEventsController.php:126
 #: stripe/helpers/FrmTransLiteAppHelper.php:144
 msgid "Payment %s"
 msgstr ""
@@ -13193,7 +13193,7 @@ msgstr ""
 msgid "Support & Docs"
 msgstr ""
 
-#: js/packages/floating-links/s11-floating-links.js:215
+#: js/packages/floating-links/s11-floating-links.js:217
 msgid "Formidable support and links"
 msgstr ""
 
