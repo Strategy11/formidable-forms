@@ -16,7 +16,6 @@
 		"set-version": "./bin/set-version.sh formidable formidable classes/helpers/FrmAppHelper",
 		"minimize": "terser js/formidable.js -o js/formidable.min.js && terser stripe/js/frmstrp.js -o stripe/js/frmstrp.min.js",
 		"zip": "./bin/zip-plugin.sh formidable",
-		"git-release": "./bin/git-release.sh formidable formidable-forms",
 		"makepot": "wp i18n make-pot . languages/formidable.pot --skip-audit",
 		"php-cs-fixer": "./vendor/bin/php-cs-fixer fix ./ --allow-risky=yes",
 		"rector": "./vendor/bin/rector process",
