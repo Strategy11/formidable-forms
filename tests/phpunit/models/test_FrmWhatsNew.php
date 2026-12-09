@@ -39,7 +39,7 @@ class test_FrmWhatsNew extends FrmUnitTest {
 	}
 
 	/**
-	 * @param false|array $preempt
+	 * @param array|false $preempt
 	 * @param array       $args
 	 * @param string      $url
 	 *
@@ -75,7 +75,7 @@ class test_FrmWhatsNew extends FrmUnitTest {
 	 * @return string The running feature release, e.g. 7.1.
 	 */
 	private function release() {
-		return implode( '.', array_slice( explode( '.', FrmAppHelper::plugin_version() ), 0, 2 ) );
+		return FrmHelpLauncherController::get_feature_release();
 	}
 
 	/**
@@ -125,7 +125,7 @@ class test_FrmWhatsNew extends FrmUnitTest {
 
 		FrmWhatsNew::fetch();
 
-		$this->assertSame( FrmWhatsNew::MAX_ITEMS, count( $this->cache()['items'] ) );
+		$this->assertCount( FrmWhatsNew::MAX_ITEMS, $this->cache()['items'] );
 		$this->assertSame( array( 'Item 1', 'Item 2', 'Item 3', 'Item 4' ), $this->cache()['items'] );
 	}
 

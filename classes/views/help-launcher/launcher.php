@@ -47,6 +47,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php foreach ( $links as $link ) : ?>
 			<?php
 			$link_class = 'frm-launcher__item';
+
 			if ( ! empty( $link['featured'] ) ) {
 				$link_class .= ' is-featured';
 			}

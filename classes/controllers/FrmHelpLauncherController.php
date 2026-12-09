@@ -141,9 +141,11 @@ class FrmHelpLauncherController {
 	/**
 	 * The feature release of the running plugin, e.g. 7.1 for 7.1.2.
 	 *
+	 * @since x.x
+	 *
 	 * @return string
 	 */
-	private static function get_feature_release() {
+	public static function get_feature_release() {
 		$parts = explode( '.', FrmAppHelper::plugin_version() );
 		return implode( '.', array_slice( $parts, 0, 2 ) );
 	}
@@ -352,7 +354,7 @@ class FrmHelpLauncherController {
 			return null;
 		}
 
-		$step = isset( $checklist['active_step_key'] ) ? $checklist['active_step_key'] : 'create-form';
+		$step = $checklist['active_step_key'] ?? 'create-form';
 		$url  = admin_url( 'admin.php?page=' . FrmFormTemplatesController::PAGE_SLUG );
 
 		if ( 'create-form' !== $step ) {

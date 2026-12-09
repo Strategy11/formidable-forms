@@ -90,8 +90,7 @@ class FrmWhatsNew {
 	 * @return void
 	 */
 	public static function fetch() {
-		$parts   = explode( '.', FrmAppHelper::plugin_version() );
-		$release = implode( '.', array_slice( $parts, 0, 2 ) );
+		$release = FrmHelpLauncherController::get_feature_release();
 		$found   = self::request( $release );
 
 		update_option(
