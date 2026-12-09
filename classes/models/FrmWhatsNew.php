@@ -206,6 +206,6 @@ class FrmWhatsNew {
 			return '';
 		}
 
-		return (string) wp_remote_retrieve_body( $response );
+		return wp_remote_retrieve_body( $response );
 	}
 }
