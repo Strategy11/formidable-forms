@@ -441,7 +441,7 @@ class FrmHelpLauncherController {
 	 * @return string
 	 */
 	private static function absolute_admin_url( $url ) {
-		return wp_parse_url( $url, PHP_URL_HOST ) || 0 === strpos( $url, '/' ) ? $url : admin_url( $url );
+		return wp_parse_url( $url, PHP_URL_HOST ) || str_starts_with( $url, '/' ) ? $url : admin_url( $url );
 	}
 
 	/**
@@ -460,7 +460,7 @@ class FrmHelpLauncherController {
 
 		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
 
-		return 0 === strpos( $path, (string) wp_parse_url( admin_url(), PHP_URL_PATH ) );
+		return str_starts_with( $path, (string) wp_parse_url( admin_url(), PHP_URL_PATH ) );
 	}
 
 	/**
