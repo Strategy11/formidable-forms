@@ -102,11 +102,4 @@ status "Preparing POT file..."
 status "Creating archive..."
 npm run zip -- $version
 
-warning "Commit changes and create a release?"
-echo -n "[y]es/[n]o: "
-read answer
-if [ "$answer" != "${answer#[Yy]}" ]; then
-	npm run git-release -- $version
-else
-	echo "Changes not committed."
-fi
+status "Done. Changes not committed."
