@@ -725,7 +725,7 @@ class FrmTransLiteActionsController {
 	/**
 	 * A credit card field is added automatically if missing before a Stripe action is updated.
 	 *
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 *
@@ -739,7 +739,7 @@ class FrmTransLiteActionsController {
 	 * A gateway field is added automatically for compatibility with the Stripe add on.
 	 * The gateway field is not important for the Stripe Lite implementation.
 	 *
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 *
@@ -767,7 +767,7 @@ class FrmTransLiteActionsController {
 	 * When auto-injecting a field, ensure it is placed before the submit button.
 	 *
 	 * @since 6.29
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 * @param int $field_order
