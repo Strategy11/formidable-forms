@@ -57,7 +57,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 		$type       = FrmAppHelper::get_param( 'type', '', 'get', 'sanitize_title' );
 		$class_name = $type === 'subscriptions' ? 'FrmTransLiteSubscriptionsController' : 'FrmTransLitePaymentsController';
 
-		if ( method_exists( $class_name, $action ) ) {
+		// Only route to the screen actions, never to any other method the request names.
+		if ( in_array( $action, array( 'show', 'destroy' ), true ) && method_exists( $class_name, $action ) ) {
 			$class_name::$action();
 			return;
 		}
@@ -130,7 +131,7 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	 * When a gateway filters the link into anything other than a single anchor,
 	 * the filtered markup is shown as is so the action is never lost.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $payment The payment row.
 	 *
@@ -272,7 +273,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 			}
 		}
 
-		if ( $debug_id ) {
+		// The gateway's debug ID is only for people who can change the settings, as on the front end.
+		if ( $debug_id && current_user_can( 'frm_change_settings' ) ) {
 			$message .= '<br><br>Debug ID: ' . esc_html( $debug_id );
 		}
 
