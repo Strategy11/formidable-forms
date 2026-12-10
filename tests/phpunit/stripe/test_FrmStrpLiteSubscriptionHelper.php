@@ -116,7 +116,7 @@ class test_FrmStrpLiteSubscriptionHelper extends FrmUnitTest {
 	}
 
 	/**
-	 * @param false|array $preempt
+	 * @param array|false $preempt
 	 * @param array       $args
 	 *
 	 * @return array|false
