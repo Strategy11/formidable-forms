@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T20:27:57+00:00\n"
+"POT-Creation-Date: 2026-12-10T14:35:07+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: formidable\n"
@@ -2736,7 +2736,7 @@ msgid "Plugin Licenses"
 msgstr ""
 
 #: classes/controllers/FrmSettingsController.php:174
-#: classes/views/frm-forms/settings-advanced.php:173
+#: classes/views/frm-forms/settings-advanced.php:177
 msgid "Miscellaneous"
 msgstr ""
 
@@ -2975,7 +2975,7 @@ msgstr ""
 
 #: classes/controllers/FrmStylesController.php:1141
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:574
+#: js/src/admin/builder/fieldActions.js:575
 #: js/formidable_admin.js:11810
 msgid "Field Settings"
 msgstr ""
@@ -3214,12 +3214,12 @@ msgstr ""
 msgid "Floating near the Submit button"
 msgstr ""
 
-#: classes/helpers/FrmAltchaHelper.php:174
+#: classes/helpers/FrmAltchaHelper.php:178
 #: classes/models/fields/FrmFieldCaptcha.php:507
 msgid "The reCAPTCHA was not entered correctly"
 msgstr ""
 
-#: classes/helpers/FrmAltchaHelper.php:182
+#: classes/helpers/FrmAltchaHelper.php:186
 msgid "Please verify that you are not a robot."
 msgstr ""
 
@@ -4081,7 +4081,7 @@ msgstr ""
 #: classes/views/frm-forms/add_field.php:62
 #: js/formidable_admin.js:1
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:531
+#: js/src/admin/builder/fieldActions.js:532
 #: js/src/admin/fieldLayout.js:148
 #: js/src/admin/fieldLayout.js:154
 #: js/formidable_admin.js:9944
@@ -4297,6 +4297,8 @@ msgid "Calculated Fields and Math"
 msgstr ""
 
 #: classes/helpers/FrmDashboardHelper.php:278
+#: classes/views/frm-forms/_quiz_settings_upsell.php:22
+#: classes/views/frm-forms/_quiz_settings_upsell.php:31
 msgid "Quizzes"
 msgstr ""
 
@@ -4455,7 +4457,7 @@ msgstr ""
 #: stripe/views/payments/show.php:182
 #: stripe/views/subscriptions/show.php:129
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:601
+#: js/src/admin/builder/fieldActions.js:602
 #: js/formidable_admin.js:11837
 msgid "Delete"
 msgstr ""
@@ -5987,7 +5989,7 @@ msgstr ""
 #: classes/views/frm-form-actions/form_action.php:34
 #: js/admin/style.js:937
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:607
+#: js/src/admin/builder/fieldActions.js:608
 #: js/formidable_admin.js:11843
 msgid "Duplicate"
 msgstr ""
@@ -6956,23 +6958,23 @@ msgstr ""
 msgid "There was a %1$s error: %2$s"
 msgstr ""
 
-#: classes/models/FrmAltchaSettings.php:153
+#: classes/models/FrmAltchaSettings.php:161
 msgid "The ALTCHA response was not in the expected format."
 msgstr ""
 
-#: classes/models/FrmAltchaSettings.php:154
+#: classes/models/FrmAltchaSettings.php:162
 msgid "The ALTCHA challenge was not issued by this site or was changed."
 msgstr ""
 
-#: classes/models/FrmAltchaSettings.php:155
+#: classes/models/FrmAltchaSettings.php:163
 msgid "The ALTCHA challenge expired."
 msgstr ""
 
-#: classes/models/FrmAltchaSettings.php:156
+#: classes/models/FrmAltchaSettings.php:164
 msgid "The ALTCHA proof of work was wrong."
 msgstr ""
 
-#: classes/models/FrmAltchaSettings.php:157
+#: classes/models/FrmAltchaSettings.php:165
 msgid "The ALTCHA solution was already used."
 msgstr ""
 
@@ -9017,70 +9019,70 @@ msgstr ""
 msgid "Show the form description"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:62
+#: classes/views/frm-forms/settings-advanced.php:66
 msgid "Form Settings"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:75
+#: classes/views/frm-forms/settings-advanced.php:79
 msgid "On Submit"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:76
+#: classes/views/frm-forms/settings-advanced.php:80
 msgid "Choose what will happen after the user submits this form."
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:84
+#: classes/views/frm-forms/settings-advanced.php:88
 msgid "Do not store entries submitted from this form"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:89
+#: classes/views/frm-forms/settings-advanced.php:93
 msgid "Spam settings have been moved to a new section."
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:90
+#: classes/views/frm-forms/settings-advanced.php:94
 msgid "Click here to jump to Spam settings."
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:98
+#: classes/views/frm-forms/settings-advanced.php:102
 msgid "AJAX"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:99
+#: classes/views/frm-forms/settings-advanced.php:103
 msgid "Make stuff happen in the background without a page refresh"
 msgstr ""
 
 #. translators: %d: Number of fields
-#: classes/views/frm-forms/settings-advanced.php:114
+#: classes/views/frm-forms/settings-advanced.php:118
 msgid "The form builder now loads and saves with AJAX automatically once a form has more than %d fields."
 msgstr ""
 
 #. translators: %d: Number of fields
-#: classes/views/frm-forms/settings-advanced.php:122
+#: classes/views/frm-forms/settings-advanced.php:126
 msgid "This form has %d field, so AJAX loading is on."
 msgid_plural "This form has %d fields, so AJAX loading is on."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: Number of fields
-#: classes/views/frm-forms/settings-advanced.php:125
+#: classes/views/frm-forms/settings-advanced.php:129
 msgid "This form has %d field, so AJAX loading is off."
 msgid_plural "This form has %d fields, so AJAX loading is off."
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/views/frm-forms/settings-advanced.php:138
+#: classes/views/frm-forms/settings-advanced.php:142
 msgid "Submit this form with AJAX"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:139
+#: classes/views/frm-forms/settings-advanced.php:143
 msgid "Submit the form without refreshing the page."
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:147
+#: classes/views/frm-forms/settings-advanced.php:151
 msgid "Validate this form with javascript"
 msgstr ""
 
-#: classes/views/frm-forms/settings-advanced.php:148
+#: classes/views/frm-forms/settings-advanced.php:152
 msgid "Required fields, email format, and number format can be checked instantly in your browser. You may want to turn this option off if you have any customizations to remove validation messages on certain fields."
 msgstr ""
 
@@ -9243,44 +9245,84 @@ msgstr ""
 msgid "In Test Mode"
 msgstr ""
 
+#: classes/views/frm-forms/_quiz_settings_upsell.php:20
+msgid "Randomize fields"
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:21
+msgid "Show the fields in a random order each time the form is loaded"
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:23
+msgid "Show the fields in a random order each time the form is loaded."
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:29
+msgid "Randomize field options"
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:30
+msgid "Change the order of options in a field with multiple options (radio, checkbox, select)"
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:32
+msgid "Change the order of options in a field with multiple options (radio, checkbox, select)."
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:52
+msgid "Quiz Settings"
+msgstr ""
+
+#: classes/views/frm-forms/_quiz_settings_upsell.php:53
+msgid "Choose randomization settings for your form fields."
+msgstr ""
+
 #: classes/views/frm-settings/captcha/altcha-option.php:44
 msgid "ALTCHA"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:28
+#: classes/views/frm-settings/captcha/altcha.php:50
 msgid "ALTCHA settings"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:31
+#: classes/views/frm-settings/captcha/altcha.php:53
 msgid "ALTCHA stops spam bots with a small proof-of-work puzzle that the visitor's browser solves in the background. It runs entirely on this site, with no keys, no third-party service, no cookies and no tracking."
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:35
+#: classes/views/frm-settings/captcha/altcha.php:57
 msgid "Display mode"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:45
+#: classes/views/frm-settings/captcha/altcha.php:67
 msgid "Difficulty"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:46
+#: classes/views/frm-settings/captcha/altcha.php:68
 msgid "How much work each visitor's browser does before the form can be submitted. Higher levels cost bots more, and take a few seconds longer on older phones."
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:57
+#: classes/views/frm-settings/captcha/altcha.php:79
 msgid "Challenge expires after (minutes)"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:58
+#: classes/views/frm-settings/captcha/altcha.php:80
 msgid "How long a solved puzzle stays valid. A visitor who takes longer than this to submit gets a new puzzle automatically. Between 1 and 1440 minutes."
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:65
+#: classes/views/frm-settings/captcha/altcha.php:87
 msgid "Start verifying"
 msgstr ""
 
-#: classes/views/frm-settings/captcha/altcha.php:66
+#: classes/views/frm-settings/captcha/altcha.php:88
 msgid "When the browser starts solving the puzzle. An unsolved puzzle is finished when the form is submitted, except with Only when the visitor clicks the checkbox, where the form cannot be submitted until the visitor clicks it."
+msgstr ""
+
+#: classes/views/frm-settings/captcha/altcha.php:100
+msgid "Hide the ALTCHA logo"
+msgstr ""
+
+#: classes/views/frm-settings/captcha/altcha.php:106
+msgid "Hide the \"Protected by ALTCHA\" link"
 msgstr ""
 
 #: classes/views/frm-settings/captcha/captcha.php:16
@@ -12930,26 +12972,26 @@ msgid "This field type has reached its limit."
 msgstr ""
 
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:601
+#: js/src/admin/builder/fieldActions.js:602
 #: js/formidable_admin.js:11837
 msgid "Delete Group"
 msgstr ""
 
 #: js/formidable_builder.js:1
-#: js/src/admin/builder/fieldActions.js:607
+#: js/src/admin/builder/fieldActions.js:608
 #: js/formidable_admin.js:11843
 msgid "Duplicate Group"
 msgstr ""
 
 #. translators: %1$d: Maximum number of fields allowed in a field group.
 #: js/formidable_builder.js:3
-#: js/src/admin/builder/fieldActions.js:252
+#: js/src/admin/builder/fieldActions.js:253
 #: js/formidable_admin.js:11500
 msgid "You can only have a maximum of %1$d fields in a field group. Delete or move out a field from the group and try again."
 msgstr ""
 
 #: js/formidable_builder.js:3
-#: js/src/admin/builder/fieldActions.js:285
+#: js/src/admin/builder/fieldActions.js:286
 #: js/formidable_admin.js:11533
 msgid "This field could not be duplicated."
 msgstr ""
