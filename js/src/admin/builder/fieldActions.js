@@ -70,6 +70,7 @@ module.exports = function createFieldActions( {
 			url: ajaxurl,
 			data,
 			success( msg ) {
+				builder.dragDrop.syncFieldOrderWithResponse( msg );
 				const fieldId = builder.dragDrop.checkMsgForFieldId( msg );
 				if ( ! fieldId ) {
 					slot.remove();
@@ -189,6 +190,7 @@ module.exports = function createFieldActions( {
 				url: ajaxurl,
 				data: Object.assign( builder.dragDrop.getInsertNewFieldArgs( fieldType, 0, formId, hasBreak ), { field_options: fieldOptions } ),
 				success( msg ) {
+					builder.dragDrop.syncFieldOrderWithResponse( msg );
 					resolve( msg );
 
 					setTimeout( () => {
