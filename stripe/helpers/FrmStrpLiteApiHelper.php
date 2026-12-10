@@ -13,7 +13,7 @@ class FrmStrpLiteApiHelper {
 	 * The payments submodule calls this function.
 	 * This function exists so payments can be refunded when Authorize.Net is active.
 	 *
-	 * @since x.x Added the $args parameter. Refunds in the mode the payment was made in.
+	 * @since 7.2 Added the $args parameter. Refunds in the mode the payment was made in.
 	 *
 	 * @param int|string $payment_id The Stripe charge or payment intent id.
 	 * @param array      $args       Includes 'payment', the payment row being refunded, when the payments submodule passes it.
