@@ -28,7 +28,7 @@ class FrmAppController {
 	/**
 	 * Add the inbox count badge to the Formidable menu.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */

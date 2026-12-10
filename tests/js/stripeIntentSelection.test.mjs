@@ -94,6 +94,7 @@ function loadStripe( settings = oneTimeAndRecurring ) {
 let mountedIntentInput = false;
 let isStripeLink = true;
 let stripeLinkMount = false;
+let linkSubmitting = false;
 ${ stripeFunctions }
 ({
 	getIntentInputToMount,
@@ -103,6 +104,9 @@ ${ stripeFunctions }
 	mount: input => {
 		mountedIntentInput = input;
 		stripeLinkMount = { cardElement: {} };
+	},
+	setLinkSubmitting: value => {
+		linkSubmitting = value;
 	}
 })`;
 	return { ...runInNewContext( code, context ), state };
@@ -180,6 +184,24 @@ test( 'Stripe only refreshes the elements when the mounted intent stays active a
 
 	stripe.handleAmountResponse( '', form );
 	assert.equal( stripe.state.fetched, 1 );
+} );
+
+test( 'Stripe ignores an amount response that arrives while a Stripe Link payment is being submitted', () => {
+	const payment = intentInput( 'pi_1_secret_b', { 'data-action': '11', 'data-active': '1' } );
+	const form = intentForm( [ payment ] );
+	const stripe = loadStripe();
+	const response = { success: true, data: { intents: [ { id: payment.value, action: 11, active: true, changed: true } ] } };
+
+	stripe.mount( payment );
+	stripe.setLinkSubmitting( true );
+	stripe.handleAmountResponse( response, form );
+
+	assert.equal( stripe.state.fetched, 0, 'The filled Payment Element should not be refreshed while paying.' );
+
+	stripe.setLinkSubmitting( false );
+	stripe.handleAmountResponse( response, form );
+
+	assert.equal( stripe.state.fetched, 1, 'The amount should refresh again once the submit is over.' );
 } );
 
 test( 'Stripe ignores an amount response that arrives after a page change replaced the elements', () => {

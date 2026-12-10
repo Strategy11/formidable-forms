@@ -12,14 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Adds ALTCHA to the captcha types in Global Settings > Captcha/Spam, with its settings panel.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaSettingsHelper {
 
 	/**
 	 * Print the ALTCHA tab next to reCAPTCHA, hCaptcha and Turnstile.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param FrmSettings $frm_settings Global settings.
 	 *
@@ -33,7 +33,7 @@ class FrmAltchaSettingsHelper {
 	/**
 	 * Print the ALTCHA settings panel, shown while ALTCHA is the selected captcha type.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param FrmSettings $frm_settings Global settings.
 	 *
@@ -50,7 +50,7 @@ class FrmAltchaSettingsHelper {
 	 *
 	 * Lite checks the settings nonce and the frm_change_settings capability before this runs.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $params Posted Global Settings.
 	 *

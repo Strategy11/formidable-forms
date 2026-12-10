@@ -179,7 +179,7 @@ class FrmMcpSettingsController {
 	 * no release was cached yet, so the GitHub request is not made while every
 	 * other settings tab renders.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @see action hook wp_ajax_frm_mcp_skill_release
 	 *
 	 * @return void
@@ -203,7 +203,7 @@ class FrmMcpSettingsController {
 	/**
 	 * Get what the manual skill download shows for a release.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array|false $release The latest skill release, or false when it is not known.
 	 *
@@ -661,7 +661,7 @@ class FrmMcpSettingsController {
 	/**
 	 * Get the skill release cached by get_skill_release(), without reading GitHub.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array|false|null The cached release, false for a cached failure, or null when nothing is cached.
 	 */
