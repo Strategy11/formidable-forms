@@ -126,7 +126,8 @@ class FrmTransLiteSubscriptionsController extends FrmTransLiteCRUDController {
 					}
 				}
 
-				if ( $debug_id ) {
+				// The gateway's debug ID is only for people who can change the settings, as on the front end.
+				if ( $debug_id && current_user_can( 'frm_change_settings' ) ) {
 					$message .= '<br><br>Debug ID: ' . esc_html( $debug_id );
 				}
 			} else {

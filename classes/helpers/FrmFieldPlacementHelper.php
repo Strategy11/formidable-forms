@@ -118,7 +118,8 @@ class FrmFieldPlacementHelper {
 	 */
 	public static function place_new_ability_field( $prepared, $field, $form ) {
 		if ( ! self::has_ability_section_placement() ) {
-			return self::maybe_position_in_repeater( $prepared, $field, $form );
+			$prepared = self::position_in_repeater( $prepared, $field, $form );
+			return self::keep_submit_last( $prepared, $field, $form );
 		}
 
 		/**
@@ -143,7 +144,20 @@ class FrmFieldPlacementHelper {
 			)
 		);
 
-		return is_array( $placed ) || is_wp_error( $placed ) ? $placed : $prepared;
+		if ( is_wp_error( $placed ) ) {
+			return $placed;
+		}
+
+		if ( ! is_array( $placed ) ) {
+			$placed = $prepared;
+		}
+
+		if ( (int) $placed['form_id'] !== (int) $form->id ) {
+			// The field moved into a repeater's child form, where the parent's submit field does not apply.
+			return $placed;
+		}
+
+		return self::keep_submit_last( $placed, $field, $form );
 	}
 
 	/**
@@ -156,7 +170,6 @@ class FrmFieldPlacementHelper {
 	 * after the last field of its section and the fields that follow shift down.
 	 *
 	 * @since 7.0
-	 * @since x.x Moved here from FrmAbilitiesFieldsController.
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.
@@ -164,7 +177,7 @@ class FrmFieldPlacementHelper {
 	 *
 	 * @return array
 	 */
-	private static function maybe_position_in_repeater( $prepared, $field, $form ) {
+	private static function position_in_repeater( $prepared, $field, $form ) {
 		if ( isset( $field['field_order'] ) || empty( $form->parent_form_id ) ) {
 			return $prepared;
 		}
@@ -193,6 +206,59 @@ class FrmFieldPlacementHelper {
 				FrmField::update( $parent_field->id, array( 'field_order' => (int) $parent_field->field_order + 1 ) );
 			}
 		}
+
+		return $prepared;
+	}
+
+	/**
+	 * Keep a form's submit field below a new field.
+	 *
+	 * Older forms and the builder can have a submit field, and it renders where
+	 * its field_order puts it. A new field is ordered after the highest existing
+	 * order, which is the submit field's, so without this it would show below the
+	 * submit button. A new field with no order takes the submit field's place, and
+	 * the submit field moves down after it.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array    $prepared Prepared field data.
+	 * @param array    $field    Raw field input.
+	 * @param stdClass $form     The form the field is created on.
+	 *
+	 * @return array
+	 */
+	private static function keep_submit_last( $prepared, $field, $form ) {
+		if ( 'submit' === $prepared['type'] || ! empty( $form->parent_form_id ) ) {
+			return $prepared;
+		}
+
+		$submit = FrmDb::get_row(
+			'frm_fields',
+			array(
+				'form_id' => (int) $form->id,
+				'type'    => 'submit',
+			),
+			'id, field_order',
+			array( 'order_by' => 'field_order DESC' )
+		);
+
+		if ( ! $submit ) {
+			return $prepared;
+		}
+
+		$submit_order = (int) $submit->field_order;
+		$field_order  = (int) $prepared['field_order'];
+
+		if ( $field_order < $submit_order ) {
+			return $prepared;
+		}
+
+		if ( ! isset( $field['field_order'] ) ) {
+			$field_order             = $submit_order;
+			$prepared['field_order'] = $field_order;
+		}
+
+		FrmField::update( (int) $submit->id, array( 'field_order' => $field_order + 1 ) );
 
 		return $prepared;
 	}
