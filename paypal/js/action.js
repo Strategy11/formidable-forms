@@ -34,7 +34,7 @@
 	 * Subscriptions always render PayPal buttons, so a saved Card only layout
 	 * does not hide the button settings for a recurring payment.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} settings The form action settings container.
 	 * @return {void}

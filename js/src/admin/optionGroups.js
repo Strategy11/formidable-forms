@@ -14,7 +14,7 @@ const { __, sprintf } = wp.i18n;
  * name. The heading lives inside the first row of its run. "## Group name" lines in Bulk Edit still
  * read and write the same data.
  *
- * @since x.x
+ * @since 7.2
  */
 
 const BULK_EDIT_MARKER = '##';
@@ -832,7 +832,7 @@ function handleKeydown( event ) {
 }
 
 /**
- * @since x.x
+ * @since 7.2
  *
  * @return {void}
  */
@@ -875,7 +875,7 @@ export function setupOptionGroups() {
 /**
  * Refreshes groups after Bulk Edit replaces the option rows.
  *
- * @since x.x
+ * @since 7.2
  *
  * @param {string} fieldId The field whose options were replaced.
  * @return {void}
