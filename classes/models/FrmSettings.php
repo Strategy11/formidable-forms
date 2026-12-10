@@ -94,7 +94,7 @@ class FrmSettings {
 	/**
 	 * Whether a CAPTCHA type has been saved since ALTCHA became available.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var bool
 	 */
@@ -523,7 +523,7 @@ class FrmSettings {
 	/**
 	 * Get the CAPTCHA providers that use site and secret keys, with their setting prefixes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -569,7 +569,7 @@ class FrmSettings {
 	 * Another provider with both keys is used first, so a site that set up a different provider
 	 * keeps it. ALTCHA is used when no provider has keys.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */

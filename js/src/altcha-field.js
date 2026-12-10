@@ -21,7 +21,7 @@ const WIDGET_ATTRIBUTES = [ 'name', 'challenge', 'auto', 'language', 'configurat
 /**
  * Show verification feedback for layouts that start hidden, including automatic verification.
  *
- * @since x.x
+ * @since 7.2
  *
  * @param {CustomEvent} event Widget state change.
  * @return {void}
