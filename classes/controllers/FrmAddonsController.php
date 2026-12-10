@@ -110,7 +110,7 @@ class FrmAddonsController {
 	 * WordPress can't set a link target on a submenu item, so the Upgrade link is updated in the browser.
 	 * This runs on every admin page since the Formidable menu shows everywhere.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */

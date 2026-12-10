@@ -5,7 +5,7 @@
  * Each toggle opens the upgrade modal, or offers to install and activate
  * the Quizzes add-on when the license already includes it.
  *
- * @since x.x
+ * @since 7.2
  *
  * @package Formidable
  */
