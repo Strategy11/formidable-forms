@@ -130,6 +130,14 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 			'validationMessage' => FrmAltchaHelper::verification_required_message( $field ),
 		);
 
+		if ( 1 === $settings['hide_footer'] ) {
+			$configuration['hideFooter'] = true;
+		}
+
+		if ( 1 === $settings['hide_logo'] ) {
+			$configuration['hideLogo'] = true;
+		}
+
 		$attributes['data-name']          = $this->token_field;
 		$attributes['data-challenge']     = FrmAltchaHelper::challenge_url();
 		$attributes['data-auto']          = $settings['auto'];
