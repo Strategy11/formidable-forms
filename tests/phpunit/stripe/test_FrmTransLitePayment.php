@@ -67,6 +67,25 @@ class test_FrmTransLitePayment extends FrmUnitTest {
 	}
 
 	/**
+	 * A retry can reuse an intent, so more than one row can hold the same receipt id, often created in
+	 * the same second. The newest row is the attempt that matters.
+	 *
+	 * @covers FrmTransLiteDb::get_one_by
+	 */
+	public function test_get_one_by_returns_the_newest_row_created_in_the_same_second() {
+		global $wpdb;
+
+		$model  = new FrmTransLitePayment();
+		$first  = $model->create( $this->get_payment_values() );
+		$second = $model->create( $this->get_payment_values() );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( $wpdb->prepare( 'UPDATE %i SET created_at = %s WHERE id IN (%d, %d)', $wpdb->prefix . 'frm_payments', '2026-01-01 10:00:00', $first, $second ) );
+
+		$this->assertSame( $second, (int) $model->get_one_by( 'pi_test' )->id );
+	}
+
+	/**
 	 * @return array
 	 */
 	private function get_payment_values() {

@@ -1888,7 +1888,7 @@ function frmFrontFormJS() {
 	/**
 	 * Get the loading forms that removeSubmitLoading() should stop.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {jQuery|HTMLElement|undefined} $form The form that finished loading.
 	 * @return {HTMLElement[]} The passed form when it is loading, or every loading form when no form is passed.
@@ -2136,7 +2136,7 @@ function frmFrontFormJS() {
 	 * and older add-on versions, keep working. Field types that live in add-ons can move their focus
 	 * rules into a listener over time, while the built-in rule stays as the fallback for older versions.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement|null} container Field container with the error.
 	 * @param {HTMLElement|null} error     The error message element, when known.
@@ -2721,7 +2721,7 @@ function frmFrontFormJS() {
 	 * Check dropdowns directly to avoid evaluating a delegated `:has` selector against every event ancestor.
 	 * See https://github.com/Strategy11/formidable-pro/issues/3447.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Event} e The change event.
 	 * @return {void}

@@ -971,12 +971,12 @@ class FrmEntriesHelper {
 
 	/**
 	 * @since 6.17
-	 * @deprecated x.x
+	 * @deprecated 7.2
 	 *
 	 * @return int
 	 */
 	public static function get_visible_unread_inbox_count() {
-		_deprecated_function( __METHOD__, 'x.x' );
+		_deprecated_function( __METHOD__, '7.2' );
 		return 0;
 	}
 }

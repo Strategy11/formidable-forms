@@ -60,7 +60,7 @@ class FrmAddon {
 	 * Boosts are added to a customer account and run on the Pro license, so they never
 	 * have a license key of their own. Set from the add-ons feed, or by the Boost itself.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var bool
 	 */

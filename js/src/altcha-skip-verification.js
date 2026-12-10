@@ -12,7 +12,7 @@ const NAVIGATION_SELECTOR = '.frm_prev_page, .frm_page_back, .frm_save_draft, [n
  * Formidable Pro sets the hidden frm_saving_draft input when the visitor clicks Save Draft, before
  * the submit event, which also covers a draft submit that does not report its button.
  *
- * @since x.x
+ * @since 7.2
  *
  * @param {HTMLFormElement}        form      The form being submitted.
  * @param {Element|null|undefined} submitter The button that submitted the form, if known.

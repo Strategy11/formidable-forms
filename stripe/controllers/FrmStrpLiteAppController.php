@@ -176,7 +176,7 @@ class FrmStrpLiteAppController {
 	 * Reset a form after a payment fails.
 	 *
 	 * @since 6.5.1
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int                  $form_id
 	 * @param int                  $entry_id
