@@ -23,6 +23,7 @@ class test_FrmAltchaUsageHelper extends FrmUnitTest {
 				'expires'     => 30,
 				'auto'        => 'onload',
 				'hide_footer' => 1,
+				'hide_logo'   => 1,
 			)
 		);
 
@@ -34,7 +35,8 @@ class test_FrmAltchaUsageHelper extends FrmUnitTest {
 		$this->assertSame( 'high', $usage['difficulty'] );
 		$this->assertSame( 30, $usage['expires'] );
 		$this->assertSame( 'onload', $usage['auto'] );
-		$this->assertArrayNotHasKey( 'hide_footer', $usage, 'The snapshot should not report removed settings.' );
+		$this->assertSame( 1, $usage['hide_footer'], 'The snapshot should report the hidden ALTCHA footer.' );
+		$this->assertSame( 1, $usage['hide_logo'], 'The snapshot should report the hidden ALTCHA logo.' );
 		$this->assertContains( $usage['active'], array( 0, 1 ) );
 		$this->assertIsInt( $usage['captcha_fields'] );
 		$this->assertArrayNotHasKey( 'secret', $usage );

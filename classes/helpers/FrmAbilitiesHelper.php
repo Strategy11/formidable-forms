@@ -16,7 +16,7 @@ class FrmAbilitiesHelper {
 	/**
 	 * Build the field options input schema for field and form writes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $description Merge behavior for this ability.
 	 *
@@ -32,7 +32,7 @@ class FrmAbilitiesHelper {
 		 * Describe optional settings for MCP clients. Identify the applicable field
 		 * type in each property's description, since updates can omit the field type.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param array $properties JSON Schema properties keyed by stored option name.
 		 */
