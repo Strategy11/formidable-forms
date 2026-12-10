@@ -777,7 +777,7 @@ class FrmEntriesController {
 
 		$form = FrmForm::getOne( $form_id );
 
-		if ( ! $form ) {
+		if ( ! $form || ! FrmFormsController::form_accepts_front_end_entries( $form ) ) {
 			return;
 		}
 

@@ -8,7 +8,7 @@ class FrmSettingsController {
 	/**
 	 * The most posts the page autocomplete returns for one search.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -598,7 +598,7 @@ class FrmSettingsController {
 	 * parenthetical is removed, closed or not, so a translated or partly deleted
 	 * suffix works too. That only ever widens the title search.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $term      Search term typed in the autocomplete input.
 	 * @param string $post_type Post type to search.
@@ -651,7 +651,7 @@ class FrmSettingsController {
 	 * Results are sorted by title and limited, so titles containing the digits can push the post
 	 * with that exact ID off the list. Move it to the top.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object[] $pages     Matching posts with ID and post_title.
 	 * @param int      $post_id   The ID that was searched for.
