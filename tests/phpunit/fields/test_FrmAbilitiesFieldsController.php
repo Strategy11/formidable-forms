@@ -201,6 +201,81 @@ class test_FrmAbilitiesFieldsController extends FrmUnitTest {
 	/**
 	 * @return void
 	 */
+	public function test_create_field_goes_above_an_existing_submit_field() {
+		$submit_id = $this->create_submit_field( 9999 );
+
+		$created = $this->execute(
+			'create-field',
+			array(
+				'form_id' => $this->form->id,
+				'type'    => 'text',
+				'name'    => 'Added later',
+			)
+		);
+
+		$this->assertNotWPError( $created );
+		$this->assertSame( 9999, $created['field_order'], 'The new field should take the submit field\'s place.' );
+		$this->assertSame( 10000, (int) FrmField::getOne( $submit_id )->field_order, 'The submit field should move below the new field.' );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_an_explicit_order_past_the_submit_field_still_leaves_submit_last() {
+		$submit_id = $this->create_submit_field( 5 );
+
+		$created = $this->execute(
+			'create-field',
+			array(
+				'form_id'     => $this->form->id,
+				'type'        => 'text',
+				'name'        => 'Placed by order',
+				'field_order' => 20,
+			)
+		);
+
+		$this->assertNotWPError( $created );
+		$this->assertSame( 20, $created['field_order'], 'An explicit order should be kept.' );
+		$this->assertSame( 21, (int) FrmField::getOne( $submit_id )->field_order );
+	}
+
+	/**
+	 * @return void
+	 */
+	public function test_a_field_ordered_above_the_submit_field_leaves_it_alone() {
+		$submit_id = $this->create_submit_field( 50 );
+
+		$this->execute(
+			'create-field',
+			array(
+				'form_id'     => $this->form->id,
+				'type'        => 'text',
+				'name'        => 'Near the top',
+				'field_order' => 1,
+			)
+		);
+
+		$this->assertSame( 50, (int) FrmField::getOne( $submit_id )->field_order );
+	}
+
+	/**
+	 * Submit is not a create-field type, so the field is created the way the builder stores one.
+	 *
+	 * @param int $order Field order for the submit field.
+	 *
+	 * @return int
+	 */
+	private function create_submit_field( $order ) {
+		$values                = FrmFieldsHelper::setup_new_vars( 'submit', $this->form->id );
+		$values['name']        = 'Submit';
+		$values['field_order'] = $order;
+
+		return (int) FrmField::create( $values );
+	}
+
+	/**
+	 * @return void
+	 */
 	public function test_create_field_requires_a_type() {
 		$ability = wp_get_ability( 'formidable-forms/create-field' );
 		$result  = $ability->execute( array( 'form_id' => $this->form->id ) );

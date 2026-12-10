@@ -48,6 +48,28 @@ class FrmStrpLiteEventsController {
 	private $mode = 'auto';
 
 	/**
+	 * Find the local payment for the charge or PaymentIntent in this event.
+	 *
+	 * @since 7.2
+	 *
+	 * @param FrmTransLitePayment $frm_payment The payments model.
+	 *
+	 * @return false|object False when no local payment matches.
+	 */
+	private function get_payment_for_event( $frm_payment ) {
+		$payment   = $this->charge ? $frm_payment->get_one_by( $this->charge, 'receipt_id' ) : false;
+		$intent_id = 'charge' === ( $this->invoice->object ?? '' ) ? ( $this->invoice->payment_intent ?? '' ) : '';
+
+		if ( ! is_object( $payment ) && $intent_id && is_string( $intent_id ) ) {
+			// Payments made with a PaymentIntent save the intent ID as the receipt, not the charge ID.
+			// Without this, a refund or capture made in the Stripe dashboard never reaches the payment.
+			$payment = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
+		}
+
+		return is_object( $payment ) ? $payment : false;
+	}
+
+	/**
 	 * @return void
 	 */
 	private function set_payment_status() {
@@ -56,11 +78,7 @@ class FrmStrpLiteEventsController {
 		}
 
 		$frm_payment = new FrmTransLitePayment();
-		$payment     = false;
-
-		if ( $this->charge ) {
-			$payment = $frm_payment->get_one_by( $this->charge, 'receipt_id' );
-		}
+		$payment     = $this->get_payment_for_event( $frm_payment );
 
 		// Delayed events must not undo a successful payment or a full refund.
 		if ( $payment && ( 'refunded' === $payment->status || ( 'complete' === $payment->status && 'failed' === $this->status ) ) ) {
@@ -84,12 +102,20 @@ class FrmStrpLiteEventsController {
 				return;
 			}
 
+			if ( 'payment_intent.succeeded' === $this->event->type && ! FrmStrpLiteAppHelper::validate_payment_amount(
+				$payment,
+				$this->invoice->amount_received ?? $this->invoice->amount ?? null,
+				$this->invoice->currency ?? ''
+			) ) {
+				return;
+			}
+
 			$payment_values    = (array) $payment;
 			$is_partial_refund = $this->is_partial_refund();
 
 			if ( $is_partial_refund ) {
 				$this->set_partial_refund( $payment_values );
-				$amount_refunded = number_format( $this->invoice->amount_refunded / 100, 2 );
+				$amount_refunded = $this->format_stripe_amount( $this->invoice->amount_refunded, $payment_values );
 				// translators: %s: The amount of money that was refunded.
 				$note = sprintf( __( 'Payment partially refunded %s', 'formidable' ), $amount_refunded );
 			} else {
@@ -417,7 +443,7 @@ class FrmStrpLiteEventsController {
 		$payment_values['expire_date'] = '0000-00-00';
 
 		foreach ( $this->invoice->lines->data as $line ) {
-			$payment_values['amount']      = number_format( $line->amount / 100, 2, '.', '' );
+			$payment_values['amount']      = $this->format_stripe_amount( $line->amount, $payment_values );
 			$payment_values['begin_date']  = gmdate( 'Y-m-d', $line->period->start );
 			$payment_values['expire_date'] = gmdate( 'Y-m-d', $line->period->end );
 		}
@@ -465,8 +491,30 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function set_partial_refund( &$payment_values ) {
-		$payment_values['amount'] = $this->invoice->amount - $this->invoice->amount_refunded;
-		$payment_values['amount'] = number_format( $payment_values['amount'] / 100, 2 );
+		$payment_values['amount'] = $this->format_stripe_amount( $this->invoice->amount - $this->invoice->amount_refunded, $payment_values );
+	}
+
+	/**
+	 * Convert an amount from Stripe, in the smallest currency unit, to the decimal amount saved in the payments table.
+	 *
+	 * A zero-decimal currency like JPY is already a whole amount and is not divided. The result never includes
+	 * a thousands separator, so an amount over 1,000 is not cut off when it is saved.
+	 *
+	 * @since 7.2
+	 *
+	 * @param int|string $amount         The amount from Stripe in the smallest currency unit.
+	 * @param array      $payment_values The local payment row, used for its action's currency when Stripe Connect leaves the currency out.
+	 *
+	 * @return string
+	 */
+	private function format_stripe_amount( $amount, $payment_values ) {
+		$currency = $this->invoice->currency ?? '';
+
+		if ( ! $currency ) {
+			$currency = FrmTransLiteAppHelper::get_action_setting( 'currency', array( 'payment' => $payment_values ) );
+		}
+
+		return FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, (object) array( 'post_content' => array( 'currency' => $currency ? $currency : 'usd' ) ) );
 	}
 
 	/**
@@ -481,7 +529,7 @@ class FrmStrpLiteEventsController {
 	/**
 	 * Process pending Connect events for each lookup mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -505,7 +553,7 @@ class FrmStrpLiteEventsController {
 	 * in the order they were logged, so an event that still needs a retry is always included in the next request.
 	 * Events for a mode that is not connected do not need processing, so they do not hold it back.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array{event_ids: array<string>, events_by_mode: array<string, array<string>>} $unprocessed_events
 	 * @param string                                                                        $polled_mode The Stripe mode the events were polled from.
@@ -551,7 +599,7 @@ class FrmStrpLiteEventsController {
 
 	/**
 	 * @since 6.5, introduced in v2.07 of the Stripe add on.
-	 * @since x.x Added the $mode_is_unknown parameter, and returns the event IDs that no longer need processing.
+	 * @since 7.2 Added the $mode_is_unknown parameter, and returns the event IDs that no longer need processing.
 	 *
 	 * @param array<string> $event_ids
 	 * @param string        $mode            The Stripe mode to process the events in.
@@ -576,7 +624,7 @@ class FrmStrpLiteEventsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 * @param bool   $mode_is_unknown True when the event may belong to a mode other than self::$mode.
@@ -624,7 +672,7 @@ class FrmStrpLiteEventsController {
 	 * the other mode counts as a failure each time it's polled, and is skipped after the last retry.
 	 * When it's found, self::$mode is changed so the event is handled with that mode's credentials.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 *
@@ -648,7 +696,7 @@ class FrmStrpLiteEventsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id
 	 *
@@ -719,6 +767,12 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function handle_event() {
+		// One batch can have several events for the same intent. Each needs its current state from Stripe.
+		// When the adapter isn't loaded yet, nothing has been cached.
+		if ( class_exists( 'FrmStrpLiteConnectApiAdapter', false ) ) {
+			FrmStrpLiteConnectApiAdapter::forget_intents();
+		}
+
 		if ( $this->is_waiting_for_3d_secure_to_finish() ) {
 			return;
 		}
@@ -803,7 +857,7 @@ class FrmStrpLiteEventsController {
 	 * Stripe sends payment_intent.payment_failed when an intent needs 3D Secure, or when an earlier
 	 * attempt failed before a retry. Don't mark the payment failed while the intent can still finish.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -814,7 +868,7 @@ class FrmStrpLiteEventsController {
 		}
 
 		$intent_id = $this->event->data->object->id;
-		$intent    = FrmStrpLiteConnectApiAdapter::get_intent( $intent_id, $this->mode );
+		$intent    = FrmStrpLiteAppHelper::get_intent_in_mode( $intent_id, $this->mode );
 
 		// A retry may already be processing or successful when an earlier failure arrives.
 		return is_object( $intent ) && in_array( $intent->status, array( 'requires_action', 'processing', 'requires_capture', 'succeeded' ), true );
