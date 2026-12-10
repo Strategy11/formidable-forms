@@ -123,6 +123,7 @@ parameters:
 				- classes/helpers/FrmEntriesListHelper.php
 				- classes/helpers/FrmFieldsHelper.php
 				- classes/helpers/FrmFormsHelper.php
+				- classes/helpers/FrmLegacyConditionalLogicHelper.php
 				- classes/helpers/FrmListHelper.php
 				- classes/helpers/FrmStylesHelper.php
 				- classes/helpers/FrmXMLHelper.php
@@ -295,7 +296,9 @@ parameters:
 		- message: '#might not be defined#'
 		-
 			message: '#array given#'
-			path: classes/helpers/FrmFieldsHelper.php
+			paths:
+				- classes/helpers/FrmFieldsHelper.php
+				- classes/helpers/FrmLegacyConditionalLogicHelper.php
 		- message: '#Cannot use \+\+ on int\|false#'
 		- message: '#Only booleans are allowed in an (elseif|if) condition#'
 		- message: '#Only booleans are allowed in a negated boolean#'
