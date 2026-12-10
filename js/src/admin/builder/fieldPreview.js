@@ -63,7 +63,10 @@ module.exports = function createFieldPreview( {
 			if ( null !== currentWrapper.querySelector( '.edit_field_type_break' ) ) {
 				break;
 			}
-			$fieldsForPage = $fieldsForPage.add( jQuery( currentWrapper ) );
+			// Keep the submit row visible when pages are collapsed in the builder.
+			if ( ! currentWrapper.matches( '.edit_field_type_submit' ) && ! currentWrapper.querySelector( '.edit_field_type_submit' ) ) {
+				$fieldsForPage = $fieldsForPage.add( jQuery( currentWrapper ) );
+			}
 			currentWrapper = currentWrapper.nextElementSibling;
 		} while ( null !== currentWrapper );
 

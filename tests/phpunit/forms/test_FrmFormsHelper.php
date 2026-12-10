@@ -634,6 +634,47 @@ class test_FrmFormsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmFormsHelper::get_builder_context
+	 */
+	public function test_get_builder_context() {
+		$fields = array(
+			(object) array(
+				'id'            => 7,
+				'name'          => '<b>Quantity</b>',
+				'field_options' => array(
+					'calc'            => '[5] * 2',
+					'admin_only'      => array( 'administrator' ),
+					'adv_logic_rules' => '{"rules":[]}',
+					'size'            => '10',
+				),
+			),
+			(object) array(
+				'id'            => 8,
+				'name'          => 'Notes',
+				'field_options' => array(),
+			),
+		);
+
+		$context = FrmFormsHelper::get_builder_context( $fields );
+
+		$this->assertContains( 'hide_field', $context['keys'] );
+		$this->assertContains( 'admin_only', $context['keys'] );
+		$this->assertSame( 'Quantity', $context['fields'][7]['name'] );
+		$this->assertTrue( $context['fields'][7]['has_rules'] );
+		$this->assertSame(
+			array(
+				'calc'       => '[5] * 2',
+				'admin_only' => array( 'administrator' ),
+			),
+			$context['fields'][7]['options'],
+			'Only the listed option keys should be sent to the builder.'
+		);
+		$this->assertFalse( $context['fields'][8]['has_rules'] );
+		$this->assertSame( array(), $context['fields'][8]['options'] );
+		$this->assertSame( array(), FrmFormsHelper::get_builder_context( array() )['fields'] );
+	}
+
+	/**
 	 * @covers FrmFormsHelper::auto_add_end_section_fields
 	 */
 	public function test_auto_add_end_section_fields_only_builds_values_when_needed() {
