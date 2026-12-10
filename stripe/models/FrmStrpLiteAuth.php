@@ -52,7 +52,8 @@ class FrmStrpLiteAuth {
 		$intent = $details['intent'];
 
 		if ( self::intent_has_failed_status( $intent ) ) {
-			$message = '<div class="frm_error_style">' . $intent->last_payment_error->message . '</div>';
+			$error   = ! empty( $intent->last_payment_error->message ) ? $intent->last_payment_error->message : self::get_message_for_stripe_link_code( 'payment_failed' );
+			$message = '<div class="frm_error_style">' . esc_html( $error ) . '</div>';
 			self::insert_error_message( $message, $html );
 			return $html;
 		}
@@ -844,7 +845,9 @@ class FrmStrpLiteAuth {
 		$url = self::get_referer_url( $atts['entry_id'], false );
 
 		if ( false === $url ) {
-			$url = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
+			// Only follow the referer to this site. Other hosts of the same site, like a per-language
+			// domain, are allowed through the allowed_redirect_hosts filter.
+			$url = wp_validate_redirect( FrmAppHelper::get_server_value( 'HTTP_REFERER' ), home_url() );
 		}
 
 		return add_query_arg( array( 'frmstrp' => $atts['entry_id'] ), $url );

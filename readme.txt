@@ -367,6 +367,9 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 
 == Changelog ==
 = 7.2 =
+* Security: Stripe payment amounts are now checked against the amount Stripe collected before a payment gets marked as complete.
+* Security: More checks have been added when handling Stripe Link and 3D Secure return URLs.
+* Security: Stripe error messages are now escaped.
 * New: ALTCHA is now available as a built-in CAPTCHA that needs no account or API keys, and it is the default when no CAPTCHA keys are saved. Existing CAPTCHA fields on sites with no saved keys will now show ALTCHA and require it to submit.
 * New: The builder sidebar has a new Outline tab that lists pages, sections and fields in order, with search.
 * New: Dropdowns can now sort their options into option groups, including from Bulk Edit Options using ## Group name lines.
@@ -493,4 +496,4 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 
 == Upgrade Notice ==
 = 7.2 =
-Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.
+This version fixes a security-related bug. Upgrade immediately. Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.

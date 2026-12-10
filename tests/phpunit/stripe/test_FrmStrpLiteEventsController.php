@@ -132,6 +132,42 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 	}
 
 	/**
+	 * A succeeded PaymentIntent for a different amount than the one submitted does not complete the payment.
+	 * The open payment is marked failed, so a later event cannot complete it either.
+	 *
+	 * @covers FrmStrpLiteEventsController::set_payment_status
+	 */
+	public function test_set_payment_status_rejects_a_changed_amount() {
+		$payment_id = $this->create_payment( 'pending', 'pi_changed_amount' );
+		$fired      = $this->count_status_actions( 'complete' );
+
+		$this->run_set_payment_status( 'complete', 'pi_changed_amount', array( 'amount' => 500 ) );
+
+		$this->assertSame( 'failed', ( new FrmTransLitePayment() )->get_one( $payment_id )->status );
+		$this->assertSame( 0, $fired->count() );
+	}
+
+	/**
+	 * The amount Stripe collected is checked when the event includes it, even when the intent amount matches.
+	 *
+	 * @covers FrmStrpLiteEventsController::set_payment_status
+	 */
+	public function test_set_payment_status_checks_the_amount_received() {
+		$payment_id = $this->create_payment( 'authorized', 'pi_amount_received' );
+
+		$this->run_set_payment_status(
+			'complete',
+			'pi_amount_received',
+			array(
+				'amount'          => 1000,
+				'amount_received' => 500,
+			)
+		);
+
+		$this->assertSame( 'failed', ( new FrmTransLitePayment() )->get_one( $payment_id )->status );
+	}
+
+	/**
 	 * The payment actions run once, even when the same event is handled twice.
 	 *
 	 * @covers FrmStrpLiteEventsController::set_payment_status
@@ -305,10 +341,11 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 	/**
 	 * @param string $status
 	 * @param string $receipt_id
+	 * @param array  $invoice    Values that replace the default PaymentIntent values in the event.
 	 *
 	 * @return void
 	 */
-	private function run_set_payment_status( $status, $receipt_id ) {
+	private function run_set_payment_status( $status, $receipt_id, $invoice = array() ) {
 		$controller = new FrmStrpLiteEventsController();
 		$this->set_private_property( $controller, 'status', $status );
 		$this->set_private_property( $controller, 'charge', $receipt_id );
@@ -316,10 +353,13 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 		$this->set_private_property(
 			$controller,
 			'invoice',
-			(object) array(
-				'id'              => $receipt_id,
-				'amount'          => 1000,
-				'amount_refunded' => 0,
+			(object) array_merge(
+				array(
+					'id'              => $receipt_id,
+					'amount'          => 1000,
+					'amount_refunded' => 0,
+				),
+				$invoice
 			)
 		);
 		$this->run_private_method( array( $controller, 'set_payment_status' ), array() );

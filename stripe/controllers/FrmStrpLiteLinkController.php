@@ -72,8 +72,9 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		if ( $client_secret !== $intent->client_secret ) {
-			// Do an extra check against the client secret so the request isn't as easy to spoof.
+		if ( ! FrmStrpLiteAppHelper::client_secret_matches( $intent, $client_secret ) ) {
+			// Check the secret before touching the entry. The intent id alone is not proof that the
+			// request came from the payer, and the entry's referer meta is deleted once it is read.
 			$redirect_helper->handle_error( 'unable_to_verify' );
 			die();
 		}
@@ -94,20 +95,7 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		$currency        = FrmTransLiteAppHelper::get_action_setting( 'currency', array( 'payment' => $payment ) );
-		$currency        = FrmCurrencyHelper::get_currency( $currency );
-		$actual_amount   = (int) $intent->amount;
-		$expected_amount = round( (float) $payment->amount, 2 );
-
-		if ( 0 !== $currency['decimals'] ) {
-			// Convert 10 to 1000 for example for Stripe.
-			// But avoid for this a 0-decimal currency like JPY.
-			$expected_amount *= 100;
-		}
-
-		$expected_amount = (int) round( $expected_amount );
-
-		if ( $expected_amount !== $actual_amount ) {
+		if ( ! FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ) ) {
 			$redirect_helper->handle_error( 'amount_mismatch' );
 			die();
 		}
@@ -252,8 +240,8 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		// Verify the client secret.
-		if ( $setup_intent->client_secret !== $client_secret ) {
+		// Verify the client secret before touching the entry, whose referer meta is deleted once read.
+		if ( ! FrmStrpLiteAppHelper::client_secret_matches( $setup_intent, $client_secret ) ) {
 			$redirect_helper->handle_error( 'unable_to_verify' );
 			die();
 		}
@@ -612,7 +600,7 @@ class FrmStrpLiteLinkController {
 			$intent = FrmStrpLiteAppHelper::call_stripe_helper_class( $method, $intent_id );
 		}
 
-		if ( ! $intent || $intent->client_secret !== $client_secret || ! self::intent_matches_form_action( $intent, $action ) ) {
+		if ( ! is_object( $intent ) || ! FrmStrpLiteAppHelper::client_secret_matches( $intent, $client_secret ) || ! self::intent_matches_form_action( $intent, $action ) ) {
 			return false;
 		}
 

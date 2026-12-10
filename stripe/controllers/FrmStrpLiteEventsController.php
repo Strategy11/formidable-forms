@@ -102,6 +102,14 @@ class FrmStrpLiteEventsController {
 				return;
 			}
 
+			if ( 'payment_intent.succeeded' === $this->event->type && ! FrmStrpLiteAppHelper::validate_payment_amount(
+				$payment,
+				$this->invoice->amount_received ?? $this->invoice->amount ?? null,
+				$this->invoice->currency ?? ''
+			) ) {
+				return;
+			}
+
 			$payment_values    = (array) $payment;
 			$is_partial_refund = $this->is_partial_refund();
 
