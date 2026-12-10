@@ -1591,7 +1591,7 @@ window.frmAdminBuildJS = function() {
 	 * The builder stores it when it initializes, but a tab can be clicked before that
 	 * happens. Look it up on the page instead of assuming it is already stored.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @return {HTMLElement|null} The default field settings panel, or null when the page has none.
 	 */
 	function getDefaultFieldSettings() {
