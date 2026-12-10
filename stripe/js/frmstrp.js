@@ -15,6 +15,8 @@
 	let linkSubmitController = false;
 	let failedPaymentCleanupPending = false;
 	let priceChangedTimer = 0;
+	// True while a Stripe Link payment is being submitted, so a price change cannot replace the filled Payment Element.
+	let linkSubmitting = false;
 	let webFontSources = false;
 	let stripeLinkLoads = 0;
 	// The fonts option the first Stripe Link mount used, so a remount does not read the font files again.
@@ -92,7 +94,7 @@
 	 * use the field its own action is set to, or it renders into the other
 	 * gateway's field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Document|HTMLElement} root The document or form to look in.
 	 * @return {HTMLElement|null} The card element, or null when there is none.
@@ -115,7 +117,7 @@
 	 * Get the error element of the Payment field Stripe is rendered into, so a message does not
 	 * land in another gateway's or another action's Payment field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Document|HTMLElement} root The document or form to look in.
 	 * @return {HTMLElement|null} The error element.
@@ -134,7 +136,7 @@
 	 * While it is hidden there is nothing for Stripe to collect, so Stripe must not hold the
 	 * submit button disabled. Another gateway's Payment field may be the one showing.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} form
 	 * @return {boolean} True if the Stripe Payment field is conditionally hidden.
@@ -158,7 +160,7 @@
 	/**
 	 * Toggle the submit button as conditional logic shows or hides the Stripe Payment field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} form
 	 * @param {HTMLElement} cardElement
@@ -249,6 +251,14 @@
 	 */
 	function stripeLinkSubmit( object, meta ) {
 		object.classList.add( 'frm_trigger_event_on_submit', 'frm_ajax_submit' );
+
+		// A price change remounts the Payment Element, which would throw away what the payer filled in.
+		// Cancel one that is waiting and ignore any response still on its way until this submit fails.
+		clearTimeout( priceChangedTimer );
+		linkSubmitting = true;
+		jQuery( document ).off( 'frmFormErrors.frmstrp' ).one( 'frmFormErrors.frmstrp', () => {
+			linkSubmitting = false;
+		} );
 
 		// Replace the previous listener even when validation did not trigger a submit event.
 		if ( linkSubmitController ) {
@@ -356,6 +366,7 @@
 			// Otherwise a fast retry could create a payment row that the cleanup then marks as failed.
 			failedPaymentCleanupPending = true;
 			const afterCleanup = () => {
+				linkSubmitting = false;
 				failedPaymentCleanupPending = false;
 				enableSubmit();
 				object.classList.remove( 'frm_loading_form' );
@@ -372,7 +383,7 @@
 		 * including when custom error markup or a missing container keeps an error from showing.
 		 *
 		 * @since 6.10
-		 * @since x.x Field errors in the response stop the payment and are shown on their fields.
+		 * @since 7.2 Field errors in the response stop the payment and are shown on their fields.
 		 *
 		 * @param {CustomEvent} event
 		 * @return {boolean} True if no errors found in event data.
@@ -432,7 +443,7 @@
 		 * Move focus to the first field error, the same way Formidable does after its own AJAX
 		 * submit, so a keyboard or screen reader user lands on what needs fixing.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @return {void}
 		 */
@@ -460,7 +471,7 @@
 		/**
 		 * Get the form's error focus settings, falling back to the site wide setting.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @return {{focusFirstError: boolean, focusErrorSummary: boolean}} The focus settings.
 		 */
@@ -486,7 +497,7 @@
 		 * Copy field errors from the response onto the live form's matching fields, the same way
 		 * Formidable's own AJAX submit does.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param {HTMLElement[]} errors Field error elements from the response HTML.
 		 * @return {boolean} True if at least one field error was applied.
@@ -540,7 +551,7 @@
 		 * Remove the field errors applyFieldErrors added, so a second failed attempt doesn't stack
 		 * duplicate messages, and a field that's since been fixed is no longer announced as invalid.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @return {void}
 		 */
@@ -582,7 +593,7 @@
 		/**
 		 * Set aria-invalid on the group a radio button or checkbox belongs to.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param {HTMLElement} input The input in the group.
 		 * @param {string}      value 'true' or 'false'.
@@ -726,7 +737,7 @@
 	 * The fallbacks cover an intent rendered without data-active: the first input whose action is a
 	 * known Stripe action, then the first input.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} form
 	 * @param {number}      formId
@@ -760,7 +771,7 @@
 	/**
 	 * Get the payment action settings for an action id.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string|number} actionId
 	 * @return {Object|false} The action settings, or false when no Stripe action has this id.
@@ -785,7 +796,7 @@
 	/**
 	 * Get the settings for the action the mounted intent was priced for.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Object|false} The action settings, or false when there are no Stripe actions.
 	 */
@@ -798,7 +809,7 @@
 	/**
 	 * Check if the mounted intent is a setup intent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {boolean} True when a setup intent is mounted.
 	 */
@@ -1055,7 +1066,7 @@
 	 * paid. When conditional logic moves the payment to the other intent, the elements are mounted
 	 * again against it. Otherwise the elements re-read the intent when its amount changed.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Object|string} response
 	 * @param {HTMLElement}   form
@@ -1097,8 +1108,8 @@
 			}
 		} );
 
-		if ( ! isStripeLink || ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) ) {
-			// Skip a response that comes back after an AJAX page change replaced the mounted elements.
+		if ( ! isStripeLink || linkSubmitting || ( stripeLinkMount && ! stripeLinkMountIsInDocument() ) ) {
+			// Skip a response that comes back while paying, or after an AJAX page change replaced the mounted elements.
 			return;
 		}
 
@@ -1119,7 +1130,7 @@
 	 * Check if the Stripe Link elements are still on the page.
 	 * An AJAX page change replaces the form, which leaves the mounted elements detached.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {boolean} True when the mounted elements are still in the document.
 	 */
@@ -1130,7 +1141,7 @@
 	/**
 	 * Find the intent input holding a client secret.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} form
 	 * @param {string}      clientSecret
@@ -1214,6 +1225,7 @@
 		linkAuthenticationElementIsEmpty = true;
 		stripeLinkElementIsComplete = false;
 		lastBillingDetails = '';
+		linkSubmitting = false;
 
 		disableSubmit( stripeLinkForm );
 		loadStripeLinkElements( intentField.value );
@@ -1302,7 +1314,7 @@
 	 * Create the Stripe Elements group for Stripe Link, with the web fonts the style uses.
 	 * If Stripe rejects a font source, the elements are created again without web fonts.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string}      clientSecret The intent client secret.
 	 * @param {Object}      appearance   The appearance settings.
@@ -1329,7 +1341,7 @@
 	/**
 	 * Customize the Stripe elements using the Stripe Appearance API.
 	 *
-	 * @since x.x Moved out of loadStripeLinkElements() so a remount reuses the same appearance.
+	 * @since 7.2 Moved out of loadStripeLinkElements() so a remount reuses the same appearance.
 	 *
 	 * @param {HTMLElement} cardElement
 	 * @return {Object} The appearance settings for Stripe Elements.
@@ -1364,7 +1376,7 @@
 	 * a payment intent and a setup intent is to destroy the elements and build them again. The email
 	 * already typed is carried across, since the rebuilt Link Authentication Element starts empty.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} input The intent input to mount instead.
 	 * @return {void}
@@ -1403,7 +1415,7 @@
 	 * Without this, the stripe theme fills them with colorBackground, the same color as the inputs.
 	 * A background set with the frm_stripe_appearance_rules filter is kept.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Object}        rules    Appearance rules to add to.
 	 * @param {Array<number>} backdrop RGB channels of the background behind the payment field.
@@ -1577,7 +1589,7 @@
 	/**
 	 * Create and mount the Link Authentication Element against the current intent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string} defaultEmailValue
 	 * @return {void}
@@ -1628,7 +1640,7 @@
 	 * Get the required indicator for the Stripe email, matching the mapped Email field.
 	 * An optional field has an empty indicator, so fall back to another field in the form, then '*'.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} cardElement
 	 * @return {string} The indicator text.
@@ -1659,7 +1671,7 @@
 	 * Show a Formidable error under the Stripe email when it is left empty or invalid.
 	 * Stripe only outlines the input inside its iframe, which is not announced to screen readers.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {void}
 	 */
@@ -1683,7 +1695,7 @@
 	/**
 	 * Get the field container that holds errors for the Stripe email.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Element} The field container to add the error to.
 	 */
@@ -1700,7 +1712,7 @@
 	 * The input is inside Stripe's iframe and cannot point to the error with aria-describedby,
 	 * so the error always gets role="alert" to be announced.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string} message
 	 * @return {void}
@@ -1731,7 +1743,7 @@
 	/**
 	 * Remove the error under the Stripe email.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {void}
 	 */
@@ -1787,7 +1799,7 @@
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string} family A font family name, quoted or not.
 	 * @return {string} The lowercase family name without quotes.
@@ -1799,7 +1811,7 @@
 	/**
 	 * Get the families in the form style's Input and Label font stacks.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Array<string>} Normalized family names.
 	 */
@@ -1817,7 +1829,7 @@
 	 * The Stripe iframe can't use fonts loaded by the page, so they are passed to stripe.elements() with the fonts option.
 	 * Same-site stylesheets are read for their `@font-face` rules. Cross-origin ones can't be read, so only Google Fonts and Bunny Fonts stylesheets are passed, as CSS URLs.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Array<{family: string, font: Object}>} Each source and the normalized family name it loads.
 	 */
@@ -1837,7 +1849,7 @@
 	/**
 	 * Get the fonts option for stripe.elements().
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Array<Object|Promise<Object>>} Stripe font sources, with a promise for each font file read from this site.
 	 */
@@ -1852,7 +1864,7 @@
 	 * The Stripe iframe loads font files cross-origin, so a file served without a CORS header that allows js.stripe.com would not load.
 	 * The page has usually loaded the file already, so it comes from the browser cache.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Object} font A Stripe font source.
 	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read within 3 seconds.
@@ -1885,7 +1897,7 @@
 	/**
 	 * Add the font sources for the given families from a stylesheet.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {CSSStyleSheet}                         sheet
 	 * @param {Array<string>}                         families Normalized family names to look for.
@@ -1911,7 +1923,7 @@
 	/**
 	 * Add the font sources for the given families from a list of CSS rules, including nested and imported rules.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {CSSRuleList}                           rules
 	 * @param {string}                                baseUrl  The URL relative font file paths are resolved against.
@@ -1964,7 +1976,7 @@
 	 * Stripe only loads font files over https. A file from this site is read and passed as a data URL
 	 * by maybeInlineFontFile(), so it can be used on an http page too.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string} src     The src descriptor.
 	 * @param {string} baseUrl The URL that relative URLs resolve against.
@@ -1995,7 +2007,7 @@
 	/**
 	 * Get the families a Google Fonts or Bunny Fonts stylesheet URL loads.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {string|null} href Stylesheet URL.
 	 * @return {Array<string>} Normalized family names, empty for any other URL.
@@ -2183,7 +2195,7 @@
 	 * Separate from insertPaymentElement() so it can run again when the form switches to a
 	 * different intent, reusing the mount target the first mount inserted.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {void}
 	 */
@@ -2223,7 +2235,7 @@
 	 * Keep the Payment Element's name and country in step with the mapped form fields.
 	 * Stripe only reads defaultValues when the element is created, so send them again on change.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} form
 	 * @return {void}
@@ -2250,7 +2262,7 @@
 	/**
 	 * Check if an input belongs to a field mapped to the Stripe name or address settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} input
 	 * @return {boolean} True if the input is in a mapped field.
@@ -2273,7 +2285,7 @@
 	/**
 	 * Send the current name and country to the Payment Element.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {void}
 	 */
@@ -2293,7 +2305,7 @@
 	/**
 	 * Get the billing details to prefill in the Payment Element.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Object} Name, phone and, when known, the address country.
 	 */
@@ -2314,7 +2326,7 @@
 	/**
 	 * Get the two letter code of the country picked in the mapped Address field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {string} The country code, or an empty string if there is none.
 	 */
@@ -2379,7 +2391,7 @@
 	/**
 	 * Check if a Pro conditional logic rule is disabling the submit button.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} form
 	 * @return {boolean} True if Pro is active and its rule disables the submit button.
@@ -2415,7 +2427,7 @@
 	/**
 	 * Get a mapped name value. A Name field holds both parts, so read the matching sub field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} field        Field container or hidden input.
 	 * @param {string}  subFieldName 'first' or 'last'.
@@ -2574,7 +2586,7 @@
 	/**
 	 * Left, right and inline label positions lay the field out as a grid with a label column.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element|null} fieldContainer The .frm_form_field container of a field.
 	 * @return {boolean} True when the field uses a label column.
@@ -2592,7 +2604,7 @@
 	/**
 	 * Check if a field is in a conversational form, where each field shows as its own question.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Element} element An element inside the form.
 	 * @return {boolean} True for a conversational form.
@@ -2646,7 +2658,7 @@
 	 * Find the input in a field container that has a value.
 	 * Only a checked radio button or checkbox counts, since every option has a value.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} fieldContainer The field's container.
 	 * @return {HTMLElement|false} The input, or false when no input has a value.
@@ -2679,7 +2691,7 @@
 	 * Explain why Stripe payments cannot load, like on an HTTP page in live mode or when Stripe.js is blocked.
 	 *
 	 * @since 7.0
-	 * @since x.x Renamed from showHttpsError, and shows any reason Stripe could not load.
+	 * @since 7.2 Renamed from showHttpsError, and shows any reason Stripe could not load.
 	 *
 	 * @return {void}
 	 */

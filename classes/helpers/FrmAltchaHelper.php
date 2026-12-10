@@ -12,14 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * ALTCHA helpers.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaHelper {
 
 	/**
 	 * Option holding the global ALTCHA settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -28,7 +28,7 @@ class FrmAltchaHelper {
 	/**
 	 * Proof-of-work difficulty presets. Each value is the largest counter a challenge may hide.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, int>
 	 */
@@ -43,7 +43,7 @@ class FrmAltchaHelper {
 	/**
 	 * Labels for the difficulty presets.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -58,7 +58,7 @@ class FrmAltchaHelper {
 	/**
 	 * Labels for the widget's automatic verification modes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -74,7 +74,7 @@ class FrmAltchaHelper {
 	/**
 	 * Visitor-facing widget layouts supported by the bundled library.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -88,25 +88,27 @@ class FrmAltchaHelper {
 	/**
 	 * Default settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function default_settings() {
 		return array(
-			'difficulty' => 'medium',
-			'expires'    => 20,
-			'auto'       => 'onfocus',
-			'display'    => 'standard',
+			'difficulty'  => 'medium',
+			'expires'     => 20,
+			'auto'        => 'onfocus',
+			'display'     => 'standard',
+			'hide_footer' => 0,
+			'hide_logo'   => 0,
 		);
 	}
 
 	/**
 	 * Saved settings, validated and merged with the defaults.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function get_settings() {
 		$saved = get_option( self::SETTINGS_OPTION, array() );
@@ -116,28 +118,30 @@ class FrmAltchaHelper {
 	/**
 	 * Clamp raw settings to allowed values, falling back to the defaults.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $raw Unsanitized settings.
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function sanitize_settings( $raw ) {
 		$defaults = self::default_settings();
 		$expires  = isset( $raw['expires'] ) && is_numeric( $raw['expires'] ) ? (int) $raw['expires'] : $defaults['expires'];
 
 		return array(
-			'difficulty' => self::sanitize_choice( $raw['difficulty'] ?? '', self::difficulty_levels(), $defaults['difficulty'] ),
-			'expires'    => max( 1, min( 1440, $expires ) ),
-			'auto'       => self::sanitize_choice( $raw['auto'] ?? '', self::auto_modes(), $defaults['auto'] ),
-			'display'    => self::sanitize_choice( $raw['display'] ?? '', self::display_modes(), $defaults['display'] ),
+			'difficulty'  => self::sanitize_choice( $raw['difficulty'] ?? '', self::difficulty_levels(), $defaults['difficulty'] ),
+			'expires'     => max( 1, min( 1440, $expires ) ),
+			'auto'        => self::sanitize_choice( $raw['auto'] ?? '', self::auto_modes(), $defaults['auto'] ),
+			'display'     => self::sanitize_choice( $raw['display'] ?? '', self::display_modes(), $defaults['display'] ),
+			'hide_footer' => in_array( $raw['hide_footer'] ?? 0, array( 1, '1', true ), true ) ? 1 : 0,
+			'hide_logo'   => in_array( $raw['hide_logo'] ?? 0, array( 1, '1', true ), true ) ? 1 : 0,
 		);
 	}
 
 	/**
 	 * Validate a setting against its allowed choices.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed                     $value   Unsanitized setting value.
 	 * @param array<string, int|string> $choices Allowed setting choices.
@@ -156,7 +160,7 @@ class FrmAltchaHelper {
 	 * A Captcha field's own invalid message is used when it has one. The global CAPTCHA message,
 	 * which a field shows when its own message is empty, describes a failed check instead.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array|object $field The Captcha field, if known.
 	 *
@@ -188,7 +192,7 @@ class FrmAltchaHelper {
 	 * An admin-ajax endpoint is used rather than a REST route, because security plugins
 	 * often block the REST API for visitors who are not logged in.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $scope What the proof is for, FrmAltchaChallengeHelper::SCOPE_FORM or SCOPE_UPLOAD.
 	 *
