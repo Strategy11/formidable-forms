@@ -12,14 +12,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * ALTCHA helpers.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaHelper {
 
 	/**
 	 * Option holding the global ALTCHA settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -28,7 +28,7 @@ class FrmAltchaHelper {
 	/**
 	 * Proof-of-work difficulty presets. Each value is the largest counter a challenge may hide.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, int>
 	 */
@@ -43,7 +43,7 @@ class FrmAltchaHelper {
 	/**
 	 * Labels for the difficulty presets.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -58,7 +58,7 @@ class FrmAltchaHelper {
 	/**
 	 * Labels for the widget's automatic verification modes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -74,7 +74,7 @@ class FrmAltchaHelper {
 	/**
 	 * Visitor-facing widget layouts supported by the bundled library.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -88,7 +88,7 @@ class FrmAltchaHelper {
 	/**
 	 * Default settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
@@ -106,7 +106,7 @@ class FrmAltchaHelper {
 	/**
 	 * Saved settings, validated and merged with the defaults.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
@@ -118,7 +118,7 @@ class FrmAltchaHelper {
 	/**
 	 * Clamp raw settings to allowed values, falling back to the defaults.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $raw Unsanitized settings.
 	 *
@@ -141,7 +141,7 @@ class FrmAltchaHelper {
 	/**
 	 * Validate a setting against its allowed choices.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed                     $value   Unsanitized setting value.
 	 * @param array<string, int|string> $choices Allowed setting choices.
@@ -160,7 +160,7 @@ class FrmAltchaHelper {
 	 * A Captcha field's own invalid message is used when it has one. The global CAPTCHA message,
 	 * which a field shows when its own message is empty, describes a failed check instead.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array|object $field The Captcha field, if known.
 	 *
@@ -192,7 +192,7 @@ class FrmAltchaHelper {
 	 * An admin-ajax endpoint is used rather than a REST route, because security plugins
 	 * often block the REST API for visitors who are not logged in.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $scope What the proof is for, FrmAltchaChallengeHelper::SCOPE_FORM or SCOPE_UPLOAD.
 	 *

@@ -139,7 +139,7 @@ class FrmStrpLiteAppHelper {
 	 * Get the Stripe mode a stored payment or subscription was made in.
 	 * A record from before the test column existed uses the active mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param false|object $record A stored payment or subscription.
 	 *
@@ -157,7 +157,7 @@ class FrmStrpLiteAppHelper {
 	 * Look up an intent by id when its mode is not yet known. The Test Mode add-on
 	 * may add a recent preview payment's mode through frm_strp_lookup_modes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $intent_id       The payment or setup intent id.
 	 * @param bool   $is_setup_intent True to look up a setup intent.
@@ -166,7 +166,7 @@ class FrmStrpLiteAppHelper {
 	 */
 	public static function get_intent_across_modes( $intent_id, $is_setup_intent = false ) {
 		foreach ( self::get_event_lookup_modes() as $mode ) {
-			$intent = $is_setup_intent ? FrmStrpLiteConnectApiAdapter::get_setup_intent( $intent_id, $mode ) : FrmStrpLiteConnectApiAdapter::get_intent( $intent_id, $mode );
+			$intent = self::get_intent_in_mode( $intent_id, $mode, $is_setup_intent );
 
 			if ( is_object( $intent ) ) {
 				return $intent;
@@ -174,6 +174,29 @@ class FrmStrpLiteAppHelper {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Look up an intent with a specific mode's credentials, whether or not that mode is the active one.
+	 *
+	 * The Connect adapter isn't autoloaded, and call_stripe_helper_class() only loads it after the active
+	 * mode passes its connection check. A webhook event can come from the other mode, and a polling request
+	 * may not have loaded the adapter yet, so load it here.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $intent_id       The payment or setup intent id.
+	 * @param string $mode            'live' or 'test'.
+	 * @param bool   $is_setup_intent True to look up a setup intent.
+	 *
+	 * @return false|object
+	 */
+	public static function get_intent_in_mode( $intent_id, $mode, $is_setup_intent = false ) {
+		if ( ! class_exists( 'FrmStrpLiteConnectApiAdapter' ) ) {
+			require __DIR__ . '/FrmStrpLiteConnectApiAdapter.php';
+		}
+
+		return $is_setup_intent ? FrmStrpLiteConnectApiAdapter::get_setup_intent( $intent_id, $mode ) : FrmStrpLiteConnectApiAdapter::get_intent( $intent_id, $mode );
 	}
 
 	/**

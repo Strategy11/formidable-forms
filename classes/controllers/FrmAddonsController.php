@@ -23,7 +23,7 @@ class FrmAddonsController {
 	/**
 	 * The last list prepared by get_prepared_api_addons(), with the state it was built from.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array
 	 */
@@ -33,7 +33,7 @@ class FrmAddonsController {
 	 * Add Pro and add-on updates to the update_plugins transient on every request.
 	 * WP-Cron, WP-CLI and automatic updates rebuild it outside of wp-admin.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -110,7 +110,7 @@ class FrmAddonsController {
 	 * WordPress can't set a link target on a submenu item, so the Upgrade link is updated in the browser.
 	 * This runs on every admin page since the Formidable menu shows everywhere.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -484,7 +484,7 @@ class FrmAddonsController {
 	/**
 	 * Gets installed add-ons that accept a separate license key.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array
 	 */
@@ -1140,7 +1140,7 @@ class FrmAddonsController {
 	 * and the installed and active plugins. So an add-on installed, activated or deactivated
 	 * earlier in the same request is picked up on the next call instead of being masked.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array
 	 */

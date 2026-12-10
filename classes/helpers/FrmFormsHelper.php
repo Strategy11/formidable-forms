@@ -1245,7 +1245,7 @@ BEFORE_HTML;
 	 * Building the values runs queries for the next field order and a unique field key, so they are skipped
 	 * on the usual form that has no open section.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object     $form               The form being loaded in the builder.
 	 * @param array|null $end_section_values The values for a new end section, or null until they are first needed.

@@ -130,7 +130,7 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	 * When a gateway filters the link into anything other than a single anchor,
 	 * the filtered markup is shown as is so the action is never lost.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $payment The payment row.
 	 *
