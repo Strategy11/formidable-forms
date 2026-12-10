@@ -156,7 +156,7 @@ class FrmStylesController {
 	/**
 	 * Load the saved CSS for every style in the styler.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -1246,7 +1246,7 @@ class FrmStylesController {
 	 * Saving a style changes that version, so the URL changes and the cached copy is no longer used.
 	 * Requests without a matching version keep the no-cache headers sent by admin-ajax.php.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param bool $from_transient Whether the CSS was read from the transient.
 	 *
@@ -1271,7 +1271,7 @@ class FrmStylesController {
 	 * Only a transient hit is cached. When the transient is empty the CSS is refilled or rebuilt,
 	 * and a refill whose hash does not match the last save is not the saved CSS, so it is not kept by the browser.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param bool $from_transient Whether the CSS was read from the transient.
 	 *
@@ -1291,7 +1291,7 @@ class FrmStylesController {
 	/**
 	 * Check if the requested CSS version matches the last style update.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */

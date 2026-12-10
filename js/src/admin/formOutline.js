@@ -38,7 +38,7 @@ const getFieldText = field => {
  * Add a form outline to the builder: the Outline tab in the side panel lists the form's pages,
  * sections and fields in order, and jumps to any of them.
  *
- * @since x.x
+ * @since 7.2
  * @return {void}
  */
 export function initFormOutline() {

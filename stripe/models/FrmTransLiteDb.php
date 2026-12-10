@@ -183,7 +183,7 @@ class FrmTransLiteDb {
 
 		return $wpdb->get_row(
 			$wpdb->prepare(
-				'SELECT * FROM %i WHERE %i = %s ORDER BY created_at DESC',
+				'SELECT * FROM %i WHERE %i = %s ORDER BY created_at DESC, id DESC',
 				$wpdb->prefix . $this->table_name,
 				$field,
 				$id
