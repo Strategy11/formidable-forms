@@ -85,25 +85,19 @@ class test_FrmStrpLiteAppHelper extends FrmUnitTest {
 	}
 
 	/**
-	 * @param mixed  $filtered The value the lookup modes filter returns.
-	 * @param array  $expected The expected modes.
-	 * @param string $message  The assertion message.
-	 *
-	 * @return void
-	 */
-	/**
 	 * Only a client secret that matches the intent's own is accepted.
 	 *
 	 * @covers FrmStrpLiteAppHelper::client_secret_matches
 	 */
 	public function test_client_secret_matches() {
-		$intent = (object) array( 'client_secret' => 'pi_123_secret_abc' );
+		$secret = 'pi_fixture_secret_' . wp_generate_password( 24, false );
+		$intent = (object) array( 'client_secret' => $secret );
 
-		$this->assertTrue( FrmStrpLiteAppHelper::client_secret_matches( $intent, 'pi_123_secret_abc' ) );
-		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, 'pi_123_secret_xyz' ), 'A different secret should not match.' );
-		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, array( 'pi_123_secret_abc' ) ), 'A non-string secret should not match.' );
+		$this->assertTrue( FrmStrpLiteAppHelper::client_secret_matches( $intent, $secret ) );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, $secret . 'x' ), 'A different secret should not match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, array( $secret ) ), 'A non-string secret should not match.' );
 		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( (object) array( 'client_secret' => '' ), '' ), 'Empty secrets should never match.' );
-		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( (object) array(), 'pi_123_secret_abc' ), 'An intent without a secret should not match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( (object) array(), $secret ), 'An intent without a secret should not match.' );
 	}
 
 	/**
@@ -188,9 +182,11 @@ class test_FrmStrpLiteAppHelper extends FrmUnitTest {
 	}
 
 	/**
-	 * @param array|string $filtered
-	 * @param array $expected
-	 * @param string $message
+	 * @param mixed  $filtered The value the lookup modes filter returns.
+	 * @param array  $expected The expected modes.
+	 * @param string $message  The assertion message.
+	 *
+	 * @return void
 	 */
 	private function assert_lookup_modes_for_filter( $filtered, $expected, $message ) {
 		$callback = function () use ( $filtered ) {
