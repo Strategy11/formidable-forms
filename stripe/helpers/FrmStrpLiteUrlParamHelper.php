@@ -117,6 +117,6 @@ class FrmStrpLiteUrlParamHelper {
 	private static function verify_client_secret( $intent, $is_setup_intent ) {
 		$client_secret_param = $is_setup_intent ? 'setup_intent_client_secret' : 'payment_intent_client_secret';
 		$client_secret       = FrmAppHelper::simple_get( $client_secret_param );
-		return $client_secret && $client_secret === $intent->client_secret;
+		return FrmStrpLiteAppHelper::client_secret_matches( $intent, $client_secret );
 	}
 }
