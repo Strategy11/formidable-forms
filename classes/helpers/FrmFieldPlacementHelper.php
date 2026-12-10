@@ -87,20 +87,77 @@ class FrmFieldPlacementHelper {
 	}
 
 	/**
-	 * Set where a field created by an ability goes: inside its repeater section, and above the
-	 * form's submit field.
+	 * Check whether Pro places ability-created fields in sections and repeaters.
 	 *
-	 * @since 7.2
+	 * When it does not, the abilities keep their earlier placement. Pro also
+	 * checks that this method exists before it changes how sections are grouped,
+	 * so a mismatched Lite and Pro both keep the earlier behavior.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	public static function has_ability_section_placement() {
+		return has_filter( 'frm_ability_new_field_placement' );
+	}
+
+	/**
+	 * Decide which form, section and field_order a new field gets.
+	 *
+	 * Sections and repeaters are Pro fields, so Pro places fields in them
+	 * through the frm_ability_new_field_placement filter. With a Pro version
+	 * that does not, the earlier repeater placement is kept.
+	 *
+	 * @since x.x
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.
 	 * @param stdClass $form     The form the field is created on.
 	 *
-	 * @return array
+	 * @return array|WP_Error
 	 */
-	public static function position_new_field( $prepared, $field, $form ) {
-		$prepared = self::position_in_repeater( $prepared, $field, $form );
-		return self::keep_submit_last( $prepared, $field, $form );
+	public static function place_new_ability_field( $prepared, $field, $form ) {
+		if ( ! self::has_ability_section_placement() ) {
+			$prepared = self::position_in_repeater( $prepared, $field, $form );
+			return self::keep_submit_last( $prepared, $field, $form );
+		}
+
+		/**
+		 * Filters where a field created by an ability is stored.
+		 *
+		 * A callback may change form_id, field_order and field_options.in_section,
+		 * or return a WP_Error to reject the field.
+		 *
+		 * @since x.x
+		 *
+		 * @param array $prepared Prepared field data.
+		 * @param array $args     Contains `field`, the input as sent, `form`, the form the field is created on,
+		 *                        and `has_order`, true when the caller chose the field_order.
+		 */
+		$placed = apply_filters(
+			'frm_ability_new_field_placement',
+			$prepared,
+			array(
+				'field'     => $field,
+				'form'      => $form,
+				'has_order' => isset( $field['field_order'] ),
+			)
+		);
+
+		if ( is_wp_error( $placed ) ) {
+			return $placed;
+		}
+
+		if ( ! is_array( $placed ) ) {
+			$placed = $prepared;
+		}
+
+		if ( (int) $placed['form_id'] !== (int) $form->id ) {
+			// The field moved into a repeater's child form, where the parent's submit field does not apply.
+			return $placed;
+		}
+
+		return self::keep_submit_last( $placed, $field, $form );
 	}
 
 	/**
