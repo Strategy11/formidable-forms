@@ -647,7 +647,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $options
 	 * @param string $mode    'auto', 'live', or 'test'.
@@ -666,7 +666,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $customer_id
 	 * @param string $mode        'auto', 'live', or 'test'.
@@ -725,7 +725,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $new_charge
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -740,7 +740,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $payment_id
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -753,7 +753,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $new_charge
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -788,7 +788,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $payment_id
 	 * @param string $mode       'auto', 'live', or 'test'.
@@ -846,7 +846,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $plan
 	 * @param string $mode 'auto', 'live', or 'test'.
@@ -864,7 +864,7 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param array  $plan
 	 * @param string $mode 'auto', 'live', or 'test'.
@@ -901,7 +901,7 @@ class FrmStrpLiteConnectHelper {
 	 * Events recorded before the Stripe Connect server tracked the mode are listed as "unknown".
 	 * When the server does not group events by mode, every event is listed as "unknown".
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $mode 'auto', 'live', or 'test'. The credentials to poll with.
 	 *
@@ -950,7 +950,7 @@ class FrmStrpLiteConnectHelper {
 	 * Get the most recently processed event ID for a mode.
 	 * The connect server uses it to only return events that were logged after this one.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $mode 'auto', 'live', or 'test'.
 	 *
@@ -964,7 +964,7 @@ class FrmStrpLiteConnectHelper {
 	/**
 	 * Save the most recently processed event ID for a mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $event_id The Stripe event ID.
 	 * @param string $mode     'auto', 'live', or 'test'.
@@ -979,7 +979,7 @@ class FrmStrpLiteConnectHelper {
 	 * Forget the most recently processed event ID when a mode is disconnected. A reconnected
 	 * account may be a different Stripe account, where the saved event ID doesn't exist.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $gateway 'stripe', 'square', or 'paypal'.
 	 * @param string $mode    'live' or 'test'.
@@ -999,8 +999,7 @@ class FrmStrpLiteConnectHelper {
 	 * This is called when a form is loaded.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 *
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string      $customer_id
 	 * @param array|false $payment_method_types
@@ -1026,8 +1025,7 @@ class FrmStrpLiteConnectHelper {
 	 * Get a setup intent (used for Stripe link recurring payments).
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 *
-	 * @since x.x Added the $mode parameter.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $setup_id
 	 * @param string $mode     'auto', 'live', or 'test'.
