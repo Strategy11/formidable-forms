@@ -395,7 +395,7 @@ wp.hooks.addFilter( 'frmAdminBuilder', 'formidable', () => {
 		/**
 		 * Run a change to the conditional logic that points at a field once those panels have loaded.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 * @param {string}   fieldId The field whose choices changed.
 		 * @param {Function} update  Reads and changes the loaded logic rows.
 		 * @return {void}
@@ -421,7 +421,7 @@ wp.hooks.addFilter( 'frmAdminBuilder', 'formidable', () => {
 		/**
 		 * Whether a field has saved conditional logic, when that can be told without its settings panel.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 * @param {string} fieldId Numeric field ID.
 		 * @return {boolean|undefined} Undefined when the panel has loaded, so its inputs are the answer.
 		 */

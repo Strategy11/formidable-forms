@@ -15,6 +15,7 @@ eslint.config.mjs export-ignore
 .stylelintrc.json export-ignore
 .wordpress-org export-ignore
 .phpunit.result.cache export-ignore
+/temp.xml export-ignore
 .php-cs-fixer.php export-ignore
 .php-cs-fixer.cache export-ignore
 .wp-env.json export-ignore
