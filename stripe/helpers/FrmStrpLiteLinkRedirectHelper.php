@@ -163,7 +163,10 @@ class FrmStrpLiteLinkRedirectHelper {
 		// This str_replace reverts that encoding issue.
 		$url = str_replace( '%3Ffrmstrp%3D', '&frmstrp=', $url );
 
-		wp_redirect( $url );
+		// The URL can come from the request referer, so only follow it to this site. A form served on
+		// another host of the same site, like a per-language domain, is allowed through the
+		// allowed_redirect_hosts filter, which wp_validate_redirect() applies.
+		wp_safe_redirect( wp_validate_redirect( $url, home_url() ) );
 		die();
 	}
 }
