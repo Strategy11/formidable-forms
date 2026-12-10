@@ -2829,6 +2829,21 @@ class FrmFormsController {
 	}
 
 	/**
+	 * Check if a form can receive a front-end submission.
+	 * A trashed form never can. A draft form only can from a visitor who is allowed to see it.
+	 * Without this check, a form that is hidden from the page still accepts posted entries and runs its actions.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object $form The form being submitted.
+	 *
+	 * @return bool
+	 */
+	public static function form_accepts_front_end_entries( $form ) {
+		return 'trash' !== $form->status && ! self::is_hidden_draft_form( $form );
+	}
+
+	/**
 	 * Check if a draft form should be hidden from a visitor without permission to edit forms.
 	 * Shared previews and their AJAX submissions can still display the form.
 	 *

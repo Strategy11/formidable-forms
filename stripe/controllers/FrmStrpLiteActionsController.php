@@ -200,7 +200,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * This is a submit-time question, not a load-time one. By submission time every page has
 	 * been reached, so it uses get_actions_sharing_intent() rather than get_intent_actions().
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param WP_Post  $action
 	 * @param stdClass $form
@@ -316,7 +316,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	/**
 	 * Replace an [email] shortcode with the current user email.
 	 *
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param string $email
 	 *
@@ -339,7 +339,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Set the customer name based on the mapped first and last name fields in the Stripe action.
 	 *
 	 * @since 6.5, introduced in v2.02 of the Stripe add on.
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $atts
 	 * @param array $payment_info
@@ -517,7 +517,11 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	}
 
 	/**
-	 * If this form submits with ajax, load the scripts on the first page.
+	 * Load the scripts on the first page of a form with a credit card field.
+	 *
+	 * Every Stripe Lite action uses Stripe Link, which turns on AJAX submit for the form
+	 * (see FrmStrpLiteLinkController::force_ajax_submit_for_stripe_link()), so a later page with the
+	 * Payment field arrives with AJAX and needs the scripts from the first page.
 	 *
 	 * @param array $params
 	 *
@@ -663,7 +667,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * A change to any of them can select a different action, and so a different intent or amount,
 	 * even when no amount uses a field shortcode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array   $js_vars        The action settings passed to JavaScript.
 	 * @param WP_Post $payment_action The payment action the settings belong to.
@@ -679,7 +683,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get and format the style settings for JavaScript to use with the get_appearance_rules function.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param mixed $form_id
 	 *
@@ -715,7 +719,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Documentation for Appearance rules can be found at https://stripe.com/docs/elements/appearance-api?platform=web#rules
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
@@ -775,7 +779,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the border width for Stripe elements.
 	 *
 	 * @since 6.21
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
@@ -792,7 +796,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the border radius for Stripe elements.
 	 *
 	 * @since 6.21
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
@@ -815,7 +819,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the language to use for Stripe elements.
 	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
-	 * @since x.x This is public so the Stripe add on can reuse it.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @return string
 	 */

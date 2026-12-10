@@ -363,7 +363,7 @@ module.exports = function createFieldLoading( {
 	 * Settings panels far from the viewport load only when needed. A field whose logic uses this
 	 * one gets its settings first, so a renamed choice reaches its logic and is saved with it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @param {string}   fieldId The field whose choices changed.
 	 * @param {Function} update  Reads and changes the loaded logic rows.
 	 * @return {void}
@@ -385,7 +385,7 @@ module.exports = function createFieldLoading( {
 	/**
 	 * Apply the logic changes made while these fields' settings failed to load.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @param {string[]} fieldIds The fields whose settings were just cached.
 	 * @return {void}
 	 */
@@ -468,7 +468,7 @@ module.exports = function createFieldLoading( {
 	/**
 	 * Save buttons whose save is already waiting for field settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @type {WeakSet<HTMLElement>}
 	 */
 	const buttonsWaitingToSave = new WeakSet();
@@ -476,7 +476,7 @@ module.exports = function createFieldLoading( {
 	/**
 	 * Stop showing a save button as waiting for field settings.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @param {HTMLElement} button The save button that was clicked.
 	 * @return {void}
 	 */

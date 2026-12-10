@@ -1600,7 +1600,7 @@
 		 * Check if a setting can be updated without new CSS from the server.
 		 *
 		 * @since 7.1
-		 * @since x.x Added the previousValues parameter.
+		 * @since 7.2 Added the previousValues parameter.
 		 *
 		 * @param {string} key            The setting key.
 		 * @param {Object} values         All current setting values.
@@ -1633,7 +1633,7 @@
 		 * The CSS templates add or skip rules when these settings are set to auto, so those values need the server.
 		 * This matches the checks for field_height, submit_width and submit_height in css/_single_theme.css.php.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param {string} key   The setting key.
 		 * @param {string} value The setting value.
@@ -1647,7 +1647,7 @@
 		/**
 		 * This matches the field shape overrides in FrmStylesHelper::css_var_prepare_value.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param {string} key    The setting key.
 		 * @param {Object} values All current setting values.
@@ -1726,7 +1726,7 @@
 		 * Get every CSS variable that a setting sets.
 		 * The auto width variable uses the field width unless automatic width is on, as in FrmStylesHelper::get_settings_for_output.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param {string} key    The setting key.
 		 * @param {Object} values All current setting values.
