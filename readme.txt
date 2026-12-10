@@ -414,6 +414,7 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 * Fix: Email addresses could be flagged as spam when they contained a word from the bundled denylist.
 * Fix: Saving a draft could flag the entry as spam when CAPTCHA spam handling was set to save spam entries.
 * Fix: URL fields only validated the first part of a host name, so some invalid URLs were accepted.
+* Fix: In Pro, a style's font family would not apply when the default style had no font family set.
 * Fix: The PayPal button would always show as gold when Blue was selected.
 * Fix: The Submit button would stay disabled after closing the PayPal or Venmo pop-up and then choosing Credit Card.
 * Fix: PayPal subscriptions could show No payment methods available when the action was saved with a Card only layout.
