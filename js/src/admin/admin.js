@@ -43,6 +43,76 @@ window.frmAdminBuildJS = function() {
 	const urlParams = currentURL.searchParams;
 	const builderPage = document.getElementById( 'frm_builder_page' );
 
+	/**
+	 * Builder features whose code lives outside Lite core, keyed by feature name.
+	 * Pro registers its own versions. With an older Pro, Lite's compat bundle registers the original code.
+	 *
+	 * @since x.x
+	 * @type {Map<string, Object>}
+	 */
+	const builderFeatures = new Map();
+
+	/**
+	 * Calls that buildInit makes on a feature when the builder starts. A feature that registers
+	 * after buildInit already ran gets the same call when it registers.
+	 *
+	 * @since x.x
+	 * @type {Object<string, string>}
+	 */
+	const BUILDER_FEATURE_INIT_CALLS = {
+		page_section_chrome: 'toggleSectionHolder',
+	};
+	let builderInitialized = false;
+
+	/**
+	 * Register the code for a builder feature. The first registration for a key wins.
+	 *
+	 * @since x.x
+	 * @param {string} key  The feature key, like 'calc_box'.
+	 * @param {Object} impl An object of functions. It binds its own event handlers when it registers.
+	 * @return {boolean} True when this impl was registered.
+	 */
+	function registerBuilderFeature( key, impl ) {
+		if ( 'string' !== typeof key || ! impl || 'object' !== typeof impl || builderFeatures.has( key ) ) {
+			return false;
+		}
+
+		builderFeatures.set( key, impl );
+
+		const initCall = BUILDER_FEATURE_INIT_CALLS[ key ];
+		if ( builderInitialized && initCall ) {
+			callBuilderFeature( key, initCall );
+		}
+
+		return true;
+	}
+
+	/**
+	 * @since x.x
+	 * @param {string} key The feature key.
+	 * @return {boolean} True when code is registered for the feature.
+	 */
+	function hasBuilderFeature( key ) {
+		return builderFeatures.has( key );
+	}
+
+	/**
+	 * Call a function of a registered builder feature.
+	 *
+	 * @since x.x
+	 * @param {string} key    The feature key.
+	 * @param {string} fnName The function name in the registered impl.
+	 * @param {...*}   fnArgs Arguments for the function.
+	 * @return {*} The function's return value, or undefined when nothing is registered.
+	 */
+	function callBuilderFeature( key, fnName, ...fnArgs ) {
+		const impl = builderFeatures.get( key );
+		if ( ! impl || 'function' !== typeof impl[ fnName ] ) {
+			return;
+		}
+		return impl[ fnName ]( ...fnArgs );
+	}
+
 	const {
 		getClassForBlock,
 		getEvenClassForSize,
@@ -54,9 +124,9 @@ window.frmAdminBuildJS = function() {
 	const {
 		getFieldList,
 		popAllProductFields,
-		popCalcFields,
 		popProductFields,
-	} = require( './calculationFields' )( { builderScreen, ensureFieldSettings } );
+	} = require( './calculationFields' )();
+
 	const {
 		adjustConditionalLogicOptionOrders,
 		fillDropdownOpts,
@@ -66,7 +136,7 @@ window.frmAdminBuildJS = function() {
 		purifyHtml,
 		showingLabelWithImage,
 		usingSeparateValues,
-	} = require( './fieldChoices' )( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } );
+	} = require( './fieldChoices' )( { callBuilderFeature, ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } );
 	const {
 		initModal,
 		initUpgradeModal,
@@ -271,7 +341,7 @@ window.frmAdminBuildJS = function() {
 	 * Toggle a class on target elements when an anchor is clicked, or when a radio or checkbox has been selected.
 	 *
 	 * @param {Event} e Event with either the change or click type.
-	 * @return {false} Always returns false to prevent default behavior.
+	 * @return {false|void} False for links, to prevent default behavior.
 	 */
 	function hideShowItem( e ) {
 		/*jshint validthis:true */
@@ -320,7 +390,12 @@ window.frmAdminBuildJS = function() {
 			} );
 		}
 
-		return false;
+		// Links stop here so the page doesn't jump. Inputs keep bubbling so
+		// delegated listeners on the same setting, like data-frmpreview and the
+		// unsaved changes flag, still see the change.
+		if ( 'A' === this.nodeName ) {
+			return false;
+		}
 	}
 
 	function isUncheckedCheckbox( element ) {
@@ -641,7 +716,7 @@ window.frmAdminBuildJS = function() {
 			b = this;
 		}
 
-		popCalcFields( b, false );
+		callBuilderFeature( 'calc_box', 'popCalcFields', b, false );
 
 		const cont = jQuery( b ).closest( '.frm_form_action_settings' );
 		const { target } = event;
@@ -1071,7 +1146,7 @@ window.frmAdminBuildJS = function() {
 				deleteField( fieldId );
 			}
 		);
-		toggleSectionHolder();
+		callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 	}
 
 	function deleteFieldConfirmed() {
@@ -1215,7 +1290,7 @@ window.frmAdminBuildJS = function() {
 						adminState.formEditorContainer.classList.remove( 'frm-has-fields' );
 						adminState.formEditorContainer.classList.add( 'frm-empty-fields' );
 					} else if ( $section.length ) {
-						toggleOneSectionHolder( $section );
+						callBuilderFeature( 'page_section_chrome', 'toggleOneSectionHolder', $section );
 					}
 
 					// prevent "More Options" tooltips from staying around after their target field is deleted.
@@ -1357,33 +1432,6 @@ window.frmAdminBuildJS = function() {
 		}
 
 		wp.hooks.doAction( 'frm_renumber_page_breaks', pages );
-	}
-
-	function toggleSectionHolder() {
-		document.querySelectorAll( '.start_divider' ).forEach(
-			function( divider ) {
-				toggleOneSectionHolder( jQuery( divider ) );
-			}
-		);
-	}
-
-	function toggleOneSectionHolder( $section ) {
-		if ( ! $section.length ) {
-			return;
-		}
-
-		const $rows = $section.find( 'ul.frm_sorting' );
-		let sectionHasFields = false;
-		const { length } = $rows;
-		for ( let index = 0; index < length; ++index ) {
-			if ( 0 !== getFieldsInRow( jQuery( $rows.get( index ) ) ).length ) {
-				sectionHasFields = true;
-				break;
-			}
-		}
-
-		const noSectionFields = $section.parent().children( '.frm_no_section_fields' ).get( 0 );
-		noSectionFields.classList.toggle( 'frm_block', ! sectionHasFields );
 	}
 
 	function adjustVisibilityValuesForEveryoneValues( element, option ) {
@@ -2343,6 +2391,10 @@ window.frmAdminBuildJS = function() {
 	return {
 		...builderScreen?.createBuilder( {
 			adminState,
+			callBuilderFeature,
+			markBuilderInitialized() {
+				builderInitialized = true;
+			},
 			$newFields,
 			addFormNameModalEvents,
 			addImageToOption,
@@ -2388,7 +2440,6 @@ window.frmAdminBuildJS = function() {
 			maybeRemoveMultiselectPopup,
 			moveFieldSettings,
 			popAllProductFields,
-			popCalcFields,
 			popProductFields,
 			preFormSave,
 			prepareLoadedFieldMarkup,
@@ -2399,8 +2450,6 @@ window.frmAdminBuildJS = function() {
 			showSaveAndReloadModal,
 			showingLabelWithImage,
 			syncLayoutClasses,
-			toggleOneSectionHolder,
-			toggleSectionHolder,
 			triggerLogicRowEvent,
 			triggerSubmit,
 			unselectFieldGroups,
@@ -2410,6 +2459,7 @@ window.frmAdminBuildJS = function() {
 			validateRangeSettings,
 		} ),
 		init() {
+			require( './livePreview' ).initLivePreview( { refreshFieldPreview: window.frmAdminBuild.refreshFieldPreview } );
 			initAddMyEmailAddress();
 			addAdminFooterLinks();
 
@@ -2895,6 +2945,19 @@ window.frmAdminBuildJS = function() {
 		ensureFieldPreview( fieldId ) {
 			return builderScreen?.renderFieldPreviewNow( fieldId ) ?? null;
 		},
+		pendingFieldHasLogic: builderScreen?.pendingFieldHasLogic,
+		refreshWhenFieldSettingsLoad: builderScreen?.refreshWhenFieldSettingsLoad,
+		registerBuilderFeature,
+		hasBuilderFeature,
+		callBuilderFeature,
+		getFieldList,
+		ensureFieldSettings,
+		getNewRowId,
+		getFieldsInRow,
+		triggerLogicRowEvent,
+		getAppendedLogicRow,
+		getChoiceNewValueAndLabel,
+		fieldUpdated,
 		syncTablistState,
 		initTablistKeyboard,
 		applyZebraStriping,

@@ -1,6 +1,7 @@
+const { clampToInputRange } = require( '../livePreview' );
 const { formatBulkOptionLabel } = require( '../optionGroups' );
 const { updateComboSelectPreview } = require( '../fieldPreview' );
-const { materializeAllFieldSettings } = require( '../deferredFieldSettings' );
+const { materializeLogicFieldSettings } = require( '../deferredFieldSettings' );
 module.exports = function createFieldOptions( {
 	builderForm,
 	confirmLinkClick,
@@ -9,11 +10,9 @@ module.exports = function createFieldOptions( {
 	getFieldIdsToDelete,
 	getFieldsInRow,
 	imagesAsOptions,
-	infoModal,
 	initModal,
 	isProductField,
 	moveFieldSettings,
-	popCalcFields,
 	popProductFields,
 	prepareLoadedFieldMarkup,
 	purifyHtml,
@@ -21,143 +20,6 @@ module.exports = function createFieldOptions( {
 	usingSeparateValues,
 }, builder ) {
 	const { __, sprintf } = wp.i18n;
-	function checkCalculationCreatedByUser() {
-		const calculation = this.value;
-		let warningMessage = checkMatchingParens( calculation );
-		warningMessage += checkShortcodes( calculation, this );
-
-		if ( warningMessage !== '' ) {
-			infoModal( `${ calculation }\n\n${ warningMessage }` );
-		}
-	}
-
-	/**
-	 * Checks a string for parens, brackets, and curly braces and returns a message if any unmatched are found.
-	 *
-	 * @param {string} formula The formula string to check.
-	 * @return {string} Warning message if unmatched delimiters found, empty string otherwise.
-	 */
-	function checkMatchingParens( formula ) {
-		const stack = [];
-		const formulaArray = formula.split( '' );
-		const { length } = formulaArray;
-		const opening = [ '{', '[', '(' ];
-		const closing = {
-			'}': '{',
-			')': '(',
-			']': '['
-		};
-		let hasUnmatchedClosing = false;
-		let msg = '';
-		let i;
-		let top;
-
-		for ( i = 0; i < length; i++ ) {
-			if ( opening.includes( formulaArray[ i ] ) ) {
-				stack.push( formulaArray[ i ] );
-				continue;
-			}
-			if ( formulaArray[ i ] in closing ) {
-				top = stack.pop();
-				if ( top !== closing[ formulaArray[ i ] ] ) {
-					hasUnmatchedClosing = true;
-				}
-			}
-		}
-
-		if ( stack.length > 0 || hasUnmatchedClosing ) {
-			msg = `${ frmAdminJs.unmatched_parens }\n\n`;
-			return msg;
-		}
-
-		return '';
-	}
-
-	/**
-	 * Checks a calculation for shortcodes that shouldn't be in it and returns a message if found.
-	 *
-	 * @param {string}      calculation  The calculation formula.
-	 * @param {HTMLElement} inputElement The input element for the calculation.
-	 * @return {string}                  Warning message if invalid shortcodes found, empty string otherwise.
-	 */
-	function checkShortcodes( calculation, inputElement ) {
-		let msg = checkNonNumericShortcodes( calculation, inputElement );
-		msg += checkNonFormShortcodes( calculation );
-
-		return msg;
-	}
-
-	/**
-	 * Checks if a numeric calculation has shortcodes that output non-numeric strings and returns a message if found.
-	 *
-	 * @param {string}      calculation  The calculation formula.
-	 * @param {HTMLElement} inputElement The input element for the calculation.
-	 * @return {string} Warning message if non-numeric shortcodes found, empty string otherwise.
-	 */
-	function checkNonNumericShortcodes( calculation, inputElement ) {
-		let msg = '';
-
-		if ( isTextCalculation( inputElement ) ) {
-			return msg;
-		}
-
-		const nonNumericShortcodes = getNonNumericShortcodes();
-
-		if ( nonNumericShortcodes.test( calculation ) ) {
-			msg = `${ frmAdminJs.text_shortcodes }\n\n`;
-		}
-
-		return msg;
-	}
-
-	/**
-	 * Determines if the calculation input is from a text calculation.
-	 *
-	 * @param {HTMLElement} inputElement The calculation input element.
-	 */
-	function isTextCalculation( inputElement ) {
-		return jQuery( inputElement ).siblings( 'label[for^="calc_type"]' ).children( 'input' ).prop( 'checked' );
-	}
-
-	/**
-	 * Returns a regular expression of shortcodes that can't be used in numeric calculations.
-	 *
-	 * @return {RegExp} Pattern matching non-numeric shortcodes.
-	 */
-	function getNonNumericShortcodes() {
-		return /\[(date|time|email|ip)\]/;
-	}
-
-	/**
-	 * Checks if a string has any shortcodes that do not belong in forms and returns a message if any are found.
-	 *
-	 * @param {string} formula The formula string to check.
-	 * @return {string} Warning message if non-form shortcodes found, empty string otherwise.
-	 */
-	function checkNonFormShortcodes( formula ) {
-		const nonFormShortcodes = getNonFormShortcodes();
-		let msg = '';
-
-		if ( nonFormShortcodes.test( formula ) ) {
-			msg += `${ frmAdminJs.view_shortcodes }\n\n`;
-		}
-
-		return msg;
-	}
-
-	/**
-	 * Returns a regular expression of shortcodes that can't be used in forms but can be used in Views, Email
-	 * Notifications, and other Formidable areas.
-	 *
-	 * @return {RegExp} Pattern matching shortcodes not valid in forms.
-	 */
-	function getNonFormShortcodes() {
-		return /\[id\]|\[key\]|\[if\s\w+\]|\[foreach\s\w+\]|\[created-at(\s*)?/g;
-	}
-
-	function rePopCalcFieldsForSummary() {
-		popCalcFields( jQuery( '.frm-inline-modal.postbox:has(.frm_js_summary_list)' )[ 0 ], true );
-	}
 
 	function maybeSetProductField( field ) {
 		const fieldId = field.getAttribute( 'data-fid' );
@@ -175,7 +37,7 @@ module.exports = function createFieldOptions( {
 
 	function liveChanges() {
 		/*jshint validthis:true */
-		const newValue = this.value;
+		const newValue = clampToInputRange( this, this.value );
 		const changes = document.getElementById( this.getAttribute( 'data-changeme' ) );
 		const att = this.getAttribute( 'data-changeatt' );
 
@@ -220,45 +82,21 @@ module.exports = function createFieldOptions( {
 				changes.nextElementSibling.querySelector( '.frm_button_submit' ).textContent = newValue;
 			}
 		}
+
+		/**
+		 * Fires after a setting updated the builder preview.
+		 *
+		 * @since x.x
+		 *
+		 * @param {HTMLElement}   input   The setting input.
+		 * @param {HTMLElement[]} targets The updated preview elements.
+		 */
+		wp.hooks.doAction( 'frm_after_live_change', this, [ changes ] );
 	}
 
 	function updateSliderFieldPreview( field, att, newValue ) {
-		if ( frmGlobal.proIncludesSliderJs ) {
-			const hookName = 'frm_update_slider_field_preview';
-			const hookArgs = { field, att, newValue };
-			wp.hooks.doAction( hookName, hookArgs );
-			return;
-		}
-
-		// This functionality has been moved to pro since v5.4.3. This code should be removed eventually.
-		if ( 'value' === att ) {
-			if ( '' === newValue ) {
-				newValue = getSliderMidpoint( field );
-			}
-			field.value = newValue;
-		} else {
-			field.setAttribute( att, newValue );
-		}
-
-		if ( ! [ 'value', 'min', 'max' ].includes( att ) ) {
-			return;
-		}
-
-		if ( ( 'max' === att || 'min' === att ) && '' === getSliderDefaultValueInput( field.id ) ) {
-			field.value = getSliderMidpoint( field );
-		}
-
-		field.parentNode.querySelector( '.frm_range_value' ).textContent = field.value;
-	}
-
-	function getSliderDefaultValueInput( previewInputId ) {
-		return document.querySelector( `input[data-changeme="${ previewInputId }"][data-changeatt="value"]` ).value;
-	}
-
-	function getSliderMidpoint( sliderInput ) {
-		const max = parseFloat( sliderInput.getAttribute( 'max' ) );
-		const min = parseFloat( sliderInput.getAttribute( 'min' ) );
-		return ( ( max - min ) / 2 ) + min;
+		// Pro draws the slider preview. Every supported Pro version handles this action.
+		wp.hooks.doAction( 'frm_update_slider_field_preview', { field, att, newValue } );
 	}
 
 	function isSliderField( previewInput ) {
@@ -340,61 +178,6 @@ module.exports = function createFieldOptions( {
 			if ( visibleCount === 0 ) {
 				$thisField.closest( '.frm_validation_msg' ).fadeOut( 'fast' );
 			}
-		}
-	}
-
-	//Fade confirmation field and validation option in or out
-	function addConf() {
-		/*jshint validthis:true */
-		const fieldId = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		const val = jQuery( this ).val();
-		const $thisField = jQuery( document.getElementById( `frm_field_id_${ fieldId }` ) );
-
-		toggleValidationBox( val !== '', `.frm_conf_details${ fieldId }` );
-
-		if ( val !== '' ) {
-			//Add default validation message if empty
-			const valMsg = jQuery( `.frm_validation_box .frm_conf_details${ fieldId } input` );
-			if ( valMsg.val() === '' ) {
-				valMsg.val( frmAdminJs.default_conf );
-			}
-
-			setConfirmationFieldDescriptions( fieldId );
-
-			//Add or remove class for confirmation field styling
-			if ( val === 'inline' ) {
-				$thisField.removeClass( 'frm_conf_below' ).addClass( 'frm_conf_inline' );
-			} else if ( val === 'below' ) {
-				$thisField.removeClass( 'frm_conf_inline' ).addClass( 'frm_conf_below' );
-			}
-			jQuery( `.frm-conf-box-${ fieldId }` ).removeClass( 'frm_hidden' );
-		} else {
-			jQuery( `.frm-conf-box-${ fieldId }` ).addClass( 'frm_hidden' );
-			setTimeout( function() {
-				$thisField.removeClass( 'frm_conf_inline frm_conf_below' );
-			}, 200 );
-		}
-	}
-
-	function setConfirmationFieldDescriptions( fieldId ) {
-		const fieldType = document.getElementsByName( `field_options[type_${ fieldId }]` )[ 0 ].value;
-
-		const fieldDescription = document.getElementById( `field_description_${ fieldId }` );
-		const hiddenDescName = `field_options[description_${ fieldId }]`;
-		const newValue = frmAdminJs[ `enter_${ fieldType }` ];
-		maybeSetNewDescription( fieldDescription, hiddenDescName, newValue );
-
-		const confFieldDescription = document.getElementById( `conf_field_description_${ fieldId }` );
-		const hiddenConfName = `field_options[conf_desc_${ fieldId }]`;
-		const newConfValue = frmAdminJs[ `confirm_${ fieldType }` ];
-		maybeSetNewDescription( confFieldDescription, hiddenConfName, newConfValue );
-	}
-
-	function maybeSetNewDescription( descriptionDiv, hiddenName, newValue ) {
-		if ( descriptionDiv.innerHTML === frmAdminJs.desc ) {
-			// Set the visible description value and the hidden description value
-			descriptionDiv.innerHTML = newValue;
-			document.getElementsByName( hiddenName )[ 0 ].value = newValue;
 		}
 	}
 
@@ -612,12 +395,6 @@ module.exports = function createFieldOptions( {
 		return lastKey;
 	}
 
-	function toggleMultSel() {
-		/*jshint validthis:true */
-		const fieldId = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		toggleMultiSelect( fieldId, this.value );
-	}
-
 	function toggleMultiSelect( fieldId, value ) {
 		const setting = jQuery( `.frm_multiple_cont_${ fieldId }` );
 		if ( value === 'select' ) {
@@ -727,7 +504,6 @@ module.exports = function createFieldOptions( {
 	 * Delete a field option.
 	 */
 	function deleteFieldOption() {
-		materializeAllFieldSettings( prepareLoadedFieldMarkup );
 		const parentLi = this.parentNode;
 		const parentUl = parentLi.parentNode;
 
@@ -747,7 +523,7 @@ module.exports = function createFieldOptions( {
 			// Logic that uses this choice may be in settings that haven't loaded. Remove the choice from it once they have.
 			// This runs right away when they are all loaded, so the option is still in the list.
 			builder.fieldLoading.whenLogicSettingsLoaded( fieldId, () => {
-				materializeAllFieldSettings( prepareLoadedFieldMarkup );
+				materializeLogicFieldSettings( fieldId, prepareLoadedFieldMarkup );
 				wp.hooks.doAction( 'frm_before_delete_field_option', this );
 			} );
 			jQuery( parentLi ).remove();
@@ -935,9 +711,7 @@ module.exports = function createFieldOptions( {
 	}
 
 	return {
-		addConf,
 		addFieldOption,
-		checkCalculationCreatedByUser,
 		clickDeleteField,
 		clickDeleteFieldGroup,
 		clickSelectField,
@@ -951,14 +725,12 @@ module.exports = function createFieldOptions( {
 		maybeClearOptText,
 		maybeSetProductField,
 		maybeUncheckRadio,
-		rePopCalcFieldsForSummary,
 		refreshOptionDisplay,
 		scheduleBulkOptionsOverlay,
 		setImageSize,
 		stopFieldFocus,
 		toggleImageOptions,
 		toggleInvalidMsg,
-		toggleMultSel,
 		toggleMultiSelect,
 		toggleMultiselect,
 		toggleSepValues,

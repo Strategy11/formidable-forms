@@ -2,6 +2,7 @@ const { setPendingFieldSetting } = require( '../deferredFieldSettings' );
 const { allowContainerDrop } = require( '../fieldPlacement' );
 
 module.exports = function createDragDrop( {
+	callBuilderFeature,
 	deleteTooltips,
 	ensureFieldSettings,
 	fieldUpdated,
@@ -9,7 +10,6 @@ module.exports = function createDragDrop( {
 	getFieldsInRow,
 	infoModal,
 	syncLayoutClasses,
-	toggleSectionHolder,
 	unselectFieldGroups,
 }, builder ) {
 	const { tag, div } = frmDom;
@@ -25,14 +25,6 @@ module.exports = function createDragDrop( {
 	const dragDropDeferredDetach = new Set();
 
 	const pendingDraggables = new WeakSet();
-
-	function empty( $obj ) {
-		if ( $obj !== null ) {
-			while ( $obj.firstChild ) {
-				$obj.firstChild.remove();
-			}
-		}
-	}
 
 	function addClass( $obj, className ) {
 		if ( $obj.classList ) {
@@ -748,7 +740,7 @@ module.exports = function createDragDrop( {
 
 	function syncAfterDragAndDrop() {
 		fixUnwrappedListItems();
-		toggleSectionHolder();
+		callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 		maybeFixEndDividers();
 		maybeDeleteEmptyFieldGroups();
 		builder.fieldEditor.updateFieldOrder();
@@ -947,7 +939,7 @@ module.exports = function createDragDrop( {
 				nonce: frmGlobal.nonce
 			},
 			success() {
-				toggleSectionHolder();
+				callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 				updateInSectionValue( fieldId, sectionId );
 			}
 		} );
@@ -1101,7 +1093,7 @@ module.exports = function createDragDrop( {
 		if ( $siblings.length ) {
 			syncLayoutClasses( $siblings.first() );
 		}
-		toggleSectionHolder();
+		callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 
 		if ( ! $siblings.length ) {
 			makeDroppable( replaceWith.get( 0 ).querySelector( 'ul.frm_sorting' ) );
@@ -1440,7 +1432,6 @@ module.exports = function createDragDrop( {
 	return {
 		addClass,
 		checkMsgForFieldId,
-		empty,
 		getAutoId,
 		getInsertNewFieldArgs,
 		handleInsertFieldByDraggingResponse,
