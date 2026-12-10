@@ -304,7 +304,7 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 	 * Separates the email addresses from the other values, for a denylist that
 	 * only matches whole words inside email addresses.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $denylist Denylist data, holding the values to check.
 	 *
@@ -468,7 +468,7 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 	 * Checks a line found in the values again, when some of the values are email
 	 * addresses that the line has to match as a whole word.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $line The lowercased denylist line.
 	 * @param array  $args Check args, holding the email values and the other values.
@@ -502,7 +502,7 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 	 * punctuation, as in "@gmai.", is the line's own boundary. This is the same rule
 	 * the Zero Spam plugin uses for the same list.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $line   The lowercased denylist line.
 	 * @param string $email  The lowercased email address.
