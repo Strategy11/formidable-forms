@@ -13,6 +13,7 @@ const { renderDropdownPreview } = require( './fieldPreview' );
 // Fields that are still waiting for their preview, either over ajax or from page data.
 const { UNRENDERED_FIELD_SELECTOR } = require( './fieldPreviewSelectors' );
 const { maybeCollapseSettings } = require( './collapsibleSettings' );
+const { toggleSelectDependencies, toggleSelectDependenciesIn } = require( './selectDependencies' );
 
 require( './license' );
 
@@ -2315,29 +2316,14 @@ window.frmAdminBuildJS = function() {
 	 * @return {void}
 	 */
 	function initSelectDependencies() {
-		const selects = document.querySelectorAll( 'select.frm_select_with_dependency' );
-
-		/**
-		 * Toggles the visibility of dependent elements associated with a select element based on its current selection.
-		 *
-		 * @since 6.9
-		 *
-		 * @param {HTMLElement} select The select element whose dependencies need to be managed.
-		 * @return {void}
-		 */
-		function toggleDependencyVisibility( select ) {
-			const selectedOption = select.options[ select.selectedIndex ];
-			select.querySelectorAll( 'option[data-dependency]:not([data-dependency-skip])' ).forEach( option => {
-				const dependencyElement = document.querySelector( option.dataset.dependency );
-				dependencyElement?.classList.toggle( 'frm_hidden', selectedOption !== option );
-			} );
-		}
-
 		// Initial setup: Show dependencies based on the current selection in each dropdown
-		selects.forEach( toggleDependencyVisibility );
+		toggleSelectDependenciesIn( document );
 
 		// Update dependencies visibility on dropdown change
-		frmDom.util.documentOn( 'change', 'select.frm_select_with_dependency', event => toggleDependencyVisibility( event.target ) );
+		frmDom.util.documentOn( 'change', 'select.frm_select_with_dependency', event => toggleSelectDependencies( event.target ) );
+
+		// The builder defers the settings of large forms, so those dropdowns arrive after page load.
+		wp.hooks.addAction( 'frm_field_settings_loaded', 'formidable-select-dependencies', toggleSelectDependenciesIn );
 	}
 
 	return {

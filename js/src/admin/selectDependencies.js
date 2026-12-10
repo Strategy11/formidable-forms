@@ -1,0 +1,27 @@
+/**
+ * Show the element each option of a dependency dropdown points to, and hide the rest.
+ *
+ * @since 7.2
+ *
+ * @param {HTMLSelectElement} select The select element whose dependencies need to be managed.
+ * @return {void}
+ */
+export function toggleSelectDependencies( select ) {
+	const selectedOption = select.options[ select.selectedIndex ];
+	select.querySelectorAll( 'option[data-dependency]:not([data-dependency-skip])' ).forEach( option => {
+		const dependencyElement = document.querySelector( option.dataset.dependency );
+		dependencyElement?.classList.toggle( 'frm_hidden', selectedOption !== option );
+	} );
+}
+
+/**
+ * Apply the dependencies of every dependency dropdown in a container.
+ *
+ * @since 7.2
+ *
+ * @param {Document|HTMLElement} container The page, or a panel added to it later.
+ * @return {void}
+ */
+export function toggleSelectDependenciesIn( container ) {
+	container.querySelectorAll( 'select.frm_select_with_dependency' ).forEach( toggleSelectDependencies );
+}
