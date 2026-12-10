@@ -557,15 +557,18 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 				'expires'     => '99999',
 				'auto'        => '<script>',
 				'hide_footer' => '1',
+				'hide_logo'   => true,
 			)
 		);
 
 		$this->assertSame(
 			array(
-				'difficulty' => 'medium',
-				'expires'    => 1440,
-				'auto'       => 'onfocus',
-				'display'    => 'standard',
+				'difficulty'  => 'medium',
+				'expires'     => 1440,
+				'auto'        => 'onfocus',
+				'display'     => 'standard',
+				'hide_footer' => 1,
+				'hide_logo'   => 1,
 			),
 			$settings
 		);

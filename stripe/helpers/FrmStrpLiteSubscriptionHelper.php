@@ -15,7 +15,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * a plan for every distinct amount, so the oldest are dropped first. A dropped plan only costs
 	 * one request to find it again.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -106,20 +106,22 @@ class FrmStrpLiteSubscriptionHelper {
 	/**
 	 * @since 6.5
 	 *
-	 * @param WP_Post $action
+	 * @param stdClass|WP_Post $action The payment action, with its settings already parsed into post_content.
 	 *
 	 * @return false|string
 	 */
 	private static function get_plan_for_action( $action ) {
-		$plan_id = $action->post_content['plan_id'];
+		// Imported actions, or ones saved before plan_id existed, may not have one.
+		$plan_id = $action->post_content['plan_id'] ?? '';
 
 		if ( $plan_id ) {
 			return $plan_id;
 		}
 
-		// The amount has already been formatted, so add the decimal back in.
+		// The amount is already in the smallest currency unit, so convert it back to a decimal amount.
+		// A zero-decimal currency like JPY is left as it is.
 		$amount                         = $action->post_content['amount'];
-		$action->post_content['amount'] = number_format( $amount / 100, 2, '.', '' );
+		$action->post_content['amount'] = FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, $action );
 		$plan_opts                      = self::prepare_plan_options( $action->post_content );
 		return self::get_saved_or_new_plan_id( $plan_opts );
 	}
@@ -128,7 +130,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * Get the Stripe plan for an amount that comes from the entry. A plan is only created the first
 	 * time its settings are used, and its ID is saved so later subscriptions don't need another request.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $plan_opts
 	 *
@@ -161,7 +163,7 @@ class FrmStrpLiteSubscriptionHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array Stripe plan IDs keyed by mode and the plan ID that was requested.
 	 */
@@ -174,7 +176,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 * A saved plan can go missing, like when it's deleted in Stripe or another account is connected.
 	 * Forget it so the next request creates it again.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $plan_id
 	 *
@@ -201,7 +203,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 */
 	public static function prepare_plan_options( $settings ) {
 		$amount              = FrmStrpLiteActionsController::prepare_amount( $settings['amount'], $settings );
-		$default_description = number_format( $amount / 100, 2 ) . '/' . $settings['interval'];
+		$default_description = FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, (object) array( 'post_content' => $settings ) ) . '/' . $settings['interval'];
 		$plan_opts           = array(
 			'amount'         => $amount,
 			'interval'       => $settings['interval'],

@@ -878,7 +878,7 @@ window.frmAdminBuildJS = function() {
 
 	function clearSettingsBox( preventFieldGroups ) {
 		hideActiveFieldSettings();
-		adminState.defaultFieldSettings.classList.remove( 'frm_hidden' );
+		getDefaultFieldSettings()?.classList.remove( 'frm_hidden' );
 		deselectFields( preventFieldGroups );
 	}
 
@@ -1174,7 +1174,7 @@ window.frmAdminBuildJS = function() {
 				// Remove settings from sidebar.
 				if ( settings.is( ':visible' ) ) {
 					document.querySelector( '.frm-settings-panel .frm-tabs-navs ul > li:first-child' )?.click();
-					adminState.defaultFieldSettings.classList.remove( 'frm_hidden' );
+					getDefaultFieldSettings()?.classList.remove( 'frm_hidden' );
 				}
 
 				moveOpenModalsOutOfFieldOptions( settings );
@@ -1583,7 +1583,23 @@ window.frmAdminBuildJS = function() {
 	function hideActiveFieldSettings() {
 		adminState.activeSettingsPanel?.classList.add( 'frm_hidden' );
 		adminState.activeSettingsPanel = null;
-		adminState.defaultFieldSettings.classList.add( 'frm_hidden' );
+		getDefaultFieldSettings()?.classList.add( 'frm_hidden' );
+	}
+
+	/**
+	 * Get the settings panel shown when no field is selected.
+	 *
+	 * The builder stores it when it initializes, but a tab can be clicked before that
+	 * happens. Look it up on the page instead of assuming it is already stored.
+	 *
+	 * @since 7.2
+	 * @return {HTMLElement|null} The default field settings panel, or null when the page has none.
+	 */
+	function getDefaultFieldSettings() {
+		if ( ! adminState.defaultFieldSettings ) {
+			adminState.defaultFieldSettings = document.querySelector( '#frm-options-panel > .frm-single-settings' );
+		}
+		return adminState.defaultFieldSettings;
 	}
 
 	/**
@@ -2588,7 +2604,7 @@ window.frmAdminBuildJS = function() {
 					if ( target.closest( '.dismiss' ) ) {
 						return;
 					}
-					window.location.href = saleBanner.getAttribute( 'data-url' );
+					window.open( saleBanner.getAttribute( 'data-url' ), '_blank', 'noopener' );
 				} );
 
 				if ( saleDismiss ) {

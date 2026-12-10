@@ -2411,7 +2411,7 @@
 	 * use the field its own action is set to, or it renders into the other
 	 * gateway's field.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Document|HTMLElement} root The document or form to look in.
 	 *
