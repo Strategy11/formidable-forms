@@ -258,6 +258,22 @@ class test_FrmStrpLiteEventsController extends FrmUnitTest {
 	}
 
 	/**
+	 * Disconnecting Stripe clears the cursor through the frm_disconnected_gateway hook, since the
+	 * account connected next may not have the saved event.
+	 *
+	 * @covers FrmStrpLiteHooksController::load_hooks
+	 */
+	public function test_disconnecting_stripe_forgets_the_last_processed_event_id() {
+		FrmStrpLiteConnectHelper::set_last_processed_event_id( 'evt_live_cursor', 'live' );
+		FrmStrpLiteConnectHelper::set_last_processed_event_id( 'evt_test_cursor', 'test' );
+
+		FrmTransLiteAppHelper::trigger_gateway_disconnected_hook( 'stripe', 'test' );
+
+		$this->assertSame( '', FrmStrpLiteConnectHelper::get_last_processed_event_id( 'test' ) );
+		$this->assertSame( 'evt_live_cursor', FrmStrpLiteConnectHelper::get_last_processed_event_id( 'live' ) );
+	}
+
+	/**
 	 * @return WP_Error
 	 */
 	public function block_http_request() {
