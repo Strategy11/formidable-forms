@@ -3049,7 +3049,7 @@ class FrmFieldsHelper {
 	 * from the field cache instead of querying for drafts again.
 	 *
 	 * @since 6.8
-	 * @since x.x Reads the cached fields instead of running a separate query.
+	 * @since 7.2 Reads the cached fields instead of running a separate query.
 	 *
 	 * @param int|string $form_id
 	 *

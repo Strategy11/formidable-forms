@@ -107,7 +107,7 @@ module.exports = function createFieldActions( {
 	/**
 	 * Add a loading row where a clicked field will go, at the end of the form above the submit button.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {Object} jQuery object of the row that holds the field's place.
 	 */
@@ -153,13 +153,14 @@ module.exports = function createFieldActions( {
 	/**
 	 * @param {string} msg  The new field's HTML.
 	 * @param {Object} slot Optional jQuery object of the loading row reserved for the field when it was clicked.
+	 *                      Older callers, like the Pro slider, pass the field type and form ID here, so anything else is ignored.
 	 * @return {void}
 	 */
 	function handleAddFieldClickResponse( msg, slot ) {
 		builder.state.formEditorContainer.classList.add( 'frm-has-fields' );
 		const replaceWith = wrapFieldLi( msg );
 
-		if ( slot?.get( 0 )?.isConnected ) {
+		if ( slot instanceof jQuery && slot.get( 0 )?.isConnected ) {
 			slot.replaceWith( replaceWith );
 		} else {
 			placeNewFieldRow( replaceWith );
