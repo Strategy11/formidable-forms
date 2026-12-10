@@ -15,14 +15,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * The replay table stores only a binary challenge hash and its expiration. Its primary key
  * makes claims atomic, so two requests with the same payload cannot both succeed.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaReplayHelper {
 
 	/**
 	 * Cron hook that deletes expired rows.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -31,7 +31,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Maximum number of expired rows deleted in one query.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -40,7 +40,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Tables confirmed to exist during this request, keyed by the full site table name.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array<string, bool>
 	 */
@@ -49,7 +49,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Whether the last claim failed because the replay table could not be created or written.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var bool
 	 */
@@ -58,7 +58,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Get the replay table for the current site.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -70,7 +70,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Check storage without creating a table on sites that have not used ALTCHA.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -94,7 +94,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Create replay storage only while claiming the first solved challenge.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -124,7 +124,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Whether a challenge was already spent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $id Challenge ID from FrmAltchaChallengeHelper::verify().
 	 *
@@ -155,7 +155,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Mark a challenge as spent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $id      Challenge ID from FrmAltchaChallengeHelper::verify().
 	 * @param int    $expires Unix time the challenge expires. The row can be deleted after that.
@@ -201,7 +201,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Mark a claimed challenge as unused again, when the entry it was spent on was not created.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $id Challenge ID from FrmAltchaChallengeHelper::verify().
 	 *
@@ -226,7 +226,7 @@ class FrmAltchaReplayHelper {
 	 * A database user without CREATE permission, for example, rejects every submission.
 	 * This tells that apart from a replayed solution.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -237,7 +237,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Delete expired challenges in indexed batches to keep each delete small.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -267,7 +267,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Remove optional replay storage when Formidable is uninstalled.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -282,7 +282,7 @@ class FrmAltchaReplayHelper {
 	/**
 	 * Require a SHA-256 hex digest before converting it to a binary database key.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $id Challenge ID from the verified payload.
 	 *

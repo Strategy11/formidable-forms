@@ -22,7 +22,7 @@ describe( 'Entries submitted from a form', () => {
 
 		cy.log( "Go to Settings tab and enable the 'Do not store entries submitted from this form' option" );
 		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
-		cy.get( ':nth-child(8) > .frm_inline_block' ).should( 'contain', 'Do not store entries submitted from this form' );
+		cy.get( 'label[for="no_save"]' ).should( 'contain', 'Do not store entries submitted from this form' );
 		cy.get( '#no_save' ).check();
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 

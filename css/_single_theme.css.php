@@ -36,6 +36,34 @@ if ( ! $submit_style && ! empty( $font ) ) {
 	<?php } ?>
 }
 
+<?php
+// The shared font rules in custom_theme.css.php are only printed when the default style has a font.
+if ( ! empty( $font ) ) {
+	?>
+.<?php echo esc_html( $style_class ); ?> .frm_form_fields > fieldset,
+.<?php echo esc_html( $style_class ); ?> legend + h3,
+.<?php echo esc_html( $style_class ); ?> h3.frm_form_title,
+.<?php echo esc_html( $style_class ); ?> .frm_form_field.frm_html_container,
+.<?php echo esc_html( $style_class ); ?> .frm_form_field .frm_show_it,
+.<?php echo esc_html( $style_class ); ?> .frm_primary_label,
+.<?php echo esc_html( $style_class ); ?> .frm_radio label,
+.<?php echo esc_html( $style_class ); ?> .frm_checkbox label{
+	font-family:var(--font);
+}
+
+.<?php echo esc_html( $style_class ); ?> input[type=file],
+.<?php echo esc_html( $style_class ); ?> .frm_button{
+	font-family:var(--font)<?php echo esc_html( $important ); ?>;
+}
+	<?php if ( $pro_is_installed ) { ?>
+
+.<?php echo esc_html( $style_class ); ?> a.frm_save_draft,
+.<?php echo esc_html( $style_class ); ?> a.frm_start_over{
+	font-family:var(--font);
+}
+	<?php } ?>
+
+<?php }//end if ?>
 <?php if ( $center_form ) { ?>
 .frm_inline_form.<?php echo esc_html( $style_class ); ?> form{
 	text-align:center;
