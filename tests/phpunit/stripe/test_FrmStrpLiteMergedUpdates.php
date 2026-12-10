@@ -36,6 +36,8 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			update_option( 'frm_strp_connect_' . $key . '_test', 'test_fixture' );
 		}
 		$this->set_private_property( 'FrmStrpLiteFormIntentHelper', 'payment_fields_cache', array() );
+		// Intents are saved for the rest of a request, so start each test without any.
+		$this->forget_intents();
 		add_filter( 'pre_http_request', array( $this, 'mock_connect' ), 10, 2 );
 	}
 
@@ -46,6 +48,18 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 		remove_filter( 'pre_http_request', array( $this, 'mock_connect' ), 10 );
 		unset( $_POST['form'] );
 		parent::tearDown();
+	}
+
+	/**
+	 * Drop the intents the Connect adapter saved, as a new request would.
+	 * When the adapter isn't loaded yet, nothing has been saved.
+	 *
+	 * @return void
+	 */
+	private function forget_intents() {
+		if ( class_exists( 'FrmStrpLiteConnectApiAdapter', false ) ) {
+			FrmStrpLiteConnectApiAdapter::forget_intents();
+		}
 	}
 
 	/**
@@ -253,6 +267,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'receipt_id' => 'pi_fixture',
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -260,8 +275,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);
@@ -298,6 +315,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
 				'test'       => 1,
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -305,8 +323,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);
@@ -427,6 +447,8 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			self::assertSame( array( 'get_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ) );
 			self::assertSame( array( false ), array_column( $intents, 'changed' ) );
 
+			// A new submission is a new request, so it does not reuse the intent saved above.
+			$this->forget_intents();
 			$this->price    = '25';
 			$this->requests = array();
 			$intents        = array( $this->intent->client_secret );
@@ -454,6 +476,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 
 		try {
 			foreach ( $metadata as $label => $intent_metadata ) {
+				$this->forget_intents();
 				$this->requests = array();
 				$this->intent   = (object) array(
 					'id'            => 'pi_fixture',
@@ -584,10 +607,12 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 					'client_secret' => $secret,
 					'status'        => $status,
 				);
-				$verified     = $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) );
+				$this->forget_intents();
+				$verified = $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) );
 				self::assertFalse( $verified, $status . ' must not be reused.' );
 			}
 
+			$this->forget_intents();
 			$this->intent->status = 'requires_payment_method';
 			self::assertSame( 'pi_fixture', $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) ) );
 		} finally {

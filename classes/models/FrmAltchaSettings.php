@@ -16,14 +16,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * element, checks the response is posted, and handles failures and spam entries the same
  * way it does for the other captcha types.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 
 	/**
 	 * The captcha type key saved in the active_captcha global setting.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -32,7 +32,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * There is no secret. Challenges are signed with a key generated for this site.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -41,7 +41,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -52,7 +52,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * The element class, which also names the posted response: frm-altcha-response.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -61,7 +61,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -70,7 +70,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -81,7 +81,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * ALTCHA needs no site key, so it is always ready. Lite only shows a captcha with a key.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -92,7 +92,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * The widget has a single size.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -103,7 +103,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * The widget follows the form style instead of a light or dark theme.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -114,7 +114,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * Replace the site key attributes with what js/src/altcha-field.js needs to build the widget.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $attributes Element attributes.
 	 * @param array $field      The captcha field.
@@ -150,7 +150,7 @@ class FrmAltchaSettings extends FrmFieldCaptchaSettings {
 	/**
 	 * Explain ALTCHA's own failure codes in stored spam entries.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string,string>
 	 */

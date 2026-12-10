@@ -528,7 +528,7 @@ class FrmStylesHelper {
 	 * A style never prints a variable for an empty setting, so var() would pick up the default style variable
 	 * from .with_frm_style instead. Printing the empty value keeps the declaration invalid, so it is dropped.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array  $settings Style settings.
 	 * @param string $key      Style setting key.
@@ -885,7 +885,7 @@ class FrmStylesHelper {
 	 * This includes the templates from Pro versions that are still supported, so the settings Pro uses directly are only added when Pro can remove them again.
 	 *
 	 * @since 7.1
-	 * @since x.x Added the settings the Lite templates now output only as CSS variables.
+	 * @since 7.2 Added the settings the Lite templates now output only as CSS variables.
 	 *
 	 * @return array<string>
 	 */
@@ -1003,7 +1003,7 @@ class FrmStylesHelper {
 	 * Get the style settings that every Pro version uses directly in its style template.
 	 * Lite only uses these in CSS variables, so the preview updates them with JavaScript when Pro is not active.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string>
 	 */
@@ -1018,7 +1018,7 @@ class FrmStylesHelper {
 	 * Get the style settings that Pro versions before 7.0.1 use directly in their style template.
 	 * Pro 7.0.1 and later remove the ones they still use directly with the frm_style_live_preview_settings filter.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string>
 	 */
