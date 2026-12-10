@@ -90,14 +90,16 @@ class FrmAltchaHelper {
 	 *
 	 * @since 7.2
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function default_settings() {
 		return array(
-			'difficulty' => 'medium',
-			'expires'    => 20,
-			'auto'       => 'onfocus',
-			'display'    => 'standard',
+			'difficulty'  => 'medium',
+			'expires'     => 20,
+			'auto'        => 'onfocus',
+			'display'     => 'standard',
+			'hide_footer' => 0,
+			'hide_logo'   => 0,
 		);
 	}
 
@@ -106,7 +108,7 @@ class FrmAltchaHelper {
 	 *
 	 * @since 7.2
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function get_settings() {
 		$saved = get_option( self::SETTINGS_OPTION, array() );
@@ -120,17 +122,19 @@ class FrmAltchaHelper {
 	 *
 	 * @param array $raw Unsanitized settings.
 	 *
-	 * @return array{difficulty: string, expires: int, auto: string, display: string}
+	 * @return array{difficulty: string, expires: int, auto: string, display: string, hide_footer: int, hide_logo: int}
 	 */
 	public static function sanitize_settings( $raw ) {
 		$defaults = self::default_settings();
 		$expires  = isset( $raw['expires'] ) && is_numeric( $raw['expires'] ) ? (int) $raw['expires'] : $defaults['expires'];
 
 		return array(
-			'difficulty' => self::sanitize_choice( $raw['difficulty'] ?? '', self::difficulty_levels(), $defaults['difficulty'] ),
-			'expires'    => max( 1, min( 1440, $expires ) ),
-			'auto'       => self::sanitize_choice( $raw['auto'] ?? '', self::auto_modes(), $defaults['auto'] ),
-			'display'    => self::sanitize_choice( $raw['display'] ?? '', self::display_modes(), $defaults['display'] ),
+			'difficulty'  => self::sanitize_choice( $raw['difficulty'] ?? '', self::difficulty_levels(), $defaults['difficulty'] ),
+			'expires'     => max( 1, min( 1440, $expires ) ),
+			'auto'        => self::sanitize_choice( $raw['auto'] ?? '', self::auto_modes(), $defaults['auto'] ),
+			'display'     => self::sanitize_choice( $raw['display'] ?? '', self::display_modes(), $defaults['display'] ),
+			'hide_footer' => in_array( $raw['hide_footer'] ?? 0, array( 1, '1', true ), true ) ? 1 : 0,
+			'hide_logo'   => in_array( $raw['hide_logo'] ?? 0, array( 1, '1', true ), true ) ? 1 : 0,
 		);
 	}
 

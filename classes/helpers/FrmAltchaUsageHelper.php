@@ -35,6 +35,8 @@ class FrmAltchaUsageHelper {
 			'difficulty'     => $settings['difficulty'],
 			'expires'        => $settings['expires'],
 			'auto'           => $settings['auto'],
+			'hide_footer'    => $settings['hide_footer'],
+			'hide_logo'      => $settings['hide_logo'],
 		);
 
 		return $snapshot;

@@ -381,7 +381,11 @@ class FrmAltchaController {
 			return $url;
 		}
 
-		return FrmAppHelper::plugin_url() . '/images/altcha.svg';
+		// Match the front end, which hides the footer link when the setting is on.
+		$settings = FrmAltchaHelper::get_settings();
+		$image    = 1 === $settings['hide_footer'] ? 'altcha-no-footer.svg' : 'altcha.svg';
+
+		return FrmAppHelper::plugin_url() . '/images/' . $image;
 	}
 
 	/**
