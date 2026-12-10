@@ -295,6 +295,11 @@
 				params.confirmParams.shipping = billingDetails;
 			}
 
+			// In an embed, let Stripe redirect only when the payment method requires it. See finishFramedConfirm.
+			if ( window.self !== window.top ) {
+				params.redirect = 'if_required';
+			}
+
 			frmstripe[ confirmFunction ]( params ).then( handleConfirmPromise );
 		}
 
@@ -308,7 +313,39 @@
 		function handleConfirmPromise( result ) {
 			if ( result.error ) {
 				handleConfirmPaymentError( result.error );
+				return;
 			}
+
+			if ( window.self !== window.top ) {
+				finishFramedConfirm( result );
+			}
+		}
+
+		/**
+		 * Finish a confirmation that Stripe did not redirect for.
+		 *
+		 * Stripe.js sends the top window to the return URL, which the sandbox of a cross-origin embed blocks.
+		 * Inside a frame, the confirmation only redirects when the payment method needs it. Otherwise this
+		 * frame opens the same return URL with the parameters Stripe would have added.
+		 *
+		 * @param {Object} result The resolved confirmPayment or confirmSetup result.
+		 * @return {void}
+		 */
+		function finishFramedConfirm( result ) {
+			const intent = result.paymentIntent || result.setupIntent;
+
+			if ( ! intent ) {
+				return;
+			}
+
+			const prefix = result.paymentIntent ? 'payment_intent' : 'setup_intent';
+			const statuses = { succeeded: 'succeeded', processing: 'pending', requires_capture: 'succeeded' };
+			const url = new URL( getReturnUrl() );
+
+			url.searchParams.append( prefix, intent.id );
+			url.searchParams.append( `${ prefix }_client_secret`, intent.client_secret );
+			url.searchParams.append( 'redirect_status', statuses[ intent.status ] || 'failed' );
+			window.location.href = url.toString();
 		}
 
 		function handleConfirmPaymentError( error ) {
