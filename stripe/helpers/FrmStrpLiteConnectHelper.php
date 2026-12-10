@@ -999,7 +999,6 @@ class FrmStrpLiteConnectHelper {
 	 * This is called when a form is loaded.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 *
 	 * @since x.x Added the $mode parameter.
 	 *
 	 * @param string      $customer_id
@@ -1026,7 +1025,6 @@ class FrmStrpLiteConnectHelper {
 	 * Get a setup intent (used for Stripe link recurring payments).
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
-	 *
 	 * @since x.x Added the $mode parameter.
 	 *
 	 * @param string $setup_id

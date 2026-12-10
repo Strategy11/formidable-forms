@@ -279,7 +279,10 @@ class test_FrmTransLiteActionsController extends FrmUnitTest {
 	public function test_prepare_settings_for_js_includes_the_payment_field_of_each_action() {
 		$form_id = $this->factory->form->create();
 
-		foreach ( array( 'stripe' => 11, 'paypal' => 22 ) as $gateway => $field_id ) {
+		foreach ( array(
+			'stripe' => 11,
+			'paypal' => 22,
+		) as $gateway => $field_id ) {
 			$this->factory->post->create(
 				array(
 					'post_type'    => 'frm_form_actions',
