@@ -2834,7 +2834,7 @@ class FrmFormsController {
 	 * A trashed form never can. A draft form only can from a visitor who is allowed to see it.
 	 * Without this check, a form that is hidden from the page still accepts posted entries and runs its actions.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object $form The form being submitted.
 	 *

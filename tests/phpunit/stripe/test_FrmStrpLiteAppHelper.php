@@ -91,6 +91,107 @@ class test_FrmStrpLiteAppHelper extends FrmUnitTest {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Only a client secret that matches the intent's own is accepted.
+	 *
+	 * @covers FrmStrpLiteAppHelper::client_secret_matches
+	 */
+	public function test_client_secret_matches() {
+		$intent = (object) array( 'client_secret' => 'pi_123_secret_abc' );
+
+		$this->assertTrue( FrmStrpLiteAppHelper::client_secret_matches( $intent, 'pi_123_secret_abc' ) );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, 'pi_123_secret_xyz' ), 'A different secret should not match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( $intent, array( 'pi_123_secret_abc' ) ), 'A non-string secret should not match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( (object) array( 'client_secret' => '' ), '' ), 'Empty secrets should never match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::client_secret_matches( (object) array(), 'pi_123_secret_abc' ), 'An intent without a secret should not match.' );
+	}
+
+	/**
+	 * The Stripe amount, in the smallest currency unit, must equal the submitted payment amount.
+	 *
+	 * @covers FrmStrpLiteAppHelper::validate_payment_amount
+	 */
+	public function test_validate_payment_amount() {
+		$payment = (object) array(
+			'id'     => 0,
+			'amount' => '10.50',
+			'status' => 'complete',
+		);
+
+		$this->assertTrue( FrmStrpLiteAppHelper::validate_payment_amount( $payment, 1050, 'usd' ) );
+		$this->assertTrue( FrmStrpLiteAppHelper::validate_payment_amount( $payment, '1050', 'usd' ), 'A numeric string amount should match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_amount( $payment, 105, 'usd' ), 'A lower amount should not match.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_amount( $payment, null, 'usd' ), 'A missing amount should not match.' );
+
+		$payment->amount = '1000';
+		$this->assertTrue( FrmStrpLiteAppHelper::validate_payment_amount( $payment, 1000, 'jpy' ), 'A zero decimal amount is not multiplied by 100.' );
+		$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_amount( $payment, 100000, 'jpy' ) );
+	}
+
+	/**
+	 * A mismatch marks an open payment failed, so it cannot be completed later, and leaves a finished payment alone.
+	 *
+	 * @covers FrmStrpLiteAppHelper::validate_payment_amount
+	 */
+	public function test_validate_payment_amount_fails_an_open_payment_on_a_mismatch() {
+		( new FrmTransLiteDb() )->upgrade();
+		$frm_payment = new FrmTransLitePayment();
+
+		foreach ( array( 'pending', 'processing', 'authorized', 'complete' ) as $status ) {
+			$payment_id = $frm_payment->create(
+				array(
+					'item_id'    => 0,
+					'action_id'  => 0,
+					'amount'     => '10.00',
+					'paysys'     => 'stripe',
+					'receipt_id' => 'pi_mismatch_' . $status,
+					'status'     => $status,
+				)
+			);
+
+			$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_amount( $frm_payment->get_one( $payment_id ), 500, 'usd' ) );
+
+			$expected = 'complete' === $status ? 'complete' : 'failed';
+			$this->assertSame( $expected, $frm_payment->get_one( $payment_id )->status, 'Unexpected status after a mismatch for a ' . $status . ' payment.' );
+		}
+	}
+
+	/**
+	 * An open intent is checked by its amount. A succeeded intent is checked by the amount Stripe collected.
+	 *
+	 * @covers FrmStrpLiteAppHelper::validate_payment_intent_amount
+	 */
+	public function test_validate_payment_intent_amount() {
+		$payment = (object) array(
+			'id'     => 0,
+			'amount' => '10.00',
+			'status' => 'complete',
+		);
+		$intent  = (object) array(
+			'amount'   => 1000,
+			'currency' => 'usd',
+			'status'   => 'requires_capture',
+		);
+
+		$this->assertTrue( FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ), 'An open intent for the submitted amount should match.' );
+
+		$intent->status          = 'succeeded';
+		$intent->amount_received = 1000;
+		$this->assertTrue( FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ), 'A succeeded intent that collected the submitted amount should match.' );
+
+		$intent->amount_received = 500;
+		$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ), 'A succeeded intent that collected less should not match.' );
+
+		$intent->status = 'requires_capture';
+		$intent->amount = 500;
+		$this->assertFalse( FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ), 'A lowered intent amount should not match.' );
+	}
+
+	/**
+	 * @param array|string $filtered
+	 * @param array $expected
+	 * @param string $message
+	 */
 	private function assert_lookup_modes_for_filter( $filtered, $expected, $message ) {
 		$callback = function () use ( $filtered ) {
 			return $filtered;

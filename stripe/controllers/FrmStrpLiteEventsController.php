@@ -104,7 +104,6 @@ class FrmStrpLiteEventsController {
 
 			if ( 'payment_intent.succeeded' === $this->event->type && ! FrmStrpLiteAppHelper::validate_payment_amount(
 				$payment,
-				// The Stripe Connect server sends the amount but not amount_received.
 				$this->invoice->amount_received ?? $this->invoice->amount ?? null,
 				$this->invoice->currency ?? ''
 			) ) {

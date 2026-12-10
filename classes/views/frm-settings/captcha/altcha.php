@@ -95,13 +95,13 @@ if ( 1 === $settings['hide_logo'] ) {
 			</p>
 
 			<p class="frm_form_field">
-				<label for="frm_altcha_hide_logo">
+				<label>
 					<input<?php FrmAppHelper::array_to_html_params( $hide_logo_attrs, true ); ?> />
 					<?php esc_html_e( 'Hide the ALTCHA logo', 'formidable' ); ?>
 				</label>
 			</p>
 			<p class="frm_form_field">
-				<label for="frm_altcha_hide_footer">
+				<label>
 					<input<?php FrmAppHelper::array_to_html_params( $hide_footer_attrs, true ); ?> />
 					<?php esc_html_e( 'Hide the "Protected by ALTCHA" link', 'formidable' ); ?>
 				</label>
