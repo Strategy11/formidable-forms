@@ -389,6 +389,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 		list( $columns, $hidden, , $primary ) = $this->get_column_info();
 		$action_col                           = false;
 		$action_columns                       = $this->get_action_columns();
+		$form_id                              = $this->params['form'] ? $this->params['form'] : 0;
 
 		foreach ( $columns as $column_name => $column_display_name ) {
 			$class = $column_name . ' column-' . $column_name;
@@ -399,25 +400,23 @@ class FrmEntriesListHelper extends FrmListHelper {
 
 			if ( in_array( $column_name, $hidden, true ) ) {
 				$class .= ' hidden';
-			} elseif ( ! $action_col && ! in_array( $column_name, $action_columns, true ) ) {
+			} elseif ( ! $action_col && ! in_array( preg_replace( '/^(' . $form_id . '_)/', '', $column_name ), $action_columns, true ) ) {
 				$action_col = $column_name;
 			}
 
 			$attributes = 'class="' . esc_attr( $class ) . '"';
 			unset( $class );
 			$attributes       .= ' data-colname="' . $column_display_name . '"';
-			$form_id           = $this->params['form'] ? $this->params['form'] : 0;
 			$this->column_name = preg_replace( '/^(' . $form_id . '_)/', '', $column_name );
 
 			if ( $this->column_name === 'cb' ) {
 				$r .= "<th scope='row' class='check-column'>$checkbox</th>";
 			} else {
-				// phpcs:ignore Universal.Operators.StrictComparisons
-				$is_action_col = $column_name == $action_col;
-				$val           = in_array( $column_name, $hidden, true ) ? '' : $this->column_value( $item, $is_action_col );
-				$r            .= "<td $attributes>";
+				$val = in_array( $column_name, $hidden, true ) ? '' : $this->column_value( $item );
+				$r  .= "<td $attributes>";
 
-				if ( $is_action_col ) {
+				// phpcs:ignore Universal.Operators.StrictComparisons
+				if ( $column_name == $action_col ) {
 					$edit_link = admin_url( 'admin.php?page=formidable-entries&frm_action=edit&id=' . $item->id );
 					$link_text = self::get_row_title_text( $val, $item );
 					$r        .= '<a href="' . esc_url( isset( $actions['edit'] ) ? $edit_link : $view_link ) . '" class="row-title" >' . $link_text . '</a> ';
@@ -457,22 +456,23 @@ class FrmEntriesListHelper extends FrmListHelper {
 	}
 
 	/**
-	 * Get the column names that the logged in user can action on
+	 * Get the columns that can't hold the entry link and row actions. The form and post columns print
+	 * their own link, and a link inside a link leaves the outer one empty.
+	 *
+	 * Column names carry a form ID prefix, so compare them without it.
 	 *
 	 * @return string[]
 	 */
 	private function get_action_columns() {
-		return array( 'cb', 'form_id', 'id', 'post_id' );
+		return array( 'cb', 'form_id', 'post_id' );
 	}
 
 	/**
 	 * @param object $item
-	 * @param bool   $is_action_col Whether this column is the row's primary/action column
-	 *                              (wrapped in the row-title link by the caller).
 	 *
 	 * @return mixed
 	 */
-	private function column_value( $item, $is_action_col = false ) {
+	private function column_value( $item ) {
 		$col_name = $this->maybe_fix_column_name( $this->column_name );
 
 		switch ( $col_name ) {
@@ -509,19 +509,14 @@ class FrmEntriesListHelper extends FrmListHelper {
 				$form_id             = $item->form_id;
 				$user_can_edit_forms = false === FrmAppHelper::permission_nonce_error( 'frm_edit_forms' );
 
-				if ( $user_can_edit_forms && ! $is_action_col ) {
-					// When this column is the row's own action column, the caller already
-					// wraps it in a row-title link to the entry -- nesting a second <a> here
-					// (to the form itself) produces invalid, empty-named markup once the
-					// browser closes the outer anchor early. Fall back to the plain label,
-					// same as when the user can't edit forms.
+				if ( $user_can_edit_forms ) {
 					$val = FrmFormsHelper::edit_form_link( $form_id );
 				} else {
 					$val = FrmFormsHelper::edit_form_link_label( $form_id );
 				}
 				break;
 			case 'post_id':
-				$val = $this->get_post_column_value( $item, $is_action_col );
+				$val = FrmAppHelper::post_edit_link( $item->post_id );
 				break;
 			case 'user_id':
 				$user = get_userdata( $item->user_id );
@@ -531,8 +526,8 @@ class FrmEntriesListHelper extends FrmListHelper {
 				$val = $item->parent_item_id;
 				break;
 			default:
-				// $is_action_col isn't passed to these filters. If a custom column value with its own <a>
-				// becomes the row's action column, single_row() strips the nested link in get_row_title_text().
+				// If a custom column value with its own <a> becomes the row's action column,
+				// single_row() strips the nested link in get_row_title_text().
 				$val = apply_filters( 'frm_entries_' . $col_name . '_column', false, compact( 'item' ) );
 
 				if ( $val === false ) {
@@ -551,28 +546,6 @@ class FrmEntriesListHelper extends FrmListHelper {
 		}//end switch
 
 		return $val;
-	}
-
-	/**
-	 * Get the Post column value.
-	 *
-	 * @since x.x
-	 *
-	 * @param object $item          The entry.
-	 * @param bool   $is_action_col Whether this column is the row's primary/action column.
-	 *
-	 * @return string
-	 */
-	private function get_post_column_value( $item, $is_action_col ) {
-		if ( ! $is_action_col ) {
-			return FrmAppHelper::post_edit_link( $item->post_id );
-		}
-
-		// Same reasoning as the form_id case in column_value(): post_edit_link() builds its
-		// own nested <a>, which breaks the outer row-title link when this column
-		// is the action column.
-		$post = get_post( $item->post_id );
-		return $post ? FrmAppHelper::truncate( $post->post_title, 50 ) : FrmFormsHelper::get_no_title_text();
 	}
 
 	/**
