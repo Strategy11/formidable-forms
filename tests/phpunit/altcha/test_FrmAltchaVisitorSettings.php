@@ -5,6 +5,7 @@
  *
  * @covers FrmAltchaHelper
  * @covers FrmAltchaSettings
+ * @covers FrmAltchaController::builder_image_url
  */
 class test_FrmAltchaVisitorSettings extends FrmUnitTest {
 
@@ -29,10 +30,37 @@ class test_FrmAltchaVisitorSettings extends FrmUnitTest {
 
 			$this->assertSame( $display, $config['display'], 'The selected layout should reach the widget.' );
 			$this->assertArrayNotHasKey( 'type', $config, 'The widget should use its default checkbox control.' );
-			$this->assertArrayNotHasKey( 'hideLogo', $config, 'The widget should keep the ALTCHA logo.' );
-			$this->assertArrayNotHasKey( 'hideFooter', $config, 'The widget should keep the ALTCHA footer.' );
+			$this->assertTrue( $config['hideLogo'], 'The saved setting should hide the ALTCHA logo.' );
+			$this->assertTrue( $config['hideFooter'], 'The saved setting should hide the ALTCHA footer.' );
 			$this->assertSame( 'frm-altcha-response', $attrs['data-name'], 'The layout should not change the validation token name.' );
 		}
+	}
+
+	/**
+	 * The logo and footer link stay visible unless their settings are on.
+	 */
+	public function test_branding_is_shown_by_default() {
+		$provider = FrmCaptchaFactory::get_settings_object( 'altcha' );
+
+		foreach ( array(
+			array(),
+			array(
+				'hide_footer' => 0,
+				'hide_logo'   => 0,
+			),
+		) as $saved ) {
+			update_option( FrmAltchaHelper::SETTINGS_OPTION, $saved );
+			$attrs  = $provider->add_front_end_element_attributes( array(), array() );
+			$config = json_decode( $attrs['data-configuration'], true );
+
+			$this->assertArrayNotHasKey( 'hideFooter', $config, 'The widget should keep the ALTCHA footer by default.' );
+			$this->assertArrayNotHasKey( 'hideLogo', $config, 'The widget should keep the ALTCHA logo by default.' );
+		}
+
+		$this->assertSame( 'altcha.svg', basename( FrmAltchaController::builder_image_url( '', 'altcha' ) ), 'The builder should preview the footer by default.' );
+
+		update_option( FrmAltchaHelper::SETTINGS_OPTION, array( 'hide_footer' => 1 ) );
+		$this->assertSame( 'altcha-no-footer.svg', basename( FrmAltchaController::builder_image_url( '', 'altcha' ) ), 'The builder should match a hidden footer.' );
 	}
 
 	/**
@@ -51,8 +79,8 @@ class test_FrmAltchaVisitorSettings extends FrmUnitTest {
 			);
 			$this->assertSame( 'standard', $settings['display'], 'Invalid layouts should fall back to inline display.' );
 			$this->assertArrayNotHasKey( 'widget_type', $settings, 'Removed control settings should not be saved.' );
-			$this->assertArrayNotHasKey( 'hide_logo', $settings, 'Removed branding settings should not be saved.' );
-			$this->assertArrayNotHasKey( 'hide_footer', $settings, 'Removed branding settings should not be saved.' );
+			$this->assertSame( 0, $settings['hide_logo'], 'Invalid values should keep the ALTCHA logo.' );
+			$this->assertSame( 0, $settings['hide_footer'], 'Invalid values should keep the ALTCHA footer.' );
 			$this->assertArrayNotHasKey( 'test', $settings, 'Posted settings must not enable mock verification.' );
 		}
 	}

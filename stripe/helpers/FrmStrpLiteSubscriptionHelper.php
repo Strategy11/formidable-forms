@@ -11,6 +11,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmStrpLiteSubscriptionHelper {
 
 	/**
+	 * The most plans saved in the frm_strp_saved_plans option. A form with a free-text amount saves
+	 * a plan for every distinct amount, so the oldest are dropped first. A dropped plan only costs
+	 * one request to find it again.
+	 *
+	 * @since 7.2
+	 *
+	 * @var int
+	 */
+	private static $max_saved_plans = 200;
+
+	/**
 	 * Prepare a charge object for a Stripe subscription.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
@@ -24,6 +35,7 @@ class FrmStrpLiteSubscriptionHelper {
 		$charge_object                       = new stdClass();
 		$charge_object->sub_id               = $subscription->id;
 		$charge_object->id                   = null;
+		$charge_object->paid                 = false;
 		$charge_object->amount               = $amount;
 		$charge_object->current_period_start = $subscription->current_period_start;
 		$charge_object->current_period_end   = $subscription->current_period_end;
@@ -94,22 +106,92 @@ class FrmStrpLiteSubscriptionHelper {
 	/**
 	 * @since 6.5
 	 *
-	 * @param WP_Post $action
+	 * @param stdClass|WP_Post $action The payment action, with its settings already parsed into post_content.
 	 *
 	 * @return false|string
 	 */
 	private static function get_plan_for_action( $action ) {
-		$plan_id = $action->post_content['plan_id'];
+		// Imported actions, or ones saved before plan_id existed, may not have one.
+		$plan_id = $action->post_content['plan_id'] ?? '';
 
 		if ( $plan_id ) {
 			return $plan_id;
 		}
 
-		// The amount has already been formatted, so add the decimal back in.
+		// The amount is already in the smallest currency unit, so convert it back to a decimal amount.
+		// A zero-decimal currency like JPY is left as it is.
 		$amount                         = $action->post_content['amount'];
-		$action->post_content['amount'] = number_format( $amount / 100, 2, '.', '' );
+		$action->post_content['amount'] = FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, $action );
 		$plan_opts                      = self::prepare_plan_options( $action->post_content );
-		return self::maybe_create_plan( $plan_opts );
+		return self::get_saved_or_new_plan_id( $plan_opts );
+	}
+
+	/**
+	 * Get the Stripe plan for an amount that comes from the entry. A plan is only created the first
+	 * time its settings are used, and its ID is saved so later subscriptions don't need another request.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array $plan_opts
+	 *
+	 * @return false|string
+	 */
+	private static function get_saved_or_new_plan_id( $plan_opts ) {
+		$key   = FrmStrpLiteAppHelper::active_mode() . '_' . $plan_opts['id'];
+		$plans = self::get_saved_plans();
+
+		if ( ! empty( $plans[ $key ] ) ) {
+			return $plans[ $key ];
+		}
+
+		$plan_id = self::maybe_create_plan( $plan_opts );
+
+		if ( ! $plan_id ) {
+			return false;
+		}
+
+		$plans[ $key ] = $plan_id;
+
+		if ( count( $plans ) > self::$max_saved_plans ) {
+			// Plans are saved in the order they were created, so this keeps the newest.
+			$plans = array_slice( $plans, - self::$max_saved_plans, null, true );
+		}
+
+		update_option( 'frm_strp_saved_plans', $plans, false );
+
+		return $plan_id;
+	}
+
+	/**
+	 * @since 7.2
+	 *
+	 * @return array Stripe plan IDs keyed by mode and the plan ID that was requested.
+	 */
+	private static function get_saved_plans() {
+		$plans = get_option( 'frm_strp_saved_plans', array() );
+		return is_array( $plans ) ? $plans : array();
+	}
+
+	/**
+	 * A saved plan can go missing, like when it's deleted in Stripe or another account is connected.
+	 * Forget it so the next request creates it again.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $plan_id
+	 *
+	 * @return void
+	 */
+	private static function forget_saved_plan( $plan_id ) {
+		$plans = self::get_saved_plans();
+		$key   = array_search( $plan_id, $plans, true );
+
+		if ( false === $key ) {
+			return;
+		}
+
+		unset( $plans[ $key ] );
+		update_option( 'frm_strp_saved_plans', $plans, false );
 	}
 
 	/**
@@ -121,7 +203,7 @@ class FrmStrpLiteSubscriptionHelper {
 	 */
 	public static function prepare_plan_options( $settings ) {
 		$amount              = FrmStrpLiteActionsController::prepare_amount( $settings['amount'], $settings );
-		$default_description = number_format( $amount / 100, 2 ) . '/' . $settings['interval'];
+		$default_description = FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, (object) array( 'post_content' => $settings ) ) . '/' . $settings['interval'];
 		$plan_opts           = array(
 			'amount'         => $amount,
 			'interval'       => $settings['interval'],
@@ -188,6 +270,10 @@ class FrmStrpLiteSubscriptionHelper {
 		}
 
 		// The full error message looks like "No such plan: '_399_1month_usd".
+		if ( ! empty( $charge_data['plan'] ) ) {
+			self::forget_saved_plan( $charge_data['plan'] );
+		}
+
 		$action->post_content['plan_id'] = '';
 		$charge_data['plan']             = self::get_plan_from_atts( compact( 'action', 'amount' ) );
 		return FrmStrpLiteAppHelper::call_stripe_helper_class( 'create_subscription', $charge_data );
