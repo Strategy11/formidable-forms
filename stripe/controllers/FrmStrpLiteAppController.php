@@ -41,10 +41,11 @@ class FrmStrpLiteAppController {
 		$options_to_delete = array(
 			FrmStrpLiteEventsController::$events_to_skip_option_name,
 			'frm_strp_options',
+			'frm_strp_saved_plans',
 		);
 
 		$modes            = array( 'test', 'live' );
-		$option_name_keys = array( 'account_id', 'client_password', 'server_password', 'details_submitted' );
+		$option_name_keys = array( 'account_id', 'client_password', 'server_password', 'details_submitted', 'last_processed_event_id' );
 
 		foreach ( $modes as $mode ) {
 			foreach ( $option_name_keys as $key ) {
@@ -175,6 +176,7 @@ class FrmStrpLiteAppController {
 	 * Reset a form after a payment fails.
 	 *
 	 * @since 6.5.1
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int                  $form_id
 	 * @param int                  $entry_id
@@ -182,7 +184,7 @@ class FrmStrpLiteAppController {
 	 *
 	 * @return void
 	 */
-	private static function setup_form_after_payment_error( $form_id, $entry_id, $errors ) {
+	public static function setup_form_after_payment_error( $form_id, $entry_id, $errors ) {
 		$form       = FrmForm::getOne( $form_id );
 		$save_draft = ! empty( $form->options['save_draft'] );
 

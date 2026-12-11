@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * once is kept. When a style's CSS has a rule for another style's class, none of that other
  * style's rules are combined, so they keep their order with that rule.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmStyleCssMerger {
 
@@ -51,7 +51,7 @@ class FrmStyleCssMerger {
 	private $enabled;
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param bool $enabled False to print every style's CSS unchanged, like for output that is not sent to a browser.
 	 */
@@ -60,7 +60,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $style_class The style class without the leading dot, like frm_style_formidable-style.
 	 * @param string $css         The CSS printed for this style.
@@ -75,7 +75,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -85,7 +85,7 @@ class FrmStyleCssMerger {
 		/**
 		 * Allows the per style rules in the generated stylesheet to be printed unmerged.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param bool $merge True to combine rules with identical declarations.
 		 */
@@ -133,7 +133,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $style_class
 	 *
@@ -146,7 +146,7 @@ class FrmStyleCssMerger {
 	/**
 	 * Splits CSS into rules, each with the at-rule blocks it is nested in.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $css
 	 * @param int    $block_index The position of the style in the output.
@@ -237,7 +237,7 @@ class FrmStyleCssMerger {
 	/**
 	 * Removes the same whitespace FrmStyleCssCache::compile() removes from the saved file.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $text
 	 *
@@ -250,7 +250,7 @@ class FrmStyleCssMerger {
 	/**
 	 * Gives each rule a key that matches the same template rule in other styles.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array  $rules
 	 * @param string $style_class
@@ -290,7 +290,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector The original selector.
 	 * @param string $pattern  Matches the style class.
@@ -314,7 +314,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector A selector with the placeholder standing in for the style class.
 	 *
@@ -351,7 +351,7 @@ class FrmStyleCssMerger {
 	 * declarations. Only the first half can be combined with other styles. The second half stays
 	 * with its own style, so the style printed last still sets its values, as it did before.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array  $rules   Parsed rules.
 	 * @param string $pattern Matches the style class.
@@ -399,8 +399,10 @@ class FrmStyleCssMerger {
 	 * would have to move to share a position is renamed so it stays with its own style.
 	 * No rule is placed ahead of an earlier rule that is not scoped to its own style, like
 	 * custom CSS or `.frm_form_submit_style`, when the two could compete in the cascade.
+	 * A rule that is not scoped to its own style is also never placed ahead of a rule from
+	 * an earlier style that it could compete with, since it applies to that style's forms too.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<int, array<string, array>> $sequences Rules keyed by rule key, in order. Renamed keys are updated.
 	 *
@@ -413,6 +415,8 @@ class FrmStyleCssMerger {
 		$order = array();
 		// Rules not scoped to their style printed so far, grouped by the properties they set.
 		$unscoped_rules = array();
+		// Every rule from the styles before the current one, grouped like the unscoped rules.
+		$earlier_rules = array();
 
 		foreach ( $sequences as $index => $rules ) {
 			$positions = array_flip( $order );
@@ -434,6 +438,10 @@ class FrmStyleCssMerger {
 					$key .= "\x05" . $index;
 				}
 
+				if ( ! $rule['scoped'] ) {
+					$barrier = max( $barrier, self::get_barrier( $rule, $positions, $earlier_rules ) );
+				}
+
 				$cursor = max( $cursor, $barrier );
 
 				array_splice( $order, $cursor + 1, 0, array( $key ) );
@@ -447,6 +455,10 @@ class FrmStyleCssMerger {
 			}//end foreach
 
 			$sequences[ $index ] = $renamed;
+
+			foreach ( $renamed as $key => $rule ) {
+				self::add_unscoped_rule( $earlier_rules, $key, $rule );
+			}
 		}//end foreach
 
 		return $order;
@@ -456,7 +468,7 @@ class FrmStyleCssMerger {
 	 * Gives a rule that is already printed before its barrier a key of its own after it. The styles
 	 * printed after the same barrier get the same key, so they can still be combined with each other.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string, array>                                                        $rules          Rules keyed by rule key, in order.
 	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
@@ -485,7 +497,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string, array>                                                        $rules          Rules keyed by rule key, in order.
 	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
@@ -512,7 +524,7 @@ class FrmStyleCssMerger {
 	 * property, and have the same specificity and importance. Otherwise the cascade picks the same
 	 * winner in any order, so the rule can still be combined with rules printed before it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array                                                                       $rule           The rule being placed.
 	 * @param array<string, int>                                                          $positions      Positions in the order built so far, keyed by rule key.
@@ -547,7 +559,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules grouped by property and importance.
 	 * @param string                                                                      $important      '1' for !important declarations, '0' for normal ones.
@@ -567,11 +579,11 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
-	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Unscoped rules grouped by property and importance. Updated.
+	 * @param array<string, array<int, array{key: string, specificities: array<string>}>> $unscoped_rules Rules grouped by property and importance. Updated.
 	 * @param string                                                                      $key            The rule's key in the order.
-	 * @param array                                                                       $rule           A rule that is not scoped to its style.
+	 * @param array                                                                       $rule           The rule to add.
 	 *
 	 * @return void
 	 */
@@ -587,7 +599,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string> $first
 	 * @param array<string> $second
@@ -605,7 +617,7 @@ class FrmStyleCssMerger {
 	/**
 	 * The specificities of a rule's selectors, and the property families it sets.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $rule A parsed rule with selector and body.
 	 *
@@ -653,7 +665,7 @@ class FrmStyleCssMerger {
 	/**
 	 * Finds the longest run of keys whose positions go up, in their given order.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string, int> $positions Positions keyed by rule key.
 	 *
@@ -695,7 +707,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string>                    $order
 	 * @param array<int, array<string, array>> $sequences
@@ -739,7 +751,7 @@ class FrmStyleCssMerger {
 	 * Prints the rules, keeping only the last copy of a rule that is printed more than once.
 	 * The last copy sets the same values after anything in between, so the earlier ones have no effect.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<array{context: array<string>, rule: string}> $entries
 	 *
@@ -772,7 +784,7 @@ class FrmStyleCssMerger {
 	 * Puts the style classes in place of the placeholder. :is() takes the specificity of a
 	 * single class, so the merged rule keeps the specificity of each original rule.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string        $selector The selector, with the placeholder standing in for the style class.
 	 * @param array<string> $classes  Style classes with the leading dot.
@@ -780,6 +792,21 @@ class FrmStyleCssMerger {
 	 * @return string
 	 */
 	private static function class_selector( $selector, $classes ) {
+		// Repeated classes in one selector must all refer to the same style.
+		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
+			foreach ( FrmCssSelectorHelper::split_selector_list( $selector ) as $part ) {
+				if ( substr_count( $part, self::PLACEHOLDER ) > 1 ) {
+					$selectors = array();
+
+					foreach ( $classes as $class ) {
+						$selectors[] = str_replace( self::PLACEHOLDER, $class, $selector );
+					}
+
+					return implode( ',', $selectors );
+				}
+			}
+		}
+
 		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
 		return str_replace( self::PLACEHOLDER, $replacement, $selector );
 	}
@@ -787,7 +814,7 @@ class FrmStyleCssMerger {
 	/**
 	 * Closes and opens at-rule blocks to move from one rule's nesting to the next one's.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array<string> $from
 	 * @param array<string> $to

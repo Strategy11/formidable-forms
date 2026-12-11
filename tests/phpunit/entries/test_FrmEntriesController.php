@@ -131,6 +131,45 @@ class test_FrmEntriesController extends FrmUnitTest {
 		}
 	}
 
+	/**
+	 * A trashed form never accepts a front-end entry. A draft form only accepts one from a visitor
+	 * allowed to see it.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7087
+	 *
+	 * @covers FrmEntriesController::process_entry
+	 * @covers FrmFormsController::form_accepts_front_end_entries
+	 */
+	public function test_process_entry_skips_trashed_and_hidden_draft_forms() {
+		wp_set_current_user( 0 );
+		$this->assertTrue( $this->submit_entry_to_form_with_status( 'published' ), 'A published form should accept an entry.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'draft' ), 'A draft form should not accept an entry from a visitor.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'trash' ), 'A trashed form should not accept an entry.' );
+
+		$this->set_current_user_to_1();
+		wp_get_current_user()->add_cap( 'frm_edit_forms' );
+		$this->assertTrue( $this->submit_entry_to_form_with_status( 'draft' ), 'A draft form should accept an entry from a form editor.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'trash' ), 'A trashed form should not accept an entry from a form editor.' );
+	}
+
+	/**
+	 * @param string $status The form status.
+	 *
+	 * @return bool True when the posted entry was saved.
+	 */
+	private function submit_entry_to_form_with_status( $status ) {
+		$form              = $this->factory->form->create_and_get( array( 'status' => $status ) );
+		$entry_key         = 'status' . $status . $form->id;
+		$_POST             = $this->factory->field->generate_entry_array( $form );
+		$_POST['item_key'] = $entry_key;
+		$_POST['action']   = 'create';
+
+		FrmEntriesController::process_entry();
+		$_POST = array();
+
+		return (bool) FrmEntry::get_id_by_key( $entry_key );
+	}
+
 	public function test_hidden_columns() {
 		// Confirm that a string option value doesn't trigger a fatal error.
 		$columns = FrmEntriesController::hidden_columns( '' );

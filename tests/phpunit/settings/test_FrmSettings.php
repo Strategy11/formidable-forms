@@ -60,4 +60,25 @@ class Test_FrmSettings extends FrmUnitTest {
 
 		$this->assertFalse( $result, 'The method should return false when an invalid sanitization function is used.' );
 	}
+
+	/**
+	 * A Global Settings save without the Manage Styles section, which some sites remove, keeps the style loading setting.
+	 *
+	 * @covers FrmSettings::update_settings
+	 */
+	public function test_update_settings_keeps_load_style_when_not_posted() {
+		$settings             = new FrmSettings();
+		$settings->load_style = 'dynamic';
+		$params               = array();
+
+		// Post every saved setting, like the Global Settings form does.
+		foreach ( get_object_vars( $settings ) as $setting => $value ) {
+			$params[ 'frm_' . $setting ] = $value ?? '';
+		}
+		unset( $params['frm_load_style'] );
+
+		$this->run_private_method( array( $settings, 'update_settings' ), array( $params ) );
+
+		$this->assertSame( 'dynamic', $settings->load_style, 'The saved style loading setting should be kept when it is not posted.' );
+	}
 }
