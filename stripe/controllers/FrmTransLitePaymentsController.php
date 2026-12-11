@@ -57,7 +57,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 		$type       = FrmAppHelper::get_param( 'type', '', 'get', 'sanitize_title' );
 		$class_name = $type === 'subscriptions' ? 'FrmTransLiteSubscriptionsController' : 'FrmTransLitePaymentsController';
 
-		if ( method_exists( $class_name, $action ) ) {
+		// Only route to the screen actions, never to any other method the request names.
+		if ( in_array( $action, array( 'show', 'destroy' ), true ) && method_exists( $class_name, $action ) ) {
 			$class_name::$action();
 			return;
 		}
@@ -122,6 +123,42 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 	public static function show_refund_link( $payment ) {
 		$link = self::refund_link( $payment );
 		FrmTransLiteAppHelper::echo_confirmation_link( $link );
+	}
+
+	/**
+	 * Show the refund link as a sidebar action, matching the Edit and Delete rows.
+	 * Only complete payments with a receipt can be refunded.
+	 * When a gateway filters the link into anything other than a single anchor,
+	 * the filtered markup is shown as is so the action is never lost.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object $payment The payment row.
+	 *
+	 * @return void
+	 */
+	public static function show_refund_action( $payment ) {
+		if ( ! isset( $payment->status ) || 'complete' !== $payment->status || empty( $payment->receipt_id ) ) {
+			return;
+		}
+
+		$link = trim( self::refund_link( $payment ) );
+
+		if ( '' === $link ) {
+			return;
+		}
+
+		echo '<div class="misc-pub-section">';
+
+		if ( preg_match( '/^(<a\b[^>]*>)[^<]*<\/a>$/i', $link, $matches ) ) {
+			FrmTransLiteAppHelper::echo_confirmation_link( $matches[1] );
+			FrmAppHelper::icon_by_class( 'frmfont frm_back' );
+			echo ' <span class="frm_link_label">' . esc_html__( 'Refund Payment', 'formidable' ) . '</span></a>';
+		} else {
+			FrmTransLiteAppHelper::echo_confirmation_link( $link );
+		}
+
+		echo '<div class="clear"></div></div>';
 	}
 
 	/**
@@ -236,7 +273,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 			}
 		}
 
-		if ( $debug_id ) {
+		// The gateway's debug ID is only for people who can change the settings, as on the front end.
+		if ( $debug_id && current_user_can( 'frm_change_settings' ) ) {
 			$message .= '<br><br>Debug ID: ' . esc_html( $debug_id );
 		}
 
@@ -273,7 +311,8 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 
 		switch ( $paysys ) {
 			case 'stripe':
-				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id );
+				// Refund in the mode the payment was made in, which may not be the active mode.
+				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id, FrmStrpLiteAppHelper::get_mode_for_payment( $payment ) );
 				break;
 			case 'square':
 				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id );
@@ -301,7 +340,9 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 
 				break;
 			default:
-				$refunded = false;
+				$api_helper = FrmTransLiteAppHelper::get_api_helper_class_for_gateway( $paysys );
+				$can_refund = $api_helper && is_callable( array( $api_helper, 'refund_payment' ) );
+				$refunded   = $can_refund ? $api_helper::refund_payment( $payment->receipt_id, compact( 'payment' ) ) : false;
 				break;
 		}//end switch
 

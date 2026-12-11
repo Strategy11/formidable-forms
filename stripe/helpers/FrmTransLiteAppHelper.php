@@ -33,7 +33,7 @@ class FrmTransLiteAppHelper {
 	 * Newer versions of Pro check if this method exists, and stop registering their callbacks
 	 * when it does, so Lite renders these settings instead.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $hook     The action Pro hooks into.
 	 * @param string $callback The Pro callback that renders the setting.
@@ -477,8 +477,8 @@ class FrmTransLiteAppHelper {
 	 *
 	 * @since 6.5
 	 *
-	 * @param int|string $amount
-	 * @param WP_Post    $action
+	 * @param int|string       $amount
+	 * @param stdClass|WP_Post $action The payment action, or an object with the action settings in post_content.
 	 *
 	 * @return string
 	 */
@@ -535,10 +535,70 @@ class FrmTransLiteAppHelper {
 	}
 
 	/**
+	 * Change a payment's status with one conditional query, so only one request wins.
+	 *
+	 * A webhook and a return URL can handle the same payment at the same time.
+	 * Reading the status and then updating it lets both requests run the
+	 * status triggers. This changes the row only when its status still matches,
+	 * and reports whether this request made the change.
+	 *
+	 * @since 7.2
+	 *
+	 * @param int|string $payment_id  The payment row id.
+	 * @param string     $new_status  The status to set.
+	 * @param array      $from_status Only change the status from one of these. Empty to change it from any other status.
+	 *
+	 * @return bool True if this request changed the status.
+	 */
+	public static function claim_payment_status_change( $payment_id, $new_status, $from_status = array() ) {
+		global $wpdb;
+
+		$table = $wpdb->prefix . 'frm_payments';
+
+		if ( $from_status ) {
+			$query = $wpdb->prepare(
+				'UPDATE %i SET status = %s WHERE id = %d AND FIND_IN_SET( status, %s ) > 0',
+				$table,
+				$new_status,
+				$payment_id,
+				implode( ',', $from_status )
+			);
+		} else {
+			// The null safe comparison also changes a row whose status is NULL.
+			$query = $wpdb->prepare( 'UPDATE %i SET status = %s WHERE id = %d AND NOT ( status <=> %s )', $table, $new_status, $payment_id, $new_status );
+		}
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return 1 === (int) $wpdb->query( $query );
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function get_gateways() {
 		return apply_filters( 'frm_payment_gateways', array() );
+	}
+
+	/**
+	 * Get the API helper class a gateway add-on registers, like FrmAuthNetApiHelper.
+	 * Gateway add-ons refund payments and cancel subscriptions through this class.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $gateway The gateway key, like 'authnet'.
+	 *
+	 * @return string The class name, or an empty string when the gateway has no API helper class.
+	 */
+	public static function get_api_helper_class_for_gateway( $gateway ) {
+		$class = self::get_setting_for_gateway( $gateway, 'class' );
+
+		if ( ! $class || ! is_string( $class ) ) {
+			return '';
+		}
+
+		$class_name = 'Frm' . $class . 'ApiHelper';
+
+		return class_exists( $class_name ) ? $class_name : '';
 	}
 
 	/**
