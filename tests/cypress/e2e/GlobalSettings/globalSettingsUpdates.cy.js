@@ -15,7 +15,7 @@ describe( 'Updating global settings', () => {
 		cy.get( '#frm-publishing > .button-primary' ).click();
 
 		cy.log( 'Create a form and check update success message' );
-		cy.xpath( "//a[normalize-space()='Forms (Lite)']", { timeout: 5000 } ).click();
+		cy.contains( 'a', /^Forms \(Lite\)$/, { timeout: 5000 } ).click();
 
 		cy.log( 'Create a blank form' );
 		cy.contains( '.frm_nav_bar .button-primary', 'Add New' ).click();
