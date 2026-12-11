@@ -20,6 +20,28 @@ $panel_attrs = array(
 	'role'            => 'tabpanel',
 	'aria-labelledby' => 'frm-altcha-tab',
 );
+
+$hide_footer_attrs = array(
+	'type'  => 'checkbox',
+	'name'  => 'frm_altcha[hide_footer]',
+	'id'    => 'frm_altcha_hide_footer',
+	'value' => '1',
+);
+
+if ( 1 === $settings['hide_footer'] ) {
+	$hide_footer_attrs['checked'] = 'checked';
+}
+
+$hide_logo_attrs = array(
+	'type'  => 'checkbox',
+	'name'  => 'frm_altcha[hide_logo]',
+	'id'    => 'frm_altcha_hide_logo',
+	'value' => '1',
+);
+
+if ( 1 === $settings['hide_logo'] ) {
+	$hide_logo_attrs['checked'] = 'checked';
+}
 ?>
 <div<?php FrmAppHelper::array_to_html_params( $panel_attrs, true ); ?>>
 	<details class="frm-spam-disclosure frm-mb-sm" open>
@@ -70,6 +92,19 @@ $panel_attrs = array(
 						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['auto'], $value ); ?>><?php echo esc_html( $label ); ?></option>
 					<?php } ?>
 				</select>
+			</p>
+
+			<p class="frm_form_field">
+				<label>
+					<input<?php FrmAppHelper::array_to_html_params( $hide_logo_attrs, true ); ?> />
+					<?php esc_html_e( 'Hide the ALTCHA logo', 'formidable' ); ?>
+				</label>
+			</p>
+			<p class="frm_form_field">
+				<label>
+					<input<?php FrmAppHelper::array_to_html_params( $hide_footer_attrs, true ); ?> />
+					<?php esc_html_e( 'Hide the "Protected by ALTCHA" link', 'formidable' ); ?>
+				</label>
 			</p>
 		</div>
 	</details>
