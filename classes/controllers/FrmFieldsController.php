@@ -561,7 +561,8 @@ class FrmFieldsController {
 		$field              = FrmFieldsHelper::setup_edit_vars( $field );
 		$keep_leading_blank = 'select' === $field_type && self::select_has_placeholder( $field );
 
-		$opts = FrmAppHelper::get_param( 'opts', '', 'post', 'wp_kses_post' );
+		// Each line is sanitized on its own in parse_bulk_edit_opts(). A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
+		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
 		$opts = self::parse_bulk_edit_opts( $opts, $keep_leading_blank );
 
 		$separate                = FrmAppHelper::get_param( 'separate', '', 'post', 'sanitize_text_field' );
@@ -609,7 +610,7 @@ class FrmFieldsController {
 	}
 
 	/**
-	 * Splits raw Bulk Edit Options textarea content into trimmed option
+	 * Splits raw Bulk Edit Options textarea content into sanitized, trimmed option
 	 * strings, dropping blank lines. A blank line left in as an option with
 	 * an empty string value collides with an unset field value in
 	 * FrmAppHelper::check_selected(), making that blank option render as
@@ -635,7 +636,12 @@ class FrmFieldsController {
 	 * @return array
 	 */
 	private static function parse_bulk_edit_opts( $opts, $keep_leading_blank ) {
-		$opts               = array_map( 'trim', explode( "\n", $opts ) );
+		$opts               = array_map(
+			static function ( $opt ) {
+				return trim( FrmAppHelper::kses_post( $opt ) );
+			},
+			explode( "\n", $opts )
+		);
 		$keep_leading_blank = $keep_leading_blank && '' === $opts[0];
 
 		$opts = array_values(

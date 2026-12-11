@@ -482,6 +482,79 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 	}
 
 	/**
+	 * Since WordPress 7.2, kses drops all text after a "<" followed by a letter, and a "<" at the end of its input.
+	 * Bulk Edit Options lost every option after the first such line, and the text after "<" on that line.
+	 * The pre_kses filter runs before core's own callbacks and reproduces that on every WordPress version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7027
+	 */
+	public function test_import_options_keeps_text_after_less_than() {
+		add_filter( 'pre_kses', array( $this, 'drop_text_after_unclosed_tag' ), 1 );
+
+		$labels = $this->get_imported_option_labels( "Option A\nUnder<eighteen\n<\nOption C\nAdults 18+ & <65" );
+
+		remove_filter( 'pre_kses', array( $this, 'drop_text_after_unclosed_tag' ), 1 );
+
+		$this->assertSame( array( 'Option A', 'Under&lt;eighteen', '&lt;', 'Option C', 'Adults 18+ &amp; &lt;65' ), $labels );
+	}
+
+	/**
+	 * A "<" on one line and a ">" on a later line must not read as one tag that removes the lines between them.
+	 * This happens on every WordPress version when the whole textarea goes through kses at once.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7027
+	 */
+	public function test_import_options_keeps_lines_between_less_than_and_greater_than() {
+		$labels = $this->get_imported_option_labels( "Option A\nUnder<eighteen\nOption C\nOver>65\n<b>Bold</b>\n<script>alert(1)</script>" );
+
+		$this->assertSame( array( 'Option A', 'Under&lt;eighteen', 'Option C', 'Over&gt;65', '&lt;b&gt;Bold&lt;/b&gt;' ), array_slice( $labels, 0, 5 ) );
+		$this->assertStringNotContainsString( 'script', implode( '', $labels ) );
+	}
+
+	/**
+	 * Send a Bulk Edit Options request for a new checkbox field and return the option labels in the response.
+	 *
+	 * @param string $opts The Bulk Edit Options textarea value, one option per line.
+	 *
+	 * @return array
+	 */
+	private function get_imported_option_labels( $opts ) {
+		$field_id = $this->factory->field->create(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'checkbox',
+			)
+		);
+
+		wp_get_current_user()->add_cap( 'frm_edit_forms' );
+
+		$_POST = array(
+			'action'   => 'frm_import_options',
+			'nonce'    => wp_create_nonce( 'frm_ajax' ),
+			'field_id' => $field_id,
+			'opts'     => $opts,
+		);
+
+		$response = $this->trigger_action( 'frm_import_options' );
+
+		// Skip the hidden "000" row that JavaScript copies to add an option.
+		preg_match_all( '/(?<!\[000)\]\[label\]" value="([^"]*)"/', $response, $matches );
+
+		return $matches[1];
+	}
+
+	/**
+	 * Mimic the WordPress 7.2 kses result for a "<" followed by a letter with no closing ">", or a "<" at the end.
+	 *
+	 * @param string $content Content about to be filtered by kses.
+	 *
+	 * @return string
+	 */
+	public function drop_text_after_unclosed_tag( $content ) {
+		return preg_replace( '/<(?:[a-zA-Z][^>]*)?\z/', '', $content );
+	}
+
+	/**
 	 * Get a field object by key.
 	 *
 	 * @param string $field_key
