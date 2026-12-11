@@ -122,6 +122,17 @@ export function showTemplateDependencies( addons, opener, onImport, setUp = [] )
 	modal.classList.add( 'frm_common_modal', 'frm-white-body', 'wp-core-ui' );
 	const closeButton = modal.querySelector( '.frm_modal_top .dismiss' );
 
+	/**
+	 * Shows or hides the skip button, then centres the dialog again since its width follows the number of footer buttons.
+	 *
+	 * @param {boolean} hidden Whether to hide the skip button.
+	 * @return {void}
+	 */
+	const setSkipHidden = hidden => {
+		skipButton.hidden = hidden;
+		jQuery( modal ).dialog( 'option', 'position', { my: 'center', at: 'center', of: window } );
+	};
+
 	let closed = false;
 	jQuery( modal ).one( 'dialogclose', () => {
 		closed = true;
@@ -139,7 +150,7 @@ export function showTemplateDependencies( addons, opener, onImport, setUp = [] )
 
 		primaryButton.setAttribute( 'aria-disabled', 'true' );
 		primaryButton.textContent = __( 'Setting up add-ons…', 'formidable' );
-		skipButton.hidden = true;
+		setSkipHidden( true );
 
 		let failed = false;
 		// One at a time, since each request installs or activates a plugin.
@@ -157,7 +168,7 @@ export function showTemplateDependencies( addons, opener, onImport, setUp = [] )
 		if ( failed ) {
 			primaryButton.removeAttribute( 'aria-disabled' );
 			primaryButton.textContent = __( 'Try Again', 'formidable' );
-			skipButton.hidden = false;
+			setSkipHidden( false );
 			return;
 		}
 

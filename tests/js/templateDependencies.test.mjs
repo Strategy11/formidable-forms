@@ -81,7 +81,9 @@ function find( element, match ) {
 }
 
 let modalArgs;
-globalThis.jQuery = () => ( { one: () => {} } );
+let onDialog = () => {};
+globalThis.window = globalThis;
+globalThis.jQuery = () => ( { one: () => {}, dialog: ( ...args ) => onDialog( ...args ) } );
 globalThis.frmDom = {
 	div: args => createElement( 'div', args ),
 	span: args => createElement( 'span', args ),
@@ -143,4 +145,24 @@ test( 'a successful setup passes the add-on names to the import retry', async ()
 	await primaryButton.click();
 
 	assert.deepEqual( imports, [ [ false, [ 'Signatures' ] ] ] );
+} );
+
+test( 'the dialog is centred again each time the skip button changes its width', async () => {
+	globalThis.toggleAddonState = async () => ( { success: false, data: { message: 'No license' } } );
+	showTemplateDependencies( [ signatures ], opener, () => {} );
+	const { skipButton, primaryButton } = getDialog();
+	const positions = [];
+	onDialog = ( ...args ) => positions.push( { args, skipHidden: skipButton.hidden } );
+
+	await primaryButton.click();
+	assert.deepEqual( positions, [
+		{ args: [ 'option', 'position', { my: 'center', at: 'center', of: globalThis } ], skipHidden: true },
+		{ args: [ 'option', 'position', { my: 'center', at: 'center', of: globalThis } ], skipHidden: false }
+	] );
+
+	await primaryButton.click();
+	onDialog = () => {};
+	assert.equal( positions.length, 4 );
+	assert.equal( positions[ 2 ].skipHidden, true );
+	assert.equal( positions[ 3 ].skipHidden, false );
 } );
