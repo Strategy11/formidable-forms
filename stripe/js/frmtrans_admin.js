@@ -140,7 +140,12 @@
 			const loadingImage = document.createElement( 'span' );
 			loadingImage.className = 'frm-loading-img';
 
-			$link.replaceWith( loadingImage );
+			// The status region is in the page before the result arrives so screen readers announce the result.
+			const statusRegion = document.createElement( 'span' );
+			statusRegion.setAttribute( 'role', 'status' );
+			statusRegion.append( loadingImage );
+
+			$link.replaceWith( statusRegion );
 			jQuery.ajax( {
 				type: 'GET',
 				url: href,
@@ -148,12 +153,16 @@
 					nonce: frm_trans_vars.nonce
 				},
 				success( html ) {
-					jQuery( loadingImage ).replaceWith( html );
+					jQuery( statusRegion ).html( html );
 
 					const status = document.querySelector( '.frm-payment-status' );
 					if ( status && href.includes( 'action=frm_trans_refund' ) && html.includes( 'frm_updated_message' ) ) {
 						status.textContent = frm_trans_vars.refunded;
 					}
+				},
+				error() {
+					// Put the link back so the action can be tried again.
+					jQuery( statusRegion ).replaceWith( $link );
 				}
 			} );
 		};
@@ -163,17 +172,20 @@
 			return;
 		}
 
-		jQuery( '#frm-confirmed-click' ).one( 'click', handleConfirmedClick );
+		const $confirmButton = jQuery( '#frm-confirmed-click' );
 
-		// Prevent handleConfirmedClick from triggering when the current modal is closed so that it won't be run by other elements.
-		const unbindHandleConfirmedClick = e => {
-			if ( e.target.matches( '.ui-widget-overlay, .dismiss' ) ) {
-				jQuery( '#frm-confirmed-click' ).off( 'click', handleConfirmedClick );
-				document.removeEventListener( 'click', unbindHandleConfirmedClick );
-			}
-		};
+		// Drop any handler left by a previous link whose modal was closed without confirming,
+		// for example with the Esc key, so confirming now only runs the action for this link.
+		$confirmButton.off( 'click.frmtrans' ).one( 'click.frmtrans', handleConfirmedClick );
 
-		document.addEventListener( 'click', unbindHandleConfirmedClick );
+		// Unbind when the modal closes by any means (overlay, dismiss link, Esc key or the close button).
+		// The confirm button has the dismiss class too, but its own click handler runs before the modal closes.
+		jQuery( '#frm_confirm_modal' )
+			.off( 'dialogclose.frmtrans' )
+			.one( 'dialogclose.frmtrans', () => {
+				$confirmButton.off( 'click.frmtrans' );
+			} );
+
 		return false;
 	}
 

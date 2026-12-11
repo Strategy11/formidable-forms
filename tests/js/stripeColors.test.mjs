@@ -16,9 +16,14 @@ async function getStripeColor( color, backgrounds = [] ) {
 	const events = [];
 	const captured = new Error( 'Stripe appearance captured' );
 	const card = {
-		parentElement: backgrounds.reduceRight( ( parentElement, backgroundColor ) => ( { parentElement, backgroundColor } ), null )
+		parentElement: backgrounds.reduceRight( ( parentElement, backgroundColor ) => ( { parentElement, backgroundColor } ), null ),
+		closest: () => null
 	};
-	const form = { querySelector: () => ( { value: '1' } ) };
+	const intentInput = { value: '1', getAttribute: () => '' };
+	const form = {
+		querySelector: selector => '.frm-card-element' === selector ? card : intentInput,
+		querySelectorAll: () => [ intentInput ]
+	};
 	const document = {
 		getElementsByClassName: () => [ card ],
 		querySelector: selector => '.frm-card-element' === selector ? card : form
@@ -46,6 +51,7 @@ async function getStripeColor( color, backgrounds = [] ) {
 		Stripe,
 		frmFrontForm: { triggerCustomEvent: ( ...args ) => events.push( args ) },
 		frm_stripe_vars: {
+			settings: [],
 			appearanceRules: {
 				'.Input': { color, backgroundColor: color },
 				'.Input:focus': { borderColor: color }
