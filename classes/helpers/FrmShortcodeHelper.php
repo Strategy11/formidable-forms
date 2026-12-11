@@ -128,10 +128,10 @@ class FrmShortcodeHelper {
 	}
 
 	/**
-	 * @param bool   $no_vars
-	 * @param string $code
-	 * @param string $replace_with
-	 * @param string $html
+	 * @param bool        $no_vars
+	 * @param string      $code
+	 * @param string|null $replace_with
+	 * @param string      $html
 	 *
 	 * @return void
 	 */
@@ -143,6 +143,6 @@ class FrmShortcodeHelper {
 			$html = preg_replace( '/(\[if\s+' . $code . '\])(.*?)(\[\/if\s+' . $code . '\])/mis', '', $html );
 		}
 
-		$html = str_replace( '[' . $code . ']', $replace_with, $html );
+		$html = str_replace( '[' . $code . ']', $replace_with ?? '', $html );
 	}
 }

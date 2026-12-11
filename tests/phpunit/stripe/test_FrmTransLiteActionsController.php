@@ -271,6 +271,40 @@ class test_FrmTransLiteActionsController extends FrmUnitTest {
 	}
 
 	/**
+	 * A form can have a Payment field for each gateway. Each gateway script needs to know which
+	 * field its own action uses, or it renders into the first Payment field on the page.
+	 *
+	 * @covers FrmTransLiteActionsController::prepare_settings_for_js
+	 */
+	public function test_prepare_settings_for_js_includes_the_payment_field_of_each_action() {
+		$form_id = $this->factory->form->create();
+
+		foreach ( array(
+			'stripe' => 11,
+			'paypal' => 22,
+		) as $gateway => $field_id ) {
+			$this->factory->post->create(
+				array(
+					'post_type'    => 'frm_form_actions',
+					'post_excerpt' => 'payment',
+					'post_status'  => 'publish',
+					'menu_order'   => $form_id,
+					'post_content' => json_encode(
+						array(
+							'gateway'     => array( $gateway ),
+							'credit_card' => (string) $field_id,
+						)
+					),
+				)
+			);
+		}
+
+		$payment_fields = wp_list_pluck( FrmTransLiteActionsController::prepare_settings_for_js( $form_id ), 'credit_card' );
+
+		$this->assertEqualSets( array( 11, 22 ), $payment_fields );
+	}
+
+	/**
 	 * Run the fallback with a stand-in gateway and report the payment status hook that fired.
 	 *
 	 * @param int $form_id The form the payment action belongs to.
