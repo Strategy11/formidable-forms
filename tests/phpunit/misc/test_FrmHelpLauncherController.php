@@ -176,6 +176,29 @@ class test_FrmHelpLauncherController extends FrmAjaxUnitTest {
 		return $this->call( 'get_promo' );
 	}
 
+	public function test_get_promo_shows_the_image_only_when_pro_adds_it() {
+		$this->inbox_messages = array(
+			'sale-1' => array(
+				'key'     => 'sale-1',
+				'subject' => 'Sale',
+				'slidein' => 'Save',
+				'image'   => 'https://formidableforms.com/sale.png',
+			),
+		);
+		add_filter( 'frm_filter_inbox', array( $this, 'filter_inbox' ) );
+
+		// Lite on WordPress.org can't load remote images: the inbox only passes one on when Pro asks for it.
+		$this->assertSame( '', $this->call( 'get_promo' )['image'] );
+
+		$add_image = static function ( $keys ) {
+			$keys[] = 'image';
+			return $keys;
+		};
+		add_filter( 'frm_inbox_slidein_js_vars', $add_image );
+		$this->assertSame( 'https://formidableforms.com/sale.png', $this->call( 'get_promo' )['image'] );
+		remove_filter( 'frm_inbox_slidein_js_vars', $add_image );
+	}
+
 	public function test_get_promo_uses_an_absolute_link_with_the_slide_in_medium() {
 		$promo = $this->promo_with_cta( '<a href="https://formidableforms.com/sale/">Get it &raquo;</a>' );
 

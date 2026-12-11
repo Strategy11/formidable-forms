@@ -128,7 +128,7 @@ export function initializeLauncher( root, settings, whatsNew ) {
 
 	const menuItems = () => [ ...menu.querySelectorAll( '[role="menuitem"]' ) ].filter( item => ! item.hidden && ! item.closest( '[hidden]' ) );
 
-	button.addEventListener( 'click', () => {
+	button.addEventListener( 'click', event => {
 		if ( 'menu' === open ) {
 			closeMenu();
 			return;
@@ -136,7 +136,37 @@ export function initializeLauncher( root, settings, whatsNew ) {
 		returnTo = open;
 		show( 'menu' );
 		// Keyboard users land in the menu (the menu sits before the button in the page).
-		menuItems()[ 0 ]?.focus( { preventScroll: true } );
+		// A mouse click has a detail of 1 or more: focus stays on the button, so no item looks picked before the pointer gets there.
+		if ( 0 === event.detail ) {
+			menuItems()[ 0 ]?.focus( { preventScroll: true } );
+		}
+	} );
+
+	// With the menu open from a click, the arrow keys still reach it from the button.
+	button.addEventListener( 'keydown', event => {
+		if ( 'menu' !== open || ! [ 'ArrowDown', 'ArrowUp' ].includes( event.key ) ) {
+			return;
+		}
+		event.preventDefault();
+		const items = menuItems();
+		items[ 'ArrowDown' === event.key ? 0 : items.length - 1 ]?.focus( { preventScroll: true } );
+	} );
+
+	// One highlight at a time: once the keyboard is in the menu, the pointer moves the focus with it.
+	// Only a pointer that really moves: browsers also send a move when the menu opens under a resting pointer,
+	// and that shouldn't pull focus off the first item.
+	let pointerAt = '';
+	document.addEventListener( 'pointermove', event => {
+		const at = `${ event.clientX },${ event.clientY }`;
+		const moved = at !== pointerAt;
+		pointerAt = at;
+		if ( ! moved || ! menu.contains( event.target ) ) {
+			return;
+		}
+		const item = event.target.closest( '[role="menuitem"]' );
+		if ( item && menu.contains( document.activeElement ) && item !== document.activeElement ) {
+			item.focus( { preventScroll: true } );
+		}
 	} );
 
 	menu.addEventListener( 'click', event => {
@@ -237,15 +267,21 @@ export function initializeLauncher( root, settings, whatsNew ) {
 	) || null;
 
 	// A prompt that finishes (answered, dismissed) removes itself; the corner then follows the queue.
-	new MutationObserver( records => {
-		if ( records.every( record => root.contains( record.target ) ) ) {
-			return;
-		}
+	// Busy pages like the builder change the DOM constantly, so the check runs at most once a frame.
+	let frame = 0;
+	const sync = () => {
+		frame = 0;
 		if ( open && 'menu' !== open && ! panelFor( open ) ) {
 			show( nextPrompt() );
 		} else {
 			paint();
 		}
+	};
+	new MutationObserver( records => {
+		if ( frame || records.every( record => root.contains( record.target ) ) ) {
+			return;
+		}
+		frame = requestAnimationFrame( sync );
 	} ).observe( document.body, { childList: true, subtree: true } );
 
 	// Asked for from the menu on another page: open it here, even if it was put off before.

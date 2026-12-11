@@ -17,8 +17,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 ?>
 <div id="frm-launcher" class="frm-launcher" data-settings="<?php echo esc_attr( wp_json_encode( $settings ) ); ?>">
 	<div id="frm-launcher-menu" class="frm-launcher__menu" role="menu" aria-label="<?php esc_attr_e( 'Help', 'formidable' ); ?>">
-		<div class="frm-launcher__group" data-group="prompts" hidden>
-			<p class="frm-launcher__menu-title"><?php esc_html_e( 'For you', 'formidable' ); ?></p>
+		<div class="frm-launcher__group" data-group="prompts" role="group" aria-labelledby="frm-launcher-for-you" hidden>
+			<p id="frm-launcher-for-you" class="frm-launcher__menu-title" role="presentation"><?php esc_html_e( 'For you', 'formidable' ); ?></p>
 			<button type="button" role="menuitem" class="frm-launcher__item" data-open="tour" hidden>
 				<?php FrmHelpLauncherController::icon( 'check' ); ?>
 				<span class="frm-launcher__item-text">
@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<span class="frm-launcher__item-text">
 					<strong><?php echo esc_html( $promo ? $promo['title'] : '' ); ?></strong>
 				</span>
-				<span class="frm-launcher__pill is-dot" aria-label="<?php esc_attr_e( 'New', 'formidable' ); ?>"></span>
+				<span class="frm-launcher__pill is-dot"><span class="screen-reader-text"><?php esc_html_e( 'New', 'formidable' ); ?></span></span>
 			</button>
 			<button type="button" role="menuitem" class="frm-launcher__item" data-open="survey" hidden>
 				<?php FrmHelpLauncherController::icon( 'smile' ); ?>
@@ -40,28 +40,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<strong><?php esc_html_e( 'Quick feedback', 'formidable' ); ?></strong>
 					<small><?php esc_html_e( 'One question, about 10 seconds.', 'formidable' ); ?></small>
 				</span>
-				<span class="frm-launcher__pill is-dot" aria-label="<?php esc_attr_e( 'New', 'formidable' ); ?>"></span>
+				<span class="frm-launcher__pill is-dot"><span class="screen-reader-text"><?php esc_html_e( 'New', 'formidable' ); ?></span></span>
 			</button>
-			<div class="frm-launcher__sep"></div>
+			<div class="frm-launcher__sep" role="separator"></div>
 		</div>
 		<?php foreach ( $links as $link ) : ?>
 			<?php
-			$link_class = 'frm-launcher__item';
+			$link_attrs = array(
+				'role'     => 'menuitem',
+				'class'    => 'frm-launcher__item' . ( ! empty( $link['featured'] ) ? ' is-featured' : '' ),
+				'href'     => esc_url( $link['url'] ),
+				'target'   => '_blank',
+				'rel'      => 'noopener',
+				'data-key' => $link['key'],
+			);
 
-			if ( ! empty( $link['featured'] ) ) {
-				$link_class .= ' is-featured';
+			if ( ! empty( $link['modal'] ) ) {
+				$link_attrs['data-modal']    = 'whats-new';
+				$link_attrs['aria-haspopup'] = 'dialog';
 			}
 			?>
-			<a role="menuitem" class="<?php echo esc_attr( $link_class ); ?>" href="<?php echo esc_url( $link['url'] ); ?>" target="_blank" rel="noopener" data-key="<?php echo esc_attr( $link['key'] ); ?>"<?php echo ! empty( $link['modal'] ) ? ' data-modal="whats-new"' : ''; ?>>
+			<a<?php FrmAppHelper::array_to_html_params( $link_attrs, true ); ?>>
 				<?php FrmHelpLauncherController::icon( $link['icon'] ); ?>
 				<span class="frm-launcher__item-text">
 					<strong><?php echo esc_html( $link['title'] ); ?></strong>
 					<small><?php echo esc_html( $link['description'] ); ?></small>
 				</span>
 				<?php if ( ! empty( $link['modal'] ) ) : ?>
-					<span class="frm-launcher__pill is-dot" aria-label="<?php esc_attr_e( 'New', 'formidable' ); ?>" data-whats-new-dot hidden></span>
+					<span class="frm-launcher__pill is-dot" data-whats-new-dot hidden><span class="screen-reader-text"><?php esc_html_e( 'New', 'formidable' ); ?></span></span>
 				<?php else : ?>
 					<span class="frm-launcher__out"><?php FrmHelpLauncherController::icon( 'arrow' ); ?></span>
+					<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'formidable' ); ?></span>
 				<?php endif; ?>
 			</a>
 		<?php endforeach; ?>
@@ -82,26 +91,40 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<p class="frm-launcher__card-body"><?php echo esc_html( $promo['body'] ); ?></p>
 			<?php if ( $promo['cta'] ) : ?>
 				<div class="frm-launcher__card-actions">
-					<?php if ( $promo['cta']['internal'] ) : ?>
-						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>"<?php echo $promo['cta']['dismiss'] ? ' data-dismiss' : ''; ?>><?php echo esc_html( $promo['cta']['text'] ); ?></a>
-					<?php else : ?>
-						<a class="frm-launcher__card-cta" href="<?php echo esc_url( $promo['cta']['url'] ); ?>" target="_blank" rel="noopener"<?php echo $promo['cta']['dismiss'] ? ' data-dismiss' : ''; ?>>
-							<?php echo esc_html( $promo['cta']['text'] ); ?>
+					<?php
+					$cta_attrs = array(
+						'class' => 'frm-launcher__card-cta',
+						'href'  => esc_url( $promo['cta']['url'] ),
+					);
+
+					if ( ! $promo['cta']['internal'] ) {
+						$cta_attrs['target'] = '_blank';
+						$cta_attrs['rel']    = 'noopener';
+					}
+
+					if ( $promo['cta']['dismiss'] ) {
+						$cta_attrs['data-dismiss'] = '1';
+					}
+					?>
+					<a<?php FrmAppHelper::array_to_html_params( $cta_attrs, true ); ?>>
+						<?php echo esc_html( $promo['cta']['text'] ); ?>
+						<?php if ( ! $promo['cta']['internal'] ) : ?>
 							<?php FrmHelpLauncherController::icon( 'arrow' ); ?>
-						</a>
-					<?php endif; ?>
+							<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'formidable' ); ?></span>
+						<?php endif; ?>
+					</a>
 				</div>
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
 
-	<button type="button" class="frm-launcher__button" aria-expanded="false" aria-controls="frm-launcher-menu">
+	<button type="button" class="frm-launcher__button" aria-haspopup="menu" aria-expanded="false" aria-controls="frm-launcher-menu">
 		<span class="frm-launcher__icons" aria-hidden="true">
 			<span class="frm-launcher__icon is-help"><?php FrmHelpLauncherController::icon( 'help' ); ?></span>
 			<span class="frm-launcher__icon is-close"><?php FrmHelpLauncherController::icon( 'close' ); ?></span>
 		</span>
 		<span class="frm-launcher__label"><?php esc_html_e( 'Help', 'formidable' ); ?></span>
 		<span class="frm-launcher__chip"></span>
-		<span class="frm-launcher__badge" hidden></span>
+		<span class="frm-launcher__badge" hidden><span class="screen-reader-text"><?php esc_html_e( 'New', 'formidable' ); ?></span></span>
 	</button>
 </div>
