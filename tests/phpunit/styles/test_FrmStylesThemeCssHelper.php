@@ -109,7 +109,7 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 	 */
 	public function test_removing_a_discovered_stylesheet_changes_the_preview_version() {
 		$path   = get_stylesheet_directory() . '/frm-theme-preview-' . wp_generate_uuid4() . '.css';
-		$key    = $this->run_private_method( array( 'FrmStylesThemeCssHelper', 'get_stylesheet_paths_cache_key' ) );
+		$key    = $this->run_private_method( array( 'FrmStylesThemeFilesHelper', 'get_discovery_cache_key' ) );
 		$filter = static function () use ( $path ) {
 			return array(
 				array(
@@ -170,6 +170,42 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 			wp_delete_file( $allowed );
 			wp_delete_file( $outside );
 			wp_delete_file( $non_css );
+		}
+	}
+
+	/**
+	 * Themes like Astra and Kadence set the body font in inline CSS after their stylesheet, so the preview needs it too.
+	 */
+	public function test_inline_theme_css_is_included_and_versioned() {
+		$filename = 'frm-theme-preview-' . wp_generate_uuid4() . '.css';
+		$path     = get_stylesheet_directory() . '/' . $filename;
+		$key      = $this->run_private_method( array( 'FrmStylesThemeFilesHelper', 'get_discovery_cache_key' ) );
+		$font     = 'Arial';
+		$enqueue  = static function () use ( $filename, &$font ) {
+			wp_enqueue_style( 'frm-test-theme', get_stylesheet_directory_uri() . '/' . $filename, array(), '1', 'screen' );
+			wp_add_inline_style( 'frm-test-theme', 'body{font-family:' . $font . '}' );
+		};
+
+		add_action( 'wp_enqueue_scripts', $enqueue );
+
+		try {
+			$this->create_stylesheet_fixture( $path );
+			delete_transient( $key );
+
+			$css = FrmStylesThemeCssHelper::get_scoped_theme_css( '#preview' );
+			$this->assertStringContainsString( ':scope{font-family:Arial}', $css, 'The inline theme CSS must reach the preview.' );
+			$this->assertStringNotContainsString( '@media screen {' . "\n" . 'body', $css, 'Inline CSS is printed without the stylesheet media attribute.' );
+
+			$version = FrmStylesThemeCssHelper::get_version();
+			$font    = 'Georgia';
+			$this->assertSame( $version, FrmStylesThemeCssHelper::get_version(), 'The discovered inline CSS is cached between requests.' );
+
+			FrmStylesThemeFilesHelper::clear_discovery_cache();
+			$this->assertNotSame( $version, FrmStylesThemeCssHelper::get_version(), 'Changed inline CSS must change the preview version after a Customizer save.' );
+		} finally {
+			remove_action( 'wp_enqueue_scripts', $enqueue );
+			delete_transient( $key );
+			wp_delete_file( $path );
 		}
 	}
 

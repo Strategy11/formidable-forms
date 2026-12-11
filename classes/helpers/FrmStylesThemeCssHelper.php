@@ -53,25 +53,30 @@ class FrmStylesThemeCssHelper {
 	public static function get_scoped_theme_css( $scope_root, $scope_limit = '' ) {
 		$css         = '';
 		$stylesheets = self::get_theme_stylesheets();
-		set_transient( self::get_stylesheet_paths_cache_key(), wp_list_pluck( $stylesheets, 'path' ), DAY_IN_SECONDS );
+		FrmStylesThemeFilesHelper::cache_discovery( $stylesheets );
 
 		foreach ( $stylesheets as $stylesheet ) {
 			$contents = self::read_file( $stylesheet['resolved_path'] );
 
-			if ( '' === $contents ) {
-				continue;
+			if ( '' !== $contents ) {
+				$contents = self::absolutize_urls( $contents, $stylesheet['base_url'] );
+				$media    = self::is_non_empty_string( $stylesheet['media'] ?? null ) ? trim( $stylesheet['media'] ) : 'all';
+
+				// A stylesheet registered for print must not start applying on screen.
+				if ( '' !== $media && 'all' !== $media ) {
+					$contents = '@media ' . $media . ' {' . "\n" . $contents . "\n" . '}';
+				}
+
+				$css .= $contents . "\n";
 			}
 
-			$contents = self::absolutize_urls( $contents, $stylesheet['base_url'] );
-			$media    = self::is_non_empty_string( $stylesheet['media'] ?? null ) ? trim( $stylesheet['media'] ) : 'all';
+			// Customizer CSS that themes like Astra and Kadence add inline, including the body font. WordPress prints it without the media attribute.
+			$inline = FrmStylesThemeFilesHelper::get_inline_css( $stylesheet );
 
-			// A stylesheet registered for print must not start applying on screen.
-			if ( '' !== $media && 'all' !== $media ) {
-				$contents = '@media ' . $media . ' {' . "\n" . $contents . "\n" . '}';
+			if ( '' !== $inline ) {
+				$css .= self::absolutize_urls( $inline, trailingslashit( home_url() ) ) . "\n";
 			}
-
-			$css .= $contents . "\n";
-		}
+		}//end foreach
 
 		$css .= self::get_global_stylesheet();
 
@@ -89,15 +94,15 @@ class FrmStylesThemeCssHelper {
 	public static function get_version() {
 		$theme         = wp_get_theme();
 		$global_styles = self::get_global_stylesheet();
-		$modified      = '';
 		$directories   = FrmStylesThemeFilesHelper::get_directories();
+		$discovered    = FrmStylesThemeFilesHelper::get_cached_discovery();
 
-		$cache_key = self::get_stylesheet_paths_cache_key();
-		$paths     = get_transient( $cache_key );
-		if ( ! is_array( $paths ) ) {
-			$paths = wp_list_pluck( self::get_theme_stylesheets(), 'path' );
-			set_transient( $cache_key, $paths, DAY_IN_SECONDS );
+		if ( ! $discovered ) {
+			$discovered = FrmStylesThemeFilesHelper::cache_discovery( self::get_theme_stylesheets() );
 		}
+
+		$paths    = $discovered['paths'];
+		$modified = $discovered['inline'] . '|';
 
 		$paths[] = get_template_directory() . '/style.css';
 		$paths[] = get_stylesheet_directory() . '/style.css';
@@ -112,13 +117,6 @@ class FrmStylesThemeCssHelper {
 
 		$fingerprint = substr( hash( 'sha256', $global_styles . $modified ), 0, 12 );
 		return FrmAppHelper::plugin_version() . '-' . $theme->get_stylesheet() . '-' . $theme->get( 'Version' ) . '-' . $fingerprint;
-	}
-
-	/**
-	 * @return string Transient key for discovered paths for the active theme.
-	 */
-	private static function get_stylesheet_paths_cache_key() {
-		return 'frm_styler_theme_paths_v2_' . hash( 'sha256', get_template_directory() . '|' . get_stylesheet_directory() . '|' . wp_get_theme()->get( 'Version' ) );
 	}
 
 	/**
@@ -145,7 +143,7 @@ class FrmStylesThemeCssHelper {
 	 *
 	 * @since x.x
 	 *
-	 * @return array List of arrays with 'path' and 'base_url' keys.
+	 * @return array List of arrays with 'path', 'base_url', 'media' and 'inline' keys.
 	 */
 	private static function get_theme_stylesheets() {
 		$stylesheets = self::get_enqueued_theme_stylesheets();
@@ -159,7 +157,7 @@ class FrmStylesThemeCssHelper {
 		 *
 		 * @since x.x
 		 *
-		 * @param array $stylesheets List of arrays with 'path' and 'base_url' keys. Paths must resolve to CSS files in the active theme or its parent.
+		 * @param array $stylesheets List of arrays with 'path' and 'base_url' keys, and optional 'media' and 'inline' CSS. Paths must resolve to CSS files in the active theme or its parent.
 		 */
 		return FrmStylesThemeFilesHelper::validate( apply_filters( 'frm_preview_theme_stylesheets', $stylesheets ) );
 	}
@@ -265,13 +263,15 @@ class FrmStylesThemeCssHelper {
 					break;
 				}
 
+				$inline  = $styles->get_data( $handle, 'after' );
 				$found[] = array(
 					'path'     => $root['path'] . $relative,
 					'base_url' => dirname( $root['url'] . $relative ) . '/',
 					'media'    => $media,
+					'inline'   => is_array( $inline ) ? implode( "\n", array_filter( $inline, 'is_string' ) ) : '',
 				);
 				break;
-			}
+			}//end foreach
 		}//end foreach
 
 		return $found;

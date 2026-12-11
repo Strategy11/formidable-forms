@@ -142,6 +142,23 @@ rather than reverted. That is why box-sizing and the fieldset label alignment ar
 	input[type="radio"]:focus {
 		border-color: revert;
 		box-shadow: revert;
+	}
+
+	/*
+	The wp-admin focus outline is transparent, and Formidable's field rule sets outline: none on these
+	inputs with the same specificity. A reverted outline would win over that rule inside @scope and
+	show the browser focus ring on top of the Formidable border, so the outline is only reverted on
+	inputs that Formidable leaves to the browser.
+	*/
+	input[type="color"]:focus,
+	input[type="date"]:focus,
+	input[type="datetime"]:focus,
+	input[type="datetime-local"]:focus,
+	input[type="month"]:focus,
+	input[type="time"]:focus,
+	input[type="week"]:focus,
+	input[type="checkbox"]:focus,
+	input[type="radio"]:focus {
 		outline: revert;
 	}
 

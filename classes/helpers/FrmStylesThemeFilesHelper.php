@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Restricts stylesheet reads to the active theme and its parent.
+ * Restricts stylesheet reads to the active theme and its parent, and remembers which stylesheets were found.
  *
  * @since x.x
  */
@@ -95,5 +95,84 @@ class FrmStylesThemeFilesHelper {
 		}
 
 		return '';
+	}
+
+	/**
+	 * The CSS a theme added with wp_add_inline_style() after one of its stylesheets.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $stylesheet A stylesheet entry.
+	 *
+	 * @return string
+	 */
+	public static function get_inline_css( $stylesheet ) {
+		$inline = $stylesheet['inline'] ?? null;
+		return is_string( $inline ) ? $inline : '';
+	}
+
+	/**
+	 * Remember the discovered stylesheet paths and a hash of their inline CSS for version checks.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $stylesheets Validated stylesheet entries.
+	 *
+	 * @return array{paths: array, inline: string}
+	 */
+	public static function cache_discovery( $stylesheets ) {
+		$inline = '';
+
+		foreach ( $stylesheets as $stylesheet ) {
+			$inline .= self::get_inline_css( $stylesheet );
+		}
+
+		$discovery = array(
+			'paths'  => wp_list_pluck( $stylesheets, 'path' ),
+			'inline' => '' === $inline ? '' : substr( hash( 'sha256', $inline ), 0, 12 ),
+		);
+		set_transient( self::get_discovery_cache_key(), $discovery, DAY_IN_SECONDS );
+
+		return $discovery;
+	}
+
+	/**
+	 * The stylesheet paths and inline CSS hash remembered by cache_discovery().
+	 *
+	 * @since x.x
+	 *
+	 * @return array{paths: array, inline: string}|false False when nothing valid is cached.
+	 */
+	public static function get_cached_discovery() {
+		$discovery = get_transient( self::get_discovery_cache_key() );
+
+		if ( ! is_array( $discovery ) || ! is_array( $discovery['paths'] ?? null ) || ! is_string( $discovery['inline'] ?? null ) ) {
+			return false;
+		}
+
+		return array(
+			'paths'  => $discovery['paths'],
+			'inline' => $discovery['inline'],
+		);
+	}
+
+	/**
+	 * Forget the discovered theme CSS, so the next preview picks up changed inline theme CSS.
+	 *
+	 * Runs after a Customizer save, since themes like Astra and Kadence build their inline CSS from Customizer settings.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function clear_discovery_cache() {
+		delete_transient( self::get_discovery_cache_key() );
+	}
+
+	/**
+	 * @return string Transient key for the discovered stylesheets of the active theme.
+	 */
+	private static function get_discovery_cache_key() {
+		return 'frm_styler_theme_paths_v3_' . hash( 'sha256', get_template_directory() . '|' . get_stylesheet_directory() . '|' . wp_get_theme()->get( 'Version' ) );
 	}
 }
