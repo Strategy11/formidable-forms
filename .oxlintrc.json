@@ -214,6 +214,7 @@
 		"js/formidable-web-components.js",
 		"js/frm_testing_mode.js",
 		"js/welcome-tour.js",
+		"js/help-launcher.js",
 		"*.config.js",
 		"*.config.mjs",
 		"webpack*.js",
