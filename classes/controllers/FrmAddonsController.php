@@ -23,11 +23,23 @@ class FrmAddonsController {
 	/**
 	 * The last list prepared by get_prepared_api_addons(), with the state it was built from.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array
 	 */
 	private static $prepared_addons = array();
+
+	/**
+	 * Add Pro and add-on updates to the update_plugins transient on every request.
+	 * WP-Cron, WP-CLI and automatic updates rebuild it outside of wp-admin.
+	 *
+	 * @since 7.2
+	 *
+	 * @return void
+	 */
+	public static function load_hooks() {
+		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
+	}
 
 	/**
 	 * @since 6.15
@@ -36,7 +48,7 @@ class FrmAddonsController {
 	 */
 	public static function load_admin_hooks() {
 		add_action( 'admin_menu', self::class . '::menu', 100 );
-		add_filter( 'pre_set_site_transient_update_plugins', self::class . '::check_update' );
+		add_action( 'admin_footer', self::class . '::open_upgrade_submenu_in_new_tab' );
 
 		if ( ! FrmAppHelper::is_admin_page( 'formidable-addons' ) ) {
 			return;
@@ -91,6 +103,24 @@ class FrmAddonsController {
 	private static function get_js_variables() {
 		return array(
 			'proIsIncluded' => FrmAppHelper::pro_is_included(),
+		);
+	}
+
+	/**
+	 * WordPress can't set a link target on a submenu item, so the Upgrade link is updated in the browser.
+	 * This runs on every admin page since the Formidable menu shows everywhere.
+	 *
+	 * @since 7.2
+	 *
+	 * @return void
+	 */
+	public static function open_upgrade_submenu_in_new_tab() {
+		if ( FrmAppHelper::pro_is_installed() || ! current_user_can( 'frm_view_forms' ) || ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+
+		wp_print_inline_script_tag(
+			'document.querySelectorAll( \'#adminmenu a[href$="page=formidable-pro-upgrade"]\' ).forEach( function( link ) { link.target = "_blank"; link.rel = "noopener"; } );'
 		);
 	}
 
@@ -454,7 +484,7 @@ class FrmAddonsController {
 	/**
 	 * Gets installed add-ons that accept a separate license key.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array
 	 */
@@ -1110,7 +1140,7 @@ class FrmAddonsController {
 	 * and the installed and active plugins. So an add-on installed, activated or deactivated
 	 * earlier in the same request is picked up on the next call instead of being masked.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array
 	 */

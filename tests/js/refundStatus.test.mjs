@@ -74,3 +74,67 @@ test( 'the refund result is placed in a polite status region so it is announced'
 	assert.equal( inserted.innerHTML, message );
 	assert.equal( status.textContent, 'Refunded' );
 } );
+
+/**
+ * Load runAjaxLink with a fake jQuery that records what it does.
+ *
+ * @return {Object} The loaded function and what it did.
+ */
+function loadRunAjaxLink() {
+	const start = source.indexOf( '\tfunction runAjaxLink(' );
+	const end = source.indexOf( '\n\tjQuery( document ).ready', start );
+	const state = { replacements: [], handlers: {}, request: null };
+	const link = { id: 'refund-link' };
+	function jQuery( target ) {
+		const key = 'string' === typeof target ? target : 'element';
+		return {
+			attr: () => 'admin-ajax.php?action=frm_trans_refund&id=1',
+			replaceWith( node ) {
+				state.replacements.push( { target, node } );
+			},
+			html: () => {},
+			off( name ) {
+				delete state.handlers[ `${ key } ${ name }` ];
+				return this;
+			},
+			one( name, handler ) {
+				state.handlers[ `${ key } ${ name }` ] = handler;
+				return this;
+			}
+		};
+	}
+	jQuery.ajax = options => {
+		state.request = options;
+	};
+	const context = {
+		jQuery,
+		frm_trans_vars: { nonce: 'nonce', refunded: 'Refunded' },
+		document: { createElement: fakeElement, querySelector: () => null }
+	};
+	runInNewContext( `${ source.slice( start, end ) }\nthis.runAjaxLink = runAjaxLink;`, context );
+	return { runAjaxLink: context.runAjaxLink, state, link };
+}
+
+test( 'the link comes back when the request fails so it can be tried again', () => {
+	const { runAjaxLink, state, link } = loadRunAjaxLink();
+
+	runAjaxLink.call( link, { preventDefault() {}, currentTarget: { dataset: {} } } );
+	const statusRegion = state.replacements[ 0 ].node;
+	state.request.error();
+
+	assert.equal( state.replacements.length, 2 );
+	assert.equal( state.replacements[ 1 ].target, statusRegion );
+	assert.equal( state.replacements[ 1 ].node.attr(), 'admin-ajax.php?action=frm_trans_refund&id=1' );
+} );
+
+test( 'closing the confirm modal without confirming drops the pending action', () => {
+	const { runAjaxLink, state, link } = loadRunAjaxLink();
+	const event = { preventDefault() {}, currentTarget: { dataset: { frmverify: 'Are you sure?' } } };
+
+	runAjaxLink.call( link, event );
+	assert.equal( typeof state.handlers[ '#frm-confirmed-click click.frmtrans' ], 'function' );
+
+	state.handlers[ '#frm_confirm_modal dialogclose.frmtrans' ]();
+	assert.equal( state.handlers[ '#frm-confirmed-click click.frmtrans' ], undefined );
+	assert.equal( state.request, null );
+} );
