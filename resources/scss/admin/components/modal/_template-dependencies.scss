@@ -3,6 +3,11 @@
 	max-width: calc(100% - 24px) !important;
 	overflow-wrap: anywhere;
 
+	// Keeps three footer buttons on one row.
+	&:has(.frm-template-deps-footer > .button:not([hidden]) ~ .button:not([hidden]) ~ .button:not([hidden])) {
+		width: 600px !important;
+	}
+
 	#frmTemplateDependenciesModal .postbox {
 		max-height: calc(100dvh - 24px);
 		overflow-y: auto;
