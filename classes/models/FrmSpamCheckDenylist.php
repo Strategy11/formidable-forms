@@ -123,6 +123,7 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 				'file'             => FrmAppHelper::plugin_path() . '/denylist/splorp-wp-comment.txt',
 				'skip'             => current_user_can( 'frm_create_entries' ),
 				'skip_field_types' => array( 'file' ),
+				'whole_in_emails'  => true,
 			),
 			array(
 				'words'       => array(
@@ -251,6 +252,8 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 				'extract_value'    => '',
 				// If this is `true`, this denylist will be skipped.
 				'skip'             => false,
+				// If this is `true`, a line only matches an email address as a whole word. Is ignored if `is_regex` is `true`.
+				'whole_in_emails'  => false,
 			)
 		);
 
@@ -290,7 +293,39 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 		$denylist['values_string_lower'] = $this->convert_to_lowercase( $values_string );
 		$denylist['values_prefix_index'] = $this->get_values_prefix_index( $denylist );
 
+		if ( ! empty( $denylist['whole_in_emails'] ) ) {
+			$this->add_email_values_to_check( $denylist );
+		}
+
 		return true;
+	}
+
+	/**
+	 * Separates the email addresses from the other values, for a denylist that
+	 * only matches whole words inside email addresses.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array $denylist Denylist data, holding the values to check.
+	 *
+	 * @return void
+	 */
+	protected function add_email_values_to_check( &$denylist ) {
+		$email_values = array();
+		$other_values = array();
+
+		foreach ( $denylist['values_to_check'] as $value ) {
+			$value = trim( (string) $value );
+
+			if ( is_email( $value ) ) {
+				$email_values[] = $this->convert_to_lowercase( $value );
+			} else {
+				$other_values[] = $value;
+			}
+		}
+
+		$denylist['email_values']              = $email_values;
+		$denylist['other_values_string_lower'] = $this->convert_to_lowercase( $this->convert_values_to_string( $other_values ) );
 	}
 
 	/**
@@ -418,7 +453,78 @@ class FrmSpamCheckDenylist extends FrmSpamCheck {
 			return false;
 		}
 
-		return str_contains( $args['values_string_lower'], $line );
+		if ( ! str_contains( $args['values_string_lower'], $line ) ) {
+			return false;
+		}
+
+		if ( empty( $args['email_values'] ) ) {
+			return true;
+		}
+
+		return $this->contained_line_matches( $line, $args );
+	}
+
+	/**
+	 * Checks a line found in the values again, when some of the values are email
+	 * addresses that the line has to match as a whole word.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $line The lowercased denylist line.
+	 * @param array  $args Check args, holding the email values and the other values.
+	 *
+	 * @return bool
+	 */
+	protected function contained_line_matches( $line, $args ) {
+		if ( str_contains( $args['other_values_string_lower'], $line ) ) {
+			return true;
+		}
+
+		$has_at = str_contains( $line, '@' );
+
+		foreach ( $args['email_values'] as $email ) {
+			if ( str_contains( $email, $line ) && $this->matches_whole( $line, $email, $has_at ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Checks whether a denylist line appears whole in an email address.
+	 *
+	 * A line such as "ugg" or "123@" must not flag hugg@example.com or
+	 * jane123@example.com, because people do not choose what their address happens
+	 * to contain. An edge of the line that is a letter or digit must not run on into
+	 * another one, and a line with an @ must match the whole name or domain label
+	 * next to it, so "123@" also passes jane.123@example.com. An edge that is
+	 * punctuation, as in "@gmai.", is the line's own boundary. This is the same rule
+	 * the Zero Spam plugin uses for the same list.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $line   The lowercased denylist line.
+	 * @param string $email  The lowercased email address.
+	 * @param bool   $has_at Whether the line holds an @.
+	 *
+	 * @return bool
+	 */
+	protected function matches_whole( $line, $email, $has_at ) {
+		// Bytes above 0x7F are the letters of other alphabets. There is no /u flag, so invalid UTF-8 cannot stop every match.
+		$letters = 'a-z0-9\x80-\xff';
+		$before  = '';
+		$after   = '';
+
+		if ( preg_match( '/^[a-z0-9]/i', $line ) ) {
+			$before = '(?<![' . $letters . ( $has_at ? '._+\-' : '' ) . '])';
+		}
+
+		if ( preg_match( '/[a-z0-9]$/i', $line ) ) {
+			$after = '(?![' . $letters . ( $has_at ? '\-' : '' ) . '])';
+		}
+
+		return 1 === preg_match( '#' . $before . preg_quote( $line, '#' ) . $after . '#i', $email );
 	}
 
 	/**
