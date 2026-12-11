@@ -418,7 +418,8 @@ class FrmEntriesListHelper extends FrmListHelper {
 				// phpcs:ignore Universal.Operators.StrictComparisons
 				if ( $column_name == $action_col ) {
 					$edit_link = admin_url( 'admin.php?page=formidable-entries&frm_action=edit&id=' . $item->id );
-					$r        .= '<a href="' . esc_url( isset( $actions['edit'] ) ? $edit_link : $view_link ) . '" class="row-title" >' . $val . '</a> ';
+					$link_text = self::get_row_title_text( $val, $item );
+					$r        .= '<a href="' . esc_url( isset( $actions['edit'] ) ? $edit_link : $view_link ) . '" class="row-title" >' . $link_text . '</a> ';
 					$r        .= $action_links;
 				} else {
 					$r .= $val;
@@ -429,6 +430,29 @@ class FrmEntriesListHelper extends FrmListHelper {
 			unset( $val );
 		}//end foreach
 		return $r . '</tr>';
+	}
+
+	/**
+	 * Get the content of the row title link, so the link is never empty for screen readers.
+	 *
+	 * A link nested inside the row title link (like a field or custom column value with its own link) is invalid markup,
+	 * and browsers close the row title link before it, leaving the row title link with no text.
+	 *
+	 * @since x.x
+	 *
+	 * @param mixed    $val  The column value.
+	 * @param stdClass $item The entry.
+	 *
+	 * @return string
+	 */
+	private static function get_row_title_text( $val, $item ) {
+		$val = preg_replace( '/<\/?a\b[^>]*>/i', '', (string) $val );
+
+		if ( '' === trim( wp_strip_all_tags( $val ) ) ) {
+			$val .= '<span class="screen-reader-text">' . esc_html( self::get_entry_label( $item ) ) . '</span>';
+		}
+
+		return $val;
 	}
 
 	/**
@@ -502,6 +526,8 @@ class FrmEntriesListHelper extends FrmListHelper {
 				$val = $item->parent_item_id;
 				break;
 			default:
+				// If a custom column value with its own <a> becomes the row's action column,
+				// single_row() strips the nested link in get_row_title_text().
 				$val = apply_filters( 'frm_entries_' . $col_name . '_column', false, compact( 'item' ) );
 
 				if ( $val === false ) {
