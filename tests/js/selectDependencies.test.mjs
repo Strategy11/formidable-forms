@@ -72,6 +72,6 @@ test( 'ignores a dependency that is not a valid selector', () => {
 } );
 
 test( 'ignores a settings loaded call that has no panel', () => {
-	assert.doesNotThrow( () => toggleSelectDependenciesIn( undefined ) );
+	assert.doesNotThrow( () => toggleSelectDependenciesIn() );
 	assert.doesNotThrow( () => toggleSelectDependenciesIn( null ) );
 } );
