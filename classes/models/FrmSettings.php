@@ -94,7 +94,7 @@ class FrmSettings {
 	/**
 	 * Whether a CAPTCHA type has been saved since ALTCHA became available.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var bool
 	 */
@@ -523,7 +523,7 @@ class FrmSettings {
 	/**
 	 * Get the CAPTCHA providers that use site and secret keys, with their setting prefixes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string, string>
 	 */
@@ -569,7 +569,7 @@ class FrmSettings {
 	 * Another provider with both keys is used first, so a site that set up a different provider
 	 * keeps it. ALTCHA is used when no provider has keys.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -712,11 +712,12 @@ class FrmSettings {
 		$this->hcaptcha_privkey      = trim( $params['frm_hcaptcha_privkey'] );
 		$this->turnstile_pubkey      = trim( $params['frm_turnstile_pubkey'] );
 		$this->turnstile_privkey     = trim( $params['frm_turnstile_privkey'] );
-		$this->load_style            = $params['frm_load_style'];
-		$this->custom_css            = $params['frm_custom_css'];
-		$this->default_email         = $params['frm_default_email'];
-		$this->from_email            = $params['frm_from_email'];
-		$this->currency              = $params['frm_currency'];
+		// Not posted when the Manage Styles section is removed.
+		$this->load_style    = $params['frm_load_style'] ?? $this->load_style;
+		$this->custom_css    = $params['frm_custom_css'];
+		$this->default_email = $params['frm_default_email'];
+		$this->from_email    = $params['frm_from_email'];
+		$this->currency      = $params['frm_currency'];
 
 		if ( isset( $params['frm_spam_handling'] ) ) {
 			$this->spam_handling = FrmSpamEntriesHelper::sanitize_handling( $params['frm_spam_handling'] );

@@ -208,7 +208,7 @@
 	 * time the MCP tab is shown instead of while every tab renders. Until then, and
 	 * if the request fails, the download shows what it shows without a release.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return {void}
 	 */
@@ -247,7 +247,7 @@
 	 * panel's own attributes are watched, so any way of showing it counts, not only
 	 * a click on the MCP tab link.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {HTMLElement} panel The MCP settings tab panel.
 	 * @return {void}

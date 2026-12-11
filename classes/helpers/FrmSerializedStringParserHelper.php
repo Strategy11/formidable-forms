@@ -19,7 +19,7 @@ class FrmSerializedStringParserHelper {
 	/**
 	 * The serialized string currently being parsed.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -28,7 +28,7 @@ class FrmSerializedStringParserHelper {
 	/**
 	 * The current read position in $string.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -37,7 +37,7 @@ class FrmSerializedStringParserHelper {
 	/**
 	 * The byte length of $string.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -198,7 +198,7 @@ class FrmSerializedStringParserHelper {
 	 * Read from $start until the next $char, and move past it.
 	 * If $char is not found, read to the end of the string.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $char  A single character.
 	 * @param int    $start The position to start reading from.
