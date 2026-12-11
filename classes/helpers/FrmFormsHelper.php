@@ -218,9 +218,10 @@ class FrmFormsHelper {
 		}
 		/* translators: %d: Form ID */
 		$id_label = __( '(ID %d)', 'formidable' );
+		// Screens narrower than 1200px hide the name, so the toggle gets it as its label too.
 		?>
 		<div id="frm_bs_dropdown" class="dropdown <?php echo esc_attr( is_rtl() ? 'dropdown-menu-right' : 'dropdown-menu-left' ); ?>">
-			<a href="#" id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown">
+			<a href="#" id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown" aria-label="<?php echo esc_attr( $name ); ?>">
 				<h1>
 					<span class="frm_bstooltip" title="<?php echo esc_attr( $truncated_name === $name ? '' : $name ); ?>" data-placement="right">
 						<?php echo esc_html( $name ); ?>
@@ -1244,7 +1245,7 @@ BEFORE_HTML;
 	 * Building the values runs queries for the next field order and a unique field key, so they are skipped
 	 * on the usual form that has no open section.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param object     $form               The form being loaded in the builder.
 	 * @param array|null $end_section_values The values for a new end section, or null until they are first needed.

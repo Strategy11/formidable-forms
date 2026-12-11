@@ -26,14 +26,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * with a key for that scope. A proof solved for one scope is never accepted for another, while
  * the widget gets the same parameters for every scope.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaChallengeHelper {
 
 	/**
 	 * Key derivation algorithm. PBKDF2 is native in both PHP and the browser's Web Crypto API.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -42,7 +42,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Derived key length in bytes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -51,7 +51,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * PBKDF2 iterations for each guess the widget makes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -60,7 +60,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Largest counter the widget's uint32 counter mode can encode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -69,7 +69,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Longest base64 payload accepted. A genuine payload is well under 1 KB.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var int
 	 */
@@ -78,7 +78,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Option holding the site's master secret.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -87,7 +87,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Scope of challenges for form submissions, the default.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -96,7 +96,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Scope of challenges for file uploads that are verified before the form is submitted.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var string
 	 */
@@ -105,7 +105,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Create a signed challenge for the widget.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $args {
 	 *     Optional overrides, mainly for tests.
@@ -131,7 +131,7 @@ class FrmAltchaChallengeHelper {
 		/**
 		 * Filters the proof-of-work settings for a new ALTCHA challenge.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param array $args {
 		 *
@@ -174,7 +174,7 @@ class FrmAltchaChallengeHelper {
 	 * This checks the signature, expiry and solution only. Replay protection is separate, see
 	 * FrmAltchaReplayHelper, so a payload can be checked before it is spent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed  $payload Base64 encoded JSON from the widget's hidden input.
 	 * @param string $scope   What the proof must be for. A proof for another scope fails like a changed challenge.
@@ -239,7 +239,7 @@ class FrmAltchaChallengeHelper {
 	 *
 	 * Form challenges keep the original purpose, so challenges issued before scopes existed still verify.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed $scope SCOPE_FORM or SCOPE_UPLOAD.
 	 *
@@ -257,7 +257,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Decode and shape-check a payload. Anything unexpected is rejected before any HMAC work.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $payload Base64 encoded JSON.
 	 *
@@ -305,7 +305,7 @@ class FrmAltchaChallengeHelper {
 	 *
 	 * The signature check is what proves they are genuine. This only stops type juggling.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $parameters Challenge parameters from the payload.
 	 *
@@ -333,7 +333,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Whether a value is a lowercase hex string of an exact length.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param mixed $value  Value to check.
 	 * @param int   $length Expected number of hex characters.
@@ -347,7 +347,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * Derive the key the widget searches for. Matches the widget's PBKDF2 worker in uint32 counter mode.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $nonce   Raw nonce bytes.
 	 * @param string $salt    Raw salt bytes.
@@ -364,7 +364,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * JSON with sorted keys, the same canonical form the ALTCHA libraries sign.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $parameters Challenge parameters.
 	 *
@@ -381,7 +381,7 @@ class FrmAltchaChallengeHelper {
 	 * Separate keys for the parameter signature and the key signature mean one can never
 	 * be passed off as the other.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $data    Data to sign.
 	 * @param string $purpose 'signature' or 'signature-upload' for the parameters, or 'key'.
@@ -396,7 +396,7 @@ class FrmAltchaChallengeHelper {
 	/**
 	 * The site's master secret, created on first use. It is never output.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */

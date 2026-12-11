@@ -9,6 +9,59 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmAddonsController::class )]
 class test_FrmAddonsController extends FrmUnitTest {
 
+	/**
+	 * The Upgrade submenu link opens in a new tab on any admin page while Pro is not installed.
+	 *
+	 * @covers FrmAddonsController::open_upgrade_submenu_in_new_tab
+	 *
+	 * @return void
+	 */
+	public function test_open_upgrade_submenu_in_new_tab() {
+		$previous_user = get_current_user_id();
+		$admin         = $this->factory->user->create_and_get( array( 'role' => 'administrator' ) );
+		$admin->add_cap( 'frm_view_forms' );
+		wp_set_current_user( $admin->ID );
+		add_filter( 'frm_pro_installed', '__return_false', 99 );
+
+		try {
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$output = ob_get_clean();
+
+			$this->assertStringContainsString( 'page=formidable-pro-upgrade', $output );
+			$this->assertStringContainsString( '"_blank"', $output );
+			$this->assertStringContainsString( '"noopener"', $output );
+
+			add_filter( 'frm_pro_installed', '__return_true', 100 );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed while Pro is installed.' );
+			remove_filter( 'frm_pro_installed', '__return_true', 100 );
+
+			wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without access to the menu.' );
+
+			// An administrator without frm_view_forms (has activate_plugins only).
+			wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without frm_view_forms.' );
+
+			// An editor with frm_view_forms (lacks activate_plugins).
+			$editor = $this->factory->user->create_and_get( array( 'role' => 'editor' ) );
+			$editor->add_cap( 'frm_view_forms' );
+			wp_set_current_user( $editor->ID );
+			ob_start();
+			FrmAddonsController::open_upgrade_submenu_in_new_tab();
+			$this->assertSame( '', ob_get_clean(), 'The script was printed for a user without activate_plugins.' );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_false', 99 );
+			wp_set_current_user( $previous_user );
+		}
+	}
+
 	public function test_url_is_allowed() {
 		add_filter( 'frm_allowed_external_urls', '__return_empty_array' );
 		$allowed_download_urls = $this->run_private_method( array( 'FrmAddonsController', 'allowed_external_urls' ) );
@@ -213,6 +266,72 @@ class test_FrmAddonsController extends FrmUnitTest {
 		} finally {
 			remove_filter( 'frm_installed_addons', $register );
 		}
+	}
+
+	/**
+	 * WP-Cron, WP-CLI and automatic updates rebuild the update_plugins transient outside of wp-admin.
+	 *
+	 * @covers FrmAddonsController::load_hooks
+	 *
+	 * @return void
+	 */
+	public function test_update_check_is_registered_outside_admin() {
+		$this->assertFalse( is_admin(), 'This test needs a request outside of wp-admin.' );
+		$this->assertSame( 10, has_filter( 'pre_set_site_transient_update_plugins', 'FrmAddonsController::check_update' ) );
+	}
+
+	/**
+	 * A licensed update must reach the transient when it is rebuilt outside of wp-admin.
+	 *
+	 * @covers FrmAddonsController::check_update
+	 *
+	 * @return void
+	 */
+	public function test_update_is_added_when_the_transient_is_rebuilt_outside_admin() {
+		$license_key      = 'fixture-license';
+		$addon            = new stdClass();
+		$addon->store_url = 'https://formidableforms.com';
+		$addon->license   = $license_key;
+		$register         = static function ( $plugins ) use ( $addon ) {
+			$plugins['formidable_pro'] = $addon;
+			return $plugins;
+		};
+		$feed             = array(
+			'93790' => array(
+				'title'       => 'Formidable Forms',
+				'plugin'      => 'formidable/formidable.php',
+				'new_version' => '999.0',
+				'package'     => 'https://downloads.formidableforms.com/fixture.zip',
+			),
+		);
+		$request          = static function () use ( $feed ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( $feed ),
+				'headers'  => array(),
+			);
+		};
+		$api              = new FrmFormApi( $license_key );
+		$api->reset_cached();
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+		add_filter( 'frm_installed_addons', $register );
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			set_site_transient( 'update_plugins', new stdClass() );
+			$transient = get_site_transient( 'update_plugins' );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+			remove_filter( 'frm_installed_addons', $register );
+			remove_filter( 'pre_http_request', $request );
+			$api->reset_cached();
+			delete_site_transient( 'update_plugins' );
+		}
+
+		$this->assertFalse( is_admin() );
+		$this->assertArrayHasKey( 'formidable/formidable.php', $transient->response ?? array(), 'The update should be in the transient.' );
+		$this->assertSame( '999.0', $transient->response['formidable/formidable.php']->new_version );
 	}
 
 	/**

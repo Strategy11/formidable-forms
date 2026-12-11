@@ -1,5 +1,9 @@
 {
 	"formidable-dashboard": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -14,9 +18,9 @@
 		}
 	},
 	"formidable-form-list": {
-		"label_content_exists": {
-			"reason": "Form-row checkbox labels have no descriptive text. The number depends on the forms in the list.",
-			"observedViolations": 1
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
 		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
@@ -40,6 +44,10 @@
 		}
 	},
 	"formidable-entries": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -88,6 +96,10 @@
 		}
 	},
 	"formidable-applications": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -102,6 +114,10 @@
 		}
 	},
 	"formidable-form-templates": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"element_tabbable_role_valid": {
 			"reason": "Template categories and cards use tabindex with listitem roles. Totals vary with the live template catalog.",
 			"observedViolations": 452
@@ -120,6 +136,10 @@
 		}
 	},
 	"formidable-import": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -138,6 +158,10 @@
 		}
 	},
 	"formidable-settings": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -152,6 +176,10 @@
 		}
 	},
 	"formidable-addons": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"element_tabbable_role_valid": {
 			"reason": "Add-on categories and cards use tabindex with listitem roles. Totals vary with the live add-on catalog.",
 			"observedViolations": 67
@@ -178,6 +206,10 @@
 			"reason": "The SMTP page number illustrations use aside elements without complementary landmark labels.",
 			"maxViolations": 2
 		},
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
@@ -192,6 +224,10 @@
 		}
 	},
 	"formidable-trash": {
+		"element_orientation_unlocked": {
+			"reason": "The WordPress sidebar collapse button icon is rotated with a CSS transform.",
+			"maxViolations": 1
+		},
 		"label_name_visible": {
 			"reason": "The WordPress sidebar collapse button accessible name does not contain its visible label.",
 			"maxViolations": 1
