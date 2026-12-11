@@ -65,6 +65,39 @@ class test_FrmEntriesListHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * The form column prints its own link, so the entry link must not wrap it. A link inside a link
+	 * leaves the outer one empty, which the dashboard's all forms list showed.
+	 */
+	public function test_single_row_keeps_entry_link_out_of_form_column() {
+		FrmAppHelper::set_current_screen_and_hook_suffix();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$form_id     = $this->factory->form->create( array( 'name' => 'Contact' ) );
+		$list_helper = new FrmEntriesListHelper( array( 'params' => array( 'form' => 0 ) ) );
+		$columns     = array(
+			'cb'        => '',
+			'0_form_id' => 'Form',
+			'0_name'    => 'Entry Name',
+		);
+		$this->set_private_property( $list_helper, '_column_headers', array( $columns, array(), array(), '0_form_id' ) );
+
+		$item = (object) array(
+			'id'          => 7,
+			'form_id'     => $form_id,
+			'name'        => 'My entry',
+			'post_id'     => 0,
+			'description' => array(),
+			'metas'       => array(),
+		);
+		$row  = $list_helper->single_row( $item );
+
+		$this->assertStringNotContainsString( 'class="row-title" ><a', $row );
+		// The form column shows the form name, linked when the user can edit forms, and nothing else.
+		$this->assertMatchesRegularExpression( '/column-0_form_id[^>]*>(<a href="[^"]*">)?Contact(<\/a>)?<\/td>/', $row );
+		$this->assertMatchesRegularExpression( '/column-0_name[^>]*><a href="[^"]*" class="row-title" >My entry<\/a>/', $row );
+	}
+
+	/**
 	 * @param stdClass $item
 	 * @param string   $column_name
 	 */

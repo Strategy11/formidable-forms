@@ -621,7 +621,10 @@ class FrmEntryValidate {
 
 		$new_errors = $field_obj->validate( $args );
 
-		if ( $new_errors && $field_obj instanceof FrmFieldCaptcha && ! empty( $args['is_new_submission'] ) ) {
+		// A draft is not a submission. Flagging it would save the draft as a spam entry.
+		$saving_draft = FrmEntriesHelper::DRAFT_ENTRY_STATUS === FrmAppHelper::get_post_param( 'frm_saving_draft', 0, 'absint' );
+
+		if ( $new_errors && $field_obj instanceof FrmFieldCaptcha && ! empty( $args['is_new_submission'] ) && ! $saving_draft ) {
 			$error_key = 'field' . $args['id'];
 			$reason    = $field_obj->get_validation_failure_reason();
 
