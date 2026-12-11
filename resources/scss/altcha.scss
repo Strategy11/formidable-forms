@@ -34,3 +34,28 @@
 	background-color: var(--altcha-color-success);
 	border-color: var(--altcha-color-success);
 }
+
+/*
+ * Honor the visitor's reduced motion setting. The widget's spinner turns until verification
+ * ends, and the overlay and bottom sheet layouts slide in. ALTCHA moves those two layouts to
+ * the end of the page, outside the widget, so they are matched by their own attributes.
+ * The slide-ins keep their end state, so they still show, just without moving.
+ */
+@media (prefers-reduced-motion: reduce) {
+
+	.frm-altcha-widget,
+	body .altcha[data-display],
+	body .altcha-popover[data-display] {
+		--altcha-transition-duration: 0.01ms;
+		--altcha-checkbox-transition-duration: 0.01ms;
+	}
+
+	.frm-altcha-widget .altcha-spinner {
+		animation: none;
+	}
+
+	body .altcha[data-display="overlay"],
+	body .altcha-popover[data-display="bottomsheet"] {
+		animation-duration: 0.01ms;
+	}
+}

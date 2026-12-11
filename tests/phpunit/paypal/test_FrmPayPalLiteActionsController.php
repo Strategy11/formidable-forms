@@ -328,4 +328,68 @@ class test_FrmPayPalLiteActionsController extends FrmUnitTest {
 	private function get_country_codes_for_js( $action_settings ) {
 		return $this->run_private_method( array( 'FrmPayPalLiteActionsController', 'get_country_codes_for_js' ), array( $action_settings ) );
 	}
+
+	/**
+	 * Subscriptions always show PayPal buttons, so their button settings stay visible with a saved card only layout.
+	 *
+	 * @covers FrmPayPalLiteActionsController::add_button_settings_section
+	 */
+	public function test_button_settings_stay_visible_for_recurring_card_only_actions() {
+		$this->assertStringNotContainsString( 'frm_hidden', $this->get_button_settings_wrapper_class( 'recurring', 'card_only' ), 'Recurring actions always show PayPal buttons.' );
+		$this->assertStringContainsString( 'frm_hidden', $this->get_button_settings_wrapper_class( 'single', 'card_only' ), 'One time card only actions show no PayPal buttons.' );
+
+		$wrapper_class = $this->get_button_settings_wrapper_class( 'single', 'card_and_checkout' );
+		$this->assertStringNotContainsString( 'frm_hidden', $wrapper_class, 'Actions with PayPal buttons show their settings.' );
+	}
+
+	/**
+	 * Every button setting label points to its control, with IDs unique to the action.
+	 *
+	 * @covers FrmPayPalLiteActionsController::add_button_settings_section
+	 */
+	public function test_button_settings_labels_point_to_their_controls() {
+		$html = $this->render_button_settings( array( 'type' => 'single' ) );
+
+		foreach ( array( 'button_color', 'button_label', 'button_border_radius' ) as $setting ) {
+			$id = $setting . '_7';
+			$this->assertStringContainsString( '<label for="' . $id . '">', $html, 'The ' . $setting . ' label should point to its control.' );
+			$this->assertSame( 1, substr_count( $html, 'id="' . $id . '"' ), 'The ' . $setting . ' control should have the ID the label points to.' );
+		}
+
+		$this->assertStringNotContainsString( 'id="button_border_radius"', $html, 'The border radius ID should be unique to the action.' );
+	}
+
+	/**
+	 * @param string $type   The payment type.
+	 * @param string $layout The PayPal layout.
+	 *
+	 * @return string The class attribute of the button settings wrapper.
+	 */
+	private function get_button_settings_wrapper_class( $type, $layout ) {
+		$html = $this->render_button_settings(
+			array(
+				'type'          => $type,
+				'paypal_layout' => $layout,
+			)
+		);
+		$this->assertSame( 1, preg_match( '/<div class="([^"]*frm_paypal_button_settings[^"]*)"/', $html, $matches ), 'The button settings wrapper should be printed.' );
+		return $matches[1];
+	}
+
+	/**
+	 * @param array $post_content Payment action settings.
+	 *
+	 * @return string
+	 */
+	private function render_button_settings( $post_content ) {
+		$action_control         = new FrmTransLiteAction();
+		$action_control->number = 7;
+		$form_action            = (object) array(
+			'post_content' => array_merge( array( 'gateway' => array( 'paypal' ) ), $post_content ),
+		);
+
+		ob_start();
+		FrmPayPalLiteActionsController::add_button_settings_section( $action_control, $form_action );
+		return (string) ob_get_clean();
+	}
 }

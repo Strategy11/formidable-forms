@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * ALTCHA integration with Lite's Captcha field.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmAltchaController {
 
@@ -30,9 +30,16 @@ class FrmAltchaController {
 	private static $pending = array();
 
 	/**
+	 * Solutions spent while validating the current entry, keyed by challenge ID.
+	 *
+	 * @var array<string, string>
+	 */
+	private static $claimed = array();
+
+	/**
 	 * Whether ALTCHA is the active captcha type.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return bool
 	 */
@@ -46,7 +53,7 @@ class FrmAltchaController {
 	 * Lite registers the URL under its captcha-api handle, so the widget loads once however
 	 * many captcha fields the page has.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -61,7 +68,7 @@ class FrmAltchaController {
 	 * Lite reads the result like a siteverify response. Failures keep Lite's behavior, so
 	 * the field's error message and the CAPTCHA spam handling setting apply as usual.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param FrmAltchaSettings $captcha_settings The active captcha type's settings.
 	 * @param array|object      $field            The captcha field.
@@ -103,7 +110,7 @@ class FrmAltchaController {
 	 * ALTCHA it means the visitor submitted before verifying, for example before clicking the checkbox
 	 * in the "Only when the visitor clicks the checkbox" mode, so the message the widget shows is used.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array  $errors       Validation errors so far.
 	 * @param object $posted_field The field being validated.
@@ -135,7 +142,7 @@ class FrmAltchaController {
 	 *
 	 * If a parallel request with the same payload spent it first, the entry is rejected.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $errors Validation errors so far.
 	 *
@@ -144,6 +151,7 @@ class FrmAltchaController {
 	public static function claim_solution( $errors ) {
 		$solutions     = self::$pending;
 		self::$pending = array();
+		self::$claimed = array();
 
 		if ( ! is_array( $errors ) || array() !== $errors ) {
 			return $errors;
@@ -157,9 +165,34 @@ class FrmAltchaController {
 	}
 
 	/**
+	 * Give back the solutions spent for an entry that frm_entries_before_create rejected, like a
+	 * total that does not match. The entry is not created, so the visitor can submit again.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array|string $errors Errors that stop the entry from being created.
+	 *
+	 * @return array|string
+	 */
+	public static function release_solutions( $errors ) {
+		$claimed       = self::$claimed;
+		self::$claimed = array();
+
+		if ( ! $errors ) {
+			return $errors;
+		}
+
+		foreach ( $claimed as $id ) {
+			FrmAltchaReplayHelper::release( $id );
+		}
+
+		return $errors;
+	}
+
+	/**
 	 * Spend one verified solution, and add the captcha field's error when it cannot be spent.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array                                                           $errors  Validation errors so far.
 	 * @param array{id: string, expires: int, field_id: int, message: string} $pending The verified solution.
@@ -168,6 +201,7 @@ class FrmAltchaController {
 	 */
 	private static function claim_pending_solution( $errors, $pending ) {
 		if ( FrmAltchaReplayHelper::claim( $pending['id'], $pending['expires'] ) ) {
+			self::$claimed[ $pending['id'] ] = $pending['id'];
 			return $errors;
 		}
 
@@ -178,7 +212,7 @@ class FrmAltchaController {
 		 *
 		 * Other rejections go through Lite's frm_captcha_validation_failed action.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param string      $reason replayed when the solution was already spent, or storage_failed
 		 *                            when the replay table could not be created or written.
@@ -201,12 +235,13 @@ class FrmAltchaController {
 	 *
 	 * Challenges are random and single use, so the response must never be cached.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
 	public static function send_challenge() {
 		nocache_headers();
+
 		if ( ! headers_sent() ) {
 			header( 'Cache-Control: no-store, no-cache, must-revalidate, max-age=0', true );
 		}
@@ -218,7 +253,7 @@ class FrmAltchaController {
 	/**
 	 * Load the widget for a form with a captcha field anywhere, so it is ready when a later page loads over AJAX.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $params Form parameters, including form_id.
 	 *
@@ -245,7 +280,7 @@ class FrmAltchaController {
 	 * The widget script URL. WordPress adds the plugin version when it prints the tag, so a new
 	 * build is never served from cache.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -269,7 +304,7 @@ class FrmAltchaController {
 	/**
 	 * Find the selected translation, falling back to the base language and then English.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string Translation filename without its extension, or empty for built-in English.
 	 */
@@ -310,7 +345,7 @@ class FrmAltchaController {
 	 * The widget only matches a translation with the same base language, so a locale such as nn-no
 	 * would show English next to the loaded nb translation.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -322,7 +357,7 @@ class FrmAltchaController {
 	/**
 	 * The stylesheet that maps the active form style onto the widget.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -334,7 +369,7 @@ class FrmAltchaController {
 	/**
 	 * Show an ALTCHA preview in the form builder instead of a missing image.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $url        Preview image URL.
 	 * @param string $image_name Active captcha type.
@@ -346,13 +381,17 @@ class FrmAltchaController {
 			return $url;
 		}
 
-		return FrmAppHelper::plugin_url() . '/images/altcha.svg';
+		// Match the front end, which hides the footer link when the setting is on.
+		$settings = FrmAltchaHelper::get_settings();
+		$image    = 1 === $settings['hide_footer'] ? 'altcha-no-footer.svg' : 'altcha.svg';
+
+		return FrmAppHelper::plugin_url() . '/images/' . $image;
 	}
 
 	/**
 	 * The widget language, from the site locale. The widget falls back to the base language, then English.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
@@ -362,7 +401,7 @@ class FrmAltchaController {
 		/**
 		 * Filters the ALTCHA widget language, such as de or pt-br.
 		 *
-		 * @since x.x
+		 * @since 7.2
 		 *
 		 * @param string $language Language code.
 		 */
@@ -374,7 +413,7 @@ class FrmAltchaController {
 	/**
 	 * The captcha field's own error message, or the global one, like Lite.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array|object $field The captcha field.
 	 *
