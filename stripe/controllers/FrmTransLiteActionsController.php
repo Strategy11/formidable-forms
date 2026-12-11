@@ -534,6 +534,8 @@ class FrmTransLiteActionsController {
 
 	/**
 	 * These settings are included in frm_stripe_vars.settings global JavaScript object on Stripe forms.
+	 * The credit_card setting tells each gateway script which Payment field is its own, so a form with
+	 * a Stripe action and a PayPal action can render both gateways in their own fields.
 	 *
 	 * @param int $form_id
 	 *
@@ -545,15 +547,16 @@ class FrmTransLiteActionsController {
 
 		foreach ( $payment_actions as $payment_action ) {
 			$settings_for_action = array(
-				'id'         => $payment_action->ID,
-				'first_name' => $payment_action->post_content['billing_first_name'],
-				'last_name'  => $payment_action->post_content['billing_last_name'],
-				'address'    => $payment_action->post_content['billing_address'] ?? '',
-				'gateways'   => $payment_action->post_content['gateway'],
-				'fields'     => self::get_fields_for_price( $payment_action ),
-				'one'        => $payment_action->post_content['type'],
-				'email'      => $payment_action->post_content['email'],
-				'layout'     => $payment_action->post_content['layout'] ?? '',
+				'id'          => $payment_action->ID,
+				'first_name'  => $payment_action->post_content['billing_first_name'],
+				'last_name'   => $payment_action->post_content['billing_last_name'],
+				'address'     => $payment_action->post_content['billing_address'] ?? '',
+				'gateways'    => $payment_action->post_content['gateway'],
+				'fields'      => self::get_fields_for_price( $payment_action ),
+				'one'         => $payment_action->post_content['type'],
+				'email'       => $payment_action->post_content['email'],
+				'layout'      => $payment_action->post_content['layout'] ?? '',
+				'credit_card' => (int) ( $payment_action->post_content['credit_card'] ?? 0 ),
 			);
 
 			/**
@@ -562,7 +565,7 @@ class FrmTransLiteActionsController {
 			 */
 			$settings_for_action = apply_filters( 'frm_trans_settings_for_js', $settings_for_action, $payment_action );
 			$action_settings[]   = $settings_for_action;
-		}
+		}//end foreach
 
 		return $action_settings;
 	}
@@ -757,11 +760,13 @@ class FrmTransLiteActionsController {
 	/**
 	 * A credit card field is added automatically if missing before a Stripe action is updated.
 	 *
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_credit_card_field( $form_id ) {
+	public static function add_a_credit_card_field( $form_id ) {
 		return self::add_a_field( $form_id, 'credit_card', __( 'Payment', 'formidable' ) );
 	}
 
@@ -769,11 +774,13 @@ class FrmTransLiteActionsController {
 	 * A gateway field is added automatically for compatibility with the Stripe add on.
 	 * The gateway field is not important for the Stripe Lite implementation.
 	 *
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_gateway_field( $form_id ) {
+	public static function add_a_gateway_field( $form_id ) {
 		return self::add_a_field( $form_id, 'gateway', __( 'Payment Method', 'formidable' ) );
 	}
 
@@ -795,13 +802,14 @@ class FrmTransLiteActionsController {
 	 * When auto-injecting a field, ensure it is placed before the submit button.
 	 *
 	 * @since 6.29
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 * @param int $field_order
 	 *
 	 * @return int
 	 */
-	private static function get_field_order_before_submit( $form_id, $field_order ) {
+	public static function get_field_order_before_submit( $form_id, $field_order ) {
 		$submit_field = FrmSubmitHelper::get_submit_field( $form_id );
 
 		if ( ! $submit_field || $field_order < (int) $submit_field->field_order ) {
