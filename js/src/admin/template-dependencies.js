@@ -18,15 +18,24 @@ const MODAL_ID = 'frmTemplateDependenciesModal';
  *
  * @param {Array}       addons   Missing dependencies returned by the server.
  * @param {HTMLElement} opener   The template control that opened the dialog.
- * @param {Function}    onImport Retry the import. Pass true to import without the add-ons.
+ * @param {Function}    onImport Retry the import. Pass true to import without the add-ons, and the names of the add-ons set up.
+ * @param {Array}       setUp    Names of add-ons that reported a successful setup before this check.
  * @return {void}
  */
-export function showTemplateDependencies( addons, opener, onImport ) {
+export function showTemplateDependencies( addons, opener, onImport, setUp = [] ) {
 	const progress = span( { className: 'screen-reader-text' } );
 	progress.setAttribute( 'role', 'status' );
 	const rows = addons.map( addon => createDependencyRow( addon, progress ) );
 	const pending = rows.filter( row => row.addon.action );
 	const manual = rows.filter( row => ! row.addon.action );
+
+	// An add-on can report success, then fail to load or deactivate itself.
+	const stuck = rows.filter( row => setUp.includes( row.addon.name ) );
+	stuck.forEach( row => row.fail( sprintf(
+		// translators: %s: Add-on name.
+		__( '%s reported success but is still not active. It may need a newer version of Formidable Forms or another plugin. Check the Plugins page for details.', 'formidable' ),
+		row.addon.name
+	) ) );
 
 	const description = tag( 'p', {
 		id: `${ MODAL_ID }-description`,
@@ -71,7 +80,7 @@ export function showTemplateDependencies( addons, opener, onImport ) {
 		text: __( 'Use Template Anyway', 'formidable' )
 	} );
 	skipButton.type = 'button';
-	skipButton.hidden = Boolean( pending.length );
+	skipButton.hidden = Boolean( pending.length ) && ! stuck.length;
 	skipButton.addEventListener( 'click', () => {
 		closeButton.click();
 		onImport( true );
@@ -153,7 +162,7 @@ export function showTemplateDependencies( addons, opener, onImport ) {
 		}
 
 		closeButton.click();
-		onImport();
+		onImport( false, pending.map( row => row.addon.name ) );
 	} );
 }
 
@@ -178,7 +187,7 @@ function getPrimaryLabel( pending ) {
  *
  * @param {Object}      addon    The add-on name, description and available action.
  * @param {HTMLElement} progress The live region for setup updates.
- * @return {Object} The row element, its add-on and an activate function.
+ * @return {Object} The row element, its add-on, and functions to activate it or show an error.
  */
 function createDependencyRow( addon, progress ) {
 	const status = span( { className: 'frm-meta-tag frm-grey-tag frm-text-xs frm-template-deps-status' } );
@@ -269,5 +278,6 @@ function createDependencyRow( addon, progress ) {
 		return false;
 	}
 
+	row.fail = fail;
 	return row;
 }
