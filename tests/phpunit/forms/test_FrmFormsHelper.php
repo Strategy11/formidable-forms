@@ -634,6 +634,24 @@ class test_FrmFormsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmFormsHelper::replace_shortcodes
+	 */
+	public function test_replace_shortcodes_ignores_array_entry_param() {
+		$form           = new stdClass();
+		$form->name     = 'Test';
+		$form->form_key = 'test';
+		$_GET['entry']  = array( 'x' );
+
+		try {
+			$html = FrmFormsHelper::replace_shortcodes( '<legend>[entry_key]</legend>', $form );
+		} finally {
+			unset( $_GET['entry'] );
+		}
+
+		$this->assertSame( '<legend></legend>', $html );
+	}
+
+	/**
 	 * @covers FrmFormsHelper::auto_add_end_section_fields
 	 */
 	public function test_auto_add_end_section_fields_only_builds_values_when_needed() {
