@@ -115,6 +115,22 @@ function remapMarkup( element, fromId, toId, references ) {
 }
 
 /**
+ * Point a copied dropdown's options at the duplicate's boxes instead of the original's.
+ *
+ * @since 7.2
+ * @param {HTMLElement} select The detached copy of the source dropdown.
+ * @param {string}      fromId The source field ID.
+ * @param {string}      toId   The duplicate field ID.
+ * @return {void}
+ */
+function remapDependencies( select, fromId, toId ) {
+	const ownerSuffix = new RegExp( `-${ fromId }$` );
+	select.querySelectorAll( '[data-dependency]' ).forEach( option => {
+		option.dataset.dependency = option.dataset.dependency.replace( ownerSuffix, `-${ toId }` );
+	} );
+}
+
+/**
  * Restore snapshot values after dependency handlers refresh the duplicate's controls.
  *
  * @since 7.1
@@ -150,6 +166,7 @@ export function restoreFieldSettingValues( snapshot, settings ) {
 		}
 		if ( control.select ) {
 			const copy = cloneCurrentMarkup( control.select );
+			remapDependencies( copy, fromId, toId );
 			target.replaceChildren( ...copy.childNodes );
 		}
 		const differs = target.value !== control.value || target.checked !== control.checked || control.select !== null;

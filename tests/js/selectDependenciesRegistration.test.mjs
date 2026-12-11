@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 
 const source = readFileSync( new URL( '../../js/src/admin/admin.js', import.meta.url ), 'utf8' );
 const bundle = readFileSync( new URL( '../../js/formidable_admin.js', import.meta.url ), 'utf8' );
+const builderBundle = readFileSync( new URL( '../../js/formidable_builder.js', import.meta.url ), 'utf8' );
 
 /**
  * Run the real initSelectDependencies() and collect what it registers.
@@ -44,4 +45,8 @@ test( 'the builder applies select dependencies to deferred field settings when t
 
 test( 'the built admin script registers the same action', () => {
 	assert.match( bundle, /addAction\(\s*['"]frm_field_settings_loaded['"],\s*['"]formidable-select-dependencies['"]/ );
+} );
+
+test( 'the built builder script remaps a duplicate\'s dropdown dependencies', () => {
+	assert.match( builderBundle, /querySelectorAll\("\[data-dependency\]"\)\.forEach\(/ );
 } );

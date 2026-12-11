@@ -62,3 +62,16 @@ test( 'toggles every dependency select inside a container, such as a deferred se
 	toggleSelectDependenciesIn( container );
 	assert.equal( box.hidden, false );
 } );
+
+test( 'ignores a dependency that is not a valid selector', () => {
+	globalThis.document = { querySelector: () => {
+		throw new SyntaxError( 'not a selector' );
+	} };
+	assert.doesNotThrow( () => toggleSelectDependencies( formatSelect( 'custom' ) ) );
+	globalThis.document = { querySelector: selector => selector === '#custom-box' ? box : null };
+} );
+
+test( 'ignores a settings loaded call that has no panel', () => {
+	assert.doesNotThrow( () => toggleSelectDependenciesIn( undefined ) );
+	assert.doesNotThrow( () => toggleSelectDependenciesIn( null ) );
+} );
