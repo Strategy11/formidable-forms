@@ -486,7 +486,7 @@ class FrmStyle {
 	 * Get a new version for the saved CSS. It is in the stylesheet URL, so it must change on every save
 	 * or a browser can keep its cached copy. A save in the same second as the last one moves it one past.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return string
 	 */
