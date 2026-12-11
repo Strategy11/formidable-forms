@@ -13,7 +13,8 @@ $button_attrs = array(
 );
 
 if ( $blocker ) {
-	$button_attrs['disabled'] = 'disabled';
+	$button_attrs['disabled']         = 'disabled';
+	$button_attrs['aria-describedby'] = 'frm-paypal-blocker-' . (int) $form_action->ID;
 }
 ?>
 <div class="frm_note_style frm-paypal-legacy-migration">
@@ -22,15 +23,15 @@ if ( $blocker ) {
 			<strong class="frm-text-grey-900"><?php esc_html_e( 'Convert to PayPal Commerce', 'formidable' ); ?></strong>
 		</p>
 		<p class="frm-mt-0 frm-mb-xs">
-			<?php esc_html_e( 'PayPal Standard is a legacy integration. Convert this action to a PayPal Commerce payment action to take payments on your form page, including cards, Pay Later and wallets. Your settings are copied to the new action and this legacy action is turned off.', 'formidable' ); ?>
+			<?php esc_html_e( 'Collect payments directly on your form with PayPal Commerce. Converting copies your settings to a new payment action and turns off this legacy action.', 'formidable' ); ?>
 		</p>
 		<p class="frm-mt-0 frm-mb-sm">
-			<?php esc_html_e( 'Save any unsaved changes to this form before converting. The page reloads afterward.', 'formidable' ); ?>
+			<?php esc_html_e( 'Save your form changes before converting. You can review the result before reloading.', 'formidable' ); ?>
 		</p>
 		<?php if ( $blocker ) : ?>
 			<div class="frm_warning_style frm-with-icon frm-mt-0 frm-mb-sm">
 				<?php FrmAppHelper::icon_by_class( 'frmfont frm_alert_icon', array( 'style' => 'width:24px' ) ); ?>
-				<span><?php echo esc_html( $blocker ); ?></span>
+				<span id="<?php echo esc_attr( $button_attrs['aria-describedby'] ); ?>"><?php echo esc_html( $blocker ); ?></span>
 			</div>
 		<?php endif; ?>
 		<button <?php FrmAppHelper::array_to_html_params( $button_attrs, true ); ?>>

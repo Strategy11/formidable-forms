@@ -3,6 +3,7 @@
 /**
  * @group ajax
  */
+#[\PHPUnit\Framework\Attributes\Group( 'ajax' )]
 class test_FrmPayPalLiteLegacyMigrationAjax extends FrmAjaxUnitTest {
 
 	public function setUp(): void {

@@ -55,6 +55,10 @@ class FrmPayPalLiteLegacyMigrationHelper {
 	 * @return string An empty string when the action can be migrated.
 	 */
 	public static function get_migration_blocker( $form_id, $legacy_settings = array(), $action_id = 0 ) {
+		if ( $action_id && 'publish' !== get_post_status( $action_id ) ) {
+			return __( 'Only active legacy PayPal actions can be converted.', 'formidable' );
+		}
+
 		$connection_error = FrmTransLiteAppHelper::get_gateway_connection_error( 'paypal' );
 
 		if ( $connection_error ) {
@@ -137,7 +141,31 @@ class FrmPayPalLiteLegacyMigrationHelper {
 			return new WP_Error( 'frm_paypal_invalid_action', __( 'That legacy PayPal action could not be found.', 'formidable' ) );
 		}
 
-		$form_id         = (int) $legacy_action->menu_order;
+		global $wpdb;
+
+		// Two admins can convert the same form before either request saves the replacement.
+		$lock = 'frm_paypal_' . md5( $wpdb->posts . ':' . $legacy_action->menu_order );
+
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
+			return new WP_Error( 'frm_paypal_migration_busy', __( 'Another conversion is in progress. Reload the page before trying again.', 'formidable' ) );
+		}
+
+		try {
+			return self::convert_action( $legacy_action );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		}
+	}
+
+	/**
+	 * Convert the legacy action while holding its form's migration lock.
+	 *
+	 * @param WP_Post $legacy_action The saved PayPal Standard action.
+	 *
+	 * @return array|WP_Error
+	 */
+	private static function convert_action( $legacy_action ) {
+		$form_id         = $legacy_action->menu_order;
 		$legacy_settings = self::get_settings_array( $legacy_action->post_content );
 		$blocker         = self::get_migration_blocker( $form_id, $legacy_settings, $legacy_action->ID );
 
@@ -235,7 +263,7 @@ class FrmPayPalLiteLegacyMigrationHelper {
 			'amount'      => self::convert_amount( $legacy ),
 			'currency'    => strtolower( self::get_legacy_currency( $legacy ) ),
 			'event'       => array( 'create' ),
-			'conditions'  => self::convert_conditions( $legacy['conditions'] ?? array() ),
+			'conditions'  => self::convert_conditions( $legacy['conditions'] ?? $legacy['paypal_list'] ?? array() ),
 		);
 
 		if ( '_donations' === $type ) {
@@ -426,7 +454,9 @@ class FrmPayPalLiteLegacyMigrationHelper {
 				);
 			}
 
-			if ( (float) ( $legacy['trial_amount'] ?? 0 ) > 0 ) {
+			$trial_amount = trim( (string) ( $legacy['trial_amount'] ?? '' ) );
+
+			if ( '' !== $trial_amount && ( ! is_numeric( $trial_amount ) || (float) $trial_amount > 0 ) ) {
 				$notes[] = __( 'PayPal Commerce trials are free, so the legacy trial amount was not copied.', 'formidable' );
 			}
 		}
@@ -514,16 +544,20 @@ class FrmPayPalLiteLegacyMigrationHelper {
 				}
 			}
 
+			if ( $new_events === $events ) {
+				continue;
+			}
+
 			$action_control = FrmFormActionsController::get_form_actions( $action->post_excerpt );
 
-			if ( $new_events === $events || ! is_object( $action_control ) ) {
+			if ( ! is_object( $action_control ) ) {
 				continue;
 			}
 
 			$action->post_content['event'] = $new_events;
 			$action_control->save_settings( $action );
 			++$changed;
-		}
+		}//end foreach
 
 		return $changed;
 	}

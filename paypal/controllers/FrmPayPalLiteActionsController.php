@@ -2705,8 +2705,9 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 		wp_enqueue_script(
 			'frm_paypal_admin',
 			FrmPayPalLiteAppHelper::plugin_url() . 'js/action.js',
-			array( 'wp-hooks', 'wp-i18n' ),
-			FrmAppHelper::plugin_version()
+			array( 'formidable_dom', 'wp-hooks', 'wp-i18n' ),
+			FrmAppHelper::plugin_version(),
+			true
 		);
 		wp_set_script_translations( 'frm_paypal_admin', 'formidable' );
 	}

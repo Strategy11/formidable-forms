@@ -51,6 +51,25 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 		$this->assertCount( 3, $notes, 'Trial approximation, paid trial changes and existing subscriptions are disclosed.' );
 	}
 
+	public function test_legacy_condition_list_and_dynamic_trial_amount() {
+		$notes    = array();
+		$settings = FrmPayPalLiteLegacyMigrationHelper::convert_settings(
+			array(
+				'paypal_type'      => '_xclick-subscriptions',
+				'paypal_item_name' => 'Membership',
+				'paypal_list'      => array( 'hide_field' => array( 42 ) ),
+				'trial'            => 1,
+				'trial_time'       => 'D',
+				'trial_amount'     => '[42]',
+			),
+			1,
+			$notes
+		);
+
+		$this->assertSame( 42, $settings['conditions'][0]['hide_field'] );
+		$this->assertStringContainsString( 'legacy trial amount', implode( ' ', $notes ) );
+	}
+
 	public function test_donations_report_the_conversion() {
 		$notes = array();
 		$value = FrmPayPalLiteLegacyMigrationHelper::convert_settings(
@@ -217,6 +236,7 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 			)
 		);
 		FrmFormAction::clear_cache();
+		$this->assertWPError( FrmPayPalLiteLegacyMigrationHelper::migrate( $other_id ), 'Converting a disabled action must not enable charges.' );
 		$this->assertIsArray( FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id ), 'A turned off legacy action should not block the conversion.' );
 	}
 
@@ -247,6 +267,7 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 		};
 
 		add_filter( 'wp_insert_post_empty_content', $fail, 10, 2 );
+
 		try {
 			$result = FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id );
 		} finally {
