@@ -299,6 +299,10 @@ class FrmStylesController {
 
 	/**
 	 * Load the saved CSS for every style in the styler.
+	 *
+	 * @since 7.2
+	 *
+	 * @return void
 	 */
 	private static function enqueue_saved_css() {
 		wp_enqueue_style( 'frm-custom-theme', admin_url( 'admin-ajax.php?action=frmpro_css&frm_scope_custom_css=1' ), array(), self::get_scoped_css_version() );

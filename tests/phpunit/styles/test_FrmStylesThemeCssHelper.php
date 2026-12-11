@@ -195,6 +195,11 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 			$css = FrmStylesThemeCssHelper::get_scoped_theme_css( '#preview' );
 			$this->assertStringContainsString( ':scope{font-family:Arial}', $css, 'The inline theme CSS must reach the preview.' );
 			$this->assertStringNotContainsString( '@media screen {' . "\n" . 'body', $css, 'Inline CSS is printed without the stylesheet media attribute.' );
+			$this->assertMatchesRegularExpression(
+				'/@media screen\s*\{\s*\.frm-test-preview\{color:blue\}\s*\}\s*:scope\{font-family:Arial\}/',
+				$css,
+				'The file rule stays in its media block and the inline rule follows it.'
+			);
 
 			$version = FrmStylesThemeCssHelper::get_version();
 			$font    = 'Georgia';
@@ -210,16 +215,80 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 	}
 
 	/**
-	 * Write an inert stylesheet for path validation tests.
-	 *
-	 * @param string $path Fixture path.
+	 * A theme file saved with a UTF-8 byte order mark must still have its leading body rule retargeted.
 	 */
-	private function create_stylesheet_fixture( $path ) {
+	public function test_byte_order_mark_is_stripped_from_theme_stylesheets() {
+		$path   = get_stylesheet_directory() . '/frm-theme-preview-' . wp_generate_uuid4() . '.css';
+		$key    = $this->run_private_method( array( 'FrmStylesThemeFilesHelper', 'get_discovery_cache_key' ) );
+		$filter = static function () use ( $path ) {
+			return array(
+				array(
+					'path'     => $path,
+					'base_url' => 'https://example.com/theme/',
+				),
+			);
+		};
+
+		add_filter( 'frm_preview_theme_stylesheets', $filter );
+
+		try {
+			$this->create_stylesheet_fixture( $path, "\xEF\xBB\xBF" . 'body{font-family:serif}' );
+			$css = FrmStylesThemeCssHelper::get_scoped_theme_css( '#preview' );
+
+			$this->assertStringContainsString( ':scope{font-family:serif}', $css );
+			$this->assertStringNotContainsString( "\xEF\xBB\xBF", $css );
+		} finally {
+			remove_filter( 'frm_preview_theme_stylesheets', $filter );
+			delete_transient( $key );
+			wp_delete_file( $path );
+		}
+	}
+
+	/**
+	 * The Customizer's Additional CSS is printed on the front end after the theme styles, so the preview needs it last, and editing it changes the version.
+	 */
+	public function test_additional_css_is_included_last_and_versioned() {
+		$custom = '.frm_description{color:purple}';
+		$filter = static function () use ( &$custom ) {
+			return $custom;
+		};
+
+		add_filter( 'wp_get_custom_css', $filter );
+
+		try {
+			$css = FrmStylesThemeCssHelper::get_scoped_theme_css( '#preview' );
+			$this->assertMatchesRegularExpression( '/\.frm_description\{color:purple\}\s*\}\s*$/', $css, 'Additional CSS must be the last rule in the scope.' );
+
+			$version = FrmStylesThemeCssHelper::get_version();
+			$custom  = '.frm_description{color:green}';
+			$this->assertNotSame( $version, FrmStylesThemeCssHelper::get_version(), 'Editing Additional CSS must change the preview version.' );
+		} finally {
+			remove_filter( 'wp_get_custom_css', $filter );
+		}
+	}
+
+	/**
+	 * A comment between two tokens must not join them, and a comment between a class and another class must not add a combinator.
+	 */
+	public function test_comments_keep_token_boundaries() {
+		$scoped = $this->run_private_method( array( 'FrmStylesThemeCssHelper', 'scope_css' ), array( 'p{margin:1px/**/2px}.a/**/.b{color:red}', '#preview' ) );
+
+		$this->assertStringContainsString( 'p{margin:1px 2px}', $scoped );
+		$this->assertStringContainsString( '.a.b{color:red}', $scoped );
+	}
+
+	/**
+	 * Write a stylesheet fixture, inert by default for path validation tests.
+	 *
+	 * @param string $path     Fixture path.
+	 * @param string $contents The CSS to write.
+	 */
+	private function create_stylesheet_fixture( $path, $contents = '.frm-test-preview{color:blue}' ) {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
 
 		$filesystem = new WP_Filesystem_Direct( null );
-		$this->assertTrue( $filesystem->put_contents( $path, '.frm-test-preview{color:blue}' ) );
+		$this->assertTrue( $filesystem->put_contents( $path, $contents ) );
 	}
 
 	public function test_scope_css_drops_conditional_root_rules() {

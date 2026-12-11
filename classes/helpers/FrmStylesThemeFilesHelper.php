@@ -98,6 +98,31 @@ class FrmStylesThemeFilesHelper {
 	}
 
 	/**
+	 * Read a stylesheet from the filesystem.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $path Absolute path to a CSS file.
+	 *
+	 * @return string Empty when the file is missing or unreadable.
+	 */
+	public static function read_file( $path ) {
+		if ( ! $path || ! is_file( $path ) || ! is_readable( $path ) ) {
+			return '';
+		}
+
+		// Not WP_Filesystem. On a site that uses FTP or SSH for file access it cannot read a local path.
+		$contents = file_get_contents( $path );
+
+		if ( ! is_string( $contents ) ) {
+			return '';
+		}
+
+		// A byte order mark would hide a leading `body` selector from the root selector check.
+		return str_starts_with( $contents, "\xEF\xBB\xBF" ) ? substr( $contents, 3 ) : $contents;
+	}
+
+	/**
 	 * The CSS a theme added with wp_add_inline_style() after one of its stylesheets.
 	 *
 	 * @since x.x

@@ -56,7 +56,7 @@ class FrmStylesThemeCssHelper {
 		FrmStylesThemeFilesHelper::cache_discovery( $stylesheets );
 
 		foreach ( $stylesheets as $stylesheet ) {
-			$contents = self::read_file( $stylesheet['resolved_path'] );
+			$contents = FrmStylesThemeFilesHelper::read_file( $stylesheet['resolved_path'] );
 
 			if ( '' !== $contents ) {
 				$contents = self::absolutize_urls( $contents, $stylesheet['base_url'] );
@@ -79,6 +79,9 @@ class FrmStylesThemeCssHelper {
 		}//end foreach
 
 		$css .= self::get_global_stylesheet();
+
+		// The Customizer's Additional CSS is printed after every stylesheet, so it goes last.
+		$css .= "\n" . self::absolutize_urls( wp_get_custom_css(), trailingslashit( home_url() ) );
 
 		return '' === trim( $css ) ? '' : self::scope_css( $css, $scope_root, $scope_limit );
 	}
@@ -115,7 +118,7 @@ class FrmStylesThemeCssHelper {
 			}
 		}
 
-		$fingerprint = substr( hash( 'sha256', $global_styles . $modified ), 0, 12 );
+		$fingerprint = substr( hash( 'sha256', $global_styles . $modified . wp_get_custom_css() ), 0, 12 );
 		return FrmAppHelper::plugin_version() . '-' . $theme->get_stylesheet() . '-' . $theme->get( 'Version' ) . '-' . $fingerprint;
 	}
 
@@ -372,26 +375,6 @@ class FrmStylesThemeCssHelper {
 		}
 
 		return $stylesheets;
-	}
-
-	/**
-	 * Read a stylesheet from the filesystem.
-	 *
-	 * @since x.x
-	 *
-	 * @param string $path Absolute path to a CSS file.
-	 *
-	 * @return string Empty when the file is missing or unreadable.
-	 */
-	private static function read_file( $path ) {
-		if ( ! $path || ! is_file( $path ) || ! is_readable( $path ) ) {
-			return '';
-		}
-
-		// Not WP_Filesystem. On a site that uses FTP or SSH for file access it cannot read a local path.
-		$contents = file_get_contents( $path );
-
-		return is_string( $contents ) ? $contents : '';
 	}
 
 	/**
@@ -902,6 +885,13 @@ class FrmStylesThemeCssHelper {
 
 				if ( false === $end ) {
 					break;
+				}
+
+				// Keep apart the tokens a comment separated, so `1px/**/2px` does not become `1px2px`.
+				if ( preg_match( '/(?<=[\w\x80-\xFF-])\/\*.*?\*\/(?=[\w\x80-\xFF-])/As', $css, $matches, 0, $index ) ) {
+					$css[ $end + 1 ] = ' ';
+					$index           = $end;
+					continue;
 				}
 
 				$index = $end + 1;
