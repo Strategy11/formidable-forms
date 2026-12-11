@@ -48,6 +48,25 @@ class test_FrmXMLController extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmXMLController::form
+	 */
+	public function test_export_table_headers_are_th() {
+		$this->set_user_by_role( 'administrator' );
+
+		ob_start();
+		FrmXMLController::form();
+		$html  = ob_get_clean();
+		$thead = substr( $html, strpos( $html, '<thead>' ), strpos( $html, '</thead>' ) - strpos( $html, '<thead>' ) );
+
+		$this->assertStringContainsString(
+			'<th scope="col" class="column-cb check-column">',
+			$thead,
+			'The Export table\'s cb column header cell must be a real <th scope="col">, not a <td>, for IBM table_headers_exists.'
+		);
+		$this->assertStringNotContainsString( '<td', $thead );
+	}
+
+	/**
 	 * The export table counts entries in one grouped query, excludes spam, and shows 0 for a form with no entries.
 	 *
 	 * @see FrmXMLController::form
