@@ -49,8 +49,13 @@ export function initializeWhatsNew( settings ) {
 		hideTimer = setTimeout( () => {
 			modal.hidden = true;
 		}, 220 );
-		const target = lastFocus && document.contains( lastFocus ) ? lastFocus : document.querySelector( '.frm-launcher__button' );
+		// Opened from the Help menu, which has closed since: focus goes back to the Help button instead.
+		const button = document.querySelector( '.frm-launcher__button' );
+		const target = lastFocus && document.contains( lastFocus ) && ! lastFocus.closest( '.frm-launcher__menu' ) ? lastFocus : button;
 		target?.focus( { preventScroll: true } );
+		if ( target !== document.activeElement ) {
+			button?.focus( { preventScroll: true } );
+		}
 	};
 
 	modal.addEventListener( 'click', event => {

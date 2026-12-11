@@ -755,10 +755,6 @@ class FrmAppController {
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
 		wp_set_script_translations( 'formidable-web-components', 'formidable' );
 
-		if ( self::should_show_floating_links() ) {
-			self::enqueue_floating_links( $plugin_url, $version );
-		}
-
 		$page               = FrmAppHelper::simple_get( 'page', 'sanitize_title' );
 		$admin_dependencies = self::get_admin_js_dependencies( $page, $plugin_url, $version );
 		wp_register_script( 'formidable_admin', $plugin_url . '/js/formidable_admin.js', $admin_dependencies, $version, true );
@@ -1028,31 +1024,6 @@ class FrmAppController {
 		if ( ! $should_avoid_loading_dropzone ) {
 			wp_enqueue_style( 'formidable-dropzone' );
 		}
-	}
-
-	/**
-	 * The floating links are not shown on every page.
-	 * They are also not shown if white labeling is being used.
-	 *
-	 * @since 6.8.4
-	 *
-	 * @return bool
-	 */
-	private static function should_show_floating_links() {
-		if ( ! FrmAppHelper::is_formidable_branding() ) {
-			return false;
-		}
-
-		$should_show = FrmAppHelper::is_formidable_admin() && ! FrmAppHelper::is_style_editor_page() && ! FrmAppHelper::is_admin_page( 'formidable-views-editor' ) && ! FrmAppHelper::simple_get( 'frm_action', 'sanitize_title' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-
-		/**
-		 * Filters whether the floating links should be displayed.
-		 *
-		 * @since 6.25.1
-		 *
-		 * @param bool $should_show Whether the floating links should be shown.
-		 */
-		return apply_filters( 'frm_should_show_floating_links', $should_show );
 	}
 
 	/**
@@ -1567,59 +1538,6 @@ class FrmAppController {
 		}
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/error-modal.php';
-	}
-
-	/**
-	 * Handles Floating Links' scripts and styles enqueueing.
-	 *
-	 * @since 6.4
-	 *
-	 * @param string $plugin_url URL of the plugin.
-	 * @param string $version Current version of the plugin.
-	 *
-	 * @return void
-	 */
-	private static function enqueue_floating_links( $plugin_url, $version ) {
-		if ( ! $plugin_url || ! $version ) {
-			// If any required parameters are missing, exit early.
-			return;
-		}
-
-		// Enqueue the Floating Links styles.
-		wp_enqueue_style( 's11-floating-links', $plugin_url . '/css/packages/s11-floating-links.css', array(), $version );
-
-		// Enqueue the Floating Links script.
-		wp_enqueue_script( 's11-floating-links', $plugin_url . '/js/packages/floating-links/s11-floating-links.js', array( 'formidable_admin' ), $version, true );
-
-		// Enqueue the config script.
-		wp_enqueue_script( 's11-floating-links-config', $plugin_url . '/js/packages/floating-links/config.js', array( 'wp-i18n' ), $version, true );
-
-		if ( function_exists( 'wp_set_script_translations' ) ) {
-			wp_set_script_translations( 's11-floating-links-config', 's11-' );
-		}
-
-		$upgrade_utm         = array(
-			'campaign' => 'floating-links',
-			'content'  => 'floating-links-upgrade',
-		);
-		$docs_utm            = array(
-			'campaign' => 'floating-links',
-			'content'  => 'floating-links-docs',
-		);
-		$floating_links_data = array(
-			'proIsInstalled'   => FrmAppHelper::pro_is_installed(),
-			'upgradeUrl'       => FrmAppHelper::admin_upgrade_link( $upgrade_utm ),
-			'documentationUrl' => FrmAppHelper::admin_upgrade_link( $docs_utm, 'knowledgebase/' ),
-		);
-		wp_localize_script( 's11-floating-links-config', 's11FloatingLinksData', $floating_links_data );
-
-		/**
-		 * Prompt Pro to load additional floating links scripts.
-		 * This is used to include images in the Inbox SlideIn when Pro is active.
-		 *
-		 * @since 6.8.4
-		 */
-		do_action( 'frm_enqueue_floating_links' );
 	}
 
 	/**
