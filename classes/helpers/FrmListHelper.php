@@ -1001,6 +1001,7 @@ class FrmListHelper {
 		}
 
 		foreach ( $columns as $column_key => $column_display_name ) {
+			$column_label   = $column_display_name;
 			$class          = array( 'manage-column', "column-$column_key" );
 			$aria_sort_attr = '';
 			$order_text     = '';
@@ -1075,8 +1076,8 @@ class FrmListHelper {
 			}
 
 			if ( ! $this->has_min_items() && ! $with_id ) {
-				// Hide the labels but show the border.
-				$column_display_name = '';
+				// Hide the labels visually but show the border. Header cells keep their name for screen readers, except the checkbox cell, which stays empty.
+				$column_display_name = 'cb' === $column_key ? '' : '<span class="screen-reader-text">' . esc_html( wp_strip_all_tags( $column_label ) ) . '</span>';
 			}
 			echo "<th scope=\"col\" $id $class $aria_sort_attr>$column_display_name</th>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}//end foreach

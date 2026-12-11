@@ -144,7 +144,7 @@ describe( 'Fields in the form builder', () => {
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.log( "Enabling the 'Validate this form with javascript' setting" );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( ':nth-child(3) > td > .frm_inline_block', { timeout: 5000 } ).should( 'contain', 'Validate this form with javascript' );
 		// A bare .should('be.visible') times out here - #wpbody-content measures 1280x0 even
 		// with a 10s timeout, so it doesn't self-resolve. .scrollIntoView() first reliably
@@ -236,7 +236,7 @@ describe( 'Fields in the form builder', () => {
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.log( "Enabling the 'Validate this form with javascript' setting" );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		// Same #wpbody-content visibility workaround as the javascript setting test above.
 		cy.get( '#js_validate' ).scrollIntoView().should( 'be.visible' ).click();
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
