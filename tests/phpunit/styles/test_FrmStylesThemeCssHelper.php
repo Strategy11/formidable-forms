@@ -32,6 +32,14 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 		);
 	}
 
+	public function test_strip_html_replaces_escaped_less_than_in_string() {
+		$css = '.a:before{content:"\\<"} .b:before{content:"\\\\<"} .c{color:red}';
+		$this->assertSame(
+			'.a:before{content:"\3C "} .b:before{content:"\\\\\3C "} .c{color:red}',
+			$this->run_private_method( array( 'FrmStylesController', 'strip_preview_theme_css_html' ), array( $css ) )
+		);
+	}
+
 	public function test_scope_css_normalizes_compact_media_ranges() {
 		$scoped = $this->run_private_method(
 			array( 'FrmStylesThemeCssHelper', 'scope_css' ),

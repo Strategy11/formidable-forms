@@ -254,6 +254,7 @@ class FrmStylesController {
 	 *
 	 * A `<` inside a CSS string or comment, such as `content:"<"`, is escaped as `\3C` first.
 	 * Otherwise strip_tags() reads it as the start of a tag and drops the rest of the stylesheet.
+	 * A CSS escape such as `\<` is replaced as a whole, so it does not turn into a literal backslash.
 	 *
 	 * @since x.x
 	 *
@@ -265,7 +266,15 @@ class FrmStylesController {
 		$escaped = preg_replace_callback(
 			'/\/\*.*?(?:\*\/|$)|"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"|\'[^\'\\\\]*+(?:\\\\.[^\'\\\\]*+)*+\'/s',
 			static function ( $matches ) {
-				return str_replace( '<', '\3C ', $matches[0] );
+				// strtr() consumes an escaped backslash first, so a CSS escape such as \< becomes \3C instead of \\3C.
+				return strtr(
+					$matches[0],
+					array(
+						'\\\\' => '\\\\',
+						'\\<'  => '\3C ',
+						'<'    => '\3C ',
+					)
+				);
 			},
 			$css
 		);
