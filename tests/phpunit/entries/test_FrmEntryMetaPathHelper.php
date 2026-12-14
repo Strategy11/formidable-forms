@@ -54,6 +54,12 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 		$this->assertSame( 'Created', $_POST['item_meta'][10][0][20][0][30], 'Writing should initialize missing parent arrays.' );
 	}
 
+	public function test_write_initializes_a_null_submission() {
+		$posted = null;
+		FrmEntryMetaPathHelper::set_posted_value( $posted, 30, 'New', array( 'item_meta_path' => array( 10, 0 ) ) );
+		$this->assertSame( array( 'item_meta' => array( 10 => array( 0 => array( 30 => 'New' ) ) ) ), $posted );
+	}
+
 	public function test_empty_path_retains_existing_parent_arguments() {
 		$_POST['item_meta'] = array();
 		$args               = array(
