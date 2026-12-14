@@ -672,6 +672,8 @@ class FrmStyle {
 		// Hydrate by ID, not a second get_posts() call: a pre_get_posts filter that emptied the query above would empty this too.
 		$temp_styles = array();
 
+		_prime_post_caches( $style_ids, false, false );
+
 		foreach ( $style_ids as $style_id ) {
 			$style = get_post( $style_id );
 
