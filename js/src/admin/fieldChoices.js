@@ -1,4 +1,4 @@
-module.exports = function createFieldChoices( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } ) {
+module.exports = function createFieldChoices( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, moveFieldSettings, prepareLoadedFieldMarkup, renderDropdownPreview } ) {
 	const { div, img, tag } = frmDom;
 
 	/**
@@ -63,6 +63,8 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 
 			if ( updateValueSelect ) {
 				updateValueSelect( valueSelect );
+				// A panel beside its preview is outside the save form, so move it in to save the updated value.
+				moveFieldSettings( row.closest( '.frm-single-settings' ) );
 				continue;
 			}
 
