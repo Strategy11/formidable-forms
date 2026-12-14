@@ -146,7 +146,10 @@ class FrmPayPalLiteLegacyMigrationHelper {
 		// Two admins can convert the same form before either request saves the replacement.
 		$lock = 'frm_paypal_' . md5( $wpdb->posts . ':' . $legacy_action->menu_order );
 
-		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ) ) {
+		$got_lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) );
+
+		// Only an explicit 0 means another request holds the lock. Databases without GET_LOCK, like SQLite, return something else.
+		if ( '0' === (string) $got_lock ) {
 			return new WP_Error( 'frm_paypal_migration_busy', __( 'Another conversion is in progress. Reload the page before trying again.', 'formidable' ) );
 		}
 

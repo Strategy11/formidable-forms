@@ -241,6 +241,76 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 	}
 
 	/**
+	 * A disabled legacy action cannot be converted, even when it is the only one on the form.
+	 */
+	public function test_migrate_rejects_a_disabled_legacy_action() {
+		$legacy_id = $this->create_legacy_action( 'draft' );
+		$form_id   = (int) get_post( $legacy_id )->menu_order;
+
+		$this->assertWPError( FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id ), 'Converting a disabled action must not enable charges.' );
+		$this->assertSame( 'draft', get_post_status( $legacy_id ), 'The disabled legacy action should stay off.' );
+		$this->assertFalse( FrmFormAction::form_has_action_type( $form_id, 'payment' ), 'No payment action should be created.' );
+	}
+
+	/**
+	 * A conversion already running for the same form blocks a second one.
+	 */
+	public function test_migrate_is_busy_while_another_request_holds_the_form_lock() {
+		global $wpdb;
+
+		if ( ! class_exists( 'mysqli' ) || ! ( $wpdb->dbh instanceof mysqli ) ) {
+			$this->markTestSkipped( 'The form lock needs a MySQL connection.' );
+		}
+
+		$legacy_id = $this->create_legacy_action( 'publish' );
+		$form_id   = (int) get_post( $legacy_id )->menu_order;
+		$lock      = 'frm_paypal_' . md5( $wpdb->posts . ':' . $form_id );
+		$other     = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$this->assertSame( '1', $other->get_var( $other->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) ), 'A second connection should hold the form lock.' );
+
+		try {
+			$result = FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id );
+		} finally {
+			$other->close();
+		}
+
+		$this->assertWPError( $result, 'A held lock should block the conversion.' );
+		$this->assertSame( 'frm_paypal_migration_busy', $result->get_error_code() );
+		$this->assertSame( 'publish', get_post_status( $legacy_id ), 'The legacy action should stay on while busy.' );
+		$this->assertFalse( FrmFormAction::form_has_action_type( $form_id, 'payment' ), 'No payment action should be created while busy.' );
+
+		$this->assertIsArray( FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id ), 'The conversion should run once the lock is free.' );
+	}
+
+	/**
+	 * @param string $status The post status of the new legacy action.
+	 *
+	 * @return int
+	 */
+	private function create_legacy_action( $status ) {
+		update_option( 'frm_paypal_connect_merchant_id_test', 'migration_fixture', false );
+		update_option( 'frm_paypal_connect_merchant_id_live', 'migration_fixture', false );
+		$legacy_id = wp_insert_post(
+			array(
+				'post_type'    => FrmFormActionsController::$action_post_type,
+				'post_excerpt' => 'paypal',
+				'post_status'  => $status,
+				'menu_order'   => $this->factory->form->create(),
+				'post_content' => wp_json_encode(
+					array(
+						'paypal_type'   => '_xclick',
+						'paypal_amount' => '5',
+						'currency'      => 'USD',
+					)
+				),
+			)
+		);
+		FrmFormAction::clear_cache();
+
+		return $legacy_id;
+	}
+
+	/**
 	 * Commerce is rolled back if WordPress refuses to turn the legacy action off.
 	 */
 	public function test_migrate_rolls_back_when_legacy_action_cannot_be_disabled() {
