@@ -206,6 +206,18 @@ test( 'a row with no expected value shows for any nonempty select value', () => 
 	assert.equal( hidden( target ), true );
 } );
 
+test( 'a row with an expected value shows only when the select matches it', () => {
+	const select = el( 'select', { name: 'field_options[format_12]', value: '' } );
+	const target = row( 'field_options[format_12]', 'custom', 'frm_hidden' );
+	mountBuilder( [ panel( '12', [ select, target ] ) ] );
+
+	select.change( { value: 'custom' } );
+	assert.equal( hidden( target ), false );
+
+	select.change( { value: 'number' } );
+	assert.equal( hidden( target ), true );
+} );
+
 test( 'a row in another settings panel with the same control name is left alone', () => {
 	const checkbox = el( 'input', { type: 'checkbox', name: 'field_options[required_7]', value: '1' } );
 	const own = row( 'field_options[required_7]', '1', 'frm_hidden' );
