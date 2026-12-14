@@ -68,7 +68,6 @@ class FrmWelcomeTourController {
 			return;
 		}
 
-		add_filter( 'frm_should_show_floating_links', '__return_false' );
 		add_filter( 'admin_body_class', self::class . '::add_admin_body_classes', 999 );
 		add_action( 'admin_enqueue_scripts', self::class . '::enqueue_assets', 15 );
 

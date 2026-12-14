@@ -1,12 +1,12 @@
 <?php
 /**
- * What's new modal: the "New" lines of the running feature release, from the changelog on formidableforms.com.
+ * What's new modal: highlights of the running release, from the Lite and Pro changelogs.
  *
  * @package Formidable
  *
  * @since x.x
  *
- * @var array $whats_new Release, url of the release post and items (plain text lines).
+ * @var array $whats_new Release, url of the changelog and items, each with type (new, breaking, fix) and plain text.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -54,14 +54,28 @@ $hero_logo = array(
 		</div>
 		<ul class="frm-whats-new__list">
 			<?php foreach ( $whats_new['items'] as $item ) : ?>
-				<li>
-					<span class="frm-whats-new__bullet" aria-hidden="true"></span>
-					<p><?php echo esc_html( $item ); ?></p>
+				<li class="<?php echo esc_attr( 'is-' . $item['type'] ); ?>">
+					<?php if ( 'new' === $item['type'] ) : ?>
+						<span class="frm-whats-new__bullet" aria-hidden="true"></span>
+					<?php else : ?>
+						<span class="frm-whats-new__icon" aria-hidden="true"><?php FrmHelpLauncherController::icon( 'breaking' === $item['type'] ? 'alert' : 'wrench' ); ?></span>
+					<?php endif; ?>
+					<p>
+						<?php if ( 'breaking' === $item['type'] ) : ?>
+							<span class="frm-meta-tag frm-orange-tag frm-whats-new__tag"><?php esc_html_e( 'Breaking change', 'formidable' ); ?></span>
+						<?php elseif ( 'fix' === $item['type'] ) : ?>
+							<span class="screen-reader-text"><?php esc_html_e( 'Fix:', 'formidable' ); ?></span>
+						<?php endif; ?>
+						<?php echo esc_html( $item['text'] ); ?>
+					</p>
 				</li>
 			<?php endforeach; ?>
 		</ul>
 		<div class="frm-whats-new__foot">
-			<a class="button frm-button-secondary" href="<?php echo esc_url( $whats_new['url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'See all changes', 'formidable' ); ?></a>
+			<a class="button frm-button-secondary" href="<?php echo esc_url( $whats_new['url'] ); ?>" target="_blank" rel="noopener">
+				<?php esc_html_e( 'See all changes', 'formidable' ); ?>
+				<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'formidable' ); ?></span>
+			</a>
 			<button type="button" class="button frm-button-primary" data-close><?php esc_html_e( 'Got it', 'formidable' ); ?></button>
 		</div>
 	</div>

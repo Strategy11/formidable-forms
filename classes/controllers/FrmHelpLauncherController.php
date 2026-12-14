@@ -64,8 +64,6 @@ class FrmHelpLauncherController {
 
 		self::track_version();
 
-		// The floating links are replaced by the launcher. Their code stays for one more release.
-		add_filter( 'frm_should_show_floating_links', '__return_false', 99 );
 		add_filter( 'admin_body_class', self::class . '::add_admin_body_class', 999 );
 		add_action( 'admin_enqueue_scripts', self::class . '::enqueue_assets', 20 );
 		// After the welcome tour (999), so the launcher can take over its checklist.
@@ -287,25 +285,25 @@ class FrmHelpLauncherController {
 	}
 
 	/**
-	 * What's new in the running feature release, from the changelog on formidableforms.com.
+	 * What's new in the running release, from the Lite changelog and, with Pro active, the Pro changelog.
 	 * Until it's been fetched, or when it can't be, What's new is a plain link to the changelog.
 	 *
 	 * @return array|null
 	 */
 	private static function get_whats_new() {
-		$release = self::get_feature_release();
-		$data    = FrmWhatsNew::get( $release );
+		$data = FrmWhatsNew::get();
 
 		if ( ! $data ) {
 			return null;
 		}
 
+		$release = self::get_feature_release();
 		$saved   = get_option( self::VERSION_OPTION );
 		$updated = is_array( $saved ) && ! empty( $saved['at'] ) && $saved['at'] > time() - self::WHATS_NEW_DAYS * DAY_IN_SECONDS;
 		$seen    = get_user_meta( get_current_user_id(), self::WHATS_NEW_SEEN_META, true ) === $release;
 
 		$data['url']     = FrmAppHelper::maybe_add_missing_utm(
-			$data['url'],
+			'https://formidableforms.com/changelog/',
 			array(
 				'campaign' => 'help-launcher',
 				'content'  => 'help-launcher-whats-new',
@@ -486,6 +484,8 @@ class FrmHelpLauncherController {
 			'palette' => '<path d="M12 4.75a7.25 7.25 0 0 0 0 14.5c1.1 0 1.75-.75 1.75-1.6 0-1.25-1.25-1.4-1.25-2.4 0-.85.7-1.5 1.5-1.5h1.75a3.5 3.5 0 0 0 3.5-3.5c0-3.05-3.25-5.5-7.25-5.5Z"/><path d="M8.75 11.25v.01M10.75 8.25v.01M14.25 8.5v.01"/>', // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			'shield'  => '<path d="M12 4.75 5.75 7v4.5c0 3.9 2.6 6.9 6.25 7.75 3.65-.85 6.25-3.85 6.25-7.75V7L12 4.75Z"/><path d="m9.75 12 1.5 1.5 3-3"/>',
 			'phone'   => '<rect x="7.75" y="4.75" width="8.5" height="14.5" rx="2"/><path d="M11.25 16.25h1.5"/>',
+			'wrench'  => '<path d="M14.25 5.25a3.75 3.75 0 0 0-3.6 4.8l-5.4 5.4a1.6 1.6 0 0 0 2.3 2.3l5.4-5.4a3.75 3.75 0 0 0 4.8-3.6l-2 2-2.25-.5-.5-2.25 2-2-.75-.75Z"/>',
+			'alert'   => '<path d="M10.7 5.5a1.5 1.5 0 0 1 2.6 0l6 10.5a1.5 1.5 0 0 1-1.3 2.25H6a1.5 1.5 0 0 1-1.3-2.25l6-10.5Z"/><path d="M12 9.75v3M12 15.5v.01"/>',
 		);
 
 		if ( ! isset( $paths[ $name ] ) ) {
