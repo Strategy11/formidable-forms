@@ -42,7 +42,8 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		const rows = builderPage.querySelectorAll( '.frm_logic_row' );
 		const rowLength = rows.length;
 
-		const fieldOptions = wp.hooks.applyFilters( 'frm_conditional_logic_field_options', getFieldOptions( fieldId ), { type, fieldId } );
+		const fieldOptions = wp.hooks.applyFilters( 'frm_conditional_logic_field_options', getFieldOptions( fieldId ), { type, fieldId, replaceLogicOptions } );
+		const updateValueSelect = wp.hooks.applyFilters( 'frm_logic_value_select_updater', null, { fieldId, type, fieldOptions, replaceLogicOptions } );
 		const optionLength = fieldOptions.length;
 
 		for ( let rowIndex = 0; rowIndex < rowLength; rowIndex++ ) {
@@ -60,17 +61,8 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 				continue;
 			}
 
-			if ( replaceLogicOptions || 'scale' === type ) {
-				const selected = valueSelect.value;
-				if ( 'scale' === type ) {
-					valueSelect.replaceChildren( ...[ '', ...fieldOptions ].map( value => new Option( value, value ) ) );
-				} else {
-					fillDropdownOpts( valueSelect, { sourceID: fieldId, placeholder: '', other: true, settingsLoaded: true } );
-				}
-				valueSelect.value = selected;
-				if ( -1 === valueSelect.selectedIndex ) {
-					valueSelect.value = '';
-				}
+			if ( updateValueSelect ) {
+				updateValueSelect( valueSelect );
 				continue;
 			}
 

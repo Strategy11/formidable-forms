@@ -58,3 +58,24 @@ test( 'reordering choices waits for the logic settings that use the field', () =
 	waiting[ 0 ].update();
 	assert.deepEqual( valueSelect.options.map( option => option.value ), [ '', 'A', 'B' ] );
 } );
+
+test( 'a choice updater can replace options after the dependent settings load', t => {
+	logicLoaded = false;
+	const updated = [];
+	t.mock.method( wp.hooks, 'applyFilters', ( hook, value, args ) => {
+		if ( 'frm_logic_value_select_updater' !== hook ) {
+			return value;
+		}
+
+		assert.equal( args.fieldId, '5' );
+		assert.equal( args.replaceLogicOptions, true );
+		assert.deepEqual( args.fieldOptions, [ 'A', 'B' ] );
+		return select => updated.push( select );
+	} );
+
+	adjustConditionalLogicOptionOrders( '5', undefined, true );
+	assert.deepEqual( updated, [] );
+	logicLoaded = true;
+	waiting.at( -1 ).update();
+	assert.deepEqual( updated, [ valueSelect ] );
+} );
