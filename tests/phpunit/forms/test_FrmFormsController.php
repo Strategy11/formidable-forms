@@ -627,8 +627,7 @@ class test_FrmFormsController extends FrmUnitTest {
 
 		ob_start();
 		FrmFormsController::footer_js();
-		$output = ob_get_clean();
-
+		$output   = ob_get_clean();
 		$frm_vars = $original_vars;
 
 		return $output;

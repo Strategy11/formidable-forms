@@ -50,8 +50,8 @@ class test_FrmEntriesAJAXSubmitController extends FrmUnitTest {
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		add_filter( 'wp_die_ajax_handler', array( $this, 'get_wp_die_handler' ) );
 		$_POST['action'] = 'frm_entries_create';
+		$handled         = false;
 
-		$handled = false;
 		ob_start();
 
 		try {
