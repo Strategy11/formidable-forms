@@ -38,6 +38,7 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 		$args               = array( 'item_meta_path' => array( 10, 0, 20, 'i42' ) );
 
 		$this->assertSame( $value, FrmEntriesHelper::get_posted_meta( 30, $args ) );
+
 		foreach ( array( 31 => '0', 32 => '' ) as $id => $expected ) {
 			$this->assertTrue( FrmEntriesHelper::value_is_posted( (object) array( 'id' => $id ), $args ) );
 			$this->assertSame( $expected, FrmEntriesHelper::get_posted_meta( $id, $args ) );
