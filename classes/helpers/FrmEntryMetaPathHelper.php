@@ -20,14 +20,8 @@ class FrmEntryMetaPathHelper {
 	 * @return array
 	 */
 	public static function get_posted_row( $path ) {
-		$row = FrmAppHelper::get_simple_request(
-			array(
-				'type'     => 'post',
-				'param'    => 'item_meta',
-				'default'  => array(),
-				'sanitize' => '',
-			)
-		);
+		// Resolve the path before unslashing so validation does not repeatedly copy every submitted row.
+		$row = $_POST['item_meta'] ?? array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		foreach ( $path as $key ) {
 			if ( ! is_array( $row ) || ! isset( $row[ $key ] ) ) {
@@ -37,7 +31,7 @@ class FrmEntryMetaPathHelper {
 			$row = $row[ $key ];
 		}
 
-		return is_array( $row ) ? $row : array();
+		return is_array( $row ) ? wp_unslash( $row ) : array();
 	}
 
 	/**
