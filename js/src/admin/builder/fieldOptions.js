@@ -1,3 +1,4 @@
+const { updateValidationSection } = require( '../../core/builderSettingDependencies' );
 const { formatBulkOptionLabel } = require( '../optionGroups' );
 const { updateComboSelectPreview } = require( '../fieldPreview' );
 const { materializeAllFieldSettings } = require( '../deferredFieldSettings' );
@@ -279,10 +280,7 @@ module.exports = function createFieldOptions( {
 			value += input.value;
 		} );
 
-		const typeDropdown = document.getElementsByName( `field_options[type_${ fieldId }]` )[ 0 ];
-		const fieldType = typeDropdown.options[ typeDropdown.selectedIndex ].value;
-
-		if ( fieldType === 'text' ) {
+		if ( this.closest( '.frm-single-settings' )?.classList.contains( 'frm-type-text' ) ) {
 			toggleValidationBox( '' !== value, `.frm_invalid_msg${ fieldId }` );
 		}
 	}
@@ -293,8 +291,6 @@ module.exports = function createFieldOptions( {
 		const fieldId = thisid.replace( 'req_field_', '' );
 		const { checked } = this;
 		const label = jQuery( `#field_label_${ fieldId } .frm_required` );
-
-		toggleValidationBox( checked, `.frm_required_details${ fieldId }` );
 
 		if ( checked ) {
 			const $reqBox = jQuery( `input[name="field_options[required_indicator_${ fieldId }]"]` );
@@ -309,37 +305,22 @@ module.exports = function createFieldOptions( {
 	}
 
 	function toggleValidationBox( hasValue, messageClass ) {
-		const $msg = jQuery( messageClass );
-		if ( hasValue ) {
-			$msg.fadeIn( 'fast' ).closest( '.frm_validation_msg' ).fadeIn( 'fast' );
-		} else {
-			// Fade out validation options
-			const $validationBox = $msg.fadeOut( 'fast' ).closest( '.frm_validation_box' );
-			const visibleCount = $validationBox.css( 'display', 'block' ).children( `:not(${ messageClass }):visible` ).length;
-			$validationBox.css( 'display', '' );
-			if ( visibleCount === 0 ) {
-				$msg.closest( '.frm_validation_msg' ).fadeOut( 'fast' );
-			}
-		}
+		const page = document.getElementById( 'frm_builder_page' );
+		page?.querySelectorAll( messageClass ).forEach( row => {
+			row.classList.toggle( 'frm_hidden', ! hasValue );
+			updateValidationSection( row );
+		} );
 	}
 
 	function markUnique() {
-		/*jshint validthis:true */
-		const fieldId = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		const $thisField = jQuery( `.frm_unique_details${ fieldId }` );
-		if ( this.checked ) {
-			$thisField.fadeIn( 'fast' ).closest( '.frm_validation_msg' ).fadeIn( 'fast' );
-			const $unqDetail = jQuery( `.frm_unique_details${ fieldId } input` );
-			if ( $unqDetail.val() === '' ) {
-				$unqDetail.val( frmAdminJs.default_unique );
-			}
-		} else {
-			const $validationBox = $thisField.fadeOut( 'fast' ).closest( '.frm_validation_box' );
-			const visibleCount = $validationBox.css( 'display', 'block' ).children( `:not(.frm_unique_details${ fieldId }):visible` ).length;
-			$validationBox.css( 'display', '' );
-			if ( visibleCount === 0 ) {
-				$thisField.closest( '.frm_validation_msg' ).fadeOut( 'fast' );
-			}
+		const panel = this.closest( '.frm-single-settings' );
+		if ( ! panel ) {
+			return;
+		}
+		const selector = `.frm_unique_details${ panel.dataset.fid }`;
+		const input = panel.querySelector( `${ selector } input` );
+		if ( this.checked && input && ! input.value ) {
+			input.value = frmAdminJs.default_unique;
 		}
 	}
 
@@ -351,6 +332,9 @@ module.exports = function createFieldOptions( {
 		const $thisField = jQuery( document.getElementById( `frm_field_id_${ fieldId }` ) );
 
 		toggleValidationBox( val !== '', `.frm_conf_details${ fieldId }` );
+
+		// Pro versions predating declarative settings use only this class.
+		$thisField.add( this.closest( '.frm-single-settings' ) ).find( `.frm-conf-box-${ fieldId }:not([data-frm-setting-control])` ).toggleClass( 'frm_hidden', ! val );
 
 		if ( val !== '' ) {
 			//Add default validation message if empty
@@ -367,9 +351,7 @@ module.exports = function createFieldOptions( {
 			} else if ( val === 'below' ) {
 				$thisField.removeClass( 'frm_conf_inline' ).addClass( 'frm_conf_below' );
 			}
-			jQuery( `.frm-conf-box-${ fieldId }` ).removeClass( 'frm_hidden' );
 		} else {
-			jQuery( `.frm-conf-box-${ fieldId }` ).addClass( 'frm_hidden' );
 			setTimeout( function() {
 				$thisField.removeClass( 'frm_conf_inline frm_conf_below' );
 			}, 200 );

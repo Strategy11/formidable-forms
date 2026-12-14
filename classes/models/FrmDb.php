@@ -762,7 +762,7 @@ class FrmDb {
 	 * @return void
 	 */
 	public static function set_cache( $cache_key, $results, $group = '', $time = 300 ) {
-		if ( FrmAppHelper::prevent_caching() ) {
+		if ( null === $cache_key || '' === $cache_key || FrmAppHelper::prevent_caching() ) {
 			return;
 		}
 

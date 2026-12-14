@@ -2698,13 +2698,13 @@ class FrmAppHelper {
 	}
 
 	/**
-	 * @param string $text
+	 * @param string|null $text Text to escape.
 	 * @param bool   $is_rich_text
 	 *
 	 * @return string
 	 */
 	public static function esc_textarea( $text, $is_rich_text = false ) {
-		$safe_text = str_replace( '&quot;', '"', $text );
+		$safe_text = str_replace( '&quot;', '"', $text ?? '' );
 
 		if ( ! $is_rich_text ) {
 			$safe_text = htmlspecialchars( $safe_text, ENT_NOQUOTES );

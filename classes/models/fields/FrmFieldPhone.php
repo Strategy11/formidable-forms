@@ -74,10 +74,12 @@ class FrmFieldPhone extends FrmFieldType {
 	 * @return void
 	 */
 	public function show_primary_options( $args ) {
-		$field = $args['field'];
+		$field         = $args['field'];
+		$format        = FrmField::get_option( $field, 'format' );
+		$custom_format = FrmFieldsHelper::has_custom_input_mask( $field );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-fields/back-end/phone/phone-type.php';
-		FrmFieldsController::show_format_option( $field, true );
+		FrmFieldsController::show_format_option( $field, ! $custom_format );
 
 		parent::show_primary_options( $args );
 	}

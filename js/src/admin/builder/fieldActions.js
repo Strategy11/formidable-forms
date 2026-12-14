@@ -1,3 +1,4 @@
+const { syncSettingDependencies } = require( '../../core/builderSettingDependencies' );
 const { UNRENDERED_FIELD_SELECTOR } = require( '../fieldPreviewSelectors' );
 const { captureFieldSettings, applyFieldSettings, restoreFieldSettingValues } = require( '../duplicateFieldSettings' );
 
@@ -397,6 +398,7 @@ module.exports = function createFieldActions( {
 		} );
 		// Handlers such as image toggles choose defaults. The source's values take precedence.
 		restoreFieldSettingValues( snapshot, settings );
+		syncSettingDependencies( settings );
 		const classesInput = settings.querySelector( '.frm_classes' );
 		if ( classesInput ) {
 			if ( field.closest( 'li.frm_field_box:not(.form-field)' ) ) {

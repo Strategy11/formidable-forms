@@ -423,6 +423,21 @@ window.frmAdminBuildJS = function() {
 		wrapClass.on( 'keydown', '.frm_form_action_settings .frm_toggle', activateOnKey( 'Enter' ) );
 	}
 
+	/**
+	 * Entry fields can contain form-author CSS classes. Keep admin command handlers
+	 * outside the editable form content, while allowing the entry sidebar and header.
+	 *
+	 * @param {Function} handler Admin control handler.
+	 * @return {Function} Delegated event handler.
+	 */
+	function outsideEntryFields( handler ) {
+		return function( event ) {
+			if ( ! event.target.closest( '#form_entries_page .frm-fields' ) ) {
+				return handler.call( this, event );
+			}
+		};
+	}
+
 	function loadTooltips() {
 		const wrapClass = jQuery( '.wrap, .frm_wrap' );
 		const confirmModal = document.getElementById( 'frm_confirm_modal' );
@@ -433,13 +448,15 @@ window.frmAdminBuildJS = function() {
 		jQuery( confirmModal ).on( 'click', '[data-removeid]', removeThisTag );
 		jQuery( confirmModal ).on( 'click', '[data-trashtemplate]', trashTemplate );
 
-		wrapClass.on( 'click', '.frm_remove_tag, .frm_remove_form_action', removeThisTag );
-		wrapClass.on( 'click', 'a[data-frmverify]', confirmClick );
-		wrapClass.on( 'click', 'a[data-frmtoggle]', toggleItem );
-		wrapClass.on( 'click', 'a[data-frmhide], a[data-frmshow]', hideShowItem );
-		wrapClass.on( 'change', 'input[data-frmhide], input[data-frmshow]', hideShowItem );
-		wrapClass.on( 'click', '.widget-top,a.widget-action', clickWidget );
-		bindFormActionsKeyboardHandlers( wrapClass );
+		wrapClass.on( 'click', '.frm_remove_tag, .frm_remove_form_action', outsideEntryFields( removeThisTag ) );
+		wrapClass.on( 'click', 'a[data-frmverify]', outsideEntryFields( confirmClick ) );
+		wrapClass.on( 'click', 'a[data-frmtoggle]', outsideEntryFields( toggleItem ) );
+		wrapClass.on( 'click', 'a[data-frmhide], a[data-frmshow]', outsideEntryFields( hideShowItem ) );
+		wrapClass.on( 'change', 'input[data-frmhide], input[data-frmshow]', outsideEntryFields( hideShowItem ) );
+		wrapClass.on( 'click', '.widget-top,a.widget-action', outsideEntryFields( clickWidget ) );
+		if ( ! document.querySelector( '#form_entries_page.frm_single_entry_page' ) ) {
+			bindFormActionsKeyboardHandlers( wrapClass );
+		}
 
 		// Resolve every tooltip trigger already in the DOM now, so an SVG-only icon carries a
 		// real accessible name from page-ready instead of only from the first mouse hover.
@@ -1655,21 +1672,22 @@ window.frmAdminBuildJS = function() {
 	}
 
 	function toggleFormOpts() {
-		/*jshint validthis:true */
-		const changedOpt = jQuery( this );
-		let val = changedOpt.val();
-		if ( changedOpt.attr( 'type' ) === 'checkbox' ) {
-			if ( this.checked === false ) {
-				val = '';
-			}
+		if ( this.hasAttribute( 'data-frmshow' ) || this.hasAttribute( 'data-frmhide' ) ) {
+			return;
 		}
 
-		const toggleClass = changedOpt.data( 'toggleclass' );
-		if ( val === '' ) {
-			jQuery( `.${ toggleClass }` ).hide();
-		} else {
-			jQuery( `.${ toggleClass }` ).show();
-			jQuery( `.hide_${ toggleClass }_${ val }` ).hide();
+		const root = this.closest( '.frm-single-settings' ) || document;
+		const toggleClass = this.dataset.toggleclass;
+		const val = this.type === 'checkbox' && ! this.checked ? '' : this.value;
+		if ( ! toggleClass || /\s/.test( toggleClass ) ) {
+			return;
+		}
+
+		// Work with literal class names, including when the option value contains punctuation.
+		const targets = root.getElementsByClassName( toggleClass );
+		for ( const target of targets ) {
+			const visible = val !== '' && ! target.classList.contains( `hide_${ toggleClass }_${ val }` );
+			jQuery( target ).toggle( visible );
 		}
 	}
 
@@ -2306,40 +2324,6 @@ window.frmAdminBuildJS = function() {
 		tables.forEach( table => table.classList.add( 'frm-zebra-striping' ) );
 	}
 
-	/**
-	 * Initializes and manages the visibility of dependent elements based on the selected options in dropdowns with the 'frm_select_with_dependency' class.
-	 * It sets up initial visibility at page load and updates it on each dropdown change.
-	 *
-	 * @since 6.9
-	 *
-	 * @return {void}
-	 */
-	function initSelectDependencies() {
-		const selects = document.querySelectorAll( 'select.frm_select_with_dependency' );
-
-		/**
-		 * Toggles the visibility of dependent elements associated with a select element based on its current selection.
-		 *
-		 * @since 6.9
-		 *
-		 * @param {HTMLElement} select The select element whose dependencies need to be managed.
-		 * @return {void}
-		 */
-		function toggleDependencyVisibility( select ) {
-			const selectedOption = select.options[ select.selectedIndex ];
-			select.querySelectorAll( 'option[data-dependency]:not([data-dependency-skip])' ).forEach( option => {
-				const dependencyElement = document.querySelector( option.dataset.dependency );
-				dependencyElement?.classList.toggle( 'frm_hidden', selectedOption !== option );
-			} );
-		}
-
-		// Initial setup: Show dependencies based on the current selection in each dropdown
-		selects.forEach( toggleDependencyVisibility );
-
-		// Update dependencies visibility on dropdown change
-		frmDom.util.documentOn( 'change', 'select.frm_select_with_dependency', event => toggleDependencyVisibility( event.target ) );
-	}
-
 	return {
 		...builderScreen?.createBuilder( {
 			adminState,
@@ -2469,8 +2453,7 @@ window.frmAdminBuildJS = function() {
 				} );
 			}
 
-			jQuery( document ).on( 'change', 'select[data-toggleclass], input[data-toggleclass]', toggleFormOpts );
-			initSelectDependencies();
+			jQuery( document ).on( 'change', 'select[data-toggleclass], input[data-toggleclass]', outsideEntryFields( toggleFormOpts ) );
 
 			const $advInfo = jQuery( document.getElementById( 'frm_adv_info' ) );
 			if ( $advInfo.length > 0 || jQuery( '.frm_field_list' ).length > 0 ) {
@@ -2544,9 +2527,9 @@ window.frmAdminBuildJS = function() {
 			// Initialize Formidable Connection.
 			FrmFormsConnect.init();
 
-			jQuery( document ).on( 'click', '.frm-install-addon', installAddon );
-			jQuery( document ).on( 'click', '.frm-activate-addon', activateAddon );
-			jQuery( document ).on( 'click', '.frm-solution-multiple', installMultipleAddons );
+			jQuery( document ).on( 'click', '.frm-install-addon', outsideEntryFields( installAddon ) );
+			jQuery( document ).on( 'click', '.frm-activate-addon', outsideEntryFields( activateAddon ) );
+			jQuery( document ).on( 'click', '.frm-solution-multiple', outsideEntryFields( installMultipleAddons ) );
 
 			// prevent annoying confirmation message from WordPress
 			jQuery( 'button, input[type=submit]' ).on( 'click', removeWPUnload );

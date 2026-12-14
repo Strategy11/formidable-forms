@@ -37,7 +37,7 @@ if ( isset( $field['post_field'] ) && $field['post_field'] === 'post_category' &
 	$other_opt     = false;
 	$other_checked = false;
 
-	if ( empty( $field['options'] ) ) {
+	if ( ! is_array( $field['options'] ?? null ) ) {
 		$field['options'] = array();
 	}
 
