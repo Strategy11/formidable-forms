@@ -24,6 +24,14 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 		);
 	}
 
+	public function test_strip_html_keeps_css_after_less_than_in_string() {
+		$css = '.a:before{content:"<"} .b:after{content:\'<b\'} /* <i */ @media (width<600px){.c > li{color:red}}';
+		$this->assertSame(
+			'.a:before{content:"\3C "} .b:after{content:\'\3C b\'} /* \3C i */ @media (width<600px){.c > li{color:red}}',
+			$this->run_private_method( array( 'FrmStylesController', 'strip_preview_theme_css_html' ), array( '<span></span>' . $css ) )
+		);
+	}
+
 	public function test_scope_css_normalizes_compact_media_ranges() {
 		$scoped = $this->run_private_method(
 			array( 'FrmStylesThemeCssHelper', 'scope_css' ),

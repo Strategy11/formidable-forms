@@ -252,6 +252,9 @@ class FrmStylesController {
 	/**
 	 * Strip tags while preserving compact CSS comparisons such as width<=600px.
 	 *
+	 * A `<` inside a CSS string or comment, such as `content:"<"`, is escaped as `\3C` first.
+	 * Otherwise strip_tags() reads it as the start of a tag and drops the rest of the stylesheet.
+	 *
 	 * @since x.x
 	 *
 	 * @param string $css Generated theme stylesheet.
@@ -259,6 +262,18 @@ class FrmStylesController {
 	 * @return string
 	 */
 	private static function strip_preview_theme_css_html( $css ) {
+		$escaped = preg_replace_callback(
+			'/\/\*.*?(?:\*\/|$)|"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"|\'[^\'\\\\]*+(?:\\\\.[^\'\\\\]*+)*+\'/s',
+			static function ( $matches ) {
+				return str_replace( '<', '\3C ', $matches[0] );
+			},
+			$css
+		);
+
+		if ( is_string( $escaped ) ) {
+			$css = $escaped;
+		}
+
 		$parts = preg_split( '/(<[=0-9.+-])/', $css, -1, PREG_SPLIT_DELIM_CAPTURE );
 
 		if ( false === $parts ) {
