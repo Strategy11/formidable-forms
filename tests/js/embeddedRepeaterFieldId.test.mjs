@@ -20,7 +20,7 @@ for ( const script of [ 'formidable.js', 'formidable.min.js' ] ) {
 			[ '[10][i2][other][30]', '30', '30-10-i2' ]
 		] ) {
 			const field = {
-				name: 'item_meta' + path,
+				name: `item_meta${ path }`,
 				closest: () => null
 			};
 			assert.equal( window.frmFrontForm.getFieldId( field, false ), id, path );
