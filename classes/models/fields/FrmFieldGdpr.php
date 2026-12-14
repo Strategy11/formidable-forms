@@ -186,8 +186,7 @@ class FrmFieldGdpr extends FrmFieldType {
 		$required = FrmField::get_option( $this->field, 'required' );
 
 		if ( ! $required && empty( $args['value'] ) ) {
-			$frm_settings                    = FrmAppHelper::get_settings();
-			$errors[ 'field' . $args['id'] ] = str_replace( '[field_name]', is_object( $this->field ) ? $this->field->name : $this->field['name'], $frm_settings->blank_msg );
+			$errors[ 'field' . $args['id'] ] = FrmFieldsHelper::get_error_msg( $this->field, 'blank' );
 		}
 
 		return $errors;
