@@ -438,4 +438,100 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 		$error_message = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
 		$this->assertSame( 'Please fix Comment', $error_message );
 	}
+
+	/**
+	 * @covers FrmFieldsHelper::has_custom_input_mask
+	 */
+	public function test_has_custom_input_mask() {
+		$tests = array(
+			array(
+				'type'     => 'text',
+				'format'   => '(999) 999-9999',
+				'expected' => true,
+			),
+			array(
+				'type'     => 'text',
+				'format'   => 'currency',
+				'expected' => false,
+			),
+			array(
+				'type'     => 'text',
+				'format'   => 'number',
+				'expected' => false,
+			),
+			array(
+				'type'     => 'text',
+				'format'   => '',
+				'expected' => false,
+			),
+			array(
+				'type'     => 'phone',
+				'format'   => 'international',
+				'expected' => false,
+			),
+			array(
+				'type'     => 'phone',
+				'format'   => '999-9999',
+				'expected' => true,
+			),
+			array(
+				'type'     => 'phone',
+				'format'   => '',
+				'expected' => false,
+			),
+			array(
+				'type'     => 'number',
+				'format'   => '999',
+				'expected' => false,
+			),
+		);
+
+		foreach ( $tests as $test ) {
+			$field = array(
+				'type'          => $test['type'],
+				'field_options' => array( 'format' => $test['format'] ),
+			);
+			$this->assertSame( $test['expected'], FrmFieldsHelper::has_custom_input_mask( $field ), $test['type'] . ' ' . $test['format'] );
+		}
+	}
+
+	/**
+	 * @covers FrmFieldsHelper::echo_dependent_setting_attributes
+	 */
+	public function test_echo_dependent_setting_attributes() {
+		$attributes = array( 'class' => 'frm_required_details12' );
+		$control    = ' data-frm-setting-control="field_options[required_12]"';
+		$html       = $this->get_dependent_setting_attributes( array( 'required' => '0' ), 'required', $attributes );
+		$this->assertSame( ' class="frm_required_details12 frm_hidden"' . $control . ' data-frm-setting-value="1"', $html );
+
+		$html = $this->get_dependent_setting_attributes( array( 'required' => '1' ), 'required', $attributes );
+		$this->assertSame( ' class="frm_required_details12"' . $control . ' data-frm-setting-value="1"', $html );
+
+		// A boolean option is compared as the string the checkbox submits.
+		$html = $this->get_dependent_setting_attributes( array( 'required' => true ), 'required', $attributes );
+		$this->assertSame( ' class="frm_required_details12"' . $control . ' data-frm-setting-value="1"', $html );
+
+		// With no value, any nonempty option shows the row.
+		$control = ' data-frm-setting-control="field_options[conf_field_12]"';
+		$html    = $this->get_dependent_setting_attributes( array( 'conf_field' => 'inline' ), 'conf_field', $attributes, null );
+		$this->assertSame( ' class="frm_required_details12"' . $control, $html );
+
+		$html = $this->get_dependent_setting_attributes( array( 'conf_field' => '' ), 'conf_field', $attributes, null );
+		$this->assertSame( ' class="frm_required_details12 frm_hidden"' . $control, $html );
+	}
+
+	/**
+	 * @param array       $options    Field options keyed by option name.
+	 * @param string      $option     Controlling field option.
+	 * @param array       $attributes Row attributes.
+	 * @param string|null $value      Value that shows the row.
+	 *
+	 * @return string
+	 */
+	private function get_dependent_setting_attributes( $options, $option, $attributes, $value = '1' ) {
+		$field = array_merge( array( 'id' => 12 ), $options );
+		ob_start();
+		FrmFieldsHelper::echo_dependent_setting_attributes( $field, $option, $attributes, $value );
+		return ob_get_clean();
+	}
 }
