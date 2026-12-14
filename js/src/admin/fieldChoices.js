@@ -57,7 +57,9 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 
 			for ( let optionIndex = optionLength - 1; optionIndex >= 0; optionIndex-- ) {
 				const expectedOption = fieldOptions[ optionIndex ];
-				let expectedOptionValue = document.getElementById( `frm_field_${ fieldId }_opts` ).querySelector( '.frm_option_key input[type="text"]' )?.value;
+				const choiceRow = Array.from( document.querySelectorAll( `#frm_field_${ fieldId }_opts .frm_single_option:not(.frm_hidden)` ) )
+					.find( row => row.querySelector( `.field_${ fieldId }_option` )?.value === expectedOption );
+				let expectedOptionValue = choiceRow?.querySelector( '.frm_option_key input[type="text"]' )?.value;
 				if ( ! expectedOptionValue ) {
 					expectedOptionValue = expectedOption;
 				}
@@ -72,6 +74,8 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 					const oldValue = expectedChoiceEl.dataset.valueOnFocus;
 					const hasMatch = oldValue && valueSelect.querySelector( `option[value="${ oldValue }"]` );
 					if ( hasMatch ) {
+						// Keep the renamed choice's option in the choice's place.
+						valueSelect.prepend( hasMatch );
 						continue;
 					}
 				}
