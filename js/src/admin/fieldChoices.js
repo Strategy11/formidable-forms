@@ -20,23 +20,24 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		return { newValue: expectedOption, newLabel: expectedOption };
 	}
 
-	function adjustConditionalLogicOptionOrders( fieldId, type ) {
+	function adjustConditionalLogicOptionOrders( fieldId, type, replaceLogicOptions = false ) {
 		if ( builderScreen ) {
 			// Logic that uses this field may be in settings that haven't loaded. Reorder it once they have.
-			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type ) );
+			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions ) );
 			return;
 		}
-		reorderConditionalLogicOptions( fieldId, type );
+		reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions );
 	}
 
 	/**
 	 * Match the order of the values offered in the conditional logic that uses a field to its choices.
 	 *
-	 * @param {number} fieldId The field whose choices changed.
-	 * @param {string} type    The field type, passed to the frm_conditional_logic_field_options filter.
+	 * @param {number}  fieldId             The field whose choices changed.
+	 * @param {string}  type                The field type, passed to the frm_conditional_logic_field_options filter.
+	 * @param {boolean} replaceLogicOptions Whether the choices were replaced in bulk.
 	 * @return {void}
 	 */
-	function reorderConditionalLogicOptions( fieldId, type ) {
+	function reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions ) {
 		builderScreen?.materializeAllFieldSettings( prepareLoadedFieldMarkup );
 		const rows = builderPage.querySelectorAll( '.frm_logic_row' );
 		const rowLength = rows.length;
@@ -48,12 +49,30 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 			const row = rows[ rowIndex ];
 			const opts = row.querySelector( '.frm_logic_field_opts' );
 
-			if ( opts.value != fieldId ) {
+			if ( opts?.value != fieldId ) {
 				continue;
 			}
 
 			const logicId = row.id.split( '_' )[ 2 ];
 			const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
+
+			if ( ! valueSelect ) {
+				continue;
+			}
+
+			if ( replaceLogicOptions || 'scale' === type ) {
+				const selected = valueSelect.value;
+				if ( 'scale' === type ) {
+					valueSelect.replaceChildren( ...[ '', ...fieldOptions ].map( value => new Option( value, value ) ) );
+				} else {
+					fillDropdownOpts( valueSelect, { sourceID: fieldId, placeholder: '', other: true, settingsLoaded: true } );
+				}
+				valueSelect.value = selected;
+				if ( -1 === valueSelect.selectedIndex ) {
+					valueSelect.value = '';
+				}
+				continue;
+			}
 
 			for ( let optionIndex = optionLength - 1; optionIndex >= 0; optionIndex-- ) {
 				const expectedOption = fieldOptions[ optionIndex ];

@@ -456,7 +456,7 @@ module.exports = function createFieldPreview( {
 		return size;
 	}
 
-	function resetDisplayedOpts( fieldId ) {
+	function resetDisplayedOpts( fieldId, replaceLogicOptions = false ) {
 		const input = jQuery( `[name^="item_meta[${ fieldId }]"]` );
 
 		if ( input.length < 1 ) {
@@ -469,14 +469,14 @@ module.exports = function createFieldPreview( {
 		};
 
 		if ( false !== wp.hooks.applyFilters( 'frm_custom_reset_displayed_opts', false, hookArgs ) ) {
-			adjustConditionalLogicOptionOrders( fieldId );
+			adjustConditionalLogicOptionOrders( fieldId, undefined, replaceLogicOptions );
 			// Return early if there is a custom reset displayed opts handler.
 			return;
 		}
 
 		if ( isSingleProductField( fieldId ) ) {
 			updateSingleProductLabel( fieldId );
-			adjustConditionalLogicOptionOrders( fieldId );
+			adjustConditionalLogicOptionOrders( fieldId, undefined, replaceLogicOptions );
 			return;
 		}
 
@@ -507,7 +507,7 @@ module.exports = function createFieldPreview( {
 			}
 		}
 
-		adjustConditionalLogicOptionOrders( fieldId );
+		adjustConditionalLogicOptionOrders( fieldId, undefined, replaceLogicOptions );
 	}
 
 	/**

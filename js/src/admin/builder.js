@@ -356,7 +356,7 @@ function createBuilder( shared ) {
 					document.getElementById( `frm_field_${ fieldId }_opts` ).innerHTML = html;
 					refreshOptionGroups( fieldId );
 					wp.hooks.doAction( 'frm_after_bulk_edit_opts', fieldId );
-					builder.fieldPreview.resetDisplayedOpts( fieldId );
+					builder.fieldPreview.resetDisplayedOpts( fieldId, true );
 
 					if ( modal !== undefined ) {
 						modal.dialog( 'close' );
