@@ -9,40 +9,47 @@ class FrmFieldsHelper {
 	 * Whether the builder's Format dropdown selects a custom input mask.
 	 *
 	 * @param array $field Field settings.
+	 *
 	 * @return bool
 	 */
 	public static function has_custom_input_mask( $field ) {
 		$format = FrmField::get_option( $field, 'format' );
+
 		if ( ! $format ) {
 			return false;
 		}
+
 		if ( 'phone' === $field['type'] ) {
 			return 'international' !== $format;
 		}
+
 		return 'text' === $field['type'] && ! FrmCurrencyHelper::is_currency_format( $format );
 	}
 
 	/**
 	 * Print attributes for a builder row controlled by a field option.
 	 *
-	 * @param array  $field Field settings.
-	 * @param string $option Controlling field option.
-	 * @param array  $attributes Row attributes.
+	 * @param array       $field Field settings.
+	 * @param string      $option Controlling field option.
+	 * @param array       $attributes Row attributes.
 	 * @param string|null $value Value that shows the row, or null for any nonempty value.
+	 *
 	 * @return void
 	 */
 	public static function echo_dependent_setting_attributes( $field, $option, $attributes, $value = '1' ) {
 		$attributes['data-frm-setting-control'] = 'field_options[' . $option . '_' . $field['id'] . ']';
 		$current                                = (string) FrmField::get_option( $field, $option );
+
 		if ( null !== $value ) {
 			$attributes['data-frm-setting-value'] = $value;
 		}
+
 		if ( null === $value ? '' === $current : $value !== $current ) {
 			$attributes['class'] .= ' frm_hidden';
 		}
+
 		FrmAppHelper::array_to_html_params( $attributes, true );
 	}
-
 
 	/**
 	 * The context is memoized for re-use as the context is checked for each field.
