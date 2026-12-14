@@ -377,14 +377,13 @@ class FrmAbilitiesFieldsController {
 			return FrmAbilitiesHelper::flatten_error( $prepared );
 		}
 
-		$prepared['form_id'] = (int) $form->id;
-		$field_id            = FrmField::create( $prepared );
+		$field_id = FrmField::create( $prepared );
 
 		if ( ! $field_id ) {
 			return new WP_Error( 'frm_create_field', __( 'Field creation failed.', 'formidable' ), array( 'status' => 409 ) );
 		}
 
-		FrmField::delete_form_transient( $form->id );
+		FrmField::delete_form_transient( $prepared['form_id'] );
 		FrmForm::clear_form_cache();
 
 		return self::prepare_field_for_response( FrmField::getOne( $field_id ) );
@@ -428,7 +427,30 @@ class FrmAbilitiesFieldsController {
 			return new WP_Error( 'frm_no_update_data', __( 'No data provided to update.', 'formidable' ), array( 'status' => 400 ) );
 		}
 
-		$field_data    = self::add_stored_values_for_cleaning( $field, $field_data );
+		$field_data = self::add_stored_values_for_cleaning( $field, $field_data );
+
+		/**
+		 * Filters update-field data before it is saved. Pro moves the field when its section changes. Return an array, or a WP_Error to stop. Anything else is ignored.
+		 *
+		 * @since x.x
+		 *
+		 * @param array $field_data Field data to save, with field_options merged over the stored options.
+		 * @param array $args       Contains `field`, the stored field, and `input`, the update as sent.
+		 */
+		$placed = apply_filters(
+			'frm_ability_update_field_placement',
+			$field_data,
+			array(
+				'field' => $field,
+				'input' => $input,
+			)
+		);
+
+		if ( is_wp_error( $placed ) ) {
+			return $placed;
+		}
+
+		$field_data    = is_array( $placed ) ? $placed : $field_data;
 		$new_type      = ! empty( $field_data['type'] ) ? $field_data['type'] : $field->type;
 		$field_options = isset( $field_data['field_options'] ) && is_array( $field_data['field_options'] ) ? $field_data['field_options'] : (array) $field->field_options;
 		$checked       = self::check_form_select( $new_type, $field_options );
@@ -442,6 +464,11 @@ class FrmAbilitiesFieldsController {
 		}
 
 		FrmField::delete_form_transient( $field->form_id );
+
+		if ( isset( $field_data['form_id'] ) ) {
+			FrmField::delete_form_transient( $field_data['form_id'] );
+		}
+
 		FrmForm::clear_form_cache();
 
 		return self::prepare_field_for_response( FrmField::getOne( $field->id ) );
@@ -487,6 +514,15 @@ class FrmAbilitiesFieldsController {
 		$data    = self::prepare_field_for_response( $field );
 		$form_id = $field->form_id;
 
+		/**
+		 * Fires before a delete-field ability call deletes a field, while its section is still intact.
+		 *
+		 * @since x.x
+		 *
+		 * @param stdClass $field The field about to be deleted.
+		 */
+		do_action( 'frm_ability_before_delete_field', $field );
+
 		if ( FrmField::is_repeating_field( $field ) && ! empty( $field->field_options['form_select'] ) ) {
 			self::destroy_fields_in_repeater( $field );
 		}
@@ -494,6 +530,15 @@ class FrmAbilitiesFieldsController {
 		if ( ! FrmField::destroy( $field->id ) ) {
 			return self::get_invalid_field_error();
 		}
+
+		/**
+		 * Fires after a delete-field ability call deletes a field, so Pro can remove what a section leaves behind.
+		 *
+		 * @since x.x
+		 *
+		 * @param stdClass $field The deleted field.
+		 */
+		do_action( 'frm_ability_after_delete_field', $field );
 
 		FrmField::delete_form_transient( $form_id );
 		FrmForm::clear_form_cache();
@@ -540,7 +585,12 @@ class FrmAbilitiesFieldsController {
 		$prepared['form_id'] = $form_id;
 
 		$prepared = self::maybe_create_repeat_form( $prepared, $form_id );
-		$prepared = FrmFieldPlacementHelper::position_new_field( $prepared, $field, $form );
+		$prepared = FrmFieldPlacementHelper::place_new_ability_field( $prepared, $field, $form );
+
+		if ( is_wp_error( $prepared ) ) {
+			return $prepared;
+		}
+
 		$prepared = self::maybe_enable_separate_values( $prepared, $field );
 
 		if ( empty( $field['field_key'] ) && ! empty( $field['name'] ) ) {
