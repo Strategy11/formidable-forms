@@ -24,6 +24,26 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 		$this->assertSame( wp_slash( 'A \\ B' ), $_POST['item_meta'][40], 'Unrelated values should retain their existing slashes.' );
 	}
 
+	public function test_saved_row_reads_unslash_only_once_and_preserve_empty_values() {
+		$value              = array( 'path' => 'A\\B', 'label' => "Pat's" );
+		$_POST['item_meta'] = array(
+			10 => array(
+				0 => array(
+					20 => array(
+						'i42' => array( 30 => wp_slash( $value ), 31 => '0', 32 => '' ),
+					),
+				),
+			),
+		);
+		$args               = array( 'item_meta_path' => array( 10, 0, 20, 'i42' ) );
+
+		$this->assertSame( $value, FrmEntriesHelper::get_posted_meta( 30, $args ) );
+		foreach ( array( 31 => '0', 32 => '' ) as $id => $expected ) {
+			$this->assertTrue( FrmEntriesHelper::value_is_posted( (object) array( 'id' => $id ), $args ) );
+			$this->assertSame( $expected, FrmEntriesHelper::get_posted_meta( $id, $args ) );
+		}
+	}
+
 	public function test_malformed_paths_are_empty_and_writes_create_arrays() {
 		$_POST['item_meta'] = array( 10 => 'malformed' );
 		$args               = array( 'item_meta_path' => array( 10, 0, 20, 0 ) );

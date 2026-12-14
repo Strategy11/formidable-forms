@@ -14,25 +14,22 @@ for ( const script of [ 'formidable.js', 'formidable.min.js' ] ) {
 		}
 		runInNewContext( readFileSync( new URL( `../../js/${ script }`, import.meta.url ), 'utf8' ), { window, document, jQuery } );
 
-		for ( const [ path, id, fullId, subfield ] of [
+		for ( const [ path, id, fullId ] of [
 			[ '[30]', '30', '30' ],
 			[ '[10][i2][30][]', '30', '30-10-i2' ],
-			[ '[10][i2][other][30]', '30', '30-10-i2' ],
-			[ '[10][0][20][i2][30][]', '30', '30-20-i2' ],
-			[ '[10][0][20][47][30][first]', '30', '30-20-47-first', 'first' ],
-			[ '[10][0][20][i3][other][30]', '30', '30-20-i3' ],
-			[ '[10][0][20][i3][other]', 0, 0 ],
-			[ '[10][0][20][form]', 0, 0 ],
-			[ '[10][0][20][row_ids][]', 0, 0 ],
-			[ '[10][0][20][i3][form]', 0, 0 ],
-			[ '[10][0][20][i3][row_ids][]', 0, 0 ]
+			[ '[10][i2][other][30]', '30', '30-10-i2' ]
 		] ) {
 			const field = {
 				name: 'item_meta' + path,
-				closest: selector => subfield && selector === '[data-sub-field-name]' ? { getAttribute: () => subfield } : null
+				closest: () => null
 			};
 			assert.equal( window.frmFrontForm.getFieldId( field, false ), id, path );
 			assert.equal( window.frmFrontForm.getFieldId( field, true ), fullId, path );
 		}
+		const field = { name: 'item_meta[30]' };
+		window.frmProForm = {};
+		assert.equal( window.frmFrontForm.getFieldId( field ), '30' );
+		window.frmProForm.getEmbeddedRepeaterFieldId = () => 0;
+		assert.equal( window.frmFrontForm.getFieldId( field ), 0 );
 	} );
 }

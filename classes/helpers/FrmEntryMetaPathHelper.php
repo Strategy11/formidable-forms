@@ -48,21 +48,21 @@ class FrmEntryMetaPathHelper {
 	 */
 	public static function set_posted_value( &$posted, $field_id, $value, $args ) {
 		$path = ! empty( $args['item_meta_path'] ) ? $args['item_meta_path'] : array( $args['parent_field_id'], $args['key_pointer'] );
-		$path = array_merge( array( 'item_meta' ), $path, array( $field_id ) );
-		$row  = &$posted;
+		$row  = &$posted['item_meta'];
 
 		foreach ( $path as $key ) {
 			if ( ! is_array( $row ) ) {
 				$row = array();
 			}
 
-			if ( ! isset( $row[ $key ] ) ) {
-				$row[ $key ] = array();
-			}
 
 			$row = &$row[ $key ];
 		}
 
-		$row = $value;
+		if ( ! is_array( $row ) ) {
+			$row = array();
+		}
+
+		$row[ $field_id ] = $value;
 	}
 }
