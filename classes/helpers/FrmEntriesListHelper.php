@@ -446,9 +446,11 @@ class FrmEntriesListHelper extends FrmListHelper {
 	 * @return string
 	 */
 	private static function get_row_title_text( $val, $item ) {
-		$val = preg_replace( '/<\/?a\b[^>]*>/i', '', (string) $val );
+		// Attribute values can contain a literal greater-than sign.
+		$val  = preg_replace( '/<\/?a(?=[\s\/>])(?:[^\'"<>]++|"[^"]*"|\'[^\']*\')*>/i', '', (string) $val );
+		$text = html_entity_decode( wp_strip_all_tags( $val ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
-		if ( '' === trim( wp_strip_all_tags( $val ) ) ) {
+		if ( 1 === preg_match( '/^\s*$/u', $text ) ) {
 			$val .= '<span class="screen-reader-text">' . esc_html( self::get_entry_label( $item ) ) . '</span>';
 		}
 

@@ -112,13 +112,13 @@ class test_FrmEntriesListHelper extends FrmUnitTest {
 		$item = (object) array(
 			'id'      => 5,
 			'name'    => '',
-			'ip'      => '',
+			'ip'      => '&nbsp;',
 			'form_id' => $this->factory->form->create( array( 'name' => 'My Form' ) ),
 		);
 
 		// A custom column value with its own link is reduced to its text.
 		$custom_column = static function () {
-			return '<a href="https://example.com">Custom value</a>';
+			return '<a title="Priority > normal" href="https://example.com">Custom value</a>';
 		};
 		add_filter( 'frm_entries_custom_column', $custom_column );
 		$row = $this->single_row( $item, array( '0_custom' => 'Custom' ) );
@@ -128,7 +128,7 @@ class test_FrmEntriesListHelper extends FrmUnitTest {
 
 		// An empty value still gives the link an accessible name.
 		$row = $this->single_row( $item, array( '0_ip' => 'IP' ) );
-		$this->assertStringContainsString( 'class="row-title" ><span class="screen-reader-text">Entry 5</span></a>', $row );
+		$this->assertStringContainsString( 'class="row-title" >&nbsp;<span class="screen-reader-text">Entry 5</span></a>', $row );
 	}
 
 	/**
