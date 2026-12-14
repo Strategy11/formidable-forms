@@ -155,11 +155,13 @@ export function initializeLauncher( root, settings, whatsNew ) {
 	// One highlight at a time: once the keyboard is in the menu, the pointer moves the focus with it.
 	// Only a pointer that really moves: browsers also send a move when the menu opens under a resting pointer,
 	// and that shouldn't pull focus off the first item.
-	let pointerAt = '';
+	// Two numbers instead of a string: this runs on every pointer move of every admin page, so it allocates nothing.
+	let pointerX = -1;
+	let pointerY = -1;
 	document.addEventListener( 'pointermove', event => {
-		const at = `${ event.clientX },${ event.clientY }`;
-		const moved = at !== pointerAt;
-		pointerAt = at;
+		const moved = event.clientX !== pointerX || event.clientY !== pointerY;
+		pointerX = event.clientX;
+		pointerY = event.clientY;
 		if ( ! moved || ! menu.contains( event.target ) ) {
 			return;
 		}
