@@ -11,10 +11,12 @@ const source = readFileSync( new URL( '../../js/formidable.js', import.meta.url 
  * @param {string} value    The typed value.
  * @param {Object} validity The field's ValidityState flags.
  * @param {Object} attrs    The field's data attributes.
+ * @param {Object} props    Other field properties, like disabled.
  * @return {string|undefined} The error for the field.
  */
-function getNumberErrors( value, validity, attrs ) {
+function getNumberErrors( value, validity, attrs, props = {} ) {
 	const field = {
+		...props,
 		type: 'number',
 		name: 'item_meta[12]',
 		value,
@@ -64,4 +66,8 @@ test( 'A number within range has no error', () => {
 
 test( 'A range failure without range messages falls back to the invalid message', () => {
 	assert.equal( getNumberErrors( '1', { rangeUnderflow: true }, { 'data-invmsg': 'Enter a number' } ), 'Enter a number' );
+} );
+
+test( 'A disabled number outside the range has no error, since it is not submitted', () => {
+	assert.equal( getNumberErrors( '1', { rangeUnderflow: true }, attrs, { disabled: true } ), undefined );
 } );

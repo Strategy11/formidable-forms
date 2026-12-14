@@ -78,6 +78,7 @@ class FrmFieldNumber extends FrmFieldType {
 
 	/**
 	 * A custom invalid message keeps showing for a value outside the range in JS validation.
+	 * The generic "[field_name] is invalid" message counts as a default, because fields created before 7.0 stored it.
 	 *
 	 * @since x.x
 	 *
@@ -85,7 +86,7 @@ class FrmFieldNumber extends FrmFieldType {
 	 */
 	private function uses_default_invalid_message() {
 		$invalid = FrmField::get_option( $this->field, 'invalid' );
-		return '' === $invalid || FrmFieldsHelper::default_invalid_msg( $this->field ) === $invalid;
+		return in_array( $invalid, array( '', FrmFieldsHelper::default_invalid_msg( $this->field ), FrmFieldsHelper::default_invalid_msg() ), true );
 	}
 
 	/**

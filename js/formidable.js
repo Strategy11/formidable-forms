@@ -263,7 +263,8 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function checkValidity( field, errors ) {
-		if ( 'object' !== typeof field.validity || false !== field.validity.valid ) {
+		// A disabled field is not submitted, but the browser still reports its range and step errors.
+		if ( field.disabled || 'object' !== typeof field.validity || false !== field.validity.valid ) {
 			return;
 		}
 
@@ -990,7 +991,8 @@ function frmFrontFormJS() {
 	function checkNumberField( field, errors ) {
 		const number = field.value;
 
-		if ( number === '' ) {
+		// A disabled field is not submitted, so its value cannot block the form.
+		if ( number === '' || field.disabled ) {
 			return;
 		}
 

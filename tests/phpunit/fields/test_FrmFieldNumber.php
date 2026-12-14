@@ -79,6 +79,26 @@ class test_FrmFieldNumber extends FrmUnitTest {
 	}
 
 	/**
+	 * Fields created before 7.0 stored the generic default invalid message.
+	 *
+	 * @covers FrmFieldNumber::add_extra_html_atts
+	 */
+	public function test_add_extra_html_atts_includes_range_messages_for_legacy_default_invalid_message() {
+		$number     = new FrmFieldNumber(
+			array(
+				'id'            => 0,
+				'type'          => 'number',
+				'field_options' => array( 'invalid' => '[field_name] is invalid' ),
+			)
+		);
+		$input_html = '';
+		$this->run_private_method( array( $number, 'add_extra_html_atts' ), array( array(), &$input_html ) );
+
+		$this->assertStringContainsString( 'data-minmsg="Please select a higher number"', $input_html );
+		$this->assertStringContainsString( 'data-maxmsg="Please select a lower number"', $input_html );
+	}
+
+	/**
 	 * @param array $options
 	 *
 	 * @return string
