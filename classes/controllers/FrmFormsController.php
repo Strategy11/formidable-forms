@@ -4001,8 +4001,8 @@ class FrmFormsController {
 
 		FrmHoneypot::maybe_print_honeypot_js();
 
-		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
-			// Load currency JS if Pro is not installed.
+		if ( ! FrmAppHelper::pro_is_installed() || ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			// Load currency JS if Pro is not loaded.
 			FrmFormsHelper::load_currency_js();
 		}
 	}
