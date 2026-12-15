@@ -251,9 +251,23 @@ class test_FrmAppHelper extends FrmUnitTest {
 		$this->assertSame( $values['content'], wp_kses_post( $values['content'] ) );
 	}
 
-	/**
-	 * @covers FrmAppHelper::sanitize_request
-	 */
+	public function test_get_posted_form_id_returns_a_single_integer() {
+		$previous_post = $_POST;
+
+		try {
+			unset( $_POST['form_id'] );
+			$this->assertSame( 0, FrmAppHelper::get_posted_form_id() );
+
+			$_POST['form_id'] = '42';
+			$this->assertSame( 42, FrmAppHelper::get_posted_form_id() );
+
+			$_POST['form_id'] = array( '42' );
+			$this->assertSame( 0, FrmAppHelper::get_posted_form_id() );
+		} finally {
+			$_POST = $previous_post;
+		}
+	}
+
 	public function test_sanitize_request_ignores_array_value() {
 		$values = array( 'frm_action' => array( 'x' ) );
 
@@ -262,9 +276,6 @@ class test_FrmAppHelper extends FrmUnitTest {
 		$this->assertSame( '', $values['frm_action'] );
 	}
 
-	/**
-	 * @covers FrmAppHelper::is_true
-	 */
 	public function test_is_true_array_value_is_false_without_warning() {
 		$warnings = array();
 

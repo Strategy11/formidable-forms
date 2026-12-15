@@ -26,7 +26,7 @@ class FrmFieldsController {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
 		$field_ids = FrmAppHelper::get_post_param( 'field_ids', array(), 'absint' );
-		$form_id   = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id   = FrmAppHelper::get_posted_form_id();
 
 		if ( ! $form_id || ! is_array( $field_ids ) || ! $field_ids ) {
 			wp_die();
@@ -101,7 +101,7 @@ class FrmFieldsController {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
 		$field_ids = FrmAppHelper::get_post_param( 'field_ids', array(), 'absint' );
-		$form_id   = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id   = FrmAppHelper::get_posted_form_id();
 
 		if ( ! $form_id || ! is_array( $field_ids ) || ! $field_ids ) {
 			wp_send_json_error();
@@ -198,7 +198,7 @@ class FrmFieldsController {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
 		$field_type    = FrmAppHelper::get_post_param( 'field_type', '', 'sanitize_text_field' );
-		$form_id       = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id       = FrmAppHelper::get_posted_form_id();
 		$field_options = FrmAppHelper::get_post_param( 'field_options', array(), 'wp_kses_post' );
 		$section_id    = ! empty( $field_options['in_section'] ) ? (int) $field_options['in_section'] : FrmAppHelper::get_post_param( 'section_id', 0, 'absint' );
 
@@ -274,7 +274,7 @@ class FrmFieldsController {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
 		$field_id  = FrmAppHelper::get_post_param( 'field_id', 0, 'absint' );
-		$form_id   = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id   = FrmAppHelper::get_posted_form_id();
 		$new_field = FrmField::duplicate_single_field( $field_id, $form_id );
 
 		if ( is_array( $new_field ) && ! empty( $new_field['field_id'] ) ) {

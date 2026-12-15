@@ -1146,7 +1146,7 @@ class FrmEntryValidate {
 					return true;
 				}
 
-				$form_id = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+				$form_id = FrmAppHelper::get_posted_form_id();
 				$fields  = self::get_name_text_fields( $form_id );
 
 				foreach ( $fields as $index => $field ) {

@@ -791,6 +791,16 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Get the numeric form ID for a single posted form.
+	 *
+	 * @return int
+	 */
+	public static function get_posted_form_id() {
+		$form_id = self::get_post_param( 'form_id', 0, 'absint' );
+		return is_int( $form_id ) ? $form_id : 0;
+	}
+
+	/**
 	 * Get a value from $_POST data.
 	 *
 	 * @param string          $param      The key we are trying to access data from in $_POST.

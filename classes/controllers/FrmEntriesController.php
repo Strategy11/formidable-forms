@@ -767,10 +767,10 @@ class FrmEntriesController {
 	 * @return void
 	 */
 	public static function process_entry( $errors = '', $ajax = false ) {
-		$form_id = FrmAppHelper::get_post_param( 'form_id', '', 'absint' );
+		$form_id = FrmAppHelper::get_posted_form_id();
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( FrmAppHelper::is_admin() || empty( $_POST ) || ! $form_id || is_array( $form_id ) || ! isset( $_POST['item_key'] ) ) {
+		if ( FrmAppHelper::is_admin() || ! $form_id || ! isset( $_POST['item_key'] ) ) {
 			return;
 		}
 
