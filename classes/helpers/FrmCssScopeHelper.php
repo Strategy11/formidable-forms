@@ -318,7 +318,7 @@ class FrmCssScopeHelper {
 	}
 
 	/**
-	 * Split a selector at its first whitespace outside parentheses and brackets, so a
+	 * Split a selector at its first whitespace outside parentheses, brackets and quotes, so a
 	 * selector like ":is(.a, .b) .c" keeps ":is(.a, .b)" together.
 	 *
 	 * @since x.x
@@ -329,10 +329,22 @@ class FrmCssScopeHelper {
 	 */
 	private function split_first_compound( $selector ) {
 		$depth  = 0;
+		$quote  = '';
 		$length = strlen( $selector );
 
 		for ( $i = 0; $i < $length; $i++ ) {
 			$char = $selector[ $i ];
+
+			// Brackets and whitespace inside a quoted attribute value are part of the value.
+			if ( '' !== $quote ) {
+				$quote = $char === $quote ? '' : $quote;
+				continue;
+			}
+
+			if ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+				continue;
+			}
 
 			if ( '(' === $char || '[' === $char ) {
 				++$depth;

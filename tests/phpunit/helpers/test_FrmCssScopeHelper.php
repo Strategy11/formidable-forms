@@ -437,6 +437,23 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * A bracket inside a quoted attribute value does not end the first compound selector early or late.
+	 */
+	public function test_nest_unbalanced_bracket_in_quoted_attribute() {
+		$css    = 'a[title="x)"] b, a[title=\'y]\'] i { color: red; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x)"] b', $result );
+		$this->assertStringContainsString( 'a[title="x)"].' . $this->scope_name . ' b', $result );
+		$this->assertStringContainsString( 'a[title=\'y]\'].' . $this->scope_name . ' i', $result );
+
+		$unnested = $this->helper->unnest( $result, $this->scope_name );
+
+		$this->assertStringNotContainsString( $this->scope_name, $unnested );
+		$this->assertSame( 1, substr_count( $unnested, 'a[title="x)"] b' ) );
+	}
+
+	/**
 	 * Test unnesting a direct-scoped descendant selector.
 	 */
 	public function test_unnest_direct_scope_descendant() {
