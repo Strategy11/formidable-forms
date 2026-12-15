@@ -217,6 +217,33 @@ class test_FrmEntriesBulkDeleteController extends FrmUnitTest {
 	}
 
 	/**
+	 * A site that hides deleting every entry should not see the select all option either.
+	 */
+	public function test_script_data_hides_select_all_with_frm_show_delete_all() {
+		$form_id      = $this->factory->form->create();
+		$_GET['form'] = $form_id;
+		$data         = FrmEntriesBulkDeleteController::get_script_data();
+		$this->assertTrue( $data['selectAll'], 'Select all should be offered on a form\'s list.' );
+		$this->assertNotSame( '', $data['selectAllNonce'] );
+
+		$filtered_form_id = 0;
+		add_filter(
+			'frm_show_delete_all',
+			function ( $show, $filter_form_id ) use ( &$filtered_form_id ) {
+				$filtered_form_id = $filter_form_id;
+				return false;
+			},
+			10,
+			2
+		);
+
+		$data = FrmEntriesBulkDeleteController::get_script_data();
+		$this->assertFalse( $data['selectAll'], 'Select all should be hidden when frm_show_delete_all returns false.' );
+		$this->assertSame( '', $data['selectAllNonce'] );
+		$this->assertSame( $form_id, $filtered_form_id, 'The filter should receive the form ID.' );
+	}
+
+	/**
 	 * Select all is not offered in the Spam tab, so a request from it only deletes ticked rows.
 	 */
 	public function test_select_all_is_ignored_in_the_spam_tab() {

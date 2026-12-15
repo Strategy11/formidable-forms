@@ -425,7 +425,10 @@ class FrmEntriesBulkDeleteController {
 			return null;
 		}
 
-		$offers_select_all = FrmAppHelper::get_param( 'form', 0, 'get', 'absint' ) && ! FrmSpamEntriesController::is_spam_tab();
+		$form_id = FrmAppHelper::get_param( 'form', 0, 'get', 'absint' );
+
+		/** This filter is documented in FrmEntriesBulkDeleteController::bulk_delete() */
+		$offers_select_all = $form_id && ! FrmSpamEntriesController::is_spam_tab() && apply_filters( 'frm_show_delete_all', true, $form_id );
 
 		return array(
 			'selectAll'      => $offers_select_all,
