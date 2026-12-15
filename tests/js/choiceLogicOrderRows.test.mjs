@@ -8,7 +8,7 @@ const require = createRequire( import.meta.url );
  * Builds a fake builder for field 5. The choice list starts with the hidden template row the builder keeps
  * for new choices (its key is "New Option"), followed by the real choices in `choices` order.
  *
- * @param {Array<{label: string, key: string, valueOnFocus?: string}>} choices The visible choices, top to bottom.
+ * @param {Array<{label: string, key: string, valueOnFocus?: string}>} choices      The visible choices, top to bottom.
  * @param {Array<string>}                                              selectValues The values of the logic dropdown, top to bottom.
  * @return {{ reorder: Function, values: Function }} Helpers to run the reorder and read the dropdown.
  */
