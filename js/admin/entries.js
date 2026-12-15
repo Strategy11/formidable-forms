@@ -343,13 +343,13 @@ wp.domReady( () => {
 		const heading = 1 === count
 			? __( 'Delete the entry?', 'formidable' )
 			/* translators: %d: number of entries. */
-			: sprintf( _n( 'Delete %d entry?', 'Delete all %d entries?', count, 'formidable' ), count );
+			: sprintf( _n( 'Delete %d entry?', 'Delete %d entries?', count, 'formidable' ), count );
 		const copy = frmDom.tag( 'span' );
 		copy.innerHTML = link.dataset.frmverify;
 
 		const confirmationInput = frmDom.tag( 'input', { className: 'frm-delete-confirmation-input' } );
 		confirmationInput.type = 'text';
-		confirmationInput.placeholder = __( 'Type in "DELETE ALL" to delete all entries', 'formidable' );
+		confirmationInput.placeholder = __( 'Type in "DELETE ALL" to confirm', 'formidable' );
 
 		const extraFields = frmDom.div( { className: 'frm-bulk-delete-extra-fields' } );
 
