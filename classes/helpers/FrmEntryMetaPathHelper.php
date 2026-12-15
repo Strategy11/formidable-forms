@@ -39,7 +39,7 @@ class FrmEntryMetaPathHelper {
 	 *
 	 * @since x.x
 	 *
-	 * @param array      $posted   The submission, passed by reference.
+	 * @param array|null $posted   The submission, passed by reference.
 	 * @param int|string $field_id The field being validated.
 	 * @param mixed      $value    The validated field value.
 	 * @param array      $args     The parent field, row pointer and nested path.
@@ -47,6 +47,10 @@ class FrmEntryMetaPathHelper {
 	 * @return void
 	 */
 	public static function set_posted_value( &$posted, $field_id, $value, $args ) {
+		if ( ! is_array( $posted ) ) {
+			$posted = array();
+		}
+
 		$path = ! empty( $args['item_meta_path'] ) ? $args['item_meta_path'] : array( $args['parent_field_id'], $args['key_pointer'] );
 		$row  = &$posted['item_meta'];
 
