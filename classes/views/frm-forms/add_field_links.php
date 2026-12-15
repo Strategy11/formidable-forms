@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</div>
 
 			<div class="frm-tabs-navs">
-				<ul class="frm-flex-box">
+				<ul class="frm-flex-box" aria-label="<?php esc_attr_e( 'Field panels', 'formidable' ); ?>">
 					<li class="frm-active">
 						<a href="#frm-insert-fields" id="frm_insert_fields_tab">
 							<?php esc_html_e( 'Add Fields', 'formidable' ); ?>
@@ -20,6 +20,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<li class="hide-if-no-js">
 						<a href="#frm-options-panel" id="frm-options-panel-tab">
 							<?php esc_html_e( 'Field Options', 'formidable' ); ?>
+						</a>
+					</li>
+					<li class="hide-if-no-js">
+						<a href="#frm-builder-outline" id="frm-builder-outline-toggle">
+							<?php esc_html_e( 'Outline', 'formidable' ); ?>
 						</a>
 					</li>
 					<?php do_action( 'frm_extra_form_instruction_tabs' ); ?>
@@ -222,6 +227,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 								?>
 							</form>
 						</div>
+					</div>
+					<div>
+						<?php require FrmAppHelper::plugin_path() . '/classes/views/frm-forms/_outline_panel.php'; ?>
 					</div>
 					<?php
 					if ( isset( $form ) ) {

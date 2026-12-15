@@ -39,12 +39,10 @@ $captcha_configured = $captcha_settings->has_pubkey();
 // Check if form has a captcha field
 $form_fields       = FrmField::get_all_for_form( $values['id'], '', 'exclude' );
 $has_captcha_field = false;
-$captcha_field_id  = 0;
 
 foreach ( $form_fields as $field ) {
 	if ( 'captcha' === $field->type ) {
 		$has_captcha_field = true;
-		$captcha_field_id  = $field->id;
 		break;
 	}
 }
@@ -103,6 +101,35 @@ foreach ( $form_fields as $field ) {
 		<td>
 			<?php FrmHtmlHelper::show_readonly_setting_icon( $frm_settings->denylist_check ); ?>
 			<?php esc_html_e( 'Check denylist data to validate for spam', 'formidable' ); ?>
+		</td>
+	</tr>
+	<tr>
+		<td>
+			<?php
+			/**
+			 * Filters the spam retention period shown in the form settings summary.
+			 *
+			 * @since 7.0
+			 *
+			 * @param int $retention_days Days before automatic deletion. 0 disables cleanup.
+			 */
+			$retention_days = absint( apply_filters( 'frm_spam_retention_summary', 0 ) );
+			FrmHtmlHelper::show_readonly_setting_icon( FrmAppHelper::pro_is_installed() && $retention_days > 0 );
+			esc_html_e( 'Delete spam entries automatically', 'formidable' );
+
+			if ( FrmAppHelper::pro_is_installed() && $retention_days > 0 ) {
+				/* translators: %d: Number of days before spam entries are deleted. */
+				printf( ' ' . esc_html( _n( '(after %d day)', '(after %d days)', $retention_days, 'formidable' ) ), absint( $retention_days ) );
+			}
+
+			if ( ! FrmAppHelper::pro_is_installed() ) {
+				?>
+				<a href="#" class="frm_show_upgrade" data-upgrade="<?php esc_attr_e( 'Automatic spam cleanup', 'formidable' ); ?>" data-medium="spam-cleanup">
+					<?php esc_html_e( 'Upgrade to Pro', 'formidable' ); ?>
+				</a>
+				<?php
+			}
+			?>
 		</td>
 	</tr>
 </table>

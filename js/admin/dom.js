@@ -10,27 +10,31 @@
 	}
 
 	const modal = {
-		maybeCreateModal: ( id, { title, content, footer, width, dialogClass } = {} ) => {
+		maybeCreateModal: ( id, { title, content, footer, width, dialogClass, closeLabel, descriptionId } = {} ) => {
 			let modal = document.getElementById( id );
 
 			if ( ! modal ) {
 				modal = createEmptyModal( id );
 
 				const titleElement = div( {
-					className: 'frm-modal-title'
+					className: 'frm-modal-title',
+					id: `${ id }-title`
 				} );
 
 				if ( 'string' === typeof title ) {
 					titleElement.textContent = title;
 				}
 
-				const a = tag(
-					'a',
-					{
-						child: svg( { href: '#frm_close_icon' } ),
-						className: 'dismiss'
-					}
-				);
+				const closeIcon = svg( { href: '#frm_close_icon' } );
+				const closeControl = tag( closeLabel ? 'button' : 'a', {
+					child: closeIcon,
+					className: 'dismiss'
+				} );
+				if ( closeLabel ) {
+					closeControl.type = 'button';
+					closeControl.setAttribute( 'aria-label', closeLabel );
+					closeIcon.setAttribute( 'aria-hidden', 'true' );
+				}
 				const postbox = modal.querySelector( '.postbox' );
 
 				postbox.append(
@@ -38,7 +42,7 @@
 						className: 'frm_modal_top',
 						children: [
 							titleElement,
-							div( { child: a } )
+							div( { child: closeControl } )
 						]
 					} )
 				);
@@ -57,7 +61,7 @@
 			}
 
 			if ( ! content && ! footer ) {
-				makeModalIntoADialogAndOpen( modal, { width, dialogClass } );
+				makeModalIntoADialogAndOpen( modal, { width, dialogClass, descriptionId } );
 				return modal;
 			}
 
@@ -72,7 +76,7 @@
 				modalHelper( footer, 'frm_modal_footer' );
 			}
 
-			makeModalIntoADialogAndOpen( modal, { width, dialogClass } );
+			makeModalIntoADialogAndOpen( modal, { width, dialogClass, descriptionId } );
 			return modal;
 		},
 		footerButton: args => {
@@ -339,7 +343,7 @@
 					className: 'frm-search',
 					children: [
 						label,
-						span( { className: 'frmfont frm_search_icon' } ),
+						svg( { href: '#frm_search_icon', classList: [ 'frm_search_icon', 'frm_svg20' ] } ),
 						searchInput
 					]
 				}
@@ -440,7 +444,7 @@
 				let target;
 
 				// loop parent nodes from the target to the delegation node.
-				for ( target = e.target; target && target != this; target = target.parentNode ) {
+				for ( target = e.target; target && target !== this; target = target.parentNode ) {
 					if ( target.matches && target.matches( selector ) ) {
 						handler.call( target, e );
 						break;
@@ -479,11 +483,21 @@
 	};
 
 	const wysiwyg = {
+		/**
+		 * @param {HTMLElement} editor                 The editor textarea.
+		 * @param {Object}      options
+		 * @param {Function}    options.setupCallback  Called with the TinyMCE editor when it is set up.
+		 * @param {number}      options.height         The TinyMCE editor height.
+		 * @param {boolean}     options.addFocusEvents Whether to trigger focusin on the textarea when TinyMCE gets focus.
+		 * @return {Promise<void>} Resolves once TinyMCE has finished booting, or right away when the text tab is active.
+		 */
 		init( editor, { setupCallback, height, addFocusEvents } = {} ) {
+			let ready;
 			if ( isTinyMceActive() ) {
-				setTimeout( resetTinyMce, 0 );
+				ready = new Promise( resolve => setTimeout( () => resolve( resetTinyMce() ), 0 ) );
 			} else {
 				initQuickTagsButtons();
+				ready = Promise.resolve();
 			}
 
 			setUpTinyMceVisualButtonListener();
@@ -540,7 +554,7 @@
 					settings.height = height;
 				}
 
-				tinymce.init( settings );
+				return tinymce.init( settings );
 			}
 
 			function removeRichText() {
@@ -549,7 +563,7 @@
 
 			function resetTinyMce() {
 				removeRichText();
-				initRichText();
+				return initRichText();
 			}
 
 			function isTinyMceActive() {
@@ -583,6 +597,8 @@
 				wrap.classList.add( 'tmce-active' );
 				wrap.classList.remove( 'html-active' );
 			}
+
+			return ready;
 		}
 	};
 
@@ -610,7 +626,7 @@
 		return modal;
 	}
 
-	function makeModalIntoADialogAndOpen( modal, { width, dialogClass = '' } = {} ) {
+	function makeModalIntoADialogAndOpen( modal, { width, dialogClass = '', descriptionId } = {} ) {
 		const bodyWithModalClassName = 'frm-body-with-open-modal';
 
 		const $modal = jQuery( modal );
@@ -630,11 +646,6 @@
 
 					modal.classList.remove( 'ui-dialog-content', 'ui-widget-content' );
 
-					$modal.on( 'click', 'a.dismiss', function( event ) {
-						event.preventDefault();
-						$modal.dialog( 'close' );
-					} );
-
 					const overlay = document.querySelector( '.ui-widget-overlay' );
 					if ( overlay ) {
 						overlay.addEventListener(
@@ -651,6 +662,22 @@
 					jQuery( '#wpwrap' ).removeClass( 'frm_overlay' );
 					jQuery( '.spinner' ).css( 'visibility', 'hidden' );
 				}
+			} );
+
+			// jQuery UI points aria-labelledby at its own auto-generated .ui-dialog-title
+			// span by default, but that span is left empty since no `title` option is
+			// ever passed to .dialog(). Point it at the real visible title instead so
+			// the dialog has an accessible name.
+			const dialog = $modal.dialog( 'widget' )[ 0 ];
+			dialog.setAttribute( 'aria-labelledby', `${ modal.id }-title` );
+			dialog.setAttribute( 'aria-modal', 'true' );
+			if ( descriptionId ) {
+				dialog.setAttribute( 'aria-describedby', descriptionId );
+			}
+
+			$modal.on( 'click', 'a.dismiss, button.dismiss', function( event ) {
+				event.preventDefault();
+				$modal.dialog( 'close' );
 			} );
 		}
 

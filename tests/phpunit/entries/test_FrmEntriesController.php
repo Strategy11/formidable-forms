@@ -2,14 +2,13 @@
 
 /**
  * @group entries
+ *
+ * @covers FrmEntriesController
  */
+#[\PHPUnit\Framework\Attributes\Group( 'entries' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmEntriesController::class )]
 class test_FrmEntriesController extends FrmUnitTest {
 
-	/**
-	 * @covers FrmEntriesController::delete_entry_after_save
-	 * @covers FrmEntriesController::_delete_entry
-	 * @covers FrmEntriesController::unlink_post
-	 */
 	public function test_delete_entry_after_save() {
 		$save_form = $this->create_form();
 		$this->assertEmpty( $save_form->options['no_save'] );
@@ -56,8 +55,15 @@ class test_FrmEntriesController extends FrmUnitTest {
 		$_POST             = $this->factory->field->generate_entry_array( $form );
 		$_POST['item_key'] = $entry_key;
 		$_POST['action']   = 'create';
-		$_POST['post_id']  = $new_post->ID;
+
+		// Link the post in code, the way a post action does.
+		$add_post_id = function ( $values ) use ( $new_post ) {
+			$values['post_id'] = $new_post->ID;
+			return $values;
+		};
+		add_filter( 'frm_pre_create_entry', $add_post_id );
 		FrmEntriesController::process_entry();
+		remove_filter( 'frm_pre_create_entry', $add_post_id );
 
 		$entry = FrmEntry::getOne( $entry_key );
 		$this->assertNotEmpty( $entry );
@@ -69,11 +75,97 @@ class test_FrmEntriesController extends FrmUnitTest {
 	}
 
 	/**
-	 * @covers FrmEntriesController::hidden_columns
+	 * A trashed form never accepts a front-end entry. A draft form only accepts one from a visitor
+	 * allowed to see it.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7087
+	 *
+	 * @covers FrmEntriesController::process_entry
+	 * @covers FrmFormsController::form_accepts_front_end_entries
 	 */
+	public function test_process_entry_skips_trashed_and_hidden_draft_forms() {
+		wp_set_current_user( 0 );
+		$this->assertTrue( $this->submit_entry_to_form_with_status( 'published' ), 'A published form should accept an entry.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'draft' ), 'A draft form should not accept an entry from a visitor.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'trash' ), 'A trashed form should not accept an entry.' );
+
+		$this->set_current_user_to_1();
+		wp_get_current_user()->add_cap( 'frm_edit_forms' );
+		$this->assertTrue( $this->submit_entry_to_form_with_status( 'draft' ), 'A draft form should accept an entry from a form editor.' );
+		$this->assertFalse( $this->submit_entry_to_form_with_status( 'trash' ), 'A trashed form should not accept an entry from a form editor.' );
+	}
+
+	/**
+	 * @param string $status The form status.
+	 *
+	 * @return bool True when the posted entry was saved.
+	 */
+	private function submit_entry_to_form_with_status( $status ) {
+		$form              = $this->factory->form->create_and_get( array( 'status' => $status ) );
+		$entry_key         = 'status' . $status . $form->id;
+		$_POST             = $this->factory->field->generate_entry_array( $form );
+		$_POST['item_key'] = $entry_key;
+		$_POST['action']   = 'create';
+
+		FrmEntriesController::process_entry();
+		$_POST = array();
+
+		return (bool) FrmEntry::get_id_by_key( $entry_key );
+	}
+
 	public function test_hidden_columns() {
 		// Confirm that a string option value doesn't trigger a fatal error.
 		$columns = FrmEntriesController::hidden_columns( '' );
 		$this->assertIsArray( $columns );
+	}
+	/**
+	 * Only the Spam tab replaces entry status with the reason column.
+	 */
+	public function test_spam_tab_columns() {
+		FrmAppHelper::set_current_screen_and_hook_suffix();
+		$original = $_GET;
+
+		try {
+			$_GET    = array();
+			$columns = FrmEntriesController::manage_columns( array() );
+			$this->assertArrayHasKey( '0_is_draft', $columns );
+			$this->assertArrayNotHasKey( '0_spam_reason', $columns );
+			$_GET['entry_status'] = 'spam';
+			$columns              = FrmEntriesController::manage_columns( array() );
+			$this->assertArrayHasKey( '0_spam_reason', $columns );
+			$this->assertArrayNotHasKey( '0_is_draft', $columns );
+		} finally {
+			$_GET = $original;
+		}
+	}
+	/**
+	 * Stored source keys are presented as readable spam reasons in the sidebar.
+	 */
+	public function test_spam_reason_in_sidebar() {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		wp_get_current_user()->add_cap( 'frm_edit_entries' );
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id'     => $form_id,
+				'is_draft'    => 4,
+				'description' => array(
+					'spam_source' => 'denylist',
+					'test_sample' => true,
+				),
+			)
+		);
+		ob_start();
+
+		try {
+			FrmEntriesController::entry_sidebar( FrmEntry::getOne( $entry_id ) );
+			$html = ob_get_contents();
+		} finally {
+			ob_end_clean();
+		}
+		$this->assertStringContainsString( 'Spam reason', $html );
+		$this->assertStringContainsString( 'Denylist', $html );
+		$this->assertStringNotContainsString( 'Spam_source', $html );
+		$this->assertStringNotContainsString( 'Test_sample', $html );
 	}
 }

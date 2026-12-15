@@ -15,10 +15,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php
 
 	foreach ( $plugins as $slug => $plugin ) {
-		if ( $slug === 'formidable_pro' || $plugin->is_parent_licence || ! $plugin->needs_license ) {
-			continue;
-		}
-
 		$license    = $plugin->license;
 		$status     = get_option( $plugin->option_name . 'active' );
 		$activate   = false !== $license && $status === 'valid' ? 'deactivate' : 'activate';

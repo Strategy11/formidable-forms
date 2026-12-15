@@ -41,7 +41,7 @@
 	margin: 0 0 0 var(--gap-sm);
 	padding: 2px 0 2px var(--gap-sm);
 	font-weight: 400;
-	border-left: 2px solid var(--grey);
+	border-left: 2px solid var(--grey-500);
 }
 
 .frm_wrap > #frm_top_bar #frm-publishing {
@@ -56,4 +56,9 @@
 	flex-direction: row-reverse;
 	gap: 0 var(--gap-sm);
 	flex-wrap: wrap;
+}
+
+// Grey-500, like the "Saved 2 min ago" link next to it, so the switcher's chevron reads clearly.
+#frm_bs_dropdown h1 .frmsvg {
+	color: var(--grey-500);
 }

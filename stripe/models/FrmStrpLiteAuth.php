@@ -52,7 +52,15 @@ class FrmStrpLiteAuth {
 		$intent = $details['intent'];
 
 		if ( self::intent_has_failed_status( $intent ) ) {
-			$message = '<div class="frm_error_style">' . $intent->last_payment_error->message . '</div>';
+			$error   = ! empty( $intent->last_payment_error->message ) ? $intent->last_payment_error->message : self::get_message_for_stripe_link_code( 'payment_failed' );
+			$message = '<div class="frm_error_style">' . esc_html( $error ) . '</div>';
+			self::insert_error_message( $message, $html );
+			return $html;
+		}
+
+		if ( ! self::intent_went_through( $intent ) ) {
+			// 3D Secure or confirmation was not finished, so the success message would be wrong.
+			$message = '<div class="frm_error_style">' . esc_html( self::get_message_for_stripe_link_code( 'did_not_complete' ) ) . '</div>';
 			self::insert_error_message( $message, $html );
 			return $html;
 		}
@@ -240,6 +248,7 @@ class FrmStrpLiteAuth {
 	 * Include hidden fields with payment intent IDs in the form.
 	 *
 	 * @since 6.5, introduced in v2.02 of the Stripe add on.
+	 * @since 7.2 Marks the intent that may be confirmed with data-active.
 	 *
 	 * @param array    $intents
 	 * @param stdClass $form
@@ -250,14 +259,29 @@ class FrmStrpLiteAuth {
 		foreach ( $intents as $intent ) {
 			if ( is_array( $intent ) ) {
 				$id     = $intent['id'];
-				$action = $intent['action'];
+				$action = $intent['action'] ?? '';
+				$active = ! empty( $intent['active'] );
 			} else {
 				$id     = $intent;
 				$action = '';
+				$active = false;
 			}
 
-			echo '<input type="hidden" name="frmintent' . esc_attr( $form->id ) . '[]" value="' . esc_attr( $id ) . '" data-action="' . esc_attr( $action ) . '" />';
-		}
+			// data-active marks the one intent that may be confirmed. A form with both a one time
+			// and a recurring Stripe action has two intents, and mounting the wrong one would
+			// charge the wrong thing.
+			$params = array(
+				'type'        => 'hidden',
+				'name'        => 'frmintent' . $form->id . '[]',
+				'value'       => $id,
+				'data-action' => $action,
+				'data-active' => $active ? '1' : '0',
+			);
+
+			echo '<input';
+			FrmAppHelper::array_to_html_params( $params, true );
+			echo ' />';
+		}//end foreach
 	}
 
 	/**
@@ -291,21 +315,9 @@ class FrmStrpLiteAuth {
 	public static function update_intent_ajax() {
 		check_ajax_referer( 'frm_strp_ajax', 'nonce' );
 
-		if ( empty( $_POST['form'] ) ) {
-			wp_die();
-		}
-
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$form = json_decode( stripslashes( $_POST['form'] ), true );
-
-		if ( ! is_array( $form ) ) {
-			wp_die();
-		}
-
-		self::format_form_data( $form );
-
-		$form_id = absint( $form['form_id'] );
-		$intents = $form[ 'frmintent' . $form_id ] ?? array();
+		$form    = self::get_formatted_form_data();
+		$form_id = absint( $form['form_id'] ?? 0 );
+		$intents = self::get_posted_intents( $form );
 
 		if ( ! $intents ) {
 			wp_die();
@@ -323,16 +335,21 @@ class FrmStrpLiteAuth {
 
 		self::update_intent_pricing( $form_id, $intents, $form );
 
-		wp_die();
+		wp_send_json_success( array( 'intents' => $intents ) );
 	}
 
 	/**
 	 * Update pricing on page turn and non-ajax validation.
 	 *
+	 * Each intent is priced from the action its conditional logic currently selects, and the
+	 * intent of the one action that is paying is marked active, so the browser mounts and confirms
+	 * the right one.
+	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
+	 * @since 7.2 Prices from the action selected by conditional logic, and reports which intent is active.
 	 *
 	 * @param int|string $form_id
-	 * @param array      $intents
+	 * @param array      $intents   Passed by reference. Each entry becomes an array describing the intent.
 	 * @param array      $form_data
 	 *
 	 * @return void
@@ -342,13 +359,11 @@ class FrmStrpLiteAuth {
 			return;
 		}
 
-		$actions = FrmStrpLiteActionsController::get_actions_before_submit( $form_id );
+		$actions = FrmStrpLiteFormIntentHelper::get_intent_actions( $form_id );
 
 		if ( ! $actions || ! $intents ) {
 			return;
 		}
-
-		$form = FrmForm::getOne( $form_id );
 
 		try {
 			if ( ! FrmStrpLiteAppHelper::call_stripe_helper_class( 'initialize_api' ) ) {
@@ -359,66 +374,37 @@ class FrmStrpLiteAuth {
 			return;
 		}
 
+		$form   = FrmForm::getOne( $form_id );
+		$entry  = self::generate_false_entry( $form_data, $form_id );
+		$groups = FrmStrpLiteFormIntentHelper::group_actions_by_intent_type( $actions );
+
+		// Which single action is paying, so the browser can mount the matching intent. A change to
+		// a logic field can move this between a payment and a setup intent.
+		$paying_action = FrmStrpLiteFormIntentHelper::get_active_action( $actions, $entry );
+
 		foreach ( $intents as $k => $intent ) {
-			$intent_id       = explode( '_secret_', $intent )[0];
-			$is_setup_intent = str_starts_with( $intent_id, 'seti_' );
-
-			if ( $is_setup_intent ) {
-				continue;
-			}
-
-			$saved = FrmStrpLiteAppHelper::call_stripe_helper_class( 'get_intent', $intent_id );
-
-			if ( empty( $saved->metadata->action ) ) {
-				continue;
-			}
-
-			foreach ( $actions as $action ) {
-				// phpcs:ignore Universal.Operators.StrictComparisons
-				if ( $saved->metadata->action != $action->ID ) {
-					continue;
-				}
-
-				$intents[ $k ] = array(
-					'id'     => $intent,
-					'action' => $action->ID,
-				);
-
-				$amount = $action->post_content['amount'];
-
-				if ( ! str_contains( $amount, '[' ) ) {
-					// The amount is static, so it doesn't need an update.
-					continue;
-				}
-
-				// Update amount based on field shortcodes.
-				$entry  = self::generate_false_entry( $form_data );
-				$amount = FrmStrpLiteActionsController::prepare_amount( $amount, compact( 'form', 'entry', 'action' ) );
-
-				// phpcs:ignore Universal.Operators.StrictComparisons
-				if ( $saved->amount == $amount || $amount == '000' ) {
-					continue;
-				}
-
-				FrmStrpLiteAppHelper::call_stripe_helper_class( 'update_intent', $intent_id, array( 'amount' => $amount ) );
-			}//end foreach
-		}//end foreach
+			$intents[ $k ] = FrmStrpLiteFormIntentHelper::update_pricing_for_intent( $intent, compact( 'form', 'form_id', 'entry', 'groups', 'paying_action' ) );
+		}
 	}
 
 	/**
 	 * Create an entry object with posted values.
 	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
+	 * @since 7.2 Takes a form id, so conditional logic can be read against the entry.
 	 *
-	 * @param array $form_data
+	 * @param array      $form_data
+	 * @param int|string $form_id   Used when the form data has no form id of its own.
 	 *
 	 * @return stdClass
 	 */
-	private static function generate_false_entry( $form_data ) {
+	private static function generate_false_entry( $form_data, $form_id = 0 ) {
 		$entry           = new stdClass();
 		$entry->post_id  = 0;
 		$entry->id       = 0;
 		$entry->item_key = '';
+		$entry->ip       = '';
+		$entry->form_id  = $form_id;
 		$entry->metas    = array();
 
 		foreach ( $form_data as $k => $v ) {
@@ -501,19 +487,44 @@ class FrmStrpLiteAuth {
 			return $intents;
 		}
 
-		$actions = FrmStrpLiteActionsController::get_actions_before_submit( $form_id );
-		self::add_amount_to_actions( $form_id, $actions );
+		$actions = FrmStrpLiteFormIntentHelper::get_intent_actions( $form_id );
 
-		foreach ( $actions as $action ) {
-			if ( is_array( $details ) && self::intent_has_failed_status( $details['intent'] ) ) {
+		if ( ! $actions ) {
+			return $intents;
+		}
+
+		$form = FrmForm::getOne( $form_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$entry  = self::generate_false_entry( $_POST, $form_id );
+		$groups = FrmStrpLiteFormIntentHelper::group_actions_by_intent_type( $actions );
+
+		// Each group gets one intent shared by its actions, but only one action on the form is
+		// paying, so only one of those intents may be confirmed. The browser has to be told which.
+		$paying_action = FrmStrpLiteFormIntentHelper::get_active_action( $actions, $entry );
+
+		foreach ( $groups as $type => $candidates ) {
+			$action = FrmStrpLiteFormIntentHelper::get_active_action( $candidates, $entry );
+
+			if ( ! $action ) {
+				continue;
+			}
+
+			$active = $paying_action && absint( $paying_action->ID ) === absint( $action->ID );
+
+			if ( is_array( $details ) && self::can_reuse_failed_intent( $details['intent'], $type ) ) {
+				// Reuse the intent from the failed attempt so retrying does not leave another one behind.
 				$intents[] = array(
 					'id'     => $details['intent']->client_secret,
 					'action' => $action->ID,
+					'active' => $active,
 				);
 				continue;
 			}
 
-			$intent = self::create_intent( $action );
+			$intent = self::create_intent(
+				self::action_with_prepared_amount( $action, $form ),
+				compact( 'form_id', 'candidates' )
+			);
 
 			if ( ! is_object( $intent ) ) {
 				// A non-object is a string error message.
@@ -529,6 +540,7 @@ class FrmStrpLiteAuth {
 			$intents[] = array(
 				'id'     => $intent->client_secret,
 				'action' => $action->ID,
+				'active' => $active,
 			);
 		}//end foreach
 
@@ -539,12 +551,19 @@ class FrmStrpLiteAuth {
 	 * Create a payment intent for Stripe link or when processing a payment before the entry is created.
 	 *
 	 * @since 3.0 This code was moved out of self::maybe_create_intents into a new function.
+	 * @since 7.2 Takes the actions sharing the intent so they can all be recorded on it.
 	 *
-	 * @param WP_Post $action
+	 * @param WP_Post $action The action the intent is priced from, with a prepared amount.
+	 * @param array   $atts {
+	 *     Optional. Details of the intent being shared.
+	 *
+	 *     @type int|string $form_id
+	 *     @type array      $candidates Every action that may end up using this intent.
+	 * }
 	 *
 	 * @return mixed
 	 */
-	private static function create_intent( $action ) {
+	private static function create_intent( $action, $atts = array() ) {
 		$amount   = $action->post_content['amount'];
 		$currency = $action->post_content['currency'];
 
@@ -562,7 +581,7 @@ class FrmStrpLiteAuth {
 		$new_charge = array(
 			'amount'   => $amount,
 			'currency' => $currency,
-			'metadata' => array( 'action' => $action->ID ),
+			'metadata' => self::prepare_intent_metadata( $action, $atts ),
 		);
 
 		$new_charge = self::maybe_add_statement_descriptor( $new_charge );
@@ -575,6 +594,64 @@ class FrmStrpLiteAuth {
 		}
 
 		return FrmStrpLiteAppHelper::call_stripe_helper_class( 'create_intent', $new_charge );
+	}
+
+	/**
+	 * Check if the intent from a failed attempt can be reused instead of creating another one.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object $intent
+	 * @param string $type   The intent type the form needs.
+	 *
+	 * @return bool
+	 */
+	private static function can_reuse_failed_intent( $intent, $type ) {
+		if ( ! self::intent_has_failed_status( $intent ) ) {
+			return false;
+		}
+
+		return FrmStrpLiteFormIntentHelper::get_intent_type_for_id( $intent->id ) === $type;
+	}
+
+	/**
+	 * Copy an action with its amount prepared for Stripe.
+	 *
+	 * The action objects come out of a cache shared with the rest of the request, so the amount is
+	 * set on a copy rather than on the cached post.
+	 *
+	 * @since 7.2
+	 *
+	 * @param WP_Post  $action
+	 * @param stdClass $form
+	 *
+	 * @return WP_Post
+	 */
+	private static function action_with_prepared_amount( $action, $form ) {
+		$action = clone $action;
+
+		$action->post_content['amount'] = self::get_amount_before_submit( compact( 'action', 'form' ) );
+
+		return $action;
+	}
+
+	/**
+	 * Build the metadata for a new intent.
+	 *
+	 * @since 7.2
+	 *
+	 * @param WP_Post $action
+	 * @param array   $atts   Includes 'form_id' and 'candidates' when the intent is shared.
+	 *
+	 * @return array
+	 */
+	private static function prepare_intent_metadata( $action, $atts ) {
+		if ( empty( $atts['candidates'] ) ) {
+			// Keep the shape used before an intent could be shared between actions.
+			return array( 'action' => $action->ID );
+		}
+
+		return FrmStrpLiteFormIntentHelper::prepare_intent_metadata( $atts['form_id'], $action, $atts['candidates'] );
 	}
 
 	/**
@@ -693,27 +770,6 @@ class FrmStrpLiteAuth {
 	/**
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
 	 *
-	 * @param int|string $form_id
-	 * @param array      $actions
-	 *
-	 * @return void
-	 */
-	private static function add_amount_to_actions( $form_id, &$actions ) {
-		if ( ! $actions ) {
-			return;
-		}
-
-		$form = FrmForm::getOne( $form_id );
-
-		foreach ( $actions as $k => $action ) {
-			$amount                                = self::get_amount_before_submit( compact( 'action', 'form' ) );
-			$actions[ $k ]->post_content['amount'] = $amount;
-		}
-	}
-
-	/**
-	 * @since 6.5, introduced in v2.0 of the Stripe add on.
-	 *
 	 * @param array $atts
 	 *
 	 * @return string
@@ -789,7 +845,9 @@ class FrmStrpLiteAuth {
 		$url = self::get_referer_url( $atts['entry_id'], false );
 
 		if ( false === $url ) {
-			$url = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
+			// Only follow the referer to this site. Other hosts of the same site, like a per-language
+			// domain, are allowed through the allowed_redirect_hosts filter.
+			$url = wp_validate_redirect( FrmAppHelper::get_server_value( 'HTTP_REFERER' ), home_url() );
 		}
 
 		return add_query_arg( array( 'frmstrp' => $atts['entry_id'] ), $url );
@@ -833,6 +891,36 @@ class FrmStrpLiteAuth {
 	}
 
 	/**
+	 * Set the referer URL as field ID 0 in entry meta.
+	 * This is required for iDEAL, sofort, and other payment methods that include an additional redirect step.
+	 * It is used for the redirect in FrmStrpLiteLinkRedirectHelper.
+	 * It is deleted after the redirect happens.
+	 *
+	 * @since 7.2 Moved from FrmStrpLiteLinkController and made public, so the Stripe add-on can reuse it.
+	 *
+	 * @param int $entry_id
+	 *
+	 * @return void
+	 */
+	public static function add_temporary_referer_meta( $entry_id ) {
+		$referer                          = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
+		$query_args_to_strip_from_referer = array(
+			'frm_link_error',
+			'payment_intent',
+			'payment_intent_client_secret',
+			'setup_intent',
+			'setup_intent_client_secret',
+		);
+
+		foreach ( $query_args_to_strip_from_referer as $arg ) {
+			$referer = remove_query_arg( $arg, $referer );
+		}
+
+		$meta_value = json_encode( compact( 'referer' ) );
+		FrmEntryMeta::add_entry_meta( $entry_id, 0, '', $meta_value );
+	}
+
+	/**
 	 * Delete the referer meta as we'll no longer need it.
 	 *
 	 * @param int $row_id
@@ -858,6 +946,20 @@ class FrmStrpLiteAuth {
 	}
 
 	/**
+	 * Check if a payment or setup intent was paid, authorized, or is processing.
+	 * An intent that still needs 3D Secure or confirmation has not been paid.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object $intent
+	 *
+	 * @return bool
+	 */
+	private static function intent_went_through( $intent ) {
+		return in_array( $intent->status, array( 'succeeded', 'requires_capture', 'processing' ), true );
+	}
+
+	/**
 	 * Check if a payment failed.
 	 *
 	 * @since 6.8
@@ -873,5 +975,80 @@ class FrmStrpLiteAuth {
 		}
 		// The $intent will be "succeeded" with a failed payment when testing with the 4000000000000341 credit card.
 		return 'payment_failed' === FrmAppHelper::simple_get( 'frm_link_error' ) && 'failed' === $payment->status;
+	}
+
+	/**
+	 * Returns posted intents.
+	 *
+	 * @since 7.0
+	 *
+	 * @param array|false $form
+	 *
+	 * @return array
+	 */
+	private static function get_posted_intents( $form = false ) {
+		if ( false === $form ) {
+			$form = self::get_formatted_form_data();
+		}
+
+		if ( ! $form ) {
+			return array();
+		}
+
+		$form_id = absint( $form['form_id'] ?? 0 );
+		return $form[ 'frmintent' . $form_id ] ?? array();
+	}
+
+	/**
+	 * Returns formatted form data.
+	 *
+	 * @since 7.0
+	 *
+	 * @return array
+	 */
+	private static function get_formatted_form_data() {
+		$posted_form = FrmAppHelper::get_post_param( 'form', '', 'strval' );
+
+		if ( ! is_string( $posted_form ) || '' === $posted_form ) {
+			return array();
+		}
+
+		$form = json_decode( $posted_form, true );
+
+		if ( ! is_array( $form ) ) {
+			return array();
+		}
+
+		foreach ( $form as $input ) {
+			if ( ! is_array( $input ) || ! isset( $input['name'], $input['value'] ) || ! is_string( $input['name'] ) ) {
+				return array();
+			}
+		}
+
+		self::format_form_data( $form );
+
+		return $form;
+	}
+
+	/**
+	 * Check for failed payments and delete entries related to them and mark the payment rows as failed.
+	 *
+	 * @since 7.0
+	 *
+	 * @return void
+	 */
+	public static function check_payment_status() {
+		check_ajax_referer( 'frm_strp_ajax', 'nonce' );
+		$intents = self::get_posted_intents();
+
+		if ( ! $intents ) {
+			wp_die();
+		}
+
+		foreach ( FrmStrpLiteFormIntentHelper::flatten_client_secrets( $intents ) as $intent ) {
+			FrmStrpLitePaymentFailureHelper::cleanup_failed_intent( $intent );
+		}
+
+		wp_send_json_success( array( 'intents' => $intents ) );
 	}
 }

@@ -56,12 +56,14 @@ class FrmStrpLiteLinkController {
 	private static function handle_one_time_stripe_link_return_url( $intent_id, $client_secret ) {
 		$redirect_helper = new FrmStrpLiteLinkRedirectHelper( $intent_id, $client_secret );
 		$frm_payment     = new FrmTransLitePayment();
-		$payment         = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
+		$payment         = self::get_payment_for_intent( $intent_id );
 
 		if ( ! $payment ) {
 			$redirect_helper->handle_error( 'no_payment_record' );
 			die();
 		}
+
+		self::use_payment_mode( $payment );
 
 		$intent = FrmStrpLiteAppHelper::call_stripe_helper_class( 'get_intent', $intent_id );
 
@@ -70,23 +72,14 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		if ( $client_secret !== $intent->client_secret ) {
-			// Do an extra check against the client secret so the request isn't as easy to spoof.
+		if ( ! FrmStrpLiteAppHelper::client_secret_matches( $intent, $client_secret ) ) {
+			// Check the secret before touching the entry. The intent id alone is not proof that the
+			// request came from the payer, and the entry's referer meta is deleted once it is read.
 			$redirect_helper->handle_error( 'unable_to_verify' );
 			die();
 		}
 
-		$status                       = 'succeeded' === $intent->status ? 'complete' : 'authorized';
-		$new_payment_values           = (array) $payment;
-		$new_payment_values['status'] = $status;
-
-		if ( 'complete' === $status ) {
-			$charge                           = reset( $intent->charges->data );
-			$new_payment_values['receipt_id'] = $charge->id;
-		}
-
-		$entry_id = $payment->item_id;
-		$entry    = FrmEntry::getOne( $entry_id );
+		$entry = FrmEntry::getOne( $payment->item_id );
 
 		if ( ! $entry ) {
 			$redirect_helper->handle_error( 'no_entry_found' );
@@ -95,32 +88,19 @@ class FrmStrpLiteLinkController {
 
 		$redirect_helper->set_entry_id( $entry->id );
 
-		$action = FrmStrpLiteActionsController::get_stripe_link_action( $entry->form_id );
+		$action = self::get_action_for_payment( $payment, $entry );
 
 		if ( ! $action ) {
 			$redirect_helper->handle_error( 'no_stripe_link_action' );
 			die();
 		}
 
-		$currency        = FrmTransLiteAppHelper::get_action_setting( 'currency', array( 'payment' => $payment ) );
-		$currency        = FrmCurrencyHelper::get_currency( $currency );
-		$actual_amount   = intval( $intent->amount );
-		$expected_amount = round( floatval( $payment->amount ), 2 );
-
-		if ( 0 !== $currency['decimals'] ) {
-			// Convert 10 to 1000 for example for Stripe.
-			// But avoid for this a 0-decimal currency like JPY.
-			$expected_amount *= 100;
-		}
-
-		$expected_amount = intval( round( $expected_amount ) );
-
-		if ( $expected_amount !== $actual_amount ) {
+		if ( ! FrmStrpLiteAppHelper::validate_payment_intent_amount( $payment, $intent ) ) {
 			$redirect_helper->handle_error( 'amount_mismatch' );
 			die();
 		}
 
-		if ( 'succeeded' !== $intent->status ) {
+		if ( ! in_array( $intent->status, array( 'requires_capture', 'succeeded' ), true ) ) {
 			if ( 'processing' === $intent->status ) {
 				FrmTransLitePaymentsController::change_payment_status( $payment, 'processing' );
 				$redirect_helper->handle_success( $entry, '' );
@@ -129,7 +109,8 @@ class FrmStrpLiteLinkController {
 
 			FrmTransLitePaymentsController::change_payment_status( $payment, 'failed' );
 
-			$payment_failed = 'requires_payment_method' === $intent->status && 'payment_intent_authentication_failure' === $intent->last_payment_error->code;
+			$error_code     = $intent->last_payment_error->code ?? '';
+			$payment_failed = 'requires_payment_method' === $intent->status && 'payment_intent_authentication_failure' === $error_code;
 			$error_type     = $payment_failed ? 'payment_failed' : 'did_not_complete';
 
 			$redirect_helper->handle_error( $error_type );
@@ -137,7 +118,7 @@ class FrmStrpLiteLinkController {
 		}
 
 		$status             = 'succeeded' === $intent->status ? 'complete' : 'authorized';
-		$new_payment_values = compact( 'status' );
+		$new_payment_values = array();
 
 		if ( 'complete' === $status ) {
 			$charge                           = reset( $intent->charges->data );
@@ -146,11 +127,16 @@ class FrmStrpLiteLinkController {
 
 		self::maybe_update_intent( $intent, $action, $entry );
 
-		// A webhook event may have already updated this payment, so check the status again before running triggers.
-		$needs_triggers = $status !== $payment->status && self::payment_status_still_needs_to_update( $payment->id, $status );
-		$updated        = $frm_payment->update( $payment->id, $new_payment_values );
+		// Change the status in one conditional query, so when a webhook handles the same payment at
+		// the same time only one of the two requests runs the triggers. A payment that is already
+		// complete, authorized or refunded is left alone, so loading this URL again does nothing.
+		$status_changed = FrmTransLiteAppHelper::claim_payment_status_change( $payment->id, $status, array( 'pending', 'processing', 'failed' ) );
 
-		if ( $needs_triggers && $updated ) {
+		if ( $new_payment_values ) {
+			$frm_payment->update( $payment->id, $new_payment_values );
+		}
+
+		if ( $status_changed ) {
 			FrmTransLiteActionsController::trigger_payment_status_change( compact( 'status', 'payment' ) );
 		}
 
@@ -159,21 +145,54 @@ class FrmStrpLiteLinkController {
 	}
 
 	/**
-	 * Check that the payment status has not been updated by another request already.
-	 * This is to avoid running the payment actions twice.
+	 * Get the payment row a returning intent belongs to.
 	 *
-	 * @since 6.35
+	 * A retry can reuse an intent, so more than one row may hold the same receipt id. The newest one
+	 * is the attempt being returned to. Rows created in the same second are told apart by their id,
+	 * which FrmTransLiteDb::get_one_by() does not do.
 	 *
-	 * @param int    $payment_id The id of the payment to check.
-	 * @param string $status     The status the payment is about to be updated to.
+	 * @since 7.2
 	 *
-	 * @return bool
+	 * @param string $intent_id A payment intent or setup intent id.
+	 *
+	 * @return object|null
 	 */
-	private static function payment_status_still_needs_to_update( $payment_id, $status ) {
-		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one( $payment_id );
+	private static function get_payment_for_intent( $intent_id ) {
+		global $wpdb;
 
-		return $payment && $payment->status !== $status;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE receipt_id = %s ORDER BY created_at DESC, id DESC LIMIT 1',
+				$wpdb->prefix . 'frm_payments',
+				$intent_id
+			)
+		);
+	}
+
+	/**
+	 * Use the Stripe mode a payment was made in for the rest of a return URL request.
+	 *
+	 * The return URL does not carry the form preview state, so a payment made while the
+	 * Test Mode add-on overrides the mode would otherwise be looked up with the site's
+	 * configured mode, and Stripe would report that the intent does not exist.
+	 *
+	 * @since 7.0
+	 *
+	 * @param object $payment The payment row for the intent being returned to.
+	 *
+	 * @return void
+	 */
+	private static function use_payment_mode( $payment ) {
+		$mode = ! empty( $payment->test ) ? 'test' : 'live';
+
+		add_filter(
+			'frm_strp_active_mode',
+			function () use ( $mode ) {
+				return $mode;
+			},
+			99
+		);
 	}
 
 	/**
@@ -186,17 +205,7 @@ class FrmStrpLiteLinkController {
 	 * @return void
 	 */
 	private static function maybe_update_intent( $intent, $action, $entry ) {
-		if ( empty( $action->post_content['description'] ) ) {
-			return;
-		}
-
-		$shortcode_atts = array(
-			'entry' => $entry,
-			'form'  => $entry->form_id,
-			'value' => $action->post_content['description'],
-		);
-		$new_values     = array( 'description' => FrmTransLiteAppHelper::process_shortcodes( $shortcode_atts ) );
-		FrmStrpLiteAppHelper::call_stripe_helper_class( 'update_intent', $intent->id, $new_values );
+		self::maybe_update_intent_description( $intent->id, $action, $entry );
 	}
 
 	/**
@@ -214,12 +223,14 @@ class FrmStrpLiteLinkController {
 	private static function handle_recurring_stripe_link_return_url( $setup_id, $client_secret ) {
 		$redirect_helper = new FrmStrpLiteLinkRedirectHelper( $setup_id, $client_secret );
 		$frm_payment     = new FrmTransLitePayment();
-		$payment         = $frm_payment->get_one_by( $setup_id, 'receipt_id' );
+		$payment         = self::get_payment_for_intent( $setup_id );
 
 		if ( ! is_object( $payment ) ) {
 			$redirect_helper->handle_error( 'no_payment_record' );
 			die();
 		}
+
+		self::use_payment_mode( $payment );
 
 		// Verify the setup intent.
 		$setup_intent = FrmStrpLiteAppHelper::call_stripe_helper_class( 'get_setup_intent', $setup_id );
@@ -229,8 +240,8 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		// Verify the client secret.
-		if ( $setup_intent->client_secret !== $client_secret ) {
+		// Verify the client secret before touching the entry, whose referer meta is deleted once read.
+		if ( ! FrmStrpLiteAppHelper::client_secret_matches( $setup_intent, $client_secret ) ) {
 			$redirect_helper->handle_error( 'unable_to_verify' );
 			die();
 		}
@@ -245,8 +256,10 @@ class FrmStrpLiteLinkController {
 
 		$redirect_helper->set_entry_id( $entry->id );
 
+		self::maybe_stop_repeated_recurring_return( $payment, $entry, $redirect_helper );
+
 		// Verify it's an action with Stripe link enabled.
-		$action = FrmStrpLiteActionsController::get_stripe_link_action( $entry->form_id );
+		$action = self::get_action_for_payment( $payment, $entry );
 
 		if ( ! is_object( $action ) ) {
 			$redirect_helper->handle_error( 'no_stripe_link_action' );
@@ -262,7 +275,17 @@ class FrmStrpLiteLinkController {
 			die();
 		}
 
-		$amount     = $payment->amount * 100;
+		if ( 'succeeded' !== $setup_intent->status ) {
+			// Check this before the subscription is created, so a setup that did not go through
+			// never starts billing.
+			FrmTransLitePaymentsController::change_payment_status( $payment, 'failed' );
+			$redirect_helper->handle_error( 'payment_failed' );
+			die();
+		}
+
+		// The plan helper expects the amount in the smallest currency unit, which is the decimal amount for JPY.
+		$settings   = FrmStrpLiteFormIntentHelper::get_action_settings( $action );
+		$amount     = FrmStrpLiteActionsController::prepare_amount( $payment->amount, array( 'currency' => $settings['currency'] ) );
 		$new_charge = array(
 			'customer'               => $customer_id,
 			'default_payment_method' => $payment_method_id,
@@ -292,17 +315,15 @@ class FrmStrpLiteLinkController {
 			$new_charge['trial_end'] = $trial_end;
 		}
 
+		self::claim_recurring_payment( $payment, $entry, $redirect_helper );
+
 		$subscription = FrmStrpLiteAppHelper::call_stripe_helper_class( 'create_subscription', $new_charge );
 		$subscription = FrmStrpLiteSubscriptionHelper::maybe_create_missing_plan_and_create_subscription( $subscription, $new_charge, $action, $amount );
 
 		if ( ! is_object( $subscription ) ) {
+			// Release the claim, so the payer can load the return URL again.
+			FrmTransLiteAppHelper::claim_payment_status_change( $payment->id, 'pending', array( 'processing' ) );
 			$redirect_helper->handle_error( 'create_subscription_failed' );
-			die();
-		}
-
-		if ( 'succeeded' !== $setup_intent->status ) {
-			FrmTransLitePaymentsController::change_payment_status( $payment, 'failed' );
-			$redirect_helper->handle_error( 'payment_failed' );
 			die();
 		}
 
@@ -364,6 +385,57 @@ class FrmStrpLiteLinkController {
 	}
 
 	/**
+	 * Stop a recurring return URL that was already handled, so loading it again never creates a
+	 * second subscription.
+	 *
+	 * This reads the payment loaded at the start of the request, so two requests at the same time
+	 * can both pass it. The claim made just before the subscription is created stops the second one.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object                        $payment
+	 * @param stdClass                      $entry
+	 * @param FrmStrpLiteLinkRedirectHelper $redirect_helper
+	 *
+	 * @return void
+	 */
+	private static function maybe_stop_repeated_recurring_return( $payment, $entry, $redirect_helper ) {
+		if ( ! empty( $payment->sub_id ) ) {
+			// The subscription was already created by an earlier visit to this URL.
+			$redirect_helper->handle_success( $entry, '' );
+			die();
+		}
+
+		if ( 'pending' !== $payment->status ) {
+			$redirect_helper->handle_error( 'did_not_complete' );
+			die();
+		}
+	}
+
+	/**
+	 * Claim a recurring payment in one conditional query before its subscription is created.
+	 *
+	 * When the return URL is loaded twice at once, both requests pass
+	 * maybe_stop_repeated_recurring_return(), but only one of them can move the payment out of
+	 * pending, so only one creates a subscription.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object                        $payment
+	 * @param stdClass                      $entry
+	 * @param FrmStrpLiteLinkRedirectHelper $redirect_helper
+	 *
+	 * @return void
+	 */
+	private static function claim_recurring_payment( $payment, $entry, $redirect_helper ) {
+		if ( ! FrmTransLiteAppHelper::claim_payment_status_change( $payment->id, 'processing', array( 'pending' ) ) ) {
+			// Another request is creating the subscription.
+			$redirect_helper->handle_success( $entry, '' );
+			die();
+		}
+	}
+
+	/**
 	 * Check for a link payment method associated with a customer for a Stripe link recurring payment/subscription.
 	 * This gets created on Stripe's end after confirmSetup is called client-side in the Stripe add on.
 	 * This is required in order to associate a payment method with the subscription that gets created.
@@ -418,34 +490,28 @@ class FrmStrpLiteLinkController {
 
 		$form      = $atts['form'];
 		$action    = $atts['action'];
-		$intent_id = self::verify_intent( $form->id, $action );
+		$entry     = $atts['entry'];
+		$intent    = false;
+		$intent_id = self::verify_intent( $form->id, $action, $atts['setup_intent'] ?? false, (int) $entry->id, $intent );
 
 		if ( ! $intent_id ) {
 			return false;
 		}
 
 		$is_setup_intent = str_starts_with( $intent_id, 'seti_' );
-		$entry           = $atts['entry'];
 		$amount          = $atts['amount'];
 		$customer        = $atts['customer'];
 
 		if ( ! $is_setup_intent ) {
-			// Update the amount and set the customer before confirming the payment.
-			$updated = FrmStrpLiteAppHelper::call_stripe_helper_class(
-				'update_intent',
-				$intent_id,
-				array(
-					'amount'   => $amount,
-					'customer' => $customer->id,
-				)
-			);
+			$new_values = self::get_intent_changes( $intent, $amount, $customer->id );
 
-			if ( ! $updated ) {
+			// Update the amount and set the customer before confirming the payment.
+			if ( $new_values && ! FrmStrpLiteAppHelper::call_stripe_helper_class( 'update_intent', $intent_id, $new_values ) ) {
 				return false;
 			}
 		}
 
-		self::add_temporary_referer_meta( (int) $entry->id );
+		FrmStrpLiteAuth::add_temporary_referer_meta( (int) $entry->id );
 
 		$frm_payment = new FrmTransLitePayment();
 		$payment_id  = $frm_payment->create(
@@ -465,46 +531,107 @@ class FrmStrpLiteLinkController {
 	}
 
 	/**
+	 * Get the values a payment intent needs before it is confirmed.
+	 *
+	 * Stripe won't move a payment intent to a different customer once one is set. A guest gets a
+	 * new customer on every submission, so a retry after a declined card would otherwise fail on
+	 * the customer the first attempt set. Keep that customer, and only update the amount.
+	 *
+	 * @since 7.2
+	 *
+	 * @param false|object $intent      The payment intent verify_intent() retrieved.
+	 * @param int|string   $amount      The amount in the smallest currency unit.
+	 * @param string       $customer_id
+	 *
+	 * @return array Empty when the intent already has the amount and a customer.
+	 */
+	private static function get_intent_changes( $intent, $amount, $customer_id ) {
+		$has_customer = is_object( $intent ) && ! empty( $intent->customer );
+		$new_values   = array();
+
+		// Stripe returns the amount as an int, and the amount from the form may be a string.
+		if ( ! is_object( $intent ) || ! isset( $intent->amount ) || (int) $intent->amount !== (int) $amount ) {
+			$new_values['amount'] = $amount;
+		}
+
+		if ( ! $has_customer ) {
+			$new_values['customer'] = $customer_id;
+		}
+
+		return $new_values;
+	}
+
+	/**
 	 * Verify a payment intent or setup intent client secret is in the POST data and is valid.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.0 Picks the posted intent that belongs to the running action instead of the first one.
+	 * @since 7.2 Takes the entry id, and leaves a pending payment for that same entry alone.
+	 * @since 7.2 Takes $verified_intent, which is set to the intent that passed verification.
 	 *
-	 * @param int|string $form_id
-	 * @param WP_Post    $action
+	 * @param int|string   $form_id
+	 * @param WP_Post      $action          The payment action being verified.
+	 * @param false|object $setup_intent    A SetupIntent already retrieved in this request.
+	 * @param int          $entry_id        The entry the payment is being created for.
+	 * @param false|object $verified_intent Set to the verified intent, so it doesn't need to be retrieved again.
 	 *
 	 * @return false|string String intent id on success, False if intent is missing or cannot be verified.
 	 */
-	private static function verify_intent( $form_id, $action ) {
+	private static function verify_intent( $form_id, $action, $setup_intent = false, $entry_id = 0, &$verified_intent = false ) {
 		$client_secrets = FrmAppHelper::get_post_param( 'frmintent' . $form_id, array(), 'sanitize_text_field' );
 
 		if ( ! $client_secrets ) {
 			return false;
 		}
 
-		$client_secret              = reset( $client_secrets );
-		list( $prefix, $intent_id ) = explode( '_', $client_secret );
-		$intent_id                  = $prefix . '_' . $intent_id;
-		$is_setup_intent            = str_starts_with( $intent_id, 'seti_' );
-		$function_name              = $is_setup_intent ? 'get_setup_intent' : 'get_intent';
-		$intent                     = FrmStrpLiteAppHelper::call_stripe_helper_class( $function_name, $intent_id );
+		$client_secret = FrmStrpLiteFormIntentHelper::find_posted_client_secret( $client_secrets, $action );
 
-		if ( ! $intent || $intent->client_secret !== $client_secret || ! self::intent_matches_form_action( $intent, $action ) ) {
+		if ( ! $client_secret ) {
 			return false;
 		}
 
-		if ( isset( $intent->charges ) && is_object( $intent->charges ) && ! empty( $intent->charges->data ) ) {
-			// The intent should not have any charges yet.
-			// If it does, the intent is invalid.
+		$intent_id       = FrmStrpLiteFormIntentHelper::get_intent_id( $client_secret );
+		$is_setup_intent = FrmStrpLiteFormIntentHelper::SETUP_TYPE === FrmStrpLiteFormIntentHelper::get_intent_type_for_id( $intent_id );
+
+		if ( $is_setup_intent && is_object( $setup_intent ) && $setup_intent->id === $intent_id ) {
+			$intent = $setup_intent;
+		} else {
+			$method = $is_setup_intent ? 'get_setup_intent' : 'get_intent';
+			$intent = FrmStrpLiteAppHelper::call_stripe_helper_class( $method, $intent_id );
+		}
+
+		if ( ! is_object( $intent ) || ! FrmStrpLiteAppHelper::client_secret_matches( $intent, $client_secret ) || ! self::intent_matches_form_action( $intent, $action ) ) {
 			return false;
 		}
 
+		if ( self::intent_already_charged( $intent ) ) {
+			return false;
+		}
+
+		// The caller only uses this when an intent id is returned.
+		$verified_intent = $intent;
+		$payment         = self::get_payment_for_intent( $intent_id );
+
+		if ( ! $payment || 'failed' === $payment->status ) {
+			return $intent_id;
+		}
+
+		if ( 'pending' !== $payment->status ) {
+			// A payment for this intent already went through, so it should not be reused.
+			return false;
+		}
+
+		if ( $entry_id && (int) $payment->item_id === $entry_id ) {
+			// Another action already set this intent up for this same entry. Taking it over would
+			// re-price the intent and leave the first payment marked failed.
+			return false;
+		}
+
+		// An earlier attempt with this intent didn't go through, most likely a card decline
+		// that never redirected back to mark the payment failed. Update it instead of leaving
+		// it pending forever and blocking every retry that reuses the same intent.
 		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
-
-		if ( $payment ) {
-			// A duplicate payment should not exist.
-			return false;
-		}
+		$frm_payment->update( $payment->id, array( 'status' => 'failed' ) );
 
 		return $intent_id;
 	}
@@ -513,6 +640,7 @@ class FrmStrpLiteLinkController {
 	 * Check if an intent matches a form action.
 	 *
 	 * @since 6.29
+	 * @since 7.2 Also matches an action listed in the metadata of a shared intent.
 	 *
 	 * @param object  $intent
 	 * @param WP_Post $action
@@ -520,40 +648,7 @@ class FrmStrpLiteLinkController {
 	 * @return bool
 	 */
 	private static function intent_matches_form_action( $intent, $action ) {
-		if ( ! isset( $intent->metadata ) || ! is_object( $intent->metadata ) || empty( $intent->metadata->action ) ) {
-			// Avoid false positive if the intent is missing metadata.
-			return true;
-		}
-
-		return (int) $intent->metadata->action === $action->ID;
-	}
-
-	/**
-	 * Set the referer URL as field ID 0 in entry meta.
-	 * This is required for iDEAL, sofort, and other payment methods that include an additional redirect step.
-	 * It is used for the redirect in FrmStrpLinkRedirectHelper.
-	 * It is deleted after the redirect happens.
-	 *
-	 * @param int $entry_id
-	 *
-	 * @return void
-	 */
-	private static function add_temporary_referer_meta( $entry_id ) {
-		$referer                          = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
-		$query_args_to_strip_from_referer = array(
-			'frm_link_error',
-			'payment_intent',
-			'payment_intent_client_secret',
-			'setup_intent',
-			'setup_intent_client_secret',
-		);
-
-		foreach ( $query_args_to_strip_from_referer as $arg ) {
-			$referer = remove_query_arg( $arg, $referer );
-		}
-
-		$meta_value = json_encode( compact( 'referer' ) );
-		FrmEntryMeta::add_entry_meta( $entry_id, 0, '', $meta_value );
+		return FrmStrpLiteFormIntentHelper::intent_matches_action( $intent, $action );
 	}
 
 	/**
@@ -592,10 +687,84 @@ class FrmStrpLiteLinkController {
 			return $form;
 		}
 
+		if ( FrmAppHelper::is_admin() ) {
+			// Admin pages like the entries list load form objects without submitting them with Stripe link.
+			// Skip the payment action query there. AJAX requests still pass through.
+			return $form;
+		}
+
 		if ( false !== FrmStrpLiteActionsController::get_stripe_link_action( $form->id ) ) {
 			$form->options['ajax_submit'] = '1';
 		}
 
 		return $form;
+	}
+
+	/**
+	 * Get the action a returning payment belongs to.
+	 *
+	 * Use the recorded action when available. Older rows or deleted actions fall back to the form action.
+	 *
+	 * @since 7.0
+	 *
+	 * @param object   $payment
+	 * @param stdClass $entry
+	 *
+	 * @return false|WP_Post
+	 */
+	private static function get_action_for_payment( $payment, $entry ) {
+		$action = FrmStrpLiteActionsController::get_action_for_payment( $payment );
+
+		if ( $action ) {
+			return $action;
+		}
+
+		return FrmStrpLiteActionsController::get_stripe_link_action( $entry->form_id );
+	}
+
+	/**
+	 * Check if an intent already has a charge that succeeded or is in progress.
+	 *
+	 * A form now reuses one intent across a failed attempt and a retry, so a failed charge from an
+	 * earlier attempt can still be listed in the intent's charges. The intent's own status says
+	 * whether money has actually moved, so check that instead of whether any charge exists at all.
+	 *
+	 * @since 7.0
+	 *
+	 * @param object $intent
+	 *
+	 * @return bool
+	 */
+	private static function intent_already_charged( $intent ) {
+		return in_array( $intent->status, array( 'succeeded', 'requires_capture', 'processing' ), true );
+	}
+
+	/**
+	 * Try to add the description to a Stripe link payment after it was confirmed.
+	 * The intent is created when the form loads, before there is an entry to read shortcode values from,
+	 * so the description can only be filled in once the payment is confirmed.
+	 *
+	 * @since 7.0
+	 *
+	 * @param string           $intent_id
+	 * @param stdClass|WP_Post $action
+	 * @param stdClass         $entry
+	 * @param string           $mode      'auto', 'live', or 'test'.
+	 *
+	 * @return bool True if Stripe accepted the new description.
+	 */
+	public static function maybe_update_intent_description( $intent_id, $action, $entry, $mode = 'auto' ) {
+		if ( empty( $action->post_content['description'] ) ) {
+			return false;
+		}
+
+		$shortcode_atts = array(
+			'entry' => $entry,
+			'form'  => $entry->form_id,
+			'value' => $action->post_content['description'],
+		);
+		$new_values     = array( 'description' => FrmTransLiteAppHelper::process_shortcodes( $shortcode_atts ) );
+
+		return true === FrmStrpLiteAppHelper::call_stripe_helper_class( 'update_intent', $intent_id, $new_values, $mode );
 	}
 }

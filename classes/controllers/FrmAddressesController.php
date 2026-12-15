@@ -166,7 +166,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 
 		// Include the placeholder with the sub field.
 		foreach ( $fields as $name => $f ) {
-			if ( isset( $field['placeholder'] ) && isset( $field['placeholder'][ $name ] ) ) {
+			if ( isset( $field['placeholder'], $field['placeholder'][ $name ] ) ) {
 				$fields[ $name ]['placeholder'] = $field['placeholder'][ $name ];
 			}
 		}
@@ -198,6 +198,18 @@ class FrmAddressesController extends FrmComboFieldsController {
 		self::maybe_define_country_codes();
 		$code = self::$country_codes[ $country ] ?? '';
 		return is_string( $code ) ? $code : '';
+	}
+
+	/**
+	 * Gets the country name to country code mapping.
+	 *
+	 * @since 7.1
+	 *
+	 * @return array
+	 */
+	public static function get_country_codes() {
+		self::maybe_define_country_codes();
+		return self::$country_codes ?? array();
 	}
 
 	/**
@@ -241,6 +253,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Bhutan'                                       => 'BT',
 			'Bolivia'                                      => 'BO',
 			'Bonaire, Saint Eustatius and Saba'            => 'BQ',
+			'Bonaire, Sint Eustatius and Saba'             => 'BQ',
 			'Bosnia and Herzegovina'                       => 'BA',
 			'Botswana'                                     => 'BW',
 			'Bouvet Island'                                => 'BV',
@@ -251,6 +264,8 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Bulgaria'                                     => 'BG',
 			'Burkina Faso'                                 => 'BF',
 			'Burundi'                                      => 'BI',
+			'C&ocirc;te d\'Ivoire'                         => 'CI',
+			'Côte d\'Ivoire'                               => 'CI',
 			'Cambodia'                                     => 'KH',
 			'Cameroon'                                     => 'CM',
 			'Canada'                                       => 'CA',
@@ -261,9 +276,11 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Chile'                                        => 'CL',
 			'China'                                        => 'CN',
 			'Christmas Island'                             => 'CX',
+			'Cocos (Keeling) Islands'                      => 'CC',
 			'Cocos Islands'                                => 'CC',
 			'Colombia'                                     => 'CO',
 			'Comoros'                                      => 'KM',
+			'Congo'                                        => 'CG',
 			'Cook Islands'                                 => 'CK',
 			'Costa Rica'                                   => 'CR',
 			'Croatia'                                      => 'HR',
@@ -285,6 +302,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Estonia'                                      => 'EE',
 			'Ethiopia'                                     => 'ET',
 			'Falkland Islands'                             => 'FK',
+			'Falkland Islands (Malvinas)'                  => 'FK',
 			'Faroe Islands'                                => 'FO',
 			'Fiji'                                         => 'FJ',
 			'Finland'                                      => 'FI',
@@ -310,6 +328,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Guyana'                                       => 'GY',
 			'Haiti'                                        => 'HT',
 			'Heard Island and McDonald Islands'            => 'HM',
+			'Holy See'                                     => 'VA',
 			'Honduras'                                     => 'HN',
 			'Hong Kong'                                    => 'HK',
 			'Hungary'                                      => 'HU',
@@ -382,6 +401,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Oman'                                         => 'OM',
 			'Pakistan'                                     => 'PK',
 			'Palau'                                        => 'PW',
+			'Palestine'                                    => 'PS',
 			'Palestinian Territory'                        => 'PS',
 			'Panama'                                       => 'PA',
 			'Papua New Guinea'                             => 'PG',
@@ -400,9 +420,11 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Rwanda'                                       => 'RW',
 			'Saint Barthelemy'                             => 'BL',
 			'Saint Helena'                                 => 'SH',
+			'Saint Helena, Ascension and Tristan da Cunha' => 'SH',
 			'Saint Kitts and Nevis'                        => 'KN',
 			'Saint Lucia'                                  => 'LC',
 			'Saint Martin'                                 => 'MF',
+			'Saint Martin (French part)'                   => 'MF',
 			'Saint Pierre and Miquelon'                    => 'PM',
 			'Saint Vincent and the Grenadines'             => 'VC',
 			'Samoa'                                        => 'WS',
@@ -415,6 +437,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Sierra Leone'                                 => 'SL',
 			'Singapore'                                    => 'SG',
 			'Sint Maarten'                                 => 'SX',
+			'Sint Maarten (Dutch part)'                    => 'SX',
 			'Slovakia'                                     => 'SK',
 			'Slovenia'                                     => 'SI',
 			'Solomon Islands'                              => 'SB',
@@ -436,6 +459,7 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Tajikistan'                                   => 'TJ',
 			'Tanzania'                                     => 'TZ',
 			'Thailand'                                     => 'TH',
+			'Timor-Leste'                                  => 'TL',
 			'Togo'                                         => 'TG',
 			'Tokelau'                                      => 'TK',
 			'Tonga'                                        => 'TO',
@@ -456,8 +480,11 @@ class FrmAddressesController extends FrmComboFieldsController {
 			'Uzbekistan'                                   => 'UZ',
 			'Vanuatu'                                      => 'VU',
 			'Vatican'                                      => 'VA',
+			'Vatican City'                                 => 'VA',
 			'Venezuela'                                    => 'VE',
 			'Vietnam'                                      => 'VN',
+			'Virgin Islands, British'                      => 'VG',
+			'Virgin Islands, U.S.'                         => 'VI',
 			'Wallis and Futuna'                            => 'WF',
 			'Western Sahara'                               => 'EH',
 			'Yemen'                                        => 'YE',

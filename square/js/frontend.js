@@ -25,7 +25,7 @@
 	};
 
 	async function initializeCard( payments ) {
-		const cardElement = document.querySelector( '.frm-card-element' );
+		const cardElement = getSquareCardElement( document );
 		if ( ! cardElement ) {
 			return;
 		}
@@ -39,7 +39,7 @@
 		// wrong height. Wait until the element is visible before attaching.
 		await waitForVisibleCardElement( cardElement );
 
-		await card.attach( '.frm-card-element' );
+		await card.attach( cardElement );
 
 		card.configure( { style: cardStyle } );
 
@@ -171,11 +171,39 @@
 	 * @return {HTMLElement|null} The field container element or null if not found.
 	 */
 	function getPaymentElementFieldContainer( form ) {
-		const paymentElement = form.querySelector( '.frm-card-element' );
+		const paymentElement = getSquareCardElement( form );
 		if ( ! paymentElement ) {
 			return null;
 		}
 		return paymentElement.parentElement.closest( '.frm_form_field' );
+	}
+
+	/**
+	 * Get the Payment field element Square renders into.
+	 *
+	 * A form can have a Payment field for each gateway, like one for a Square action
+	 * and one for a PayPal action, each shown by conditional logic. Square has to
+	 * use the field its own action is set to, or it renders into the other
+	 * gateway's field.
+	 *
+	 * @since 7.2
+	 *
+	 * @param {Document|HTMLElement} root The document or form to look in.
+	 *
+	 * @return {HTMLElement|null} The card element, or null when there is none.
+	 */
+	function getSquareCardElement( root ) {
+		const settings = ( frmSquareVars.settings || [] ).find( setting => setting.gateways?.includes( 'square' ) );
+		const fieldId = settings ? parseInt( settings.credit_card, 10 ) : 0;
+
+		if ( fieldId ) {
+			const cardElement = root.querySelector( `#frm_field_${ fieldId }_container .frm-card-element` );
+			if ( cardElement ) {
+				return cardElement;
+			}
+		}
+
+		return root.querySelector( '.frm-card-element' );
 	}
 
 	/**
@@ -246,11 +274,15 @@
 		}
 	}
 
+	/**
+	 * @param {Object} paymentMethod The Square card payment method.
+	 * @return {Promise<Object>} The Square token result, with the token and the card details.
+	 */
 	async function tokenize( paymentMethod ) {
 		const tokenResult = await paymentMethod.tokenize();
 
 		if ( tokenResult.status === 'OK' ) {
-			return tokenResult.token;
+			return tokenResult;
 		}
 
 		let errorMessage = `Tokenization failed with status: ${ tokenResult.status }`;
@@ -261,8 +293,33 @@
 		throw new Error( errorMessage );
 	}
 
+	/**
+	 * Identify the card used for a token, so a buyer verification is only reused for the same card.
+	 * Square ties a verification token to the card, and rejects it for a different card with PAYMENT_SOURCE_MISMATCH.
+	 *
+	 * @since 7.1
+	 *
+	 * @param {Object} tokenResult The Square token result.
+	 * @return {string} A key for the card, or the token itself when the card details are missing so nothing is reused.
+	 */
+	function getCardKey( tokenResult ) {
+		const card = tokenResult.details?.card;
+
+		if ( ! card || ! card.last4 ) {
+			return tokenResult.token;
+		}
+
+		return [ card.brand, card.last4, card.expMonth, card.expYear ].join( '|' );
+	}
+
 	// Required in SCA Mandated Regions: Learn more at https://developer.squareup.com/docs/sca-overview
-	async function verifyBuyer( payments, token ) {
+	/**
+	 * @param {Object} payments    The Square payments object.
+	 * @param {Object} tokenResult The Square token result.
+	 * @return {Promise<string>} The verification token.
+	 */
+	async function verifyBuyer( payments, tokenResult ) {
+		const { token } = tokenResult;
 		const formData = new FormData( thisForm );
 		formData.append( 'action', 'frm_verify_buyer' );
 		formData.append( 'nonce', frmSquareVars.nonce );
@@ -286,15 +343,17 @@
 			throw new Error( verificationData.data );
 		}
 
-		if ( buyerTokens[ verificationData.data.hash ] ) {
-			// Avoid a second verify buyer request if the verification data has not changed.
-			return buyerTokens[ verificationData.data.hash ];
+		const cacheKey = `${ verificationData.data.hash }|${ getCardKey( tokenResult ) }`;
+
+		if ( buyerTokens[ cacheKey ] ) {
+			// Avoid a second verify buyer request if the card and the verification data have not changed.
+			return buyerTokens[ cacheKey ];
 		}
 
 		const { verificationDetails } = verificationData.data;
 		const verificationResults = await payments.verifyBuyer( token, verificationDetails );
 
-		buyerTokens[ verificationData.data.hash ] = verificationResults.token;
+		buyerTokens[ cacheKey ] = verificationResults.token;
 
 		return verificationResults.token;
 	}
@@ -318,7 +377,7 @@
 
 	async function squareInit() {
 		// Find the form containing the Square payment element
-		const cardContainer = document.querySelector( '.frm-card-element' );
+		const cardContainer = getSquareCardElement( document );
 		if ( cardContainer ) {
 			thisForm = cardContainer.closest( 'form' );
 			if ( thisForm ) {
@@ -405,9 +464,9 @@
 					disableSubmit( thisForm );
 				}
 
-				const token = await tokenize( card );
-				const verificationToken = await verifyBuyer( payments, token );
-				await createPayment( event, token, verificationToken );
+				const tokenResult = await tokenize( card );
+				const verificationToken = await verifyBuyer( payments, tokenResult );
+				await createPayment( event, tokenResult.token, verificationToken );
 
 				// Decrement running counter after successful payment
 				running--;

@@ -155,7 +155,7 @@ class FrmTransLiteDb {
 	/**
 	 * @param int|string $id
 	 *
-	 * @return array|object|null
+	 * @return object|null
 	 */
 	public function get_one( $id ) {
 		global $wpdb;
@@ -189,7 +189,7 @@ class FrmTransLiteDb {
 		return $wpdb->get_row(
 			$wpdb->prepare(
 				'SELECT * FROM ' . $wpdb->prefix . $this->table_name
-				. ' WHERE ' . $field . ' = %s ORDER BY created_at DESC',
+				. ' WHERE ' . $field . ' = %s ORDER BY created_at DESC, id DESC',
 				$id
 			)
 		);

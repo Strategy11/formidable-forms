@@ -1,5 +1,6 @@
 # Items to ignore when downloading a zip
 
+.achecker.yml export-ignore
 .babelrc export-ignore
 .editorconfig export-ignore
 .eslintignore export-ignore
@@ -14,6 +15,7 @@ eslint.config.mjs export-ignore
 .stylelintrc.json export-ignore
 .wordpress-org export-ignore
 .phpunit.result.cache export-ignore
+/temp.xml export-ignore
 .php-cs-fixer.php export-ignore
 .php-cs-fixer.cache export-ignore
 .wp-env.json export-ignore
@@ -34,7 +36,7 @@ node_modules export-ignore
 package-lock.json export-ignore
 package.json export-ignore
 phpcs.xml export-ignore
-phpunit.xml export-ignore
+phpunit*.xml export-ignore
 psalm.xml export-ignore
 stubs.php export-ignore
 phpstan.neon export-ignore
@@ -46,7 +48,6 @@ rector.php export-ignore
 _typos.toml export-ignore
 mago.toml export-ignore
 /resources/ export-ignore
-webpack.dev.js export-ignore
 .browserslistrc export-ignore
 /eslint-rules/ export-ignore
 /phpcs-sniffs/ export-ignore

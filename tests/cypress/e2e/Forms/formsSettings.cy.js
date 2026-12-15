@@ -6,22 +6,22 @@ describe( 'Updating form settings', () => {
 	} );
 
 	it( "should 'Show the form title' and 'Show the form description' on the preview form", () => {
-		cy.log( 'Create a blank form' );
-		cy.contains( '.frm_nav_bar .button-primary', 'Add New' ).click();
-		cy.get( '.frm-list-grid-layout #frm-form-templates-create-form' ).should( 'contain', 'Create a blank form' ).click();
-		cy.get( '#frm_submit_side_top', { timeout: 5000 } ).should( 'contain', 'Save' ).click();
-		cy.get( '#frm_new_form_name_input' ).type( 'Test Form' );
-		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
+		// Saving the form name redirects to the forms list asynchronously, so open the builder
+		// deliberately instead of racing that redirect.
+		cy.createNewForm();
+		cy.openForm();
 
 		cy.log( `Create a text field` );
-		cy.get( `li[id="text"] a[title="Text"]` ).click( { force: true } );
+		// Plain, always-visible sidebar link - no hover gating involved.
+		cy.get( `li[id="text"] a[title="Text"]` ).should( 'be.visible' ).click();
+		cy.get( '.frm-type-text', { timeout: 10000 } ).should( 'exist' );
 
 		cy.log( 'Update form' );
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.log( 'Go to Settings tab and enable the option to show the title and description in the form preview' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( '#frm_form_description' ).should( 'be.visible' ).type( "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book." );
 		cy.get( ':nth-child(4) > .frm_inline_block' ).should( 'contain', 'Show the form title' );
 		cy.get( '#show_title' ).check();
@@ -49,7 +49,7 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Go to Settings tab and disable the option to show the title and description in the form preview' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 		cy.get( ':nth-child(4) > .frm_inline_block' ).should( 'contain', 'Show the form title' );
 		cy.get( '#show_title' ).uncheck();
 		cy.get( ':nth-child(5) > .frm_inline_block' ).should( 'contain', 'Show the form description' );
@@ -71,7 +71,7 @@ describe( 'Updating form settings', () => {
 		cy.get( '.frm_form_title' ).should( 'not.exist' );
 		cy.get( '.frm_description > p' ).should( 'not.exist' );
 		cy.go( 'back' );
-		cy.get( "a[aria-label='Close']", { timeout: 5000 } ).click( { force: true } );
+		cy.closeFullScreen();
 
 		cy.log( 'Teardown - Delete form' );
 		cy.deleteForm();
@@ -80,22 +80,24 @@ describe( 'Updating form settings', () => {
 	it( 'should redirect you to a specific URL after submitting a form', () => {
 		const Origin = Cypress.config( 'baseUrl' );
 
-		cy.log( 'Create a blank form' );
-		cy.contains( '.frm_nav_bar .button-primary', 'Add New' ).click();
-		cy.get( '.frm-list-grid-layout #frm-form-templates-create-form' ).should( 'contain', 'Create a blank form' ).click();
-		cy.get( '#frm_submit_side_top', { timeout: 5000 } ).should( 'contain', 'Save' ).click();
-		cy.get( '#frm_new_form_name_input' ).type( 'Test Form' );
-		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
+		// Saving the form name redirects to the forms list asynchronously, so open the builder
+		// deliberately instead of racing that redirect.
+		cy.createNewForm();
+		cy.openForm();
 
 		cy.log( `Create a text field` );
-		cy.get( 'li[id="text"] a[title="Text"]', { timeout: 5000 } ).click( { force: true } );
+		// Plain, always-visible sidebar link - no hover gating involved.
+		cy.get( 'li[id="text"] a[title="Text"]', { timeout: 5000 } ).should( 'be.visible' ).click();
+		cy.get( '.frm-type-text', { timeout: 10000 } ).should( 'exist' );
 
 		cy.log( 'Update form' );
-		cy.contains( '#frm_submit_side_top', 'Update' ).click( { force: true } );
+		// Plain cy.get() rather than cy.contains() works unforced elsewhere in the suite for this
+		// same button (e.g. line 20 above).
+		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.log( 'Go to Settings tab' );
 		cy.get( '.frm_form_nav', { timeout: 5000 } ).should( 'be.visible' );
-		cy.xpath( "//ul[@class='frm_form_nav']//a[contains(text(),'Settings')]" ).should( 'contain', 'Settings' ).click();
+		cy.contains( 'ul.frm_form_nav a', 'Settings' ).should( 'contain', 'Settings' ).click();
 
 		cy.log( 'Click on the confirmation action and add the redirect URL' );
 		cy.get( '.frm-category-tabs > :nth-child(2) > a' ).should( 'contain', 'Actions & Notifications' ).click();
@@ -120,7 +122,9 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Verify URL redirect after submitting form' );
 		cy.origin( 'https://formidableforms.com', () => {
-			cy.location( 'href', { timeout: 10000 } ).should( 'include', 'https://formidableforms.com/' );
+			// Errors thrown by the marketing site's own scripts are not under test here.
+			Cypress.on( 'uncaught:exception', () => false );
+			cy.location( 'href', { timeout: 20000 } ).should( 'include', 'https://formidableforms.com/' );
 		} );
 
 		cy.log( 'Navigate back to the formidable form page' );
@@ -141,7 +145,9 @@ describe( 'Updating form settings', () => {
 
 		cy.log( 'Verify URL redirect after submitting form' );
 		cy.origin( 'https://formidableforms.com', () => {
-			cy.location( 'href', { timeout: 10000 } ).should( 'include', 'https://formidableforms.com/' );
+			// Errors thrown by the marketing site's own scripts are not under test here.
+			Cypress.on( 'uncaught:exception', () => false );
+			cy.location( 'href', { timeout: 20000 } ).should( 'include', 'https://formidableforms.com/' );
 		} );
 
 		cy.log( 'Navigate back to the formidable form page' );

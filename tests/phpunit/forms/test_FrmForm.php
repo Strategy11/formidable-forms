@@ -2,7 +2,11 @@
 
 /**
  * @group forms
+ *
+ * @covers FrmForm
  */
+#[\PHPUnit\Framework\Attributes\Group( 'forms' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmForm::class )]
 class test_FrmForm extends FrmUnitTest {
 
 	public function setUp(): void {
@@ -10,9 +14,133 @@ class test_FrmForm extends FrmUnitTest {
 		$this->create_users();
 	}
 
+	public function test_partial_builder_save_preserves_unsubmitted_field_settings() {
+		$form_id   = $this->factory->form->create();
+		$edited    = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$untouched = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'name'          => 'Untouched field',
+				'default_value' => 'Keep this default',
+				'field_options' => array(
+					'classes'     => 'frm_half',
+					'placeholder' => 'Keep this placeholder',
+				),
+			)
+		);
+		$before    = FrmField::getOne( $untouched->id );
+		FrmForm::update_fields(
+			$form_id,
+			array(
+				'frm_fields_submitted' => array( $edited->id ),
+				'field_options'        => array( 'name_' . $edited->id => 'Changed field' ),
+			)
+		);
+
+		$this->assertSame( 'Changed field', FrmField::getOne( $edited->id )->name );
+		$after = FrmField::getOne( $untouched->id );
+		$this->assertSame( $before->name, $after->name );
+		$this->assertSame( $before->default_value, $after->default_value );
+		$this->assertSame( $before->field_options, $after->field_options );
+	}
+
+	public function test_settings_save_only_updates_fields_with_changed_custom_html() {
+		$this->set_current_user_to_1();
+
+		$form_id   = $this->factory->form->create();
+		$unchanged = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$changed   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$html      = '<div id="frm_field_[id]_container">[input]</div>';
+		$values    = array(
+			'options'       => array(),
+			'field_options' => array(
+				// Posted values are slashed, like they are in $_POST.
+				'custom_html_' . $unchanged->id => wp_slash( $html ),
+				'custom_html_' . $changed->id   => wp_slash( $html ),
+			),
+		);
+
+		$field_ids = array( $unchanged->id, $changed->id );
+
+		// The first save stores the posted HTML for both fields.
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$values['field_options'][ 'custom_html_' . $changed->id ] = wp_slash( '<div class="changed">[input]</div>' );
+
+		$updates = did_action( 'frm_field_updated' );
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$this->assertSame( 1, did_action( 'frm_field_updated' ) - $updates, 'Only the field whose custom HTML changed should be updated.' );
+		$this->assertSame( $html, FrmField::getOne( $unchanged->id )->field_options['custom_html'], 'The unchanged field should keep its custom HTML.' );
+		$this->assertSame(
+			'<div class="changed">[input]</div>',
+			FrmField::getOne( $changed->id )->field_options['custom_html'],
+			'The changed field should store the new custom HTML.'
+		);
+	}
+
 	/**
-	 * @covers FrmForm::create
+	 * Run the settings page step of FrmForm::update_fields() for each field.
+	 *
+	 * The test bootstrap defines WP_IMPORTING, and with it defined update_fields() also runs the
+	 * builder update for every field. That hides the settings page step, so it is called directly.
+	 *
+	 * @param array $values    The posted form settings.
+	 * @param array $field_ids The IDs of the fields to save.
+	 *
+	 * @return void
 	 */
+	private function save_settings_page_html( $values, $field_ids ) {
+		foreach ( $field_ids as $field_id ) {
+			$field = FrmField::getOne( $field_id );
+			$this->run_private_method( array( 'FrmForm', 'get_settings_page_html' ), array( $values, &$field ) );
+		}
+	}
+
+	public function test_settings_page_save_keeps_posted_item_meta() {
+		$form_id  = $this->factory->form->create();
+		$existing = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$missing  = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+
+		$values = FrmForm::update_fields(
+			$form_id,
+			array(
+				'options'   => array(),
+				'item_meta' => array( $existing->id => 'posted' ),
+			)
+		);
+
+		$this->assertSame( 'posted', $values['item_meta'][ $existing->id ] );
+		$this->assertArrayHasKey( $missing->id, $values['item_meta'] );
+		$this->assertSame( '', $values['item_meta'][ $missing->id ] );
+	}
+
 	public function test_create() {
 		$values  = FrmFormsHelper::setup_new_vars( false );
 		$form_id = FrmForm::create( $values );
@@ -20,9 +148,6 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertNotEmpty( $form_id );
 	}
 
-	/**
-	 * @covers FrmForm::duplicate
-	 */
 	public function test_duplicate() {
 		$form = $this->factory->form->get_object_by_id( $this->all_fields_form_key );
 		$id   = FrmForm::duplicate( $form->id );
@@ -48,9 +173,6 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertCount( count( $old_child_form_fields ), $new_child_form_fields, 'When a form is duplicated, the fields in the repeating section are not duplicated correctly.' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 	}
 
-	/**
-	 * @covers FrmForm::destroy
-	 */
 	public function test_destroy() {
 		$forms = FrmForm::getAll();
 		$this->assertNotEmpty( count( $forms ) );
@@ -69,9 +191,6 @@ class test_FrmForm extends FrmUnitTest {
 		}
 	}
 
-	/**
-	 * @covers FrmForm::set_status
-	 */
 	public function test_set_status() {
 		$form_id_1 = $this->factory->form->create();
 		$form_id_2 = $this->factory->form->create();
@@ -79,22 +198,23 @@ class test_FrmForm extends FrmUnitTest {
 		FrmForm::set_status( $form_id_1, 'draft' );
 		FrmForm::set_status( $form_id_2, 'draft' );
 
-		$this->assertEquals( 'draft', FrmForm::getOne( $form_id_1 )->status );
-		$this->assertEquals( 'draft', FrmForm::getOne( $form_id_2 )->status );
+		$this->assertSame( 'draft', FrmForm::getOne( $form_id_1 )->status );
+		$this->assertSame( 'draft', FrmForm::getOne( $form_id_2 )->status );
 
 		// An array of ids runs a single prepared query.
 		$result = FrmForm::set_status( array( $form_id_1, $form_id_2 ), 'published' );
 
 		$this->assertNotFalse( $result );
-		$this->assertEquals( 'published', FrmForm::getOne( $form_id_1 )->status );
-		$this->assertEquals( 'published', FrmForm::getOne( $form_id_2 )->status );
+		$this->assertSame( 'published', FrmForm::getOne( $form_id_1 )->status );
+		$this->assertSame( 'published', FrmForm::getOne( $form_id_2 )->status );
 	}
 
 	/**
 	 * @group visibility
 	 *
-	 * @covers FrmForm::is_visible_to_user
+	 * @see FrmForm::is_visible_to_user
 	 */
+	#[\PHPUnit\Framework\Attributes\Group( 'visibility' )]
 	public function test_is_form_visible_to_user() {
 		$this->assert_form_is_visible( 'administrator', 'editor', 'Administrator can view a form set to editor' );
 		$this->assert_form_is_hidden( 'editor', 'administrator', 'Editor cannot view form set to administrator' );
@@ -155,9 +275,6 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertFalse( $this->form_is_visible( $capability, $visibility ), $message );
 	}
 
-	/**
-	 * @covers FrmForm::sanitize_field_opt
-	 */
 	public function test_sanitize_field_opt() {
 		$this->assert_sanitize_field_opt_calc( '', '<div></div>', 'HTML should be stripped from calculations' );
 
@@ -211,9 +328,6 @@ class test_FrmForm extends FrmUnitTest {
 		);
 	}
 
-	/**
-	 * @covers FrmForm::normalize_calc_spaces
-	 */
 	public function test_normalize_calc_spaces() {
 		$this->assertSame( '5 < 10', $this->normalize_calc_spaces( '5<10' ) );
 		$this->assertSame( '5 < 10', $this->normalize_calc_spaces( '5 <10' ) );
@@ -232,9 +346,6 @@ class test_FrmForm extends FrmUnitTest {
 		return $this->run_private_method( array( 'FrmForm', 'normalize_calc_spaces' ), array( $calc ) );
 	}
 
-	/**
-	 * @covers FrmForm::getName
-	 */
 	public function test_getName() {
 		$form_name = 'Test form';
 		$form_id   = $this->factory->form->create( array( 'name' => $form_name ) );
@@ -242,10 +353,6 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( $form_name, $name );
 	}
 
-	/**
-	 * @covers FrmForm::getOne
-	 * @covers FrmForm::prepare_form_row_data
-	 */
 	public function test_getOne() {
 		// Test to make sure a form with no options column value still has an array $form->options value.
 		$form_id = $this->create_a_form_with_an_empty_options_column();

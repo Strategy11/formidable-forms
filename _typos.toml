@@ -1,3 +1,9 @@
+# Vendored third-party packages ship inside the plugin so the MCP adapter is
+# available in the release zip, but their spelling is not ours to correct and
+# editing them would be overwritten by the next composer install.
+[files]
+extend-exclude = ["lib/vendor/**"]
+
 [type.po]
 extend-glob = ["*.po"]
 check-file = false
@@ -51,6 +57,8 @@ PN = "PN"
 Ot = "Ot"
 # This is used in a Sniff to reference a PHP function that does exist.
 writeable = "writeable"
+# `ambien` is a real denylist word, used in a spam check test for words inside ordinary text.
+ambien = "ambien"
 
 [default.extend-identifiers]
 66afe9 = "66afe9"

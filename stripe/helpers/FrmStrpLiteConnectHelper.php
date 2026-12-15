@@ -70,63 +70,6 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * Handle the request to initialize with Stripe Connect
-	 *
-	 * @return void
-	 */
-	private static function handle_initialize() {
-		$data = self::initialize();
-
-		if ( is_string( $data ) ) {
-			wp_send_json_error( $data );
-		}
-
-		if ( false === $data || empty( $data->password ) || empty( $data->account_id ) || empty( $data->connect_url ) ) {
-			wp_send_json_error();
-		}
-
-		$response_data = array(
-			'connect_url' => $data->connect_url,
-		);
-		wp_send_json_success( $response_data );
-	}
-
-	/**
-	 * Initialize a Stripe Connect integration with the connect server
-	 *
-	 *  @return object|string
-	 */
-	private static function initialize() {
-		$mode = self::get_mode_value_from_post();
-
-		if ( self::get_account_id( $mode ) ) {
-			// Do not allow for initialize if there is already a configured account id.
-			return 'Cannot initialize another account';
-		}
-
-		$additional_body = array(
-			'password'              => self::generate_client_password( $mode ),
-			'user_id'               => get_current_user_id(),
-			'frm_strp_connect_mode' => $mode,
-		);
-		$data            = self::post_to_connect_server( 'initialize', $additional_body );
-
-		if ( is_string( $data ) ) {
-			return $data;
-		}
-
-		if ( ! empty( $data->password ) ) {
-			update_option( self::get_server_side_token_option_name( $mode ), $data->password, false );
-		}
-
-		if ( ! empty( $data->account_id ) ) {
-			update_option( self::get_account_id_option_name( $mode ), $data->account_id, false );
-		}
-
-		return $data;
-	}
-
-	/**
 	 * Generate a new client password for authenticating with Connect Service and save it locally as an option.
 	 *
 	 * @param string $mode 'live' or 'test'.
@@ -278,6 +221,8 @@ class FrmStrpLiteConnectHelper {
 		delete_option( self::get_server_side_token_option_name( $mode ) );
 		delete_option( self::get_client_side_token_option_name( $mode ) );
 		delete_option( self::get_stripe_details_submitted_option_name( $mode ) );
+		// A reconnected account may be a different Stripe account, where the saved event ID doesn't exist.
+		delete_option( self::get_strp_connect_option_name( 'last_processed_event_id', $mode ) );
 	}
 
 	/**
@@ -346,14 +291,26 @@ class FrmStrpLiteConnectHelper {
 		);
 	}
 
+	/**
+	 * @return void
+	 */
 	private static function redirect() {
 		$connected = self::check_server_for_connected_account_status();
 		wp_safe_redirect( self::get_url_for_stripe_settings( $connected ) );
 		exit;
 	}
 
+	/**
+	 * @return void
+	 */
 	private static function redirect_oauth() {
 		$connected = self::check_server_for_oauth_account_id();
+
+		if ( $connected ) {
+			// Onboarding is done, so the verify endpoint can stop answering.
+			FrmTransLiteConnectVerifyHelper::clear_request( 'stripe' );
+		}
+
 		wp_safe_redirect( self::get_url_for_stripe_settings( $connected ) );
 		exit;
 	}
@@ -409,10 +366,15 @@ class FrmStrpLiteConnectHelper {
 	 * @return void
 	 */
 	private static function handle_oauth() {
-		$response_data = array(
-			'redirect_url' => self::get_oauth_redirect_url(),
-		);
-		wp_send_json_success( $response_data );
+		$redirect_url = self::get_oauth_redirect_url();
+
+		if ( false === $redirect_url ) {
+			// Nothing to redirect to — let the button re-render instead of sending a
+			// falsy redirect_url the frontend would otherwise navigate to as a string.
+			wp_send_json_success();
+		}
+
+		wp_send_json_success( array( 'redirect_url' => $redirect_url ) );
 	}
 
 	/**
@@ -430,10 +392,10 @@ class FrmStrpLiteConnectHelper {
 			'password'              => self::generate_client_password( $mode ),
 			'user_id'               => get_current_user_id(),
 			'frm_strp_connect_mode' => $mode,
+			// The Connect server sends this back when it verifies the site identifier.
+			'verify_token'          => FrmTransLiteConnectVerifyHelper::start_request( 'stripe' ),
 		);
 
-		// Clear the transient so it doesn't fail.
-		delete_option( 'frm_stripe_lite_last_verify_attempt' );
 		$data = self::post_to_connect_server( 'oauth_request', $additional_body );
 
 		if ( is_string( $data ) ) {
@@ -595,7 +557,7 @@ class FrmStrpLiteConnectHelper {
 	 * @return string
 	 */
 	private static function get_url_for_stripe_settings( $connected ) {
-		return admin_url( 'admin.php?page=formidable-settings&t=stripe_settings&connected=' . intval( $connected ) );
+		return admin_url( 'admin.php?page=formidable-settings&t=stripe_settings&connected=' . (int) $connected );
 	}
 
 	/**
@@ -685,12 +647,15 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @param array $options
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $options
+	 * @param string $mode    'auto', 'live', or 'test'.
 	 *
 	 * @return false|string
 	 */
-	public static function get_customer_id( $options ) {
-		$data    = self::post_with_authenticated_body( 'get_customer', compact( 'options' ) );
+	public static function get_customer_id( $options, $mode = 'auto' ) {
+		$data    = self::post_with_authenticated_body( 'get_customer', compact( 'options' ), $mode );
 		$success = false !== $data;
 
 		if ( ! $success ) {
@@ -701,23 +666,42 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $customer_id
+	 * @param string $mode        'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function validate_customer( $customer_id ) {
-		$data = self::post_with_authenticated_body( 'validate_customer', compact( 'customer_id' ) );
+	public static function validate_customer( $customer_id, $mode = 'auto' ) {
+		$data = self::post_with_authenticated_body( 'validate_customer', compact( 'customer_id' ), $mode );
 		return is_object( $data ) && ! empty( $data->valid );
 	}
 
 	/**
 	 * @param string $action
 	 * @param array  $additional_body
+	 * @param string $mode Stripe mode.
 	 *
 	 * @return false|object
 	 */
-	private static function post_with_authenticated_body( $action, $additional_body = array() ) {
-		$body     = array_merge( self::get_standard_authenticated_body(), $additional_body );
+	private static function post_with_authenticated_body( $action, $additional_body = array(), $mode = 'auto' ) {
+		// Clear any error from an earlier call, so it is not shown after this one succeeds.
+		self::$latest_error_from_stripe_connect = '';
+
+		$resolved_mode = 'auto' === $mode ? FrmStrpLiteAppHelper::active_mode() : $mode;
+		$body          = array_merge( self::get_body_for_mode( $resolved_mode ), $additional_body );
+
+		if ( 'disconnected' === FrmTransLiteAppHelper::get_gateway_connection_state( 'stripe', $body['frm_strp_connect_mode'] ) ) {
+			// There are no credentials for this mode, so the connect server would reject the request
+			// with an error about the signature. Report the missing connection instead.
+			// An account that has credentials but never finished onboarding is not blocked here,
+			// since the account status check is what moves it out of that state.
+			self::$latest_error_from_stripe_connect = FrmTransLiteAppHelper::get_gateway_connection_error( 'stripe', $body['frm_strp_connect_mode'] );
+			FrmTransLiteLog::log_message( 'Stripe Connect Error', self::$latest_error_from_stripe_connect );
+			return false;
+		}
+
 		$response = self::post_to_connect_server( $action, $body );
 
 		if ( is_object( $response ) ) {
@@ -741,40 +725,49 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @param array $new_charge
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $new_charge
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function create_intent( $new_charge ) {
-		$data    = self::post_with_authenticated_body( 'create_intent', compact( 'new_charge' ) );
+	public static function create_intent( $new_charge, $mode = 'auto' ) {
+		$data    = self::post_with_authenticated_body( 'create_intent', compact( 'new_charge' ), $mode );
 		$success = false !== $data;
 
 		return $success ? $data : false;
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $payment_id
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function refund_payment( $payment_id ) {
-		$data = self::post_with_authenticated_body( 'refund_payment', compact( 'payment_id' ) );
+	public static function refund_payment( $payment_id, $mode = 'auto' ) {
+		$data = self::post_with_authenticated_body( 'refund_payment', compact( 'payment_id' ), $mode );
 		return is_object( $data );
 	}
 
 	/**
-	 * @param array $new_charge
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $new_charge
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function create_subscription( $new_charge ) {
-		$data = self::post_with_authenticated_body( 'create_subscription', compact( 'new_charge' ) );
+	public static function create_subscription( $new_charge, $mode = 'auto' ) {
+		$data = self::post_with_authenticated_body( 'create_subscription', compact( 'new_charge' ), $mode );
 
 		if ( is_object( $data ) ) {
 			return $data;
 		}
 
-		if ( isset( self::$latest_error_from_stripe_connect ) && str_starts_with( self::$latest_error_from_stripe_connect, 'No such plan: ' ) ) {
+		if ( isset( self::$latest_error_from_stripe_connect ) && self::is_missing_plan_error( self::$latest_error_from_stripe_connect ) ) {
 			return self::$latest_error_from_stripe_connect;
 		}
 
@@ -784,22 +777,26 @@ class FrmStrpLiteConnectHelper {
 	/**
 	 * @param string       $sub_id
 	 * @param false|string $customer_id if specified, this will enforce a customer id match (bypassed for users with administrator permission).
+	 * @param string       $mode        'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function cancel_subscription( $sub_id, $customer_id = false ) {
+	public static function cancel_subscription( $sub_id, $customer_id = false, $mode = 'auto' ) {
 		$cancel_at_period_end = FrmStrpLiteSubscriptionHelper::should_cancel_at_period_end();
-		$data                 = self::post_with_authenticated_body( 'cancel_subscription', compact( 'sub_id', 'customer_id', 'cancel_at_period_end' ) );
+		$data                 = self::post_with_authenticated_body( 'cancel_subscription', compact( 'sub_id', 'customer_id', 'cancel_at_period_end' ), $mode );
 		return false !== $data;
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $payment_id
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function get_intent( $payment_id ) {
-		return self::post_with_authenticated_body( 'get_intent', compact( 'payment_id' ) );
+	public static function get_intent( $payment_id, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'get_intent', compact( 'payment_id' ), $mode );
 	}
 
 	/**
@@ -815,42 +812,49 @@ class FrmStrpLiteConnectHelper {
 
 	/**
 	 * @param string $event_id
+	 * @param string $mode Stripe mode.
 	 *
 	 * @return false|object
 	 */
-	public static function get_event( $event_id ) {
-		$event = wp_cache_get( $event_id, 'frm_strp' );
+	public static function get_event( $event_id, $mode = 'auto' ) {
+		$resolved_mode = 'auto' === $mode ? FrmStrpLiteAppHelper::active_mode() : $mode;
+		$cache_key     = $resolved_mode . '_' . $event_id;
+		$event         = wp_cache_get( $cache_key, 'frm_strp' );
 
 		if ( is_object( $event ) ) {
 			return $event;
 		}
 
-		$event = self::post_with_authenticated_body( 'get_event', compact( 'event_id' ) );
+		$event = self::post_with_authenticated_body( 'get_event', compact( 'event_id' ), $resolved_mode );
 
 		if ( false === $event || empty( $event->event ) ) {
 			return false;
 		}
 
-		wp_cache_set( $event_id, $event->event, 'frm_strp' );
+		wp_cache_set( $cache_key, $event->event, 'frm_strp' );
 		return $event->event;
 	}
 
 	/**
 	 * @param string $event_id
+	 * @param string $mode Stripe mode.
 	 *
 	 * @return mixed
 	 */
-	public static function process_event( $event_id ) {
-		return self::post_with_authenticated_body( 'process_event', compact( 'event_id' ) );
+	public static function process_event( $event_id, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'process_event', compact( 'event_id' ), $mode );
 	}
 
 	/**
-	 * @param array $plan
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $plan
+	 * @param string $mode 'auto', 'live', or 'test'.
 	 *
 	 * @return false|string
 	 */
-	public static function maybe_create_plan( $plan ) {
-		$data = self::post_with_authenticated_body( 'maybe_create_plan', compact( 'plan' ) );
+	public static function maybe_create_plan( $plan, $mode = 'auto' ) {
+		$data = self::post_with_authenticated_body( 'maybe_create_plan', compact( 'plan' ), $mode );
 
 		if ( false === $data || empty( $data->plan_id ) ) {
 			return false;
@@ -860,36 +864,134 @@ class FrmStrpLiteConnectHelper {
 	}
 
 	/**
-	 * @param array $plan
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $plan
+	 * @param string $mode 'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function create_plan( $plan ) {
-		return self::post_with_authenticated_body( 'create_plan', compact( 'plan' ) );
+	public static function create_plan( $plan, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'create_plan', compact( 'plan' ), $mode );
 	}
 
 	/**
 	 * @param string $intent_id
 	 * @param array  $data
+	 * @param string $mode      'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function update_intent( $intent_id, $data ) {
-		$data = self::post_with_authenticated_body( 'update_intent', compact( 'intent_id', 'data' ) );
+	public static function update_intent( $intent_id, $data, $mode = 'auto' ) {
+		$data = self::post_with_authenticated_body( 'update_intent', compact( 'intent_id', 'data' ), $mode );
 		return false !== $data;
 	}
 
 	/**
+	 * @param string $mode 'auto', 'live', or 'test'.
+	 *
 	 * @return array
 	 */
-	public static function get_unprocessed_event_ids() {
-		$data = self::post_with_authenticated_body( 'get_unprocessed_event_ids' );
+	public static function get_unprocessed_event_ids( $mode = 'auto' ) {
+		return self::get_unprocessed_events_by_mode( $mode )['event_ids'];
+	}
 
-		if ( false === $data || empty( $data->event_ids ) ) {
-			return array();
+	/**
+	 * Get the pending events for the account, in the order they were logged, grouped by the mode each event happened in.
+	 * Events recorded before the Stripe Connect server tracked the mode are listed as "unknown".
+	 * When the server does not group events by mode, every event is listed as "unknown".
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $mode 'auto', 'live', or 'test'. The credentials to poll with.
+	 *
+	 * @return array{event_ids: array<string>, events_by_mode: array{live: array<string>, test: array<string>, unknown: array<string>}}
+	 */
+	public static function get_unprocessed_events_by_mode( $mode = 'auto' ) {
+		$events = array(
+			'event_ids'      => array(),
+			'events_by_mode' => array(
+				'live'    => array(),
+				'test'    => array(),
+				'unknown' => array(),
+			),
+		);
+
+		$last_processed_event_id = self::get_last_processed_event_id( $mode );
+		$additional_body         = $last_processed_event_id ? compact( 'last_processed_event_id' ) : array();
+		$data                    = self::post_with_authenticated_body( 'get_unprocessed_event_ids', $additional_body, $mode );
+
+		if ( false === $data || empty( $data->event_ids ) || ! is_array( $data->event_ids ) ) {
+			return $events;
 		}
 
-		return $data->event_ids;
+		$events['event_ids'] = array_values( array_filter( $data->event_ids, 'is_string' ) );
+
+		if ( isset( $data->events_by_mode ) && is_object( $data->events_by_mode ) ) {
+			foreach ( array( 'live', 'test', 'unknown' ) as $event_mode ) {
+				if ( ! empty( $data->events_by_mode->$event_mode ) && is_array( $data->events_by_mode->$event_mode ) ) {
+					$events['events_by_mode'][ $event_mode ] = array_values( array_filter( $data->events_by_mode->$event_mode, 'is_string' ) );
+				}
+			}
+		}
+
+		// An event the server did not group, or a server that does not group events by mode, is checked in the polled mode.
+		$grouped_event_ids = array_merge( $events['events_by_mode']['live'], $events['events_by_mode']['test'], $events['events_by_mode']['unknown'] );
+
+		$events['events_by_mode']['unknown'] = array_merge(
+			$events['events_by_mode']['unknown'],
+			array_values( array_diff( $events['event_ids'], $grouped_event_ids ) )
+		);
+
+		return $events;
+	}
+
+	/**
+	 * Get the most recently processed event ID for a mode.
+	 * The connect server uses it to only return events that were logged after this one.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $mode 'auto', 'live', or 'test'.
+	 *
+	 * @return string
+	 */
+	public static function get_last_processed_event_id( $mode = 'auto' ) {
+		$event_id = get_option( self::get_strp_connect_option_name( 'last_processed_event_id', $mode ) );
+		return is_string( $event_id ) ? $event_id : '';
+	}
+
+	/**
+	 * Save the most recently processed event ID for a mode.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $event_id The Stripe event ID.
+	 * @param string $mode     'auto', 'live', or 'test'.
+	 *
+	 * @return void
+	 */
+	public static function set_last_processed_event_id( $event_id, $mode = 'auto' ) {
+		update_option( self::get_strp_connect_option_name( 'last_processed_event_id', $mode ), $event_id, false );
+	}
+
+	/**
+	 * Forget the most recently processed event ID when a mode is disconnected. A reconnected
+	 * account may be a different Stripe account, where the saved event ID doesn't exist.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $gateway 'stripe', 'square', or 'paypal'.
+	 * @param string $mode    'live' or 'test'.
+	 *
+	 * @return void
+	 */
+	public static function forget_last_processed_event_id( $gateway, $mode ) {
+		if ( 'stripe' !== $gateway || ! in_array( $mode, array( 'live', 'test' ), true ) ) {
+			return;
+		}
+
+		delete_option( self::get_strp_connect_option_name( 'last_processed_event_id', $mode ) );
 	}
 
 	/**
@@ -897,13 +999,15 @@ class FrmStrpLiteConnectHelper {
 	 * This is called when a form is loaded.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string      $customer_id
 	 * @param array|false $payment_method_types
+	 * @param string      $mode                 'auto', 'live', or 'test'.
 	 *
 	 * @return false|object|string
 	 */
-	public static function create_setup_intent( $customer_id, $payment_method_types = false ) {
+	public static function create_setup_intent( $customer_id, $payment_method_types = false, $mode = 'auto' ) {
 		$charge_data = array( 'customer' => $customer_id );
 
 		if ( $payment_method_types ) {
@@ -914,42 +1018,50 @@ class FrmStrpLiteConnectHelper {
 			$charge_data['automatic_payment_methods'] = array( 'enabled' => true );
 		}
 
-		return self::post_with_authenticated_body( 'create_setup_intent', compact( 'charge_data' ) );
+		return self::post_with_authenticated_body( 'create_setup_intent', compact( 'charge_data' ), $mode );
 	}
 
 	/**
 	 * Get a setup intent (used for Stripe link recurring payments).
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $setup_id
+	 * @param string $mode     'auto', 'live', or 'test'.
 	 *
 	 * @return false|object|string
 	 */
-	public static function get_setup_intent( $setup_id ) {
-		return self::post_with_authenticated_body( 'get_setup_intent', compact( 'setup_id' ) );
+	public static function get_setup_intent( $setup_id, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'get_setup_intent', compact( 'setup_id' ), $mode );
 	}
 
 	/**
 	 * Verify a site identifier is a match.
+	 *
+	 * @since 7.0 Moved the checks into FrmTransLiteConnectVerifyHelper.
+	 *
+	 * @return void
 	 */
 	public static function verify() {
-		$option_name  = 'frm_stripe_lite_last_verify_attempt';
-		$last_request = get_option( $option_name );
+		FrmTransLiteConnectVerifyHelper::handle_request( 'stripe' );
+	}
 
-		if ( $last_request && $last_request > strtotime( '-1 day' ) ) {
-			wp_send_json_error( 'Too many requests' );
-		}
-
-		$site_identifier = FrmAppHelper::get_post_param( 'site_identifier' );
-		$usage           = new FrmUsage();
-
-		update_option( $option_name, time() );
-
-		if ( $site_identifier === $usage->uuid() ) {
-			wp_send_json_success();
-		}
-
-		wp_send_json_error();
+	/**
+	 * Check whether a Stripe error string means the plan used to create a subscription does not
+	 * exist yet.
+	 *
+	 * Stripe's error used to always read "No such plan: '...'". Newer API versions describe the
+	 * same missing legacy Plan as "No such price: '...'" instead, even though the request used the
+	 * `plan` parameter, so both forms have to be recognized.
+	 *
+	 * @since 7.0
+	 *
+	 * @param string $message
+	 *
+	 * @return bool
+	 */
+	private static function is_missing_plan_error( $message ) {
+		return str_starts_with( $message, 'No such plan: ' ) || str_starts_with( $message, 'No such price: ' );
 	}
 }

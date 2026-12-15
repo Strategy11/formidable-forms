@@ -4,13 +4,19 @@
  * @group fields
  * @group conditional-logic
  * @group value-meets-condition
+ *
+ * @covers FrmFieldsHelper
  */
+#[\PHPUnit\Framework\Attributes\Group( 'fields' )]
+#[\PHPUnit\Framework\Attributes\Group( 'conditional-logic' )]
+#[\PHPUnit\Framework\Attributes\Group( 'value-meets-condition' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmFieldsHelper::class )]
 class test_FrmFieldsHelper extends FrmUnitTest {
 
 	/**
 	 * Tests where $observed_value is a single value, not an array.
 	 *
-	 * @covers FrmFieldsHelper::value_meets_condition
+	 * @see FrmFieldsHelper::value_meets_condition
 	 */
 	public function test_value_meets_condition() {
 		$tests = array(
@@ -195,6 +201,26 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Since WordPress 7.2, kses drops all text after a "<" followed by a letter.
+	 * Both sides of a comparison were cut the same way, so different values could match.
+	 * The pre_kses filter reproduces that on every WordPress version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
+	 * @see FrmFieldsHelper::value_meets_condition
+	 */
+	public function test_value_meets_condition_keeps_text_after_less_than() {
+		$drop_text_after_unclosed_tag = static function ( $content ) {
+			return preg_replace( '/<[a-zA-Z][^>]*$/s', '', $content );
+		};
+		add_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+
+		$this->assertFalse( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then q' ) );
+		$this->assertTrue( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then z' ) );
+
+		remove_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+	}
+
+	/**
 	 * Covers FrmFieldsHelper::get_draft_field_results
 	 */
 	public function test_get_draft_field_results() {
@@ -213,24 +239,66 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 		// Test a single draft field.
 		$results = FrmFieldsHelper::get_draft_field_results( $form_id );
 		$ids     = wp_list_pluck( $results, 'id' );
-		$this->assertEquals( array( $draft_field_id ), $ids );
+		$this->assertSame( array( (string) $draft_field_id ), $ids );
 
 		// Test with two draft fields.
 		$draft_field_id2 = $this->factory->field->create( $draft_field_options );
 		$results         = FrmFieldsHelper::get_draft_field_results( $form_id );
 		$ids             = wp_list_pluck( $results, 'id' );
-		$this->assertEquals( array( $draft_field_id, $draft_field_id2 ), $ids );
+		$this->assertSame( array( (string) $draft_field_id, (string) $draft_field_id2 ), $ids );
 
 		// Test the $field_ids parameter. If this is not empty, we only want o query for these IDs.
 		$results = FrmFieldsHelper::get_draft_field_results( $form_id, array( $draft_field_id2 ) );
 		$ids     = wp_list_pluck( $results, 'id' );
-		$this->assertEquals( array( $draft_field_id2 ), $ids );
+		$this->assertSame( array( (string) $draft_field_id2 ), $ids );
+	}
+
+	/**
+	 * @covers FrmFieldsHelper::get_all_draft_field_ids
+	 */
+	public function test_get_all_draft_field_ids() {
+		$form_id       = $this->factory->form->create();
+		$child_form_id = $this->factory->form->create( array( 'parent_form_id' => $form_id ) );
+		$draft_options = array( 'draft' => 1 );
+
+		$this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$draft_field_id       = $this->factory->field->create(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+		$child_draft_field_id = $this->factory->field->create(
+			array(
+				'form_id'       => $child_form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+
+		// The builder loads every field before it prints the draft field ids.
+		FrmField::get_all_for_form( $form_id );
+
+		$queries_before  = get_num_queries();
+		$draft_field_ids = FrmFieldsHelper::get_all_draft_field_ids( $form_id );
+		$queries_used    = get_num_queries() - $queries_before;
+		$draft_field_ids = array_map( 'intval', $draft_field_ids );
+
+		sort( $draft_field_ids );
+		$this->assertSame( array( $draft_field_id, $child_draft_field_id ), $draft_field_ids, 'Drafts in the form and its repeaters should be listed.' );
+		$this->assertSame( 0, $queries_used, 'The fields the builder already loaded should be reused.' );
 	}
 
 	/**
 	 * Test the "sep" option for checkbox field shortcodes.
 	 *
-	 * @covers FrmFieldsHelper::replace_content_shortcodes
+	 * @see FrmFieldsHelper::replace_content_shortcodes
 	 */
 	public function test_sep_option() {
 		$form           = $this->factory->form->create_and_get();
@@ -266,9 +334,6 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 		);
 	}
 
-	/**
-	 * @covers FrmFieldsHelper::get_error_msg
-	 */
 	public function test_get_error_msg() {
 		$form_id = $this->factory->form->create();
 
@@ -309,5 +374,68 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 
 		$error_message = FrmFieldsHelper::get_error_msg( $field, 'unique_msg' );
 		$this->assertSame( 'My example field must be unique', $error_message );
+	}
+
+	/**
+	 * @covers FrmFieldsHelper::get_error_msg
+	 * @covers FrmFieldsHelper::default_invalid_msg
+	 */
+	public function test_get_error_msg_invalid_is_field_type_specific() {
+		$form_id = $this->factory->form->create();
+
+		// Email, url, phone, number, and quantity fields get their own corrective message
+		// when no custom one is set; a type with no specific copy (text) keeps the
+		// original generic message.
+		$tests = array(
+			array(
+				'type'     => 'email',
+				'name'     => 'Email',
+				'expected' => 'Enter a valid email address, like name@example.com',
+			),
+			array(
+				'type'     => 'url',
+				'name'     => 'Website',
+				'expected' => 'Enter a valid web address, like https://example.com',
+			),
+			array(
+				'type'     => 'phone',
+				'name'     => 'Cell',
+				'expected' => 'Enter a valid phone number',
+			),
+			array(
+				'type'     => 'number',
+				'name'     => 'Age',
+				'expected' => 'Enter a number',
+			),
+			array(
+				'type'     => 'quantity',
+				'name'     => 'Amount',
+				'expected' => 'Enter a number',
+			),
+			array(
+				'type'     => 'text',
+				'name'     => 'Comment',
+				'expected' => 'Comment is invalid',
+			),
+		);
+
+		foreach ( $tests as $test ) {
+			$field = $this->factory->field->create_and_get(
+				array(
+					'name'    => $test['name'],
+					'form_id' => $form_id,
+					'type'    => $test['type'],
+				)
+			);
+
+			$error_message = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
+			$this->assertSame( $test['expected'], $error_message );
+		}
+
+		// A custom message saved on the field is never overridden by the type-specific default.
+		$field->field_options['invalid'] = 'Please fix [field_name]';
+
+		$error_message = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
+		$this->assertSame( 'Please fix Comment', $error_message );
 	}
 }

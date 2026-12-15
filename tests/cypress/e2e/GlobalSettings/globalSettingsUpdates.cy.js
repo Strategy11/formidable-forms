@@ -15,7 +15,7 @@ describe( 'Updating global settings', () => {
 		cy.get( '#frm-publishing > .button-primary' ).click();
 
 		cy.log( 'Create a form and check update success message' );
-		cy.xpath( "//a[normalize-space()='Forms (Lite)']", { timeout: 5000 } ).click();
+		cy.contains( 'a', /^Forms \(Lite\)$/, { timeout: 5000 } ).click();
 
 		cy.log( 'Create a blank form' );
 		cy.contains( '.frm_nav_bar .button-primary', 'Add New' ).click();
@@ -25,7 +25,8 @@ describe( 'Updating global settings', () => {
 		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
 
 		cy.log( `Create a text field` );
-		cy.get( `li[id="text"] a[title="Text"]` ).click( { force: true } );
+		// Plain, always-visible sidebar link - no hover gating involved.
+		cy.get( `li[id="text"] a[title="Text"]` ).should( 'be.visible' ).click();
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.get( '#frm-previewDrop', { timeout: 5000 } ).should( 'contain', 'Preview' ).click();
@@ -49,7 +50,7 @@ describe( 'Updating global settings', () => {
 	} );
 	afterEach( () => {
 		cy.log( 'Teardown - Save the form and delete it' );
-		cy.get( "a[aria-label='Close']", { timeout: 5000 } ).click( { force: true } );
+		cy.closeFullScreen();
 		cy.deleteForm();
 	} );
 } );

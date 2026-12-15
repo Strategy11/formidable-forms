@@ -2,12 +2,13 @@
 
 /**
  * @group stripe
+ *
+ * @covers FrmTransLiteSubscriptionsController
  */
+#[\PHPUnit\Framework\Attributes\Group( 'stripe' )]
+#[\PHPUnit\Framework\Attributes\CoversClass( FrmTransLiteSubscriptionsController::class )]
 class test_FrmTransLiteSubscriptionsController extends FrmUnitTest {
 
-	/**
-	 * @covers FrmTransLiteSubscriptionsController::show_cancel_link
-	 */
 	public function test_show_cancel_link() {
 		$user_id = $this->factory->user->create( array( 'role' => 'subscriber' ) );
 		wp_set_current_user( $user_id );
@@ -27,7 +28,7 @@ class test_FrmTransLiteSubscriptionsController extends FrmUnitTest {
 		$output = ob_get_clean();
 
 		$this->assertTrue( property_exists( $sub, 'user_id' ) );
-		$this->assertEquals( $entry->user_id, $sub->user_id );
+		$this->assertSame( $entry->user_id, $sub->user_id );
 		$this->assertNotEmpty( $output );
 	}
 }

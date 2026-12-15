@@ -11,6 +11,38 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	private static $customer;
 
 	/**
+	 * Default style setting values, keyed the same as FrmStylesHelper::get_settings_for_output().
+	 * Guarantees get_appearance_rules() and its border helpers always have every
+	 * key present, including the no-form-context case where there's no style to read settings from.
+	 *
+	 * @since 7.0
+	 *
+	 * @var array
+	 */
+	private static $style_setting_defaults = array(
+		'text_color'          => '',
+		'font'                => '',
+		'field_font_size'     => '',
+		'text_color_disabled' => '',
+		'required_color'      => '',
+		'bg_color'            => '',
+		'field_pad'           => '',
+		'border_color'        => '',
+		'field_border_style'  => '',
+		'field_weight'        => '',
+		'bg_color_active'     => '',
+		'border_color_active' => '',
+		'label_color'         => '',
+		'font_size'           => '',
+		'weight'              => '',
+		'label_padding'       => '',
+		'border_color_error'  => '',
+		'field_shape_type'    => '',
+		'field_border_width'  => '',
+		'border_radius'       => '',
+	);
+
+	/**
 	 * @since 6.22
 	 *
 	 * @param string             $callback
@@ -64,7 +96,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 *
 	 * @param int|string $form_id
 	 *
-	 * @return array
+	 * @return WP_Post[]
 	 */
 	public static function get_actions_before_submit( $form_id ) {
 		$payment_actions = self::get_actions_for_form( $form_id );
@@ -123,19 +155,31 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 			return $response;
 		}
 
-		if ( ! self::stripe_is_configured() ) {
-			$response['error'] = __( 'Stripe still needs to be configured.', 'formidable' );
+		$connection_error = FrmTransLiteAppHelper::get_gateway_connection_error( 'stripe' );
+
+		if ( $connection_error ) {
+			$response['error'] = $connection_error;
 			return $response;
 		}
 
-		$customer = self::set_customer_with_token( $atts, self::get_customer_id_from_posted_setup_intents( $form->id ) );
+		if ( self::shares_an_intent_with_an_earlier_action( $action, $form, $entry ) ) {
+			// The form has one intent of each type, and an earlier action is charging it.
+			// Leave the entry alone rather than failing on an intent that is already spoken for.
+			$response['success']     = true;
+			$response['show_errors'] = false;
+			return $response;
+		}
+
+		$setup_intent = 'recurring' === $action->post_content['type'] ? self::get_posted_setup_intent( $form->id ) : false;
+		$customer_id  = is_object( $setup_intent ) ? $setup_intent->customer : false;
+		$customer     = self::set_customer_with_token( $atts, $customer_id );
 
 		if ( ! is_object( $customer ) ) {
 			$response['error'] = $customer;
 			return $response;
 		}
 
-		$one_time_payment_args = compact( 'customer', 'form', 'entry', 'action', 'amount' );
+		$one_time_payment_args = compact( 'customer', 'form', 'entry', 'action', 'amount', 'setup_intent' );
 
 		if ( ! FrmStrpLiteLinkController::create_pending_stripe_link_payment( $one_time_payment_args ) ) {
 			$response['error'] = __( 'There was something wrong with the payment data.', 'formidable' );
@@ -147,12 +191,35 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	}
 
 	/**
-	 * Check if either Stripe integration is enabled.
+	 * Check whether an earlier action is already charging the intent this action would use.
 	 *
-	 * @return bool true if Stripe Connect is set up.
+	 * Stripe Link actions share one intent of each type, so only one action can charge it. The
+	 * action that charges is the first one whose conditional logic passes, which is the same rule
+	 * the intent was priced with.
+	 *
+	 * This is a submit-time question, not a load-time one. By submission time every page has
+	 * been reached, so it uses get_actions_sharing_intent() rather than get_intent_actions().
+	 *
+	 * @since 7.2
+	 *
+	 * @param WP_Post  $action
+	 * @param stdClass $form
+	 * @param stdClass $entry
+	 *
+	 * @return bool
 	 */
-	private static function stripe_is_configured() {
-		return FrmStrpLiteAppHelper::call_stripe_helper_class( 'initialize_api' );
+	private static function shares_an_intent_with_an_earlier_action( $action, $form, $entry ) {
+		$type       = FrmStrpLiteFormIntentHelper::get_intent_type( $action );
+		$groups     = FrmStrpLiteFormIntentHelper::group_actions_by_intent_type( FrmStrpLiteFormIntentHelper::get_actions_sharing_intent( $form->id ) );
+		$candidates = $groups[ $type ] ?? array();
+
+		if ( count( $candidates ) < 2 ) {
+			return false;
+		}
+
+		$active = FrmStrpLiteFormIntentHelper::get_active_action( $candidates, $entry );
+
+		return $active && absint( $active->ID ) !== absint( $action->ID );
 	}
 
 	/**
@@ -167,6 +234,20 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * @return false|string The Stripe customer id, or false if it can't be found.
 	 */
 	public static function get_customer_id_from_posted_setup_intents( $form_id ) {
+		$intent = self::get_posted_setup_intent( $form_id );
+		return is_object( $intent ) ? $intent->customer : false;
+	}
+
+	/**
+	 * Retrieve and verify the posted setup intent once for customer and payment validation.
+	 *
+	 * @since 7.0
+	 *
+	 * @param int|string $form_id The submitted form id.
+	 *
+	 * @return false|object
+	 */
+	private static function get_posted_setup_intent( $form_id ) {
 		$posted_intents = FrmStrpLiteAuth::get_payment_intents( 'frmintent' . $form_id );
 
 		if ( ! is_array( $posted_intents ) || ! $posted_intents ) {
@@ -174,7 +255,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 		}
 
 		$setup_intent_ids = array_filter(
-			$posted_intents,
+			FrmStrpLiteFormIntentHelper::flatten_client_secrets( $posted_intents ),
 			function ( $intent_id ) {
 				return str_starts_with( $intent_id, 'seti_' );
 			}
@@ -185,14 +266,15 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 		}
 
 		$first_setup_intent_id = reset( $setup_intent_ids );
-		$first_setup_intent_id = explode( '_secret_', $first_setup_intent_id )[0];
+		$client_secret         = $first_setup_intent_id;
+		$first_setup_intent_id = explode( '_secret_', $client_secret )[0];
 		$setup_intent          = FrmStrpLiteAppHelper::call_stripe_helper_class( 'get_setup_intent', $first_setup_intent_id );
 
-		if ( ! is_object( $setup_intent ) || empty( $setup_intent->customer ) ) {
+		if ( ! is_object( $setup_intent ) || $setup_intent->client_secret !== $client_secret || empty( $setup_intent->customer ) ) {
 			return false;
 		}
 
-		return $setup_intent->customer;
+		return $setup_intent;
 	}
 
 	/**
@@ -234,11 +316,13 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	/**
 	 * Replace an [email] shortcode with the current user email.
 	 *
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
+	 *
 	 * @param string $email
 	 *
 	 * @return string
 	 */
-	private static function replace_email_shortcode( $email ) {
+	public static function replace_email_shortcode( $email ) {
 		if ( ! str_contains( $email, '[email]' ) ) {
 			return $email;
 		}
@@ -255,13 +339,14 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Set the customer name based on the mapped first and last name fields in the Stripe action.
 	 *
 	 * @since 6.5, introduced in v2.02 of the Stripe add on.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $atts
 	 * @param array $payment_info
 	 *
 	 * @return void
 	 */
-	private static function add_customer_name( $atts, &$payment_info ) {
+	public static function add_customer_name( $atts, &$payment_info ) {
 		if ( empty( $atts['action']->post_content['billing_first_name'] ) ) {
 			return;
 		}
@@ -432,7 +517,11 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	}
 
 	/**
-	 * If this form submits with ajax, load the scripts on the first page.
+	 * Load the scripts on the first page of a form with a credit card field.
+	 *
+	 * Every Stripe Lite action uses Stripe Link, which turns on AJAX submit for the form
+	 * (see FrmStrpLiteLinkController::force_ajax_submit_for_stripe_link()), so a later page with the
+	 * Payment field arrives with AJAX and needs the scripts from the first page.
 	 *
 	 * @param array $params
 	 *
@@ -552,38 +641,63 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 
 		$style_settings = self::get_style_settings_for_form( $form_id );
 		$stripe_vars    = array(
-			'publishable_key' => $publishable,
-			'form_id'         => $form_id,
-			'nonce'           => wp_create_nonce( 'frm_strp_ajax' ),
-			'ajax'            => esc_url_raw( FrmAppHelper::get_ajax_url() ),
-			'settings'        => $action_settings,
-			'locale'          => self::get_locale(),
-			'baseFontSize'    => $style_settings['field_font_size'],
-			'appearanceRules' => self::get_appearance_rules( $style_settings ),
-			'account_id'      => FrmStrpLiteConnectHelper::get_account_id(),
+			'publishable_key'   => $publishable,
+			'https_error'       => __( 'Stripe payments require HTTPS. Please use a secure URL or contact the site administrator.', 'formidable' ),
+			'load_error'        => __( 'The payment form could not load. Please turn off any content blocker for this page or try again later.', 'formidable' ),
+			'default_error'     => __( 'Something went wrong. Please check the form and try again.', 'formidable' ),
+			// Used under the Stripe email when the mapped Email field has no message of its own.
+			'email_blank_msg'   => __( 'Email cannot be blank.', 'formidable' ),
+			'email_invalid_msg' => __( 'Email is invalid.', 'formidable' ),
+			'form_id'           => $form_id,
+			'nonce'             => wp_create_nonce( 'frm_strp_ajax' ),
+			'ajax'              => esc_url_raw( FrmAppHelper::get_ajax_url() ),
+			'settings'          => $action_settings,
+			'locale'            => self::get_locale(),
+			'baseFontSize'      => $style_settings['field_font_size'],
+			'appearanceRules'   => self::get_appearance_rules( $style_settings ),
+			'account_id'        => FrmStrpLiteConnectHelper::get_account_id(),
 		);
 
 		wp_localize_script( 'formidable-stripe', 'frm_stripe_vars', $stripe_vars );
 	}
 
 	/**
+	 * Pass the fields an action's conditional logic reads to JavaScript.
+	 *
+	 * A change to any of them can select a different action, and so a different intent or amount,
+	 * even when no amount uses a field shortcode.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array   $js_vars        The action settings passed to JavaScript.
+	 * @param WP_Post $payment_action The payment action the settings belong to.
+	 *
+	 * @return array
+	 */
+	public static function add_logic_fields_to_js_vars( $js_vars, $payment_action ) {
+		$js_vars['logic_fields'] = FrmStrpLiteFormIntentHelper::get_logic_field_ids( $payment_action );
+		return $js_vars;
+	}
+
+	/**
 	 * Get and format the style settings for JavaScript to use with the get_appearance_rules function.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param mixed $form_id
 	 *
 	 * @return array
 	 */
-	private static function get_style_settings_for_form( $form_id ) {
+	public static function get_style_settings_for_form( $form_id ) {
 		if ( ! $form_id ) {
-			return array();
+			return self::$style_setting_defaults;
 		}
 
 		$style = FrmStylesController::get_form_style( $form_id );
 
 		if ( ! $style ) {
-			return array();
+			return self::$style_setting_defaults;
 		}
 
 		$settings   = FrmStylesHelper::get_settings_for_output( $style );
@@ -595,7 +709,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 			}
 		}
 
-		return $settings;
+		return wp_parse_args( $settings, self::$style_setting_defaults );
 	}
 
 	/**
@@ -605,12 +719,13 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Documentation for Appearance rules can be found at https://stripe.com/docs/elements/appearance-api?platform=web#rules
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
 	 * @return array
 	 */
-	private static function get_appearance_rules( $settings ) {
+	public static function get_appearance_rules( $settings ) {
 		$rules = array(
 			'.Input'              => array(
 				'fontFamily'      => $settings['font'],
@@ -629,8 +744,10 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 			),
 			'.Input:focus'        => array(
 				'backgroundColor' => $settings['bg_color_active'],
+				'borderColor'     => $settings['border_color_active'],
 			),
 			'.Label'              => array(
+				'fontFamily'   => $settings['font'],
 				'color'        => $settings['label_color'],
 				'fontSize'     => $settings['font_size'],
 				'fontWeight'   => $settings['weight'],
@@ -641,6 +758,11 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 				'color' => $settings['border_color_error'],
 			),
 		);
+
+		if ( '' === (string) $settings['font'] ) {
+			// Leave the font out so Stripe uses its default stack instead of an empty value.
+			unset( $rules['.Input']['fontFamily'], $rules['.Label']['fontFamily'] );
+		}
 
 		/*
 		 * Filters the appearance rules for Stripe elements.
@@ -657,12 +779,13 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the border width for Stripe elements.
 	 *
 	 * @since 6.21
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
 	 * @return string
 	 */
-	private static function get_border_width( $settings ) {
+	public static function get_border_width( $settings ) {
 		if ( ! empty( $settings['field_shape_type'] ) && 'underline' === $settings['field_shape_type'] ) {
 			return '0 0 ' . $settings['field_border_width'] . ' 0';
 		}
@@ -673,12 +796,13 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the border radius for Stripe elements.
 	 *
 	 * @since 6.21
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param array $settings
 	 *
 	 * @return string
 	 */
-	private static function get_border_radius( $settings ) {
+	public static function get_border_radius( $settings ) {
 		if ( ! empty( $settings['field_shape_type'] ) ) {
 			switch ( $settings['field_shape_type'] ) {
 				case 'underline':
@@ -695,10 +819,11 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Get the language to use for Stripe elements.
 	 *
 	 * @since 6.5, introduced in v2.0 of the Stripe add on.
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @return string
 	 */
-	private static function get_locale() {
+	public static function get_locale() {
 		$allowed = array( 'ar', 'da', 'de', 'en', 'es', 'fi', 'fr', 'he', 'it', 'ja', 'nl', 'no', 'pl', 'ru', 'sv', 'zh' );
 		$current = get_locale();
 		$parts   = explode( '_', $current );
@@ -726,5 +851,26 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 		}
 
 		return FrmTransLiteActionsController::remove_cc_errors( $errors, $field );
+	}
+
+	/**
+	 * Resolve the payment action that created a payment row.
+	 *
+	 * Use the action recorded on the payment, even if the form settings changed after submission.
+	 *
+	 * @since 7.0
+	 *
+	 * @param object $payment A row from the payments table.
+	 *
+	 * @return false|WP_Post
+	 */
+	public static function get_action_for_payment( $payment ) {
+		if ( empty( $payment->action_id ) ) {
+			return false;
+		}
+
+		$action = FrmFormAction::get_single_action_type( (int) $payment->action_id, 'payment' );
+
+		return is_object( $action ) ? $action : false;
 	}
 }

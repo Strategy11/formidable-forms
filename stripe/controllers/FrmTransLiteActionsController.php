@@ -43,7 +43,8 @@ class FrmTransLiteActionsController {
 			'frmtrans_admin',
 			'frm_trans_vars',
 			array(
-				'nonce' => wp_create_nonce( 'frm_trans_ajax' ),
+				'nonce'    => wp_create_nonce( 'frm_trans_ajax' ),
+				'refunded' => FrmTransLiteAppHelper::show_status( 'refunded' ),
 			)
 		);
 	}
@@ -92,14 +93,80 @@ class FrmTransLiteActionsController {
 
 		$gateway = self::get_gateway_for_action( $action );
 
-		if ( ! $gateway ) {
+		if ( $gateway ) {
+			self::trigger_gateway_for_action( $action, $entry, $form, $gateway );
+		}
+	}
+
+	/**
+	 * Process a payment the Payments submodule would skip.
+	 *
+	 * When the Stripe add-on is active, its Payments submodule handles payment actions instead of Lite.
+	 * It only finds the gateway through a Gateway field, and returns without charging when a form has none.
+	 * That covers Square, PayPal and Stripe forms built while the add-on was inactive, and forms created
+	 * through MCP or imported. The entry would be saved and the success message shown with no payment.
+	 * Lite processes only those submissions, so the submodule and Lite never handle the same payment.
+	 * If the submodule starts falling back to the action's gateway, remove this or payments run twice.
+	 *
+	 * @since 7.1
+	 *
+	 * @param WP_Post $action The payment action.
+	 * @param object  $entry  The entry being submitted.
+	 * @param object  $form   The form being submitted.
+	 *
+	 * @return void
+	 */
+	public static function trigger_action_without_gateway_field( $action, $entry, $form ) {
+		if ( self::submodule_finds_gateway_field( $action ) ) {
 			return;
 		}
 
+		$gateway = self::get_gateway_for_action( $action );
+
+		if ( is_array( $gateway ) ) {
+			$gateway = reset( $gateway );
+		}
+
+		if ( ! $gateway || ! FrmTransLiteAppHelper::get_setting_for_gateway( $gateway, 'class' ) ) {
+			return;
+		}
+
+		self::prepare_description( $action, compact( 'entry', 'form' ) );
+
+		$response = self::trigger_gateway_for_action( $action, $entry, $form, $gateway );
+
+		if ( ! $response || ! $response['success'] || empty( $response['run_triggers'] ) ) {
+			return;
+		}
+
+		// The add-on's Stripe gateway expects its caller to run the triggers for a completed charge.
+		// The submodule's version also sets the After Payment fields, which Pro leaves to it for Stripe payments.
+		$status = 'complete';
+
+		if ( is_callable( array( 'FrmTransActionsController', 'trigger_payment_status_change' ) ) ) {
+			FrmTransActionsController::trigger_payment_status_change( compact( 'status', 'action', 'entry' ) );
+		} else {
+			self::trigger_payment_status_change( compact( 'status', 'entry' ) );
+		}
+	}
+
+	/**
+	 * Send a payment action to its gateway and show the error message when the payment fails.
+	 *
+	 * @since 7.1
+	 *
+	 * @param WP_Post $action  The payment action.
+	 * @param object  $entry   The entry being submitted.
+	 * @param object  $form    The form being submitted.
+	 * @param string  $gateway The gateway key, like stripe, square or paypal.
+	 *
+	 * @return array|false The gateway response, or false when the gateway has no controller.
+	 */
+	private static function trigger_gateway_for_action( $action, $entry, $form, $gateway ) {
 		$class_name = FrmTransLiteAppHelper::get_setting_for_gateway( $gateway, 'class' );
 
 		if ( ! $class_name ) {
-			return;
+			return false;
 		}
 
 		$class_name = 'Frm' . $class_name . 'ActionsController';
@@ -109,6 +176,31 @@ class FrmTransLiteActionsController {
 			// The payment failed
 			self::show_failed_message( compact( 'action', 'entry', 'form', 'response' ) );
 		}
+
+		return $response;
+	}
+
+	/**
+	 * Check if the Payments submodule can find a gateway for this submission.
+	 * This matches FrmTransActionsController::get_gateway_for_entry() in the submodule.
+	 *
+	 * @since 7.1
+	 *
+	 * @param WP_Post $action The payment action.
+	 *
+	 * @return bool
+	 */
+	private static function submodule_finds_gateway_field( $action ) {
+		if ( FrmAppHelper::get_post_param( 'frm_gateway', '', 'absint' ) ) {
+			return true;
+		}
+
+		return (bool) FrmField::getAll(
+			array(
+				'fi.form_id' => $action->menu_order,
+				'type'       => 'gateway',
+			)
+		);
 	}
 
 	/**
@@ -220,11 +312,21 @@ class FrmTransLiteActionsController {
 		$atts     = array(
 			'trigger'  => $atts['status'],
 			'entry_id' => $entry_id,
+			'payment'  => $atts['payment'] ?? null,
 		);
 
+		$frm_payment = new FrmTransLitePayment();
+
 		if ( ! isset( $atts['payment'] ) ) {
-			$frm_payment     = new FrmTransLitePayment();
 			$atts['payment'] = $frm_payment->get_one_by( $entry_id, 'item_id' );
+		} elseif ( ! empty( $atts['payment']->id ) ) {
+			// Callers pass the payment as it was loaded before they saved the new status.
+			// Load it again so the hooks and payment actions see the current status.
+			$current_payment = $frm_payment->get_one( $atts['payment']->id );
+
+			if ( $current_payment ) {
+				$atts['payment'] = $current_payment;
+			}
 		}
 
 		if ( ! isset( $atts['trigger'] ) ) {
@@ -397,6 +499,8 @@ class FrmTransLiteActionsController {
 
 	/**
 	 * These settings are included in frm_stripe_vars.settings global JavaScript object on Stripe forms.
+	 * The credit_card setting tells each gateway script which Payment field is its own, so a form with
+	 * a Stripe action and a PayPal action can render both gateways in their own fields.
 	 *
 	 * @param int $form_id
 	 *
@@ -408,15 +512,16 @@ class FrmTransLiteActionsController {
 
 		foreach ( $payment_actions as $payment_action ) {
 			$settings_for_action = array(
-				'id'         => $payment_action->ID,
-				'first_name' => $payment_action->post_content['billing_first_name'],
-				'last_name'  => $payment_action->post_content['billing_last_name'],
-				'address'    => $payment_action->post_content['billing_address'] ?? '',
-				'gateways'   => $payment_action->post_content['gateway'],
-				'fields'     => self::get_fields_for_price( $payment_action ),
-				'one'        => $payment_action->post_content['type'],
-				'email'      => $payment_action->post_content['email'],
-				'layout'     => $payment_action->post_content['layout'] ?? '',
+				'id'          => $payment_action->ID,
+				'first_name'  => $payment_action->post_content['billing_first_name'],
+				'last_name'   => $payment_action->post_content['billing_last_name'],
+				'address'     => $payment_action->post_content['billing_address'] ?? '',
+				'gateways'    => $payment_action->post_content['gateway'],
+				'fields'      => self::get_fields_for_price( $payment_action ),
+				'one'         => $payment_action->post_content['type'],
+				'email'       => $payment_action->post_content['email'],
+				'layout'      => $payment_action->post_content['layout'] ?? '',
+				'credit_card' => (int) ( $payment_action->post_content['credit_card'] ?? 0 ),
 			);
 
 			/**
@@ -425,7 +530,7 @@ class FrmTransLiteActionsController {
 			 */
 			$settings_for_action = apply_filters( 'frm_trans_settings_for_js', $settings_for_action, $payment_action );
 			$action_settings[]   = $settings_for_action;
-		}
+		}//end foreach
 
 		return $action_settings;
 	}
@@ -620,11 +725,13 @@ class FrmTransLiteActionsController {
 	/**
 	 * A credit card field is added automatically if missing before a Stripe action is updated.
 	 *
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_credit_card_field( $form_id ) {
+	public static function add_a_credit_card_field( $form_id ) {
 		return self::add_a_field( $form_id, 'credit_card', __( 'Payment', 'formidable' ) );
 	}
 
@@ -632,11 +739,13 @@ class FrmTransLiteActionsController {
 	 * A gateway field is added automatically for compatibility with the Stripe add on.
 	 * The gateway field is not important for the Stripe Lite implementation.
 	 *
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
+	 *
 	 * @param int $form_id
 	 *
 	 * @return false|int
 	 */
-	protected static function add_a_gateway_field( $form_id ) {
+	public static function add_a_gateway_field( $form_id ) {
 		return self::add_a_field( $form_id, 'gateway', __( 'Payment Method', 'formidable' ) );
 	}
 
@@ -658,13 +767,14 @@ class FrmTransLiteActionsController {
 	 * When auto-injecting a field, ensure it is placed before the submit button.
 	 *
 	 * @since 6.29
+	 * @since 7.2 This is public so the Stripe add on can reuse it.
 	 *
 	 * @param int $form_id
 	 * @param int $field_order
 	 *
 	 * @return int
 	 */
-	private static function get_field_order_before_submit( $form_id, $field_order ) {
+	public static function get_field_order_before_submit( $form_id, $field_order ) {
 		$submit_field = FrmSubmitHelper::get_submit_field( $form_id );
 
 		if ( ! $submit_field || $field_order < (int) $submit_field->field_order ) {
