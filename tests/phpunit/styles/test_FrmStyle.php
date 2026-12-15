@@ -369,6 +369,8 @@ class test_FrmStyle extends FrmUnitTest {
 
 		add_action( 'pre_get_posts', $force_empty_query );
 		wp_cache_flush();
+		// An upgrade can leave v7.2's cached database rows in a persistent object cache.
+		wp_cache_set( 'frm_backup_style_check', array( (object) array( 'ID' => $style_id ) ), 'frm_styles' );
 
 		$frm_style = new FrmStyle();
 		$styles    = $frm_style->get_all();
@@ -378,9 +380,9 @@ class test_FrmStyle extends FrmUnitTest {
 		$this->assertArrayHasKey( $style_id, $styles, 'The fallback query should still find the style once the primary get_posts() query is blocked.' );
 
 		$cached_keys = (array) wp_cache_get( 'cached_keys', 'frm_styles' );
-		$this->assertContains( 'frm_backup_style_check', $cached_keys, 'The fallback path should have actually run, not silently fallen through to the primary path.' );
+		$this->assertContains( 'frm_backup_style_ids', $cached_keys, 'The fallback path should have actually run, not silently fallen through to the primary path.' );
 
-		foreach ( (array) wp_cache_get( 'frm_backup_style_check', 'frm_styles' ) as $item ) {
+		foreach ( (array) wp_cache_get( 'frm_backup_style_ids', 'frm_styles' ) as $item ) {
 			$this->assertIsScalar( $item, 'The fallback frm_styles cache entry must be scalars too.' );
 		}
 
@@ -400,9 +402,36 @@ class test_FrmStyle extends FrmUnitTest {
 			wp_delete_post( $style->ID, true );
 		}
 
-		$frm_style->get_all();
+		$form = (object) array(
+			'id'   => 42,
+			'name' => 'Unassigned form',
+		);
+		$html = FrmAppHelper::clip(
+			static function () use ( $form ) {
+				FrmStylesController::manage( '', array( $form ) );
+			}
+		);
 
+		$this->assertStringContainsString( 'id="frm_style_dropdown_42"', $html );
 		$this->assertNotEmpty( $frm_style->get_all(), 'A stale cached ID list must not survive the next call.' );
+	}
+
+	/**
+	 * @covers FrmStyle::get_all
+	 */
+	public function test_get_all_excludes_unpublished_styles_from_a_warm_cache() {
+		$frm_style = new FrmStyle();
+		$styles    = $frm_style->get_all();
+		$style     = reset( $styles );
+
+		wp_update_post(
+			array(
+				'ID'          => $style->ID,
+				'post_status' => 'draft',
+			)
+		);
+
+		$this->assertArrayNotHasKey( $style->ID, $frm_style->get_all() );
 	}
 
 	/**
@@ -412,6 +441,7 @@ class test_FrmStyle extends FrmUnitTest {
 	 *
 	 * @param mixed $save_result
 	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_failed_style_saves' )]
 	public function test_get_all_returns_empty_array_when_default_style_cannot_be_saved( $save_result ) {
 		foreach ( get_posts(
 			array(
@@ -441,6 +471,9 @@ class test_FrmStyle extends FrmUnitTest {
 				return $this->save_result;
 			}
 
+			/**
+			 * @param string $id
+			 */
 			public function update( $id = 'default' ) {
 				return array();
 			}
@@ -455,7 +488,7 @@ class test_FrmStyle extends FrmUnitTest {
 	/**
 	 * @return array<string, array<mixed>>
 	 */
-	public function provide_failed_style_saves() {
+	public static function provide_failed_style_saves() {
 		return array(
 			'WP_Error' => array( new WP_Error( 'frm_test', 'Save failed.' ) ),
 			'zero'     => array( 0 ),
