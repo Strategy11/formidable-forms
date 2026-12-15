@@ -23,7 +23,7 @@ describe( 'Fields in the form builder', () => {
 		// shares the same id, and a bare id selector can resolve to that one instead. Scope to the
 		// real sidebar tab list (.frm-tabs-navs) to avoid it.
 		cy.get( '.frm-tabs-navs #frm_insert_fields_tab' ).click();
-		cy.get( `li[id="${ fieldId }"] a[title="${ fieldType }"]` ).should( 'be.visible' ).click();
+		cy.get( `li[id="${ fieldId }"] a[title="${ fieldType }"]` ).scrollIntoView().should( 'be.visible' ).click();
 		cy.wait( '@frm_insert_field' );
 	};
 
@@ -117,7 +117,7 @@ describe( 'Fields in the form builder', () => {
 		cy.get( 'h1 > .frm_bstooltip' ).should( 'contain', 'Test Form' );
 		cy.get( '.current_page' ).should( 'contain', 'Build' );
 
-		cy.xpath( "//li[@class='frm-active']//a[@id='frm_insert_fields_tab']" ).should( 'contain', 'Add Fields' );
+		cy.get( 'li.frm-active a#frm_insert_fields_tab' ).should( 'contain', 'Add Fields' );
 
 		cy.log( 'Create and duplicate fields for each type' );
 		const fieldsToDelete = [

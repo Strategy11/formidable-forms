@@ -245,6 +245,32 @@ class test_FrmFieldAddress extends FrmUnitTest {
 	}
 
 	/**
+	 * Every country the Address field offers has a country code.
+	 *
+	 * @covers FrmAddressesController::get_country_code
+	 */
+	public function test_get_country_code_covers_every_country_option() {
+		$missing = array();
+
+		foreach ( FrmFieldsHelper::get_countries() as $country ) {
+			if ( '' === FrmAddressesController::get_country_code( $country ) ) {
+				$missing[] = $country;
+			}
+		}
+
+		$this->assertSame( array(), $missing, 'Every country option should map to a country code.' );
+	}
+
+	/**
+	 * A submitted country is the decoded option text, so it needs a code too.
+	 *
+	 * @covers FrmAddressesController::get_country_code
+	 */
+	public function test_get_country_code_maps_decoded_country_name() {
+		$this->assertSame( 'CI', FrmAddressesController::get_country_code( html_entity_decode( 'C&ocirc;te d\'Ivoire', ENT_QUOTES, 'UTF-8' ) ) );
+	}
+
+	/**
 	 * Test get_export_headings adds address columns.
 	 */
 	public function test_get_export_headings_adds_address_columns() {

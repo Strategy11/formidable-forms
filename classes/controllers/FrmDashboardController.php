@@ -44,9 +44,7 @@ class FrmDashboardController {
 		self::remove_admin_notices_on_dashboard();
 		self::load_assets();
 
-		$unread_count = FrmEntriesHelper::get_visible_unread_inbox_count();
-
-		add_filter( 'manage_' . sanitize_title( FrmAppHelper::get_menu_name() ) . ( $unread_count ? '-' . $unread_count : '' ) . '_page_formidable-dashboard_columns', 'FrmDashboardController::entries_columns' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+		add_filter( 'manage_' . sanitize_title( FrmAppHelper::get_menu_name() ) . '_page_formidable-dashboard_columns', 'FrmDashboardController::entries_columns' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 		add_filter( 'frm_show_footer_links', '__return_false' );
 		add_filter( 'screen_options_show_screen', '__return_false' );
 	}
@@ -389,6 +387,7 @@ class FrmDashboardController {
 	 */
 	public static function register_assets() {
 		wp_register_script( self::PAGE_SLUG, FrmAppHelper::plugin_url() . '/js/formidable_dashboard.js', array( 'formidable_admin' ), FrmAppHelper::plugin_version(), true );
+		wp_set_script_translations( self::PAGE_SLUG, 'formidable' );
 		wp_register_style( self::PAGE_SLUG, FrmAppHelper::plugin_url() . '/css/admin/dashboard.css', array(), FrmAppHelper::plugin_version() );
 	}
 

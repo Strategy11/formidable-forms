@@ -8,6 +8,54 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmXMLHelper::class )]
 class test_FrmXMLHelper extends FrmUnitTest {
 
+	/**
+	 * Imported views use the new field IDs while retaining references to unmapped fields.
+	 *
+	 * @see FrmXMLHelper::populate_postmeta
+	 */
+	public function test_imported_view_options_remap_field_ids() {
+		global $frm_duplicate_ids;
+
+		$previous_ids = $frm_duplicate_ids;
+		$options      = array(
+			'date_field_id'      => '12',
+			'edate_field_id'     => '13',
+			'map_address_fields' => array( 'city' => 12 ),
+			'calendar_options'   => array( array( 'value' => 13 ) ),
+			'timeline_options'   => array( array( 12, 99 ) ),
+			'order_by'           => array( 13, 99 ),
+			'where'              => array( 12, 99 ),
+		);
+		$meta         = (object) array(
+			'meta_key'   => 'frm_options',
+			'meta_value' => wp_json_encode( $options ),
+		);
+		$post         = array();
+
+		try {
+			$frm_duplicate_ids = array(
+				12 => 120,
+				13 => 130,
+			);
+			$this->run_private_method( array( 'FrmXMLHelper', 'populate_postmeta' ), array( &$post, $meta, array() ) );
+		} finally {
+			$frm_duplicate_ids = $previous_ids;
+		}
+
+		$this->assertSame(
+			array(
+				'date_field_id'      => 120,
+				'edate_field_id'     => 130,
+				'map_address_fields' => array( 'city' => 120 ),
+				'calendar_options'   => array( array( 'value' => 130 ) ),
+				'timeline_options'   => array( array( 120, 99 ) ),
+				'order_by'           => array( 130, 99 ),
+				'where'              => array( 120, 99 ),
+			),
+			$post['postmeta']['frm_options']
+		);
+	}
+
 	public function test_remove_defaults() {
 		$defaults = array();
 		$saved    = array();

@@ -53,6 +53,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 do_action( 'frm_settings_after_form_description', $values );
 
+if ( ! class_exists( 'FrmQuizzesFormSettings' ) ) {
+	include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/_quiz_settings_upsell.php';
+}
+
 if ( ! $values['is_template'] ) {
 	$first_h3 = '';
 

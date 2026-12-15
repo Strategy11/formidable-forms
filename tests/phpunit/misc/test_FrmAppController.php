@@ -129,6 +129,7 @@ class test_FrmAppController extends FrmUnitTest {
 			),
 			array(
 				'version'  => '7.01.10',
+				'target'   => '7.1.1',
 				'db'       => 900,
 				'expected' => false,
 			),
@@ -159,10 +160,10 @@ class test_FrmAppController extends FrmUnitTest {
 				array(
 					'option'             => 'frm_db_version',
 					'new_db_version'     => FrmAppHelper::$db_version,
-					'new_plugin_version' => FrmAppHelper::plugin_version(),
+					'new_plugin_version' => $test['target'] ?? FrmAppHelper::plugin_version(),
 				)
 			);
-			$this->assertSame( $test['expected'], $upgrade, $test['version'] . ' db: ' . $test['db'] . ' => ' . $current . ( $upgrade ? ' needs no update ' : ' needs an update' ) . ' from ' . $option ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			$this->assertSame( $test['expected'], $upgrade, $test['version'] . ' db: ' . $test['db'] . ' => ' . $current . ( $upgrade ? ' needs an update ' : ' needs no update ' ) . ' from ' . $option ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 		}
 	}
 
@@ -212,5 +213,98 @@ class test_FrmAppController extends FrmUnitTest {
 		foreach ( array( 'frm_fields', 'frm_forms', 'frm_items', 'frm_item_metas', 'frm_payments', 'frm_subscriptions', 'frm_gated_tokens' ) as $table ) {
 			$this->assertContains( $wpdb->prefix . $table, $tables, $table . ' is not dropped with the site.' );
 		}
+	}
+
+	/**
+	 * The currency list is only built for the Global Settings page, the only page with the currency selector.
+	 *
+	 * @covers FrmAppController::admin_js
+	 * @covers FrmAppController::enqueue_global_settings_scripts
+	 *
+	 * @return void
+	 */
+	public function test_currencies_are_only_localized_on_global_settings() {
+		$this->set_admin_screen();
+		$saved_page = $_GET['page'] ?? null;
+
+		try {
+			foreach ( array(
+				''                    => false,
+				'formidable'          => false,
+				'formidable-settings' => true,
+			) as $page => $expected ) {
+				// Start from a fresh registration so data from an earlier call does not carry over.
+				wp_deregister_script( 'formidable_settings' );
+				$_GET['page'] = $page;
+
+				FrmAppController::admin_js();
+
+				$data = (string) wp_scripts()->get_data( 'formidable_settings', 'data' );
+
+				if ( $expected ) {
+					$this->assertStringContainsString( 'var frmSettings', $data, 'The currency list is missing on the Global Settings page.' );
+					$this->assertStringContainsString( '"USD"', $data );
+				} else {
+					$this->assertStringNotContainsString( 'frmSettings', $data, 'The currency list was localized on the "' . $page . '" page.' );
+				}
+			}
+		} finally {
+			if ( null === $saved_page ) {
+				unset( $_GET['page'] );
+			} else {
+				$_GET['page'] = $saved_page;
+			}
+		}
+	}
+
+	/**
+	 * @covers FrmAppController::get_admin_page_script
+	 *
+	 * @dataProvider admin_page_script_cases
+	 *
+	 * @param string $page     The admin page slug.
+	 * @param array  $query    The query string parameters.
+	 * @param string $expected The script handle.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'admin_page_script_cases' )]
+	public function test_get_admin_page_script( $page, $query, $expected ) {
+		$saved_get = $_GET;
+		$_GET      = $query;
+
+		try {
+			$script = $this->run_private_method( array( 'FrmAppController', 'get_admin_page_script' ), array( $page ) );
+		} finally {
+			$_GET = $saved_get;
+		}
+
+		$this->assertSame( $expected, $script, 'The wrong script was picked for the admin page.' );
+	}
+
+	/**
+	 * @return array<string, array{string, array, string}>
+	 */
+	public static function admin_page_script_cases() {
+		return array(
+			'form builder'                 => array( 'formidable', array( 'frm_action' => 'edit' ), 'formidable_builder' ),
+			'new form'                     => array( 'formidable', array( 'frm_action' => 'create' ), 'formidable_builder' ),
+			'saved form builder'           => array( 'formidable', array( 'frm_action' => 'update' ), 'formidable_builder' ),
+			'duplicated form'              => array( 'formidable', array( 'frm_action' => 'duplicate' ), 'formidable_builder' ),
+			'action instead of frm_action' => array( 'formidable', array( 'action' => 'edit' ), 'formidable_builder' ),
+			'frm_action wins over action'  => array(
+				'formidable',
+				array(
+					'frm_action' => 'settings',
+					'action'     => 'edit',
+				),
+				'formidable-form-settings',
+			),
+			'form settings'                => array( 'formidable', array( 'frm_action' => 'settings' ), 'formidable-form-settings' ),
+			'saved form settings'          => array( 'formidable', array( 'frm_action' => 'update_settings' ), 'formidable-form-settings' ),
+			'global settings'              => array( 'formidable-settings', array(), 'formidable-global-settings' ),
+			'import and export'            => array( 'formidable-import', array(), 'formidable-import-export' ),
+			'form list'                    => array( 'formidable', array( 'frm_action' => 'list' ), '' ),
+			'form list without an action'  => array( 'formidable', array(), '' ),
+			'other page'                   => array( 'formidable-entries', array( 'frm_action' => 'edit' ), '' ),
+		);
 	}
 }

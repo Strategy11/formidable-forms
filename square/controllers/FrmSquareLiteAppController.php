@@ -53,6 +53,9 @@ class FrmSquareLiteAppController {
 		wp_send_json_success( $response_data );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function handle_disconnect() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 
@@ -103,7 +106,7 @@ class FrmSquareLiteAppController {
 		wp_send_json_success(
 			array(
 				'verificationDetails' => $verification_details,
-				'hash'                => md5( serialize( $verification_details ) ),
+				'hash'                => hash( 'sha256', serialize( $verification_details ) ),
 			)
 		);
 	}

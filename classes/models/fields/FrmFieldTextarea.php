@@ -48,11 +48,12 @@ class FrmFieldTextarea extends FrmFieldType {
 		$max = FrmField::get_option( $this->field, 'max' );
 
 		$html_atts = array(
-			'name'        => $this->html_name( $name ),
-			'id'          => $this->html_id(),
-			'rows'        => $max,
-			'class'       => 'dyn_default_value',
-			'placeholder' => FrmField::get_option( $this->field, 'placeholder' ),
+			'name'            => $this->html_name( $name ),
+			'id'              => $this->html_id(),
+			'rows'            => $max,
+			'class'           => 'dyn_default_value',
+			'placeholder'     => FrmField::get_option( $this->field, 'placeholder' ),
+			'aria-labelledby' => 'field_label_' . $this->field_id,
 		);
 
 		$size_style = $this->get_builder_size_style();

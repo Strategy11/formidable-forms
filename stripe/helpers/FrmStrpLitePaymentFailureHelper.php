@@ -26,7 +26,7 @@ class FrmStrpLitePaymentFailureHelper {
 		$method        = 'seti' === $prefix ? 'get_setup_intent' : 'get_intent';
 		$intent_object = FrmStrpLiteAppHelper::call_stripe_helper_class( $method, $intent_id );
 
-		if ( ! is_object( $intent_object ) || $intent_object->client_secret !== $intent ) {
+		if ( ! is_object( $intent_object ) || ! FrmStrpLiteAppHelper::client_secret_matches( $intent_object, $intent ) ) {
 			return false;
 		}
 
@@ -53,6 +53,12 @@ class FrmStrpLitePaymentFailureHelper {
 		$status = 'failed';
 
 		foreach ( $failed_payments as $payment ) {
+			if ( ! in_array( $payment->status, array( 'pending', 'processing', 'failed' ), true ) ) {
+				// Never remove an entry that has a payment that went through. A failed intent can
+				// share its id with an authorized or complete payment from another attempt.
+				continue;
+			}
+
 			if ( $status !== $payment->status ) {
 				$frm_payment->update( $payment->id, array( 'status' => $status ) );
 				FrmTransLiteActionsController::trigger_payment_status_change( compact( 'status', 'payment' ) );

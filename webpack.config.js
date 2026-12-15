@@ -8,7 +8,8 @@ const TerserPlugin = require( 'terser-webpack-plugin' );
 const fs = require( 'fs' );
 
 // Generate web component SCSS entries: every .scss file directly inside each web component folder.
-const webComponentsDir = './js/src/web-components';
+// Resolve from this file, since add-ons load this config from their own folder and these entries are Lite's.
+const webComponentsDir = path.resolve( __dirname, 'js/src/web-components' );
 const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes: true } )
   .filter( dir => dir.isDirectory() )
   .reduce( ( scssList, dir ) => {
@@ -19,6 +20,16 @@ const webComponentScssFiles = fs.readdirSync( webComponentsDir, { withFileTypes:
       } );
     return scssList;
 }, {});
+
+// Bundle each translation separately. English is included in the widget.
+// Resolve from this file, since add-ons load this config from their own folder.
+const altchaLocaleDir = path.resolve( __dirname, 'node_modules/altcha/dist/i18n' );
+const altchaTranslations = fs.readdirSync( altchaLocaleDir )
+  .filter( file => /^[a-z]{2}(?:-[a-z\d]+)?\.js$/.test( file ) && file !== 'en.js' )
+  .reduce( ( translations, file ) => {
+    translations['altcha/i18n/' + path.basename( file, '.js' )] = altchaLocaleDir + '/' + file;
+    return translations;
+  }, {} );
 
 /**
  * Environment configuration
@@ -41,6 +52,8 @@ const paths = {
 const entries = {
   // JavaScript entries
   js: {
+    altcha: './js/src/altcha-field.js',
+    ...altchaTranslations,
     formidable_blocks: './js/src/blocks.js',
     formidable_overlay: './js/src/overlay.js',
     'form-templates': './js/src/form-templates/index.js',
@@ -61,6 +74,7 @@ const entries = {
   },
   // SCSS entries
   scss: {
+    altcha: './resources/scss/altcha.scss',
     frm_admin: './resources/scss/admin/frm_admin.scss',
     'admin/frm-settings-components': './resources/scss/admin/frm-settings-components.scss',
     'admin/frm-legacy-paypal': './resources/scss/admin/frm-legacy-paypal.scss',
@@ -95,6 +109,8 @@ const sharedConfig = {
     }
   },
   externals: {
+    '@wordpress/dom-ready': ['wp', 'domReady'],
+    '@wordpress/i18n': ['wp', 'i18n'],
     jquery: 'jQuery',
     $: 'jQuery'
   },
@@ -159,17 +175,13 @@ const jsConfig = {
         use: [{ loader: 'babel-loader' }]
       },
       {
-        test: /\.svg$/,
-        use: ['@svgr/webpack']
-      },
-      {
         test: /\.css$/i,
         use: ['style-loader', 'css-loader'],
         exclude: /-component\.css$/
       },
 	  {
 		test: /-component\.css$/i,
-		use: ['raw-loader']
+		type: 'asset/source'
 	  },
       {
         test: /\.scss$/,
