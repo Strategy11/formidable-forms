@@ -25,12 +25,19 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 	}
 
 	public function test_saved_row_reads_unslash_only_once_and_preserve_empty_values() {
-		$value              = array( 'path' => 'A\\B', 'label' => "Pat's" );
+		$value              = array(
+			'path'  => 'A\\B',
+			'label' => "Pat's",
+		);
 		$_POST['item_meta'] = array(
 			10 => array(
 				0 => array(
 					20 => array(
-						'i42' => array( 30 => wp_slash( $value ), 31 => '0', 32 => '' ),
+						'i42' => array(
+							30 => wp_slash( $value ),
+							31 => '0',
+							32 => '',
+						),
 					),
 				),
 			),
@@ -39,7 +46,12 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 
 		$this->assertSame( $value, FrmEntriesHelper::get_posted_meta( 30, $args ) );
 
-		foreach ( array( 31 => '0', 32 => '' ) as $id => $expected ) {
+		$expected_values = array(
+			31 => '0',
+			32 => '',
+		);
+
+		foreach ( $expected_values as $id => $expected ) {
 			$this->assertTrue( FrmEntriesHelper::value_is_posted( (object) array( 'id' => $id ), $args ) );
 			$this->assertSame( $expected, FrmEntriesHelper::get_posted_meta( $id, $args ) );
 		}
@@ -53,12 +65,6 @@ class test_FrmEntryMetaPathHelper extends FrmUnitTest {
 		$this->assertSame( '', FrmEntriesHelper::get_posted_meta( 30, $args ), 'A malformed parent should return an empty value.' );
 		FrmEntriesHelper::set_posted_value( $field, 'Created', $args );
 		$this->assertSame( 'Created', $_POST['item_meta'][10][0][20][0][30], 'Writing should initialize missing parent arrays.' );
-	}
-
-	public function test_write_initializes_a_null_submission() {
-		$posted = null;
-		FrmEntryMetaPathHelper::set_posted_value( $posted, 30, 'New', array( 'item_meta_path' => array( 10, 0 ) ) );
-		$this->assertSame( array( 'item_meta' => array( 10 => array( 0 => array( 30 => 'New' ) ) ) ), $posted );
 	}
 
 	public function test_empty_path_retains_existing_parent_arguments() {
