@@ -235,6 +235,147 @@ class test_FrmSquareLiteAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * Square's verifyBuyer throws "An unexpected error occurred while verifying buyer" for an
+	 * empty or unknown countryCode, and the buyer cannot pay. An unmapped country used to be
+	 * sent as an empty string, so the code has to be left out instead.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_leaves_out_an_unknown_country() {
+		$field_id = $this->create_address_field( 'international' );
+		$details  = $this->add_address_data( $this->address( 'Narnia' ), $field_id );
+
+		$this->assertArrayNotHasKey( 'countryCode', $details );
+		$this->assertSame( array( '1 Main St', '' ), $details['addressLines'] );
+		$this->assertSame( 'London', $details['city'] );
+
+		$details = $this->add_address_data( $this->address( '' ), $field_id );
+
+		$this->assertArrayNotHasKey( 'countryCode', $details, 'A country left blank must not be sent as an empty code.' );
+
+		$details = $this->add_address_data( $this->address( 'United Kingdom' ), $field_id );
+
+		$this->assertSame( 'GB', $details['countryCode'] );
+	}
+
+	/**
+	 * A posted address without some of its keys sent null values and logged a warning for each.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_fills_missing_address_keys() {
+		$field_id = $this->create_address_field( 'international' );
+		$details  = $this->add_address_data(
+			array(
+				'line1' => '1 Main St',
+				'line2' => '',
+			),
+			$field_id
+		);
+
+		$this->assertSame( '', $details['city'] );
+		$this->assertSame( '', $details['state'] );
+		$this->assertSame( '', $details['postalCode'] );
+		$this->assertArrayNotHasKey( 'countryCode', $details );
+	}
+
+	/**
+	 * @dataProvider country_code_provider
+	 *
+	 * @param mixed  $country
+	 * @param string $expected
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'country_code_provider' )]
+	public function test_get_country_code_for_verification( $country, $expected ) {
+		$this->assertSame( $expected, $this->run_private_method( array( 'FrmSquareLiteAppController', 'get_country_code_for_verification' ), array( $country ) ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function country_code_provider() {
+		return array(
+			'English name'           => array( 'United Kingdom', 'GB' ),
+			'name with a diacritic'  => array( "Côte d'Ivoire", 'CI' ),
+			'different letter case'  => array( 'germany', 'DE' ),
+			'surrounding whitespace' => array( ' Germany ', 'DE' ),
+			'uppercase ISO code'     => array( 'GB', 'GB' ),
+			'lowercase ISO code'     => array( 'gb', 'GB' ),
+			'unknown two letters'    => array( 'ZZ', '' ),
+			'unknown name'           => array( 'Narnia', '' ),
+			'empty'                  => array( '', '' ),
+			'not a string'           => array( array( 'GB' ), '' ),
+		);
+	}
+
+	/**
+	 * The address field posts the country name from its dropdown, and the dropdown is
+	 * translated on a non-English site. Only English names used to be matched.
+	 */
+	public function test_get_country_code_for_verification_matches_a_translated_name() {
+		$filter = function ( $translation, $text, $domain ) {
+			return 'formidable' === $domain && 'Germany' === $text ? 'Deutschland' : $translation;
+		};
+		add_filter( 'gettext', $filter, 10, 3 );
+
+		$code = $this->run_private_method( array( 'FrmSquareLiteAppController', 'get_country_code_for_verification' ), array( 'Deutschland' ) );
+
+		remove_filter( 'gettext', $filter, 10 );
+
+		$this->assertSame( 'DE', $code );
+	}
+
+	/**
+	 * @param string $address_type
+	 *
+	 * @return int
+	 */
+	private function create_address_field( $address_type ) {
+		return $this->factory->field->create(
+			array(
+				'form_id'       => $this->factory->form->create(),
+				'type'          => 'address',
+				'field_options' => array( 'address_type' => $address_type ),
+			)
+		);
+	}
+
+	/**
+	 * @param string $country
+	 *
+	 * @return array
+	 */
+	private function address( $country ) {
+		return array(
+			'line1'   => '1 Main St',
+			'line2'   => '',
+			'city'    => 'London',
+			'state'   => '',
+			'zip'     => 'SW1A 1AA',
+			'country' => $country,
+		);
+	}
+
+	/**
+	 * @param array $address
+	 * @param int   $field_id
+	 *
+	 * @return array The billing contact details with the address added.
+	 */
+	private function add_address_data( $address, $field_id ) {
+		$details = array( 'givenName' => 'Jane' );
+		$method  = new ReflectionMethod( 'FrmSquareLiteAppController', 'maybe_add_address_data' );
+
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$method->invokeArgs( null, array( &$details, $address, $field_id ) );
+
+		return $details;
+	}
+
+	/**
 	 * @param int    $form_id
 	 * @param string $amount     The amount setting, either a literal or a field shortcode.
 	 * @param string $currency   The three letter currency code.
