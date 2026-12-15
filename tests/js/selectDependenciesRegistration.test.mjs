@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const source = readFileSync( new URL( '../../js/src/admin/admin.js', import.meta.url ), 'utf8' );
+const source = readFileSync( new URL( '../../js/src/admin/shared/toggles.js', import.meta.url ), 'utf8' );
 const bundle = readFileSync( new URL( '../../js/formidable_admin.js', import.meta.url ), 'utf8' );
 const builderBundle = readFileSync( new URL( '../../js/formidable_builder.js', import.meta.url ), 'utf8' );
 
@@ -15,8 +15,8 @@ const builderBundle = readFileSync( new URL( '../../js/formidable_builder.js', i
  * @return {Object} The actions it added and the containers it toggled.
  */
 function runInitSelectDependencies() {
-	const start = source.indexOf( '\tfunction initSelectDependencies(' );
-	const end = source.indexOf( '\n\t}\n', start );
+	const start = source.indexOf( 'function initSelectDependencies(' );
+	const end = source.indexOf( '\n}\n', start );
 	assert.ok( start >= 0 && end > start, 'initSelectDependencies boundaries must exist.' );
 
 	const actions = {};
@@ -30,7 +30,7 @@ function runInitSelectDependencies() {
 		toggleSelectDependencies: () => {},
 		toggleSelectDependenciesIn: container => toggled.push( container )
 	};
-	runInNewContext( `${ source.slice( start, end + 3 ) }\ninitSelectDependencies();`, context );
+	runInNewContext( `${ source.slice( start, end + 2 ) }\ninitSelectDependencies();`, context );
 	return { actions, toggled };
 }
 
