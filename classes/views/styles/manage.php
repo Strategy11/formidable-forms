@@ -27,7 +27,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php esc_html_e( 'Easily change which style your forms are using by making changes below.', 'formidable' ); ?>
 	</p>
 
-	<?php require FrmAppHelper::plugin_path() . '/classes/views/shared/errors.php'; ?>
+	<?php if ( '' !== $message ) { ?>
+		<?php require FrmAppHelper::plugin_path() . '/classes/views/shared/errors.php'; ?>
+	<?php } ?>
 
 	<?php
 	$style_labels = array();
