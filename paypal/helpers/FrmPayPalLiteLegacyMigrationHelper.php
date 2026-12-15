@@ -148,8 +148,7 @@ class FrmPayPalLiteLegacyMigrationHelper {
 
 		$got_lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) );
 
-		// Only an explicit 0 means another request holds the lock. Databases without GET_LOCK, like SQLite, return something else.
-		if ( '0' === (string) $got_lock ) {
+		if ( self::lock_is_busy( $got_lock ) ) {
 			return new WP_Error( 'frm_paypal_migration_busy', __( 'Another conversion is in progress. Reload the page before trying again.', 'formidable' ) );
 		}
 
@@ -158,6 +157,24 @@ class FrmPayPalLiteLegacyMigrationHelper {
 		} finally {
 			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		}
+	}
+
+	/**
+	 * Check whether the GET_LOCK answer means the conversion cannot run now.
+	 *
+	 * A 0 means another request holds the lock. NULL means MySQL failed to take it, so it is busy too.
+	 * Databases without GET_LOCK, like SQLite, return something else and the conversion runs without a lock.
+	 *
+	 * @param string|null $got_lock The value returned by SELECT GET_LOCK().
+	 *
+	 * @return bool
+	 */
+	private static function lock_is_busy( $got_lock ) {
+		if ( null === $got_lock ) {
+			return ! defined( 'DB_ENGINE' ) || 'sqlite' !== DB_ENGINE;
+		}
+
+		return '0' === $got_lock;
 	}
 
 	/**

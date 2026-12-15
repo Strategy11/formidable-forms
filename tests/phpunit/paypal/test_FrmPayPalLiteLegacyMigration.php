@@ -283,6 +283,49 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 	}
 
 	/**
+	 * A database without GET_LOCK (SQLite) must not make every conversion look busy.
+	 */
+	public function test_migrate_is_not_busy_when_get_lock_is_unsupported() {
+		$legacy_id = $this->create_legacy_action( 'publish' );
+		$result    = $this->migrate_with_lock_answer( $legacy_id, "'1=1'" );
+
+		$this->assertIsArray( $result, 'A database without GET_LOCK should still convert.' );
+	}
+
+	/**
+	 * A MySQL error from GET_LOCK (NULL) keeps the double conversion guard.
+	 */
+	public function test_migrate_is_busy_when_get_lock_fails() {
+		$legacy_id = $this->create_legacy_action( 'publish' );
+		$form_id   = (int) get_post( $legacy_id )->menu_order;
+		$result    = $this->migrate_with_lock_answer( $legacy_id, 'NULL' );
+
+		$this->assertWPError( $result, 'A failed GET_LOCK should block the conversion.' );
+		$this->assertSame( 'frm_paypal_migration_busy', $result->get_error_code() );
+		$this->assertSame( 'publish', get_post_status( $legacy_id ), 'The legacy action should stay on.' );
+		$this->assertFalse( FrmFormAction::form_has_action_type( $form_id, 'payment' ), 'No payment action should be created.' );
+	}
+
+	/**
+	 * @param int    $legacy_id The legacy action ID.
+	 * @param string $answer    The SQL value GET_LOCK and RELEASE_LOCK should return.
+	 *
+	 * @return array|WP_Error
+	 */
+	private function migrate_with_lock_answer( $legacy_id, $answer ) {
+		$fake_lock = function ( $query ) use ( $answer ) {
+			return preg_match( '/^SELECT (GET|RELEASE)_LOCK\(/', $query ) ? 'SELECT ' . $answer : $query;
+		};
+		add_filter( 'query', $fake_lock );
+
+		try {
+			return FrmPayPalLiteLegacyMigrationHelper::migrate( $legacy_id );
+		} finally {
+			remove_filter( 'query', $fake_lock );
+		}
+	}
+
+	/**
 	 * @param string $status The post status of the new legacy action.
 	 *
 	 * @return int
