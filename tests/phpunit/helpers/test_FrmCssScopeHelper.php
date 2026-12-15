@@ -399,6 +399,44 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Commas inside :is() separate the selectors in its list, not the rule's selectors.
+	 */
+	public function test_nest_keeps_is_selector_list_together() {
+		$css    = '.ps-cards :is(.frm_radio,.frm_checkbox) > label { margin:0; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .ps-cards :is(.frm_radio,.frm_checkbox) > label', $result );
+		$this->assertStringContainsString( '.ps-cards.' . $this->scope_name . ' :is(.frm_radio,.frm_checkbox) > label', $result );
+		$this->assertSame( 2, substr_count( $result, $this->scope_name ), 'The rule should get exactly the descendant and direct scoped selectors.' );
+	}
+
+	/**
+	 * A selector that starts with :is() keeps its list together, including a space after a comma.
+	 */
+	public function test_nest_selector_starting_with_is() {
+		$css    = ':is(.frm_radio, .frm_checkbox) label, .frm_opt_container { margin:0; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' :is(.frm_radio, .frm_checkbox) label', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ':is(.frm_radio, .frm_checkbox) label', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .frm_opt_container', $result );
+		$this->assertSame( 4, substr_count( $result, $this->scope_name ), 'Each of the two selectors should get the descendant and direct scoped forms.' );
+	}
+
+	/**
+	 * Nesting then unnesting a selector with :is() gives back the original selector once.
+	 */
+	public function test_nest_unnest_roundtrip_is_selector_list() {
+		$selector = '.ps-cards :is(.frm_radio,.frm_checkbox) > label:has(input:checked)';
+		$nested   = $this->helper->nest( $selector . ' { color: red; }', $this->scope_name );
+		$result   = $this->helper->unnest( $nested, $this->scope_name );
+
+		$this->assertSame( 1, substr_count( $result, $selector ) );
+		$this->assertStringNotContainsString( $this->scope_name, $result );
+		$this->assertStringNotContainsString( ',', str_replace( '(.frm_radio,.frm_checkbox)', '', $result ), 'Only the selector list inside :is() should have a comma.' );
+	}
+
+	/**
 	 * Test unnesting a direct-scoped descendant selector.
 	 */
 	public function test_unnest_direct_scope_descendant() {

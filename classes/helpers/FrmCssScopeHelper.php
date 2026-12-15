@@ -208,7 +208,7 @@ class FrmCssScopeHelper {
 	 * @return array The list of prefixed selectors.
 	 */
 	private function prefix_selectors( $selector, $class_name ) {
-		$selectors          = array_map( 'trim', explode( ',', $selector ) );
+		$selectors          = FrmCssSelectorHelper::split_selector_list( $selector );
 		$prefixed_selectors = array();
 
 		foreach ( $selectors as $single_selector ) {
@@ -240,7 +240,7 @@ class FrmCssScopeHelper {
 	 */
 	private function unprefix_selectors( $selector, $class_name, $prefix, $prefix_length ) {
 		$selectors            = array_filter(
-			array_map( 'trim', explode( ',', $selector ) ),
+			FrmCssSelectorHelper::split_selector_list( $selector ),
 			function ( $s ) {
 				return '' !== $s;
 			}
@@ -268,7 +268,7 @@ class FrmCssScopeHelper {
 	 * @return string|null The direct-scoped selector, or null if not applicable.
 	 */
 	private function add_direct_scope( $selector, $class_name ) {
-		$parts = preg_split( '/(\s+)/', $selector, 2, PREG_SPLIT_DELIM_CAPTURE );
+		$parts = $this->split_first_compound( $selector );
 		$first = $parts[0];
 
 		// Don't add direct scope to selectors starting with combinators or universal selector.
@@ -305,9 +305,9 @@ class FrmCssScopeHelper {
 	 */
 	private function remove_direct_scope( $selector, $class_name ) {
 		$scope_pattern = '/\.' . preg_quote( $class_name, '/' ) . '(?![a-zA-Z0-9_-])/';
-		$parts         = preg_split( '/(\s+)/', $selector, 2, PREG_SPLIT_DELIM_CAPTURE );
+		$parts         = $this->split_first_compound( $selector );
 
-		if ( false === $parts || ! preg_match( $scope_pattern, $parts[0] ) ) {
+		if ( ! preg_match( $scope_pattern, $parts[0] ) ) {
 			return null;
 		}
 
@@ -315,6 +315,42 @@ class FrmCssScopeHelper {
 		$result   = trim( implode( '', $parts ) );
 
 		return '' !== $result ? $result : null;
+	}
+
+	/**
+	 * Split a selector at its first whitespace outside parentheses and brackets, so a
+	 * selector like ":is(.a, .b) .c" keeps ":is(.a, .b)" together.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $selector The CSS selector.
+	 *
+	 * @return array<string> The first compound selector, followed by the whitespace and the rest of the selector when there is more.
+	 */
+	private function split_first_compound( $selector ) {
+		$depth  = 0;
+		$length = strlen( $selector );
+
+		for ( $i = 0; $i < $length; $i++ ) {
+			$char = $selector[ $i ];
+
+			if ( '(' === $char || '[' === $char ) {
+				++$depth;
+				continue;
+			}
+
+			if ( ')' === $char || ']' === $char ) {
+				--$depth;
+				continue;
+			}
+
+			if ( 0 === $depth && str_contains( FrmCssSelectorHelper::WHITESPACE, $char ) ) {
+				$whitespace = strspn( $selector, FrmCssSelectorHelper::WHITESPACE, $i );
+				return array( substr( $selector, 0, $i ), substr( $selector, $i, $whitespace ), substr( $selector, $i + $whitespace ) );
+			}
+		}//end for
+
+		return array( $selector );
 	}
 
 	/**
