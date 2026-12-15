@@ -1,7 +1,7 @@
 /**
  * Find the element a dropdown option points to. A bad selector finds nothing instead of throwing.
  *
- * @since 7.2
+ * @since x.x
  *
  * @param {string} selector The option's data-dependency.
  * @return {Element|null} The element, if there is one.
@@ -17,7 +17,7 @@ function dependencyElement( selector ) {
 /**
  * Show the element each option of a dependency dropdown points to, and hide the rest.
  *
- * @since 7.2
+ * @since x.x
  *
  * @param {HTMLSelectElement} select The select element whose dependencies need to be managed.
  * @return {void}
@@ -32,7 +32,7 @@ export function toggleSelectDependencies( select ) {
 /**
  * Apply the dependencies of every dependency dropdown in a container.
  *
- * @since 7.2
+ * @since x.x
  *
  * @param {Document|HTMLElement|undefined} container The page, or a panel added to it later.
  * @return {void}
