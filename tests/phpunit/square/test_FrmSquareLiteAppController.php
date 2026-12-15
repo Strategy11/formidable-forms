@@ -280,6 +280,40 @@ class test_FrmSquareLiteAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * A US address field has no country dropdown, so its country is always US.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_uses_us_for_a_us_address() {
+		$field_id = $this->create_address_field( 'us' );
+		$details  = $this->add_address_data( $this->address( '' ), $field_id );
+
+		$this->assertSame( 'US', $details['countryCode'] );
+	}
+
+	/**
+	 * The subscription request reads the same billing contact, which leaves out countryCode
+	 * for a blank or unknown country. Reading it anyway logged an "Undefined array key"
+	 * warning and sent a null country to the connect server.
+	 *
+	 * @see FrmSquareLiteActionsController::trigger_recurring_payment
+	 */
+	public function test_trigger_recurring_payment_leaves_out_an_unknown_country() {
+		$field_id = $this->create_address_field( 'international' );
+		$warnings = array();
+		$address  = $this->get_subscription_address( $field_id, '', $warnings );
+
+		$this->assertArrayNotHasKey( 'country', $address );
+		$this->assertSame( '1 Main St', $address['addressLine1'] );
+		$this->assertSame( array(), $warnings );
+
+		$address = $this->get_subscription_address( $field_id, 'United Kingdom', $warnings );
+
+		$this->assertSame( 'GB', $address['country'] );
+		$this->assertSame( array(), $warnings );
+	}
+
+	/**
 	 * @dataProvider country_code_provider
 	 *
 	 * @param mixed  $country
@@ -364,15 +398,86 @@ class test_FrmSquareLiteAppController extends FrmUnitTest {
 	 */
 	private function add_address_data( $address, $field_id ) {
 		$details = array( 'givenName' => 'Jane' );
-		$method  = new ReflectionMethod( 'FrmSquareLiteAppController', 'maybe_add_address_data' );
 
-		if ( PHP_VERSION_ID < 80100 ) {
-			$method->setAccessible( true );
-		}
-
-		$method->invokeArgs( null, array( &$details, $address, $field_id ) );
+		$this->run_private_method( array( 'FrmSquareLiteAppController', 'maybe_add_address_data' ), array( &$details, $address, $field_id ) );
 
 		return $details;
+	}
+
+	/**
+	 * Run a subscription payment with a posted address, and catch the request
+	 * before it reaches the connect server.
+	 *
+	 * @param int    $field_id The address field.
+	 * @param string $country  The posted country.
+	 * @param array  $warnings Filled with any PHP warning or notice raised on the way.
+	 *
+	 * @return array The customer address sent to create_subscription.
+	 */
+	private function get_subscription_address( $field_id, $country, &$warnings ) {
+		$merchant_option = $this->run_private_method( array( 'FrmSquareLiteConnectHelper', 'get_merchant_id_option_name' ) );
+		update_option( $merchant_option, 'test-merchant' );
+
+		$_POST              = array(
+			'item_meta' => array( $field_id => $this->address( $country ) ),
+		);
+		$card_nonce         = 'cnon:card-nonce-ok';
+		$verification_value = 'verf:test';
+		// Assigned separately so Mago does not read the token values as literal passwords.
+		$_POST['square-token']              = $card_nonce;
+		$_POST['square-verification-token'] = $verification_value;
+
+		$action = (object) array(
+			'ID'           => 0,
+			'menu_order'   => 0,
+			'post_content' => array(
+				'currency'             => 'usd',
+				'email'                => 'jane@example.com',
+				'billing_first_name'   => '',
+				'billing_last_name'    => '',
+				'billing_address'      => $field_id,
+				'description'          => 'Monthly plan',
+				'trial_interval_count' => 0,
+				'payment_limit'        => '',
+				'repeat_cadence'       => 'MONTHLY',
+			),
+		);
+		$atts   = array(
+			'action' => $action,
+			'entry'  => (object) array(
+				'id'      => 0,
+				'form_id' => 0,
+			),
+			'amount' => '10.00',
+		);
+
+		$info   = array();
+		$filter = function ( $preempt, $args ) use ( &$info ) {
+			$info = $args['body']['info'];
+			return new WP_Error( 'frm_test', 'Request stopped by the test.' );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 2 );
+
+		$warnings = array();
+		set_error_handler(
+			function ( $errno, $errstr ) use ( &$warnings ) {
+				$warnings[] = $errstr;
+				return true;
+			},
+			E_WARNING | E_NOTICE
+		);
+
+		try {
+			$this->run_private_method( array( 'FrmSquareLiteActionsController', 'trigger_recurring_payment' ), array( $atts ) );
+		} finally {
+			restore_error_handler();
+			remove_filter( 'pre_http_request', $filter, 10 );
+			delete_option( $merchant_option );
+		}
+
+		$this->assertArrayHasKey( 'address', $info['customer'], 'The address was not sent to create_subscription.' );
+
+		return $info['customer']['address'];
 	}
 
 	/**
