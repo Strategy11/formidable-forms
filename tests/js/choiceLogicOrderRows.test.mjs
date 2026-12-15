@@ -114,3 +114,15 @@ test( 'a renamed new choice keeps its place between its neighbours', () => {
 
 	assert.deepEqual( values(), [ '', 'Yes', 'New Option', 'No' ] );
 } );
+
+test( 'a renamed new choice whose old value matches the next new choice keeps its own option', () => {
+	// Kinda was renamed from "New Option" and still remembers that value; a second new choice was then added.
+	const { reorder, values } = setup(
+		[ { label: 'Yes', key: 'Yes' }, { label: 'Kinda', key: 'Kinda', valueOnFocus: 'New Option' }, { label: 'New Option', key: 'New Option' } ],
+		[ '', 'New Option', 'Yes', 'Kinda' ]
+	);
+
+	reorder();
+
+	assert.deepEqual( values(), [ '', 'Yes', 'Kinda', 'New Option' ] );
+} );

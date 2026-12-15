@@ -72,7 +72,7 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 				const expectedChoiceEl = Array.from( fieldChoices ).find( element => element.value === expectedOption );
 				if ( expectedChoiceEl ) {
 					const oldValue = expectedChoiceEl.dataset.valueOnFocus;
-					const hasMatch = oldValue && valueSelect.querySelector( `option[value="${ oldValue }"]` );
+					const hasMatch = ! optionMatch && oldValue && valueSelect.querySelector( `option[value="${ oldValue }"]` );
 					if ( hasMatch ) {
 						// Keep the renamed choice's option in the choice's place.
 						valueSelect.prepend( hasMatch );
