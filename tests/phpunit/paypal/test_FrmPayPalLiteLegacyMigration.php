@@ -307,6 +307,31 @@ class test_FrmPayPalLiteLegacyMigration extends FrmUnitTest {
 	}
 
 	/**
+	 * On SQLite a NULL GET_LOCK answer means the query could not run, so the conversion still runs.
+	 * DB_ENGINE cannot be redefined in the shared test process, so this test gets its own.
+	 *
+	 * @runInSeparateProcess
+	 *
+	 * @preserveGlobalState disabled
+	 */
+	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+	#[\PHPUnit\Framework\Attributes\PreserveGlobalState( false )]
+	public function test_migrate_is_not_busy_when_get_lock_fails_on_sqlite() {
+		if ( defined( 'DB_ENGINE' ) && 'sqlite' !== DB_ENGINE ) {
+			$this->markTestSkipped( 'This test requires DB_ENGINE to be undefined or sqlite.' );
+		}
+
+		if ( ! defined( 'DB_ENGINE' ) ) {
+			define( 'DB_ENGINE', 'sqlite' );
+		}
+
+		$legacy_id = $this->create_legacy_action( 'publish' );
+		$result    = $this->migrate_with_lock_answer( $legacy_id, 'NULL' );
+
+		$this->assertIsArray( $result, 'A NULL lock answer on SQLite should still convert.' );
+	}
+
+	/**
 	 * @param int    $legacy_id The legacy action ID.
 	 * @param string $answer    The SQL value GET_LOCK and RELEASE_LOCK should return.
 	 *
