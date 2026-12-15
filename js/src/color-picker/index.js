@@ -91,7 +91,7 @@ function init( input, options = {} ) {
 		root.render( createElement( ColorPicker, {
 			className: 'frm-block-color-control',
 			color: color || options.defaultColor || '#ffffff',
-			enableAlpha: input.dataset.alphaEnabled === 'true',
+			enableAlpha: input.dataset.alphaEnabled !== 'false',
 			copyFormat: selectedFormat,
 			onChange: change,
 		} ) );
