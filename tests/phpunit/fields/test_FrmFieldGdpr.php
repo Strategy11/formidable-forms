@@ -130,6 +130,54 @@ class test_FrmFieldGdpr extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmFieldGdpr::validate
+	 */
+	public function test_validate_uses_field_blank_message_when_required_is_off() {
+		FrmAppHelper::get_settings()->enable_gdpr = true;
+
+		$errors = $this->validate_empty_gdpr_field( array( 'blank' => 'Please accept the terms.' ) );
+
+		$this->assertSame( array( 'field545' => 'Please accept the terms.' ), $errors );
+	}
+
+	/**
+	 * @covers FrmFieldGdpr::validate
+	 */
+	public function test_validate_falls_back_to_global_blank_message_when_field_has_none() {
+		FrmAppHelper::get_settings()->enable_gdpr = true;
+
+		$errors = $this->validate_empty_gdpr_field( array( 'blank' => '' ) );
+
+		$this->assertSame( array( 'field545' => 'GDPR cannot be blank.' ), $errors );
+	}
+
+	/**
+	 * @param array $options Field options, merged over the defaults.
+	 *
+	 * @return array
+	 */
+	private function validate_empty_gdpr_field( $options ) {
+		$field_type = new FrmFieldGdpr(
+			array_merge(
+				array(
+					'id'       => 545,
+					'type'     => 'gdpr',
+					'name'     => 'GDPR',
+					'required' => '0',
+				),
+				$options
+			)
+		);
+
+		return $field_type->validate(
+			array(
+				'id'    => 545,
+				'value' => '',
+			)
+		);
+	}
+
+	/**
 	 * @param int $field_id
 	 *
 	 * @return string
