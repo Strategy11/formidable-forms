@@ -48,6 +48,28 @@ class FrmStrpLiteEventsController {
 	private $mode = 'auto';
 
 	/**
+	 * Find the local payment for the charge or PaymentIntent in this event.
+	 *
+	 * @since 7.2
+	 *
+	 * @param FrmTransLitePayment $frm_payment The payments model.
+	 *
+	 * @return false|object False when no local payment matches.
+	 */
+	private function get_payment_for_event( $frm_payment ) {
+		$payment   = $this->charge ? $frm_payment->get_one_by( $this->charge, 'receipt_id' ) : false;
+		$intent_id = 'charge' === ( $this->invoice->object ?? '' ) ? ( $this->invoice->payment_intent ?? '' ) : '';
+
+		if ( ! is_object( $payment ) && $intent_id && is_string( $intent_id ) ) {
+			// Payments made with a PaymentIntent save the intent ID as the receipt, not the charge ID.
+			// Without this, a refund or capture made in the Stripe dashboard never reaches the payment.
+			$payment = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
+		}
+
+		return is_object( $payment ) ? $payment : false;
+	}
+
+	/**
 	 * @return void
 	 */
 	private function set_payment_status() {
@@ -56,10 +78,11 @@ class FrmStrpLiteEventsController {
 		}
 
 		$frm_payment = new FrmTransLitePayment();
-		$payment     = false;
+		$payment     = $this->get_payment_for_event( $frm_payment );
 
-		if ( $this->charge ) {
-			$payment = $frm_payment->get_one_by( $this->charge, 'receipt_id' );
+		// Delayed events must not undo a successful payment or a full refund.
+		if ( $payment && ( 'refunded' === $payment->status || ( 'complete' === $payment->status && 'failed' === $this->status ) ) ) {
+			return;
 		}
 
 		if ( ! $payment && $this->status === 'refunded' ) {
@@ -79,12 +102,20 @@ class FrmStrpLiteEventsController {
 				return;
 			}
 
+			if ( 'payment_intent.succeeded' === $this->event->type && ! FrmStrpLiteAppHelper::validate_payment_amount(
+				$payment,
+				$this->invoice->amount_received ?? $this->invoice->amount ?? null,
+				$this->invoice->currency ?? ''
+			) ) {
+				return;
+			}
+
 			$payment_values    = (array) $payment;
 			$is_partial_refund = $this->is_partial_refund();
 
 			if ( $is_partial_refund ) {
 				$this->set_partial_refund( $payment_values );
-				$amount_refunded = number_format( $this->invoice->amount_refunded / 100, 2 );
+				$amount_refunded = $this->format_stripe_amount( $this->invoice->amount_refunded, $payment_values );
 				// translators: %s: The amount of money that was refunded.
 				$note = sprintf( __( 'Payment partially refunded %s', 'formidable' ), $amount_refunded );
 			} else {
@@ -96,16 +127,32 @@ class FrmStrpLiteEventsController {
 
 			FrmTransLiteAppHelper::add_note_to_payment( $payment_values, $note );
 
-			// Read the status again right before the update, in case another request has already changed it.
-			$payment_status_still_does_not_match = $this->payment_status_still_does_not_match( $payment->id );
-			$updated                             = $frm_payment->update( $payment->id, $payment_values );
+			// Change the status in one conditional query first, so a return URL handling the same
+			// payment at the same time cannot also run the triggers.
+			$status_changed = ! $is_partial_refund && FrmTransLiteAppHelper::claim_payment_status_change( $payment->id, $this->status );
+			$updated        = $frm_payment->update( $payment->id, $payment_values );
 
-			if ( ! $is_partial_refund && $payment_status_still_does_not_match && $updated ) {
+			if ( false === $updated ) {
+				FrmTransLiteLog::log_message( 'Stripe Webhook Message', 'Unable to save the note and values for payment ' . $payment->id . '.' );
+			}
+
+			if ( $status_changed ) {
+				// The status is already saved, so no later request can claim it again. Run the triggers
+				// now, even if the note could not be saved, or they never run.
 				$run_triggers = true;
 			}
 		}//end if
 
 		if ( ! $run_triggers || ! $payment || ! $payment->action_id ) {
+			return;
+		}
+
+		if ( ! FrmEntry::getOne( $payment->item_id ) ) {
+			// The entry was deleted, for example after another payment on the same submission failed.
+			FrmTransLiteLog::log_message(
+				'Stripe Webhook Message',
+				'Skipped the payment actions for payment ' . $payment->id . '. Entry ' . $payment->item_id . ' no longer exists.'
+			);
 			return;
 		}
 
@@ -117,24 +164,6 @@ class FrmStrpLiteEventsController {
 				'payment' => $payment,
 			)
 		);
-	}
-
-	/**
-	 * Double check that the payment status has not changed.
-	 * This is to avoid running actions twice by mistake, since a Stripe Link
-	 * return URL and a webhook event can both process the same payment.
-	 *
-	 * @since 6.35
-	 *
-	 * @param int $payment_id The id of the payment to check.
-	 *
-	 * @return bool
-	 */
-	private function payment_status_still_does_not_match( $payment_id ) {
-		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one( $payment_id );
-
-		return $payment && $payment->status !== $this->status;
 	}
 
 	/**
@@ -414,7 +443,7 @@ class FrmStrpLiteEventsController {
 		$payment_values['expire_date'] = '0000-00-00';
 
 		foreach ( $this->invoice->lines->data as $line ) {
-			$payment_values['amount']      = number_format( $line->amount / 100, 2, '.', '' );
+			$payment_values['amount']      = $this->format_stripe_amount( $line->amount, $payment_values );
 			$payment_values['begin_date']  = gmdate( 'Y-m-d', $line->period->start );
 			$payment_values['expire_date'] = gmdate( 'Y-m-d', $line->period->end );
 		}
@@ -462,8 +491,30 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function set_partial_refund( &$payment_values ) {
-		$payment_values['amount'] = $this->invoice->amount - $this->invoice->amount_refunded;
-		$payment_values['amount'] = number_format( $payment_values['amount'] / 100, 2 );
+		$payment_values['amount'] = $this->format_stripe_amount( $this->invoice->amount - $this->invoice->amount_refunded, $payment_values );
+	}
+
+	/**
+	 * Convert an amount from Stripe, in the smallest currency unit, to the decimal amount saved in the payments table.
+	 *
+	 * A zero-decimal currency like JPY is already a whole amount and is not divided. The result never includes
+	 * a thousands separator, so an amount over 1,000 is not cut off when it is saved.
+	 *
+	 * @since 7.2
+	 *
+	 * @param int|string $amount         The amount from Stripe in the smallest currency unit.
+	 * @param array      $payment_values The local payment row, used for its action's currency when Stripe Connect leaves the currency out.
+	 *
+	 * @return string
+	 */
+	private function format_stripe_amount( $amount, $payment_values ) {
+		$currency = $this->invoice->currency ?? '';
+
+		if ( ! $currency ) {
+			$currency = FrmTransLiteAppHelper::get_action_setting( 'currency', array( 'payment' => $payment_values ) );
+		}
+
+		return FrmTransLiteAppHelper::get_formatted_amount_for_currency( $amount, (object) array( 'post_content' => array( 'currency' => $currency ? $currency : 'usd' ) ) );
 	}
 
 	/**
@@ -471,67 +522,188 @@ class FrmStrpLiteEventsController {
 	 */
 	public function process_connect_events() {
 		$this->flush_response();
-
-		foreach ( FrmStrpLiteAppHelper::get_event_lookup_modes() as $mode ) {
-			$unprocessed_event_ids = FrmStrpLiteConnectHelper::get_unprocessed_event_ids( $mode );
-
-			if ( $unprocessed_event_ids ) {
-				$this->process_event_ids( $unprocessed_event_ids, $mode );
-			}
-		}
-
+		$this->poll_connect_events();
 		wp_send_json_success();
 	}
 
 	/**
-	 * @since 6.5, introduced in v2.07 of the Stripe add on.
+	 * Process pending Connect events for each lookup mode.
 	 *
-	 * @param array<string> $event_ids
-	 * @param string        $mode      The Stripe mode the event ids were polled from.
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
-	private function process_event_ids( $event_ids, $mode = 'auto' ) {
-		$this->mode = 'auto' === $mode ? FrmStrpLiteAppHelper::active_mode() : $mode;
+	private function poll_connect_events() {
+		foreach ( FrmStrpLiteAppHelper::get_event_lookup_modes() as $mode ) {
+			$unprocessed_events = FrmStrpLiteConnectHelper::get_unprocessed_events_by_mode( $mode );
 
-		foreach ( $event_ids as $event_id ) {
-			if ( $this->should_skip_event( $event_id ) ) {
+			if ( $unprocessed_events['event_ids'] ) {
+				$this->process_events_by_mode( $unprocessed_events, $mode );
+			}
+		}
+	}
+
+	/**
+	 * Process each event with the credentials for the mode it happened in.
+	 * Live and test mode share a Stripe account, so a poll in either mode can return events from both.
+	 * An event with an unknown mode is checked in the mode it was polled from.
+	 * An event for a mode that is not connected is not processed. Only events after a mode is connected are processed in that mode.
+	 *
+	 * The last processed event ID only moves past events that no longer need processing,
+	 * in the order they were logged, so an event that still needs a retry is always included in the next request.
+	 * Events for a mode that is not connected do not need processing, so they do not hold it back.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array{event_ids: array<string>, events_by_mode: array<string, array<string>>} $unprocessed_events
+	 * @param string                                                                        $polled_mode The Stripe mode the events were polled from.
+	 *
+	 * @return void
+	 */
+	private function process_events_by_mode( $unprocessed_events, $polled_mode = 'auto' ) {
+		$polled_mode    = 'auto' === $polled_mode ? FrmStrpLiteAppHelper::active_mode() : $polled_mode;
+		$done_event_ids = array();
+
+		foreach ( $unprocessed_events['events_by_mode'] as $event_mode => $event_ids ) {
+			if ( ! $event_ids ) {
 				continue;
 			}
 
-			set_transient( 'frm_last_process_' . $event_id, time(), 60 );
+			$mode_is_unknown = 'unknown' === $event_mode;
 
-			$this->event = FrmStrpLiteConnectHelper::get_event( $event_id, $this->mode );
-
-			if ( ! is_object( $this->event ) ) {
-				$this->count_failed_event( $event_id );
+			if ( $mode_is_unknown ) {
+				$event_mode = $polled_mode;
+			} elseif ( ! FrmStrpLiteConnectHelper::stripe_connect_is_setup( $event_mode ) ) {
+				// This site was not connected in this mode when these events happened, so they are not processed.
+				$done_event_ids = array_merge( $done_event_ids, $event_ids );
 				continue;
 			}
 
-			$this->event_is_owned = true;
-			$this->handle_event();
-			$this->track_handled_event( $event_id );
+			$done_event_ids = array_merge( $done_event_ids, $this->process_event_ids( $event_ids, $event_mode, $mode_is_unknown ) );
+		}
 
-			if ( $this->event_is_owned ) {
-				FrmStrpLiteConnectHelper::process_event( $event_id, $this->mode );
+		$last_processed_event_id = '';
+
+		foreach ( $unprocessed_events['event_ids'] as $event_id ) {
+			if ( ! in_array( $event_id, $done_event_ids, true ) ) {
+				break;
 			}
-		}//end foreach
+
+			$last_processed_event_id = $event_id;
+		}
+
+		if ( $last_processed_event_id ) {
+			FrmStrpLiteConnectHelper::set_last_processed_event_id( $last_processed_event_id, $polled_mode );
+		}
 	}
 
 	/**
 	 * @since 6.5, introduced in v2.07 of the Stripe add on.
+	 * @since 7.2 Added the $mode_is_unknown parameter, and returns the event IDs that no longer need processing.
+	 *
+	 * @param array<string> $event_ids
+	 * @param string        $mode            The Stripe mode to process the events in.
+	 * @param bool          $mode_is_unknown True when the connect server did not say which mode the events happened in.
+	 *
+	 * @return array<string> The event IDs that no longer need to be processed.
+	 */
+	private function process_event_ids( $event_ids, $mode = 'auto', $mode_is_unknown = false ) {
+		$mode           = 'auto' === $mode ? FrmStrpLiteAppHelper::active_mode() : $mode;
+		$done_event_ids = array();
+
+		foreach ( $event_ids as $event_id ) {
+			// An event found in another mode changes the mode, so reset it for each event.
+			$this->mode = $mode;
+
+			if ( $this->process_event_id( $event_id, $mode_is_unknown ) ) {
+				$done_event_ids[] = $event_id;
+			}
+		}
+
+		return $done_event_ids;
+	}
+
+	/**
+	 * @since 7.2
 	 *
 	 * @param string $event_id
+	 * @param bool   $mode_is_unknown True when the event may belong to a mode other than self::$mode.
 	 *
-	 * @return bool True if the event should be skipped.
+	 * @return bool True if the event no longer needs to be processed.
 	 */
-	private function should_skip_event( $event_id ) {
-		if ( $this->last_attempt_to_process_event_is_too_recent( $event_id ) ) {
+	private function process_event_id( $event_id, $mode_is_unknown = false ) {
+		if ( $this->event_was_handled( $event_id ) ) {
 			return true;
 		}
 
-		$option = get_option( self::$events_to_skip_option_name );
+		if ( $this->last_attempt_to_process_event_is_too_recent( $event_id ) ) {
+			return false;
+		}
 
+		set_transient( 'frm_last_process_' . $event_id, time(), 60 );
+
+		$this->event = FrmStrpLiteConnectHelper::get_event( $event_id, $this->mode );
+
+		if ( ! is_object( $this->event ) && $mode_is_unknown ) {
+			$this->event = $this->get_event_from_another_mode( $event_id );
+		}
+
+		if ( ! is_object( $this->event ) ) {
+			$this->count_failed_event( $event_id );
+			// After the last retry, a failed event is tracked as handled.
+			return $this->event_was_handled( $event_id );
+		}
+
+		$this->event_is_owned = true;
+		$this->handle_event();
+
+		// Always skip the event locally from now on, whether or not this site owns it.
+		$this->track_handled_event( $event_id );
+
+		if ( $this->event_is_owned ) {
+			FrmStrpLiteConnectHelper::process_event( $event_id, $this->mode );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Look for an event with an unknown mode in the other connected mode. Without this, an event from
+	 * the other mode counts as a failure each time it's polled, and is skipped after the last retry.
+	 * When it's found, self::$mode is changed so the event is handled with that mode's credentials.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $event_id
+	 *
+	 * @return false|object
+	 */
+	private function get_event_from_another_mode( $event_id ) {
+		foreach ( array( 'live', 'test' ) as $mode ) {
+			if ( $mode === $this->mode || ! FrmStrpLiteConnectHelper::stripe_connect_is_setup( $mode ) ) {
+				continue;
+			}
+
+			$event = FrmStrpLiteConnectHelper::get_event( $event_id, $mode );
+
+			if ( is_object( $event ) ) {
+				$this->mode = $mode;
+				return $event;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @since 7.2
+	 *
+	 * @param string $event_id
+	 *
+	 * @return bool True if the event was handled, or failed too many times.
+	 */
+	private function event_was_handled( $event_id ) {
+		$option = get_option( self::$events_to_skip_option_name );
 		return is_array( $option ) && in_array( $event_id, $option, true );
 	}
 
@@ -595,6 +767,16 @@ class FrmStrpLiteEventsController {
 	 * @return void
 	 */
 	private function handle_event() {
+		// One batch can have several events for the same intent. Each needs its current state from Stripe.
+		// When the adapter isn't loaded yet, nothing has been cached.
+		if ( class_exists( 'FrmStrpLiteConnectApiAdapter', false ) ) {
+			FrmStrpLiteConnectApiAdapter::forget_intents();
+		}
+
+		if ( $this->is_waiting_for_3d_secure_to_finish() ) {
+			return;
+		}
+
 		$this->invoice = $this->event->data->object;
 		$this->charge  = $this->invoice->charge ?? false;
 
@@ -669,5 +851,26 @@ class FrmStrpLiteEventsController {
 		if ( ! $updated ) {
 			FrmTransLiteLog::log_message( 'Stripe Webhook Message', 'Unable to update the Stripe Link intent description.' );
 		}
+	}
+
+	/**
+	 * Stripe sends payment_intent.payment_failed when an intent needs 3D Secure, or when an earlier
+	 * attempt failed before a retry. Don't mark the payment failed while the intent can still finish.
+	 *
+	 * @since 7.2
+	 *
+	 * @return bool
+	 */
+	private function is_waiting_for_3d_secure_to_finish() {
+		if ( 'payment_intent.payment_failed' !== $this->event->type ) {
+			// Only return true for failed payment event.
+			return false;
+		}
+
+		$intent_id = $this->event->data->object->id;
+		$intent    = FrmStrpLiteAppHelper::get_intent_in_mode( $intent_id, $this->mode );
+
+		// A retry may already be processing or successful when an earlier failure arrives.
+		return is_object( $intent ) && in_array( $intent->status, array( 'requires_action', 'processing', 'requires_capture', 'succeeded' ), true );
 	}
 }

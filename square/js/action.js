@@ -163,7 +163,7 @@
 
 		const selectedOption = settings.querySelector( '.frm-repeat-cadence-value' );
 
-		for ( const optionKey in repeatCadenceOptions ) {
+		for ( const optionKey of Object.keys( repeatCadenceOptions ) ) {
 			const option = document.createElement( 'option' );
 			option.value = optionKey;
 			option.textContent = repeatCadenceOptions[ optionKey ];

@@ -96,7 +96,7 @@ class FrmWelcomeTourController {
 		self::$checklist = self::get_checklist();
 
 		if (
-			self::is_tour_completed() && ( ! empty( self::$checklist['completed_seen'] ) || ! self::get_current_form_id() )
+			( self::is_tour_completed() && ( ! empty( self::$checklist['completed_seen'] ) || ! self::get_current_form_id() ) )
 			|| ! empty( self::$checklist['dismissed'] )
 		) {
 			return false;
@@ -230,9 +230,11 @@ class FrmWelcomeTourController {
 				);
 				break;
 			case 'add-fields':
+				// Open below the tab. Beside it, the tip covers the Field Options and Outline tabs.
 				$spotlight_data = array(
 					'target'        => '.frm-settings-panel .frm-tabs-navs li.frm-active',
-					'left-position' => '140px',
+					'left-position' => 'middle',
+					'placement'     => 'bottom',
 				);
 				break;
 			case 'style-form':
@@ -484,7 +486,7 @@ class FrmWelcomeTourController {
 
 		wp_enqueue_style( self::SCRIPT_HANDLE, $plugin_url . '/css/admin/welcome-tour.css', array(), $version );
 
-		wp_register_script( self::SCRIPT_HANDLE, $plugin_url . '/js/welcome-tour.js', array( 'wp-i18n' ), $version, true );
+		wp_register_script( self::SCRIPT_HANDLE, $plugin_url . '/js/welcome-tour.js', array( 'wp-i18n', 'wp-dom-ready' ), $version, true );
 		wp_localize_script( self::SCRIPT_HANDLE, 'frmWelcomeTourVars', self::get_js_variables() );
 		wp_enqueue_script( self::SCRIPT_HANDLE );
 		wp_set_script_translations( self::SCRIPT_HANDLE, 'formidable' );

@@ -131,7 +131,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 							$f->name,
 							false,
 							array(
-								'value' => $f->id,
+								'value'    => $f->id,
+								'data-key' => $f->field_key,
 							)
 						);
 					}
@@ -141,17 +142,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<option value="x">
 						<?php esc_html_e( 'Select a Field', 'formidable' ); ?>
 					</option>
-					<?php
-					foreach ( $fields as $f ) {
-						FrmHtmlHelper::echo_dropdown_option(
-							$f->name,
-							false,
-							array(
-								'value' => $f->field_key,
-							)
-						);
-					}
-					?>
 				</select>
 			</div>
 

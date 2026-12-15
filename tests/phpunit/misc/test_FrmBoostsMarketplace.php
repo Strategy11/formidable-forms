@@ -186,9 +186,13 @@ class test_FrmBoostsMarketplace extends FrmUnitTest {
 			$api->reset_cached();
 		}
 
-		foreach ( array( 'FrmStyleApi', 'FrmFormTemplateApi', 'FrmApplicationApi', 'FrmYoutubeFeedApi', 'FrmSalesApi', 'FrmInbox' ) as $class ) {
-			$this->assertFalse( $this->run_private_method( array( ( new ReflectionClass( $class ) )->newInstanceWithoutConstructor(), 'include_boosts' ) ), $class );
+		foreach ( array( 'FrmStyleApi', 'FrmFormTemplateApi', 'FrmApplicationApi', 'FrmSalesApi', 'FrmInbox' ) as $class ) {
+			// Initialize the feed identity without fetching inbox messages or sales.
+			$feed = ( new ReflectionClass( $class ) )->newInstanceWithoutConstructor();
+			$this->run_private_method( array( $feed, 'set_cache_key' ) );
+			$this->assertFalse( $this->run_private_method( array( $feed, 'include_boosts' ) ), $class );
 		}
+		$this->assertFalse( $this->run_private_method( array( new FrmYoutubeFeedApi(), 'include_boosts' ) ) );
 		$this->assertTrue( $this->run_private_method( array( new FrmFormApi( '' ), 'include_boosts' ) ) );
 
 		// A subclass that keeps the add-ons cache, like FrmAILicense, reads the same feed and must keep its Boosts.
