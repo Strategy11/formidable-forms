@@ -569,7 +569,7 @@ module.exports = function createFieldActions( {
 
 	function fillFieldActionDropdown( ul, isFieldGroup ) {
 		const classSuffix = isFieldGroup ? '_field_group' : '_field';
-		const options = [ getDeleteActionOption( isFieldGroup ), getDuplicateActionOption( isFieldGroup ) ];
+		const options = [ getDeleteActionOption( isFieldGroup ), getDuplicateActionOption( isFieldGroup ), ...getMoveActionOptions( isFieldGroup ) ];
 		if ( ! isFieldGroup ) {
 			options.push(
 				{ class: 'frm_select', icon: 'frm_settings_icon', label: __( 'Field Settings', 'formidable' ) }
@@ -601,6 +601,21 @@ module.exports = function createFieldActions( {
 		const option = { class: 'frm_delete', icon: 'frm_delete_icon' };
 		option.label = isFieldGroup ? __( 'Delete Group', 'formidable' ) : __( 'Delete', 'formidable' );
 		return option;
+	}
+
+	/**
+	 * The menu items that move a field or row without dragging it.
+	 *
+	 * @since x.x
+	 * @param {boolean} isFieldGroup Whether the menu belongs to a row of fields.
+	 * @return {Array} The menu options.
+	 */
+	function getMoveActionOptions( isFieldGroup ) {
+		return [
+			{ class: 'frm_move_up', icon: 'frm_arrowup6_icon', label: isFieldGroup ? __( 'Move Row Up', 'formidable' ) : __( 'Move Up', 'formidable' ) },
+			{ class: 'frm_move_down', icon: 'frm_arrowdown6_icon', label: isFieldGroup ? __( 'Move Row Down', 'formidable' ) : __( 'Move Down', 'formidable' ) },
+			{ class: 'frm_move_to', icon: 'frm_thick_move_icon', label: isFieldGroup ? __( 'Move Row To…', 'formidable' ) : __( 'Move To…', 'formidable' ) },
+		];
 	}
 
 	function getDuplicateActionOption( isFieldGroup ) {
