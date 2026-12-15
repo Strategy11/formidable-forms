@@ -27,6 +27,8 @@ export default [
 		ignores: [
 			'**/*.min.js',
 			'**/*.js.map',
+			'js/altcha.js',
+			'js/altcha/i18n/*.js',
 			'js/formidable_blocks.js',
 			'js/formidable_overlay.js',
 			'js/form-templates.js',
@@ -461,7 +463,7 @@ export default [
 		},
 	},
 	{
-		files: [ 'tests/js/style-live-preview.test.mjs', 'tests/js/paypalBootstrap.test.mjs', 'tests/js/inlineSubmitAlignment.test.mjs', 'tests/js/squareVerifyBuyer.test.mjs', 'tests/js/invisibleRecaptcha.test.mjs', 'tests/js/productFieldChange.test.mjs', 'tests/js/mcpSkillRelease.test.mjs' ],
+		files: [ 'tests/js/style-live-preview.test.mjs', 'tests/js/paypalBootstrap.test.mjs', 'tests/js/inlineSubmitAlignment.test.mjs', 'tests/js/squareVerifyBuyer.test.mjs', 'tests/js/invisibleRecaptcha.test.mjs', 'tests/js/productFieldChange.test.mjs', 'tests/js/mcpSkillRelease.test.mjs', 'tests/js/paymentFieldSelection.test.mjs' ],
 		rules: {
 			// The harnesses execute only checked-in scripts.
 			'sonarjs/code-eval': 'off',

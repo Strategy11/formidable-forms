@@ -725,4 +725,18 @@ class test_FrmFormsHelper extends FrmUnitTest {
 		$this->assertSame( 1, $created, 'The end section values should be built once and reused for every new end section.' );
 		$this->assertTrue( $reset_fields );
 	}
+
+	/**
+	 * Screens narrower than 1200px hide the form name in the switcher, so the toggle needs a name of its own.
+	 */
+	public function test_form_switcher_toggle_has_accessible_name() {
+		$form_id = $this->factory->form->create( array( 'name' => 'Contact us' ) );
+		$this->factory->form->create();
+
+		ob_start();
+		FrmFormsHelper::form_switcher( FrmForm::getOne( $form_id ) );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown" aria-label="Contact us"', $html );
+	}
 }

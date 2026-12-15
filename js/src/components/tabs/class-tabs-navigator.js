@@ -25,6 +25,8 @@ export class frmTabsNavigator {
 		this.resizeObserver = null;
 		this.filterTarget = getFilterTarget( this.wrapper );
 
+		this.controls = Array.from( this.navs, nav => nav.querySelector( ':scope > a:only-child' ) || nav );
+
 		this.init();
 	}
 
@@ -55,18 +57,23 @@ export class frmTabsNavigator {
 		this.navs.forEach( ( nav, index ) => {
 			const isSelected = index === selectedIndex;
 			nav.classList.toggle( 'frm-active', isSelected );
-			nav.setAttribute( 'tabindex', this.filterTarget || isSelected ? '0' : '-1' );
-			nav.setAttribute( 'role', this.filterTarget ? 'button' : 'tab' );
-			nav.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( isSelected ) );
-			nav.querySelectorAll( 'a' ).forEach( anchor => anchor.setAttribute( 'tabindex', '-1' ) );
+			const control = this.controls[ index ];
+			if ( control !== nav ) {
+				nav.setAttribute( 'role', 'presentation' );
+			} else {
+				nav.querySelectorAll( 'a' ).forEach( anchor => anchor.setAttribute( 'tabindex', '-1' ) );
+			}
+			control.setAttribute( 'tabindex', this.filterTarget || isSelected ? '0' : '-1' );
+			control.setAttribute( 'role', this.filterTarget ? 'button' : 'tab' );
+			control.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( isSelected ) );
 
 			if ( ! this.filterTarget && this.slides[ index ] ) {
 				const panel = this.slides[ index ];
-				nav.id = nav.id || `${ idPrefix }-tab-${ index }`;
+				control.id = control.id || `${ idPrefix }-tab-${ index }`;
 				panel.id = panel.id || `${ idPrefix }-panel-${ index }`;
-				nav.setAttribute( 'aria-controls', panel.id );
+				control.setAttribute( 'aria-controls', panel.id );
 				panel.setAttribute( 'role', 'tabpanel' );
-				panel.setAttribute( 'aria-labelledby', nav.id );
+				panel.setAttribute( 'aria-labelledby', control.id );
 				panel.setAttribute( 'tabindex', '0' );
 			}
 
@@ -98,10 +105,10 @@ export class frmTabsNavigator {
 
 		this.removeActiveClassnameFromNavs();
 		navItem.classList.add( 'frm-active' );
-		this.navs.forEach( nav => {
-			nav.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( nav === navItem ) );
+		this.controls.forEach( ( control, navIndex ) => {
+			control.setAttribute( this.filterTarget ? 'aria-pressed' : 'aria-selected', String( navIndex === index ) );
 			if ( ! this.filterTarget ) {
-				nav.setAttribute( 'tabindex', nav === navItem ? '0' : '-1' );
+				control.setAttribute( 'tabindex', navIndex === index ? '0' : '-1' );
 			}
 		} );
 		this.initSlideTrackUnderline( navItem );
@@ -112,7 +119,7 @@ export class frmTabsNavigator {
 		}
 
 		this.changeSlide( index );
-		this.keepFocusOnTab( navItem );
+		this.keepFocusOnTab( this.controls[ index ] );
 
 		// Handle special case for frm_insert_fields_tab
 		const navLink = navItem.querySelector( 'a' );
@@ -151,8 +158,8 @@ export class frmTabsNavigator {
 		}
 
 		event.preventDefault();
-		this.navs.forEach( ( nav, navIndex ) => nav.setAttribute( 'tabindex', navIndex === nextIndex ? '0' : '-1' ) );
-		this.navs[ nextIndex ].focus();
+		this.controls.forEach( ( nav, navIndex ) => nav.setAttribute( 'tabindex', navIndex === nextIndex ? '0' : '-1' ) );
+		this.controls[ nextIndex ].focus();
 	}
 
 	/**

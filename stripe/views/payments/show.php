@@ -104,37 +104,44 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<th scope="row"><?php esc_html_e( 'Payment Status Updates', 'formidable' ); ?>:</th>
 								<td>
 
+								<ul class="frm-payment-notes">
 								<?php
+								$labels = array(
+									'stripe_refund_id' => __( 'Refund ID', 'formidable' ),
+								);
+
 								foreach ( $payment->meta_value as $k => $metas ) {
 									if ( ! $metas ) {
 										continue;
 									}
+
+									$note    = is_array( $metas ) ? $metas : array( $k => $metas );
+									$message = $note['message'] ?? '';
+									$date    = $note['date'] ?? '';
+									unset( $note['message'], $note['date'] );
 									?>
-									<table class="widefat" style="border:none;overflow-wrap:break-word;word-break:break-word;">
+									<li class="frm-payment-note">
+										<?php if ( '' !== $message ) : ?>
+											<span><?php echo esc_html( $message ); ?></span>
+										<?php endif; ?>
 										<?php
-										if ( is_array( $metas ) ) {
-											foreach ( $metas as $key => $meta ) {
-												?>
-											<tr>
-												<th><?php echo esc_html( $key ); ?></th>
-												<td><?php echo esc_html( $meta ); ?></td>
-											</tr>
-												<?php
-											}
-										} else {
+										foreach ( $note as $key => $value ) :
+											$value = is_scalar( $value ) ? (string) $value : wp_json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 											?>
-											<tr>
-												<th><?php echo esc_html( $k ); ?></th>
-												<td><?php echo esc_html( $metas ); ?></td>
-											</tr>
-											<?php
-										}
-										?>
-									</table>
-									<br/>
+											<?php if ( isset( $labels[ $key ] ) ) : ?>
+												<span class="frm-text-grey-500"><?php echo esc_html( $labels[ $key ] ); ?> <code class="frm-payment-note-id"><?php echo esc_html( $value ); ?></code></span>
+											<?php else : ?>
+												<span class="frm-text-grey-500"><?php echo esc_html( $key . ': ' . $value ); ?></span>
+											<?php endif; ?>
+										<?php endforeach; ?>
+										<?php if ( '' !== $date ) : ?>
+											<span class="frm-text-grey-500"><?php echo esc_html( FrmAppHelper::get_localized_date( __( 'M j, Y @ G:i', 'formidable' ), $date ) ); ?></span>
+										<?php endif; ?>
+									</li>
 									<?php
 								}//end foreach
 								?>
+								</ul>
 
 								</td>
 							</tr>
@@ -155,6 +162,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<div class="inside">
 					<?php FrmTransLitePaymentsController::load_sidebar_actions( $payment ); ?>
 					<div class="clear"></div>
+
+					<?php FrmTransLitePaymentsController::show_refund_action( $payment ); ?>
 
 					<?php if ( FrmTransLiteAppHelper::payments_submodule_or_paypal_is_active() ) : ?>
 						<div class="misc-pub-section">

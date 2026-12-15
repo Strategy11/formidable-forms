@@ -458,11 +458,12 @@ DEFAULT_HTML;
 		}
 
 		$input_atts = array(
-			'type'        => 'text',
-			'name'        => $this->html_name( $name ),
-			'id'          => $this->html_id(),
-			'value'       => $value,
-			'placeholder' => $placeholder,
+			'type'            => 'text',
+			'name'            => $this->html_name( $name ),
+			'id'              => $this->html_id(),
+			'value'           => $value,
+			'placeholder'     => $placeholder,
+			'aria-labelledby' => 'field_label_' . $this->field_id,
 		);
 
 		if ( $read_only ) {

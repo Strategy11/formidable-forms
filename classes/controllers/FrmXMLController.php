@@ -67,6 +67,14 @@ class FrmXMLController {
 			wp_die();
 		}
 
+		// The user can choose to import anyway when an add-on is not available to them.
+		$skip_addon_check = FrmAppHelper::get_param( 'skip_addon_check', '', 'post', 'absint' );
+		$missing_addons   = $skip_addon_check ? array() : FrmTemplateDependenciesHelper::get_missing_addons( $url );
+
+		if ( $missing_addons ) {
+			wp_send_json( array( 'missing_addons' => $missing_addons ) );
+		}
+
 		$response = wp_remote_get( $url );
 		$body     = wp_remote_retrieve_body( $response );
 		$xml      = simplexml_load_string( $body );
@@ -331,6 +339,15 @@ class FrmXMLController {
 			),
 		);
 		$export_format = apply_filters( 'frm_export_formats', $export_format );
+
+		// A spam filter can vary by individual form, so retain per-form counts when one is registered.
+		$entry_counts = null;
+
+		if ( $forms && ! has_filter( 'frm_exclude_spam_entries' ) ) {
+			$count_where  = FrmSpamEntriesHelper::exclude_spam( array( 'form_id' => wp_list_pluck( $forms, 'id' ) ), '' );
+			$counts       = FrmDb::get_results( 'frm_items', $count_where, 'form_id, COUNT(*) AS total', array( 'group_by' => 'form_id' ) );
+			$entry_counts = wp_list_pluck( $counts, 'total', 'form_id' );
+		}
 
 		include FrmAppHelper::plugin_path() . '/classes/views/xml/import_form.php';
 	}

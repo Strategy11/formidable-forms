@@ -156,7 +156,7 @@ class FrmFormApi {
 	 * The licensed request is still used when the public data has a different version than
 	 * this license gets. For example, the public data lists the legacy version of Views.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $item_id The download id of the add-on.
 	 *
@@ -191,7 +191,7 @@ class FrmFormApi {
 	/**
 	 * Build the add-ons API URL, with or without a license.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $license The license key to include in the request. Blank to leave it out.
 	 *
@@ -214,7 +214,7 @@ class FrmFormApi {
 	/**
 	 * Request add-on data from the API, without reading or saving the cache.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $url The API URL to request.
 	 *

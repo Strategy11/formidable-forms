@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * A NUL byte (FrmStyleCssMerger::PLACEHOLDER) can stand in for a style class in the selectors
  * passed here. It is counted as a class.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmCssSelectorHelper {
 
@@ -24,7 +24,7 @@ class FrmCssSelectorHelper {
 	 * Splits a selector list on the commas between selectors, leaving commas inside
 	 * parentheses or brackets, like :is(.a,.b) or [data-x="a,b"], alone.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector
 	 *
@@ -69,7 +69,7 @@ class FrmCssSelectorHelper {
 	 * with the properties they set, like font and line-height or inset and left, get the same family.
 	 * Custom properties are compared by their full name.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $property A property name.
 	 *
@@ -124,7 +124,7 @@ class FrmCssSelectorHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $body The declarations of a rule.
 	 *
@@ -169,7 +169,7 @@ class FrmCssSelectorHelper {
 	 * :nth-child(An+B of S) counts a class plus S. A selector this can't read returns '*', which is
 	 * treated as competing with any rule.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector One selector, with the placeholder standing in for the style class.
 	 *
@@ -181,7 +181,7 @@ class FrmCssSelectorHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector One selector.
 	 *
@@ -246,7 +246,7 @@ class FrmCssSelectorHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $selector_list A selector list, like the argument of :is().
 	 *
@@ -271,7 +271,7 @@ class FrmCssSelectorHelper {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $text
 	 * @param int    $open The position of an opening parenthesis.

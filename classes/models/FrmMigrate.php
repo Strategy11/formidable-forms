@@ -479,6 +479,8 @@ class FrmMigrate {
 		delete_option( 'frm_saved_css_hash' );
 		delete_option( FrmOnboardingWizardController::REDIRECT_STATUS_OPTION );
 		delete_option( FrmEmailSummaryHelper::$option_name );
+		delete_option( FrmAltchaChallengeHelper::SECRET_OPTION );
+		delete_option( FrmAltchaHelper::SETTINGS_OPTION );
 
 		// Delete roles.
 		$frm_roles = FrmAppHelper::frm_capabilities();

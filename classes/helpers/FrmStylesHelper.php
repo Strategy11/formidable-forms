@@ -523,6 +523,30 @@ class FrmStylesHelper {
 	}
 
 	/**
+	 * Get a style setting as a CSS variable with its value as the fallback, or the plain value when it is empty.
+	 *
+	 * A style never prints a variable for an empty setting, so var() would pick up the default style variable
+	 * from .with_frm_style instead. Printing the empty value keeps the declaration invalid, so it is dropped.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array  $settings Style settings.
+	 * @param string $key      Style setting key.
+	 * @param string $fallback The value to use when the setting is empty.
+	 *
+	 * @return string
+	 */
+	public static function get_css_var_or_value( $settings, $key, $fallback = '' ) {
+		$value = isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
+
+		if ( '' === $value ) {
+			return $fallback;
+		}
+
+		return 'var(--' . str_replace( '_', '-', $key ) . ',' . $value . ')';
+	}
+
+	/**
 	 * @since 4.05.02
 	 *
 	 * @param array $settings Style settings.
@@ -766,7 +790,11 @@ class FrmStylesHelper {
 				$settings['style_class'] = $style_name . '.';
 			}
 		} else {
-			$settings                = $style->post_content;
+			$frm_style = new FrmStyle();
+
+			// A saved style may be missing settings added in later versions, or hold a value that failed to decode.
+			$saved_settings          = FrmAppHelper::maybe_json_decode( $style->post_content );
+			$settings                = wp_parse_args( is_array( $saved_settings ) ? $saved_settings : array(), $frm_style->get_defaults() );
 			$settings['style_class'] = 'frm_style_' . $style->post_name . '.';
 		}//end if
 
@@ -857,7 +885,7 @@ class FrmStylesHelper {
 	 * This includes the templates from Pro versions that are still supported, so the settings Pro uses directly are only added when Pro can remove them again.
 	 *
 	 * @since 7.1
-	 * @since x.x Added the settings the Lite templates now output only as CSS variables.
+	 * @since 7.2 Added the settings the Lite templates now output only as CSS variables.
 	 *
 	 * @return array<string>
 	 */
@@ -975,7 +1003,7 @@ class FrmStylesHelper {
 	 * Get the style settings that every Pro version uses directly in its style template.
 	 * Lite only uses these in CSS variables, so the preview updates them with JavaScript when Pro is not active.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string>
 	 */
@@ -990,7 +1018,7 @@ class FrmStylesHelper {
 	 * Get the style settings that Pro versions before 7.0.1 use directly in their style template.
 	 * Pro 7.0.1 and later remove the ones they still use directly with the frm_style_live_preview_settings filter.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return array<string>
 	 */

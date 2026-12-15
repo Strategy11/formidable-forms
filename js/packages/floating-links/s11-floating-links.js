@@ -128,7 +128,7 @@ class S11FloatingLinks {
 	updateSlideInCtaUtm( slideIn ) {
 		slideIn.querySelectorAll( 'a[href]' ).forEach(
 			anchor => {
-				if ( '#' === anchor.href ) {
+				if ( '#' === anchor.getAttribute( 'href' ) ) {
 					return;
 				}
 
@@ -139,6 +139,8 @@ class S11FloatingLinks {
 
 				urlObj.search = searchParams.toString();
 				anchor.href = urlObj.toString();
+				anchor.target = '_blank';
+				anchor.rel = 'noopener';
 			}
 		);
 	}

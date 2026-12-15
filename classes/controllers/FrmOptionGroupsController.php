@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * The group name is stored on each option as a 'group' key next to 'label' and 'value',
  * so anything that reads options without knowing about groups keeps working unchanged.
  *
- * @since x.x
+ * @since 7.2
  */
 class FrmOptionGroupsController {
 
@@ -30,7 +30,7 @@ class FrmOptionGroupsController {
 	private static $open_group = '';
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array|object $field The field settings.
 	 *
@@ -48,7 +48,7 @@ class FrmOptionGroupsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array      $field   The field settings.
 	 * @param int|string $opt_key The option key.
@@ -68,7 +68,7 @@ class FrmOptionGroupsController {
 	/**
 	 * Opens or closes an optgroup when the group changes between two options.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array      $field   The field settings.
 	 * @param int|string $opt_key The option key.
@@ -97,7 +97,7 @@ class FrmOptionGroupsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -106,7 +106,7 @@ class FrmOptionGroupsController {
 	}
 
 	/**
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @return void
 	 */
@@ -122,7 +122,7 @@ class FrmOptionGroupsController {
 	/**
 	 * Adds the hidden group input to each option row in the builder.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $args Includes the field array and the option key.
 	 *
@@ -149,7 +149,7 @@ class FrmOptionGroupsController {
 	/**
 	 * A group line holds a group name, so it is never split into a label and a saved value.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param string $line  One line of the Bulk Edit Options text.
 	 * @param array  $field The field the options belong to.
@@ -164,7 +164,7 @@ class FrmOptionGroupsController {
 	 * Turns "## Group name" lines from the Bulk Edit Options text into groups
 	 * for the options that follow them.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $opts  One item per line, either a string or an array with 'label' and 'value'.
 	 * @param array $field The field the options belong to.

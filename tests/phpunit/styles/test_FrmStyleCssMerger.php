@@ -22,6 +22,14 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $css, '.frm_label' ) );
 	}
 
+	public function test_repeated_class_only_matches_siblings_with_the_same_style() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a + .frm_style_a{color:red;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b + .frm_style_b{color:red;}' );
+
+		$this->assertSame( ".frm_style_a + .frm_style_a,.frm_style_b + .frm_style_b{color:red;}\n", $merger->get_css() );
+	}
+
 	public function test_rules_that_differ_by_important_are_not_merged() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style .frm_label{color:var(--color);}' );
@@ -319,6 +327,23 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$merger->add_style( 'frm_style_b', '.frm_style_b :is(.p,.q), .frm_style_b .r{color:red;}' );
 
 		$this->assertSame( ":is(.frm_style_a,.frm_style_b) :is(.p,.q), :is(.frm_style_a,.frm_style_b) .r{color:red;}\n", $merger->get_css() );
+	}
+
+	/**
+	 * An unscoped rule from a later style applies to the earlier style's forms too, so it must stay after
+	 * any earlier style rule it competes with, or it changes how the earlier style's forms look.
+	 */
+	public function test_unscoped_rule_from_later_style_stays_after_earlier_style_rules() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', ".frm_style_a .p{margin:0}\n.frm_style_a .frm_section_heading{margin-top:10px}" );
+		$merger->add_style( 'frm_style_b', ".frm_style_b .p{margin:0}\n.frm_forms .frm_section_heading{margin-top:0}\n.frm_style_b .frm_section_heading{margin-top:10px}" );
+
+		$expected  = ":is(.frm_style_a,.frm_style_b) .p{margin:0}\n";
+		$expected .= ".frm_style_a .frm_section_heading{margin-top:10px}\n";
+		$expected .= ".frm_forms .frm_section_heading{margin-top:0}\n";
+		$expected .= ".frm_style_b .frm_section_heading{margin-top:10px}\n";
+
+		$this->assertSame( $expected, $merger->get_css(), 'The unscoped rule from style b should be printed after the style a rule it competes with.' );
 	}
 
 	public function test_merging_can_be_turned_off() {

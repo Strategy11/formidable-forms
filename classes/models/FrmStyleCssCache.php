@@ -34,13 +34,17 @@ class FrmStyleCssCache {
 	}
 
 	/**
+	 * Compile in the site locale. The saved hash covers the translated header, so CSS compiled
+	 * for an admin with another locale would never match the CSS compiled for a site visitor.
+	 *
 	 * @param FrmStyle $frm_style
 	 *
 	 * @return string
 	 */
 	public static function compile( $frm_style ) {
-		$css    = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
-		$saving = true;
+		$switched_locale = switch_to_locale( get_locale() );
+		$css             = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
+		$saving          = true;
 		// Read by custom_theme.css.php.
 		$saved_styles_only = true;
 		$merge_style_rules = true;
@@ -48,6 +52,10 @@ class FrmStyleCssCache {
 		ob_start();
 		include FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
 		$css .= preg_replace( '/\/\*(.|\s)*?\*\//', '', str_replace( array( "\r\n", "\r", "\n", "\t", '    ' ), '', ob_get_clean() ) );
+
+		if ( $switched_locale ) {
+			restore_previous_locale();
+		}
 
 		return FrmStylesController::replace_relative_url( $css );
 	}

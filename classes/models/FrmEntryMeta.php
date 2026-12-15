@@ -117,7 +117,7 @@ class FrmEntryMeta {
 	/**
 	 * Update an entry meta value only when the value to store differs from the stored one.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int           $entry_id       Entry ID.
 	 * @param int           $field_id       Field ID.
@@ -138,7 +138,7 @@ class FrmEntryMeta {
 			 * The frm_update_entry_meta filter has already run for this value, so a listener that
 			 * keeps state from that filter can finish here, as it would after a write.
 			 *
-			 * @since x.x
+			 * @since 7.2
 			 *
 			 * @param int $entry_id Entry ID.
 			 * @param int $field_id Field ID.
@@ -153,7 +153,7 @@ class FrmEntryMeta {
 	/**
 	 * Prepare an entry meta value exactly as it is written to the database on update.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int           $entry_id   Entry ID.
 	 * @param int           $field_id   Field ID.
@@ -181,7 +181,7 @@ class FrmEntryMeta {
 	/**
 	 * Write a prepared entry meta value to the database.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int   $entry_id   Entry ID.
 	 * @param int   $field_id   Field ID.
@@ -339,7 +339,7 @@ class FrmEntryMeta {
 	 * could cause a changed value to be skipped. The hash is computed in SQL so large stored
 	 * values, like long text or serialized repeater data, are not loaded into memory.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int|string $entry_id Entry ID.
 	 *

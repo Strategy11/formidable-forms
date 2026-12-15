@@ -32,7 +32,7 @@ class FrmField {
 	 *
 	 * Each list includes repeater and embedded fields. Reading the transient again would unserialize it again.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array<string, array{fields: array<stdClass>, sources: array<int, int>}>
 	 */
@@ -41,7 +41,7 @@ class FrmField {
 	/**
 	 * Form IDs whose cached field list is being built, so an embed loop falls back to a direct query.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @var array<int, bool>
 	 */
@@ -935,7 +935,7 @@ class FrmField {
 	/**
 	 * Clear cached field data after a field row changes.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int        $id               Updated field ID.
 	 * @param int|string $form_id          Form ID the field belongs to after the update.
@@ -1495,7 +1495,7 @@ class FrmField {
 	 * One list serves every combination of the embed and repeater options, and it is only read
 	 * from the transient once per request.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int  $form_id Form ID.
 	 * @param bool $build   True to query and cache the fields when no cached list exists.
@@ -1561,7 +1561,7 @@ class FrmField {
 	 *
 	 * The sources are saved apart from the fields, so this ties them to the list they were built with.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array $fields Field objects in list order.
 	 *
@@ -1583,7 +1583,7 @@ class FrmField {
 	 * A source of 1 marks a field in a repeater. A source of 2 marks a field from an embedded form,
 	 * plus 1 when the embed field itself is in a repeater.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param int $form_id Form ID.
 	 *
@@ -1634,7 +1634,7 @@ class FrmField {
 	 *
 	 * Each field is a copy, so a caller that changes one does not change the cached list.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param array{fields: array<stdClass>, sources: array<int, int>} $cache      The cached list.
 	 * @param string                                                   $inc_embed  'include' to keep fields from embedded forms.

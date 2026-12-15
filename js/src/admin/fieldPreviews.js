@@ -86,7 +86,7 @@ export function hydrateFieldPreviews() {
  * Find the previews whose conditional logic points at a field, so a change to its choices can
  * reach settings panels that have not loaded.
  *
- * @since x.x
+ * @since 7.2
  * @param {string} fieldId Numeric field ID.
  * @return {string[]} The ids of the previews whose logic uses the field.
  */
@@ -98,7 +98,7 @@ export function getFieldsWithLogicOn( fieldId ) {
  * Whether a field drawn from page data has saved conditional logic, so callers can tell without
  * loading its settings panel. Only use it while that panel is pending, since the panel can change it.
  *
- * @since x.x
+ * @since 7.2
  * @param {string} fieldId Numeric field ID.
  * @return {boolean} True when the field's saved logic points at another field.
  */
@@ -224,7 +224,7 @@ function createFieldTemplate( strings ) {
 }
 
 /**
- * @since x.x
+ * @since 7.2
  * @param {HTMLElement} template The shared field markup.
  * @param {Object}      data     The values printed for this field.
  * @param {Object}      strings  Translated text shared by every preview.

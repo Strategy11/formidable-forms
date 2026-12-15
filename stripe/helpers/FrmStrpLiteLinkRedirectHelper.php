@@ -61,6 +61,11 @@ class FrmStrpLiteLinkRedirectHelper {
 			$referer = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
 		}
 
+		if ( empty( $referer ) ) {
+			// A relative URL would resolve against admin-ajax.php and show a blank page.
+			$referer = home_url( '/' );
+		}
+
 		$args = array(
 			'frm_link_error' => $error_code,
 		);
@@ -91,7 +96,7 @@ class FrmStrpLiteLinkRedirectHelper {
 		$is_message_redirect = str_contains( $redirect, 'frmstrp=' );
 
 		// Call this before all redirects so the referer is always deleted.
-		$referer_url = $this->get_referer_url( $entry->id );
+		$referer_url = FrmStrpLiteAuth::get_referer_url( $entry->id );
 
 		if ( $this->url_is_external( $redirect ) || ! $is_message_redirect ) {
 			wp_redirect( $redirect );
@@ -131,57 +136,11 @@ class FrmStrpLiteLinkRedirectHelper {
 		$home_url = home_url();
 		$parsed   = wp_parse_url( $home_url );
 
-		if ( is_array( $parsed ) ) {
+		if ( is_array( $parsed ) && ! empty( $parsed['scheme'] ) && ! empty( $parsed['host'] ) ) {
 			$home_url = $parsed['scheme'] . '://' . $parsed['host'];
 		}
 
 		return ! str_starts_with( $url, $home_url );
-	}
-
-	/**
-	 * Try to get the referer URL from the entry meta.
-	 * If it is found, it will also be deleted as it is only required once.
-	 *
-	 * @param int|string $entry_id
-	 *
-	 * @return false|string
-	 */
-	private function get_referer_url( $entry_id ) {
-		$row = FrmDb::get_row(
-			'frm_item_metas',
-			array(
-				'field_id'        => 0,
-				'item_id'         => $entry_id,
-				'meta_value LIKE' => '{"referer":',
-			),
-			'id, meta_value'
-		);
-
-		if ( ! $row ) {
-			return false;
-		}
-
-		$meta = $row->meta_value;
-		$meta = json_decode( $meta, true );
-
-		if ( ! is_array( $meta ) || empty( $meta['referer'] ) ) {
-			return false;
-		}
-
-		self::delete_temporary_referer_meta( (int) $row->id );
-		return $meta['referer'];
-	}
-
-	/**
-	 * Delete the referer meta as we'll no longer need it.
-	 *
-	 * @param int $row_id
-	 *
-	 * @return void
-	 */
-	private static function delete_temporary_referer_meta( $row_id ) {
-		global $wpdb;
-		$wpdb->delete( $wpdb->prefix . 'frm_item_metas', array( 'id' => $row_id ) );
 	}
 
 	/**
@@ -204,7 +163,10 @@ class FrmStrpLiteLinkRedirectHelper {
 		// This str_replace reverts that encoding issue.
 		$url = str_replace( '%3Ffrmstrp%3D', '&frmstrp=', $url );
 
-		wp_redirect( $url );
+		// The URL can come from the request referer, so only follow it to this site. A form served on
+		// another host of the same site, like a per-language domain, is allowed through the
+		// allowed_redirect_hosts filter, which wp_validate_redirect() applies.
+		wp_safe_redirect( wp_validate_redirect( $url, home_url() ) );
 		die();
 	}
 }
