@@ -1302,6 +1302,16 @@ BEFORE_HTML;
 	}
 
 	/**
+	 * Get the entry key used by form and field shortcodes.
+	 *
+	 * @return string
+	 */
+	public static function get_entry_key_from_query() {
+		$entry_key = FrmAppHelper::simple_get( 'entry', 'sanitize_title' );
+		return is_string( $entry_key ) ? $entry_key : '';
+	}
+
+	/**
 	 * @param string $html
 	 * @param object $form
 	 * @param bool   $title
@@ -1323,8 +1333,7 @@ BEFORE_HTML;
 			} elseif ( $code === 'form_description' ) {
 				$replace_with = FrmAppHelper::use_wpautop( $form->description );
 			} elseif ( $code === 'entry_key' && ! empty( $_GET ) && isset( $_GET['entry'] ) ) {
-				$entry_key    = FrmAppHelper::simple_get( 'entry', 'sanitize_title' );
-				$replace_with = is_array( $entry_key ) ? '' : $entry_key;
+				$replace_with = self::get_entry_key_from_query();
 			} else {
 				$replace_with = '';
 			}
