@@ -23,11 +23,10 @@ function showInstallFormErrorModal( message ) {
 	modal.classList.add( 'frm_common_modal' );
 }
 
-function installNewForm( form, action, button ) {
-	const formData = formToData( form );
+function installNewForm( form, action, button, template = {} ) {
+	const { formData = formToData( form ), link = form.elements.link.value, skipAddonCheck, setUp } = template;
 	const formName = formData.template_name;
 	const formDesc = formData.template_desc;
-	const link = form.elements.link.value;
 
 	let data = {
 		action,
@@ -38,12 +37,22 @@ function installNewForm( form, action, button ) {
 		nonce: frmGlobal.nonce
 	};
 
+	if ( skipAddonCheck ) {
+		data.skip_addon_check = 1;
+	}
+
 	const hookName = 'frm_before_install_new_form';
 	const filterArgs = { formData };
 	data = wp.hooks.applyFilters( hookName, data, filterArgs );
 
 	postAjax( data, function( response ) {
-		if ( response.redirect !== undefined ) {
+		if ( response.missing_addons?.length ) {
+			const { showTemplateDependencies } = require( '../template-dependencies' );
+			showTemplateDependencies( response.missing_addons, button, ( skip, addonsSetUp ) => {
+				button.classList.add( 'frm_loading_button' );
+				installNewForm( form, action, button, { formData, link, skipAddonCheck: skip, setUp: addonsSetUp } );
+			}, setUp );
+		} else if ( response.redirect !== undefined ) {
 			const { redirect } = response;
 			if ( form.elements.redirect === undefined ) {
 				window.location = redirect;

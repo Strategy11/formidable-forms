@@ -3,6 +3,8 @@
  * data-toggleclass and select options with data-dependency.
  */
 
+const { toggleSelectDependencies, toggleSelectDependenciesIn } = require( '../selectDependencies' );
+
 function showElement( element ) {
 	if ( ! element[ 0 ] ) {
 		return;
@@ -131,22 +133,6 @@ function toggleFormOpts() {
 }
 
 /**
- * Toggles the visibility of dependent elements associated with a select element based on its current selection.
- *
- * @since 6.9
- *
- * @param {HTMLElement} select The select element whose dependencies need to be managed.
- * @return {void}
- */
-function toggleDependencyVisibility( select ) {
-	const selectedOption = select.options[ select.selectedIndex ];
-	select.querySelectorAll( 'option[data-dependency]:not([data-dependency-skip])' ).forEach( option => {
-		const dependencyElement = document.querySelector( option.dataset.dependency );
-		dependencyElement?.classList.toggle( 'frm_hidden', selectedOption !== option );
-	} );
-}
-
-/**
  * Initializes and manages the visibility of dependent elements based on the selected options in dropdowns with the 'frm_select_with_dependency' class.
  * It sets up initial visibility at page load and updates it on each dropdown change.
  *
@@ -156,10 +142,13 @@ function toggleDependencyVisibility( select ) {
  */
 function initSelectDependencies() {
 	// Initial setup: Show dependencies based on the current selection in each dropdown
-	document.querySelectorAll( 'select.frm_select_with_dependency' ).forEach( toggleDependencyVisibility );
+	toggleSelectDependenciesIn( document );
 
 	// Update dependencies visibility on dropdown change
-	frmDom.util.documentOn( 'change', 'select.frm_select_with_dependency', event => toggleDependencyVisibility( event.target ) );
+	frmDom.util.documentOn( 'change', 'select.frm_select_with_dependency', event => toggleSelectDependencies( event.target ) );
+
+	// Large forms load additional field settings after page load.
+	wp.hooks.addAction( 'frm_field_settings_loaded', 'formidable-select-dependencies', toggleSelectDependenciesIn );
 }
 
 module.exports = {
@@ -167,7 +156,7 @@ module.exports = {
 	initSelectDependencies,
 	isUncheckedCheckbox,
 	showElement,
-	toggleDependencyVisibility,
+	toggleDependencyVisibility: toggleSelectDependencies,
 	toggleFormOpts,
 	toggleItem,
 	uncheckToggleOnElementRemoval,
