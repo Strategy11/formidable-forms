@@ -99,8 +99,22 @@ class FrmCurrencyHelper {
 			return 0;
 		}
 
-		preg_match_all( '/[\-]*[0-9,.]*\.?\,?[0-9]+/', $price, $matches );
-		$price = $matches ? end( $matches[0] ) : 0;
+		// Match the front end's getRegexForPrice(): a thousand separator other than '.' or ','
+		// (a space or an apostrophe) is part of the number, not a break between two numbers.
+		$extra_separator = in_array( $currency['thousand_separator'], array( '.', ',' ), true ) ? '' : preg_quote( $currency['thousand_separator'], '/' );
+
+		preg_match_all( '/[\-]*[0-9,.' . $extra_separator . ']*\.?\,?[0-9]+/', $price, $matches );
+		$price = $matches[0] ? trim( end( $matches[0] ) ) : 0;
+
+		if ( '' !== $extra_separator ) {
+			$price = str_replace( $currency['thousand_separator'], '', (string) $price );
+		}
+
+		// A leading separator before another separator is a stray symbol character, not a
+		// decimal point (e.g. ".15.00" captured from "Fr.15.00").
+		if ( $price && 1 === preg_match( '/^(-?)[.,](?=[0-9]*[.,])/', $price ) ) {
+			$price = preg_replace( '/^(-?)[.,]/', '$1', $price );
+		}
 
 		if ( ! $price ) {
 			return 0;
@@ -155,18 +169,25 @@ class FrmCurrencyHelper {
 			return false;
 		}
 
+		// A separator that repeats with no other separator present ("1.234.567") can only be
+		// thousands grouping: a number has at most one decimal point.
+		if ( 1 !== substr_count( $amount, $present ) ) {
+			return false;
+		}
+
 		if ( $present === $currency['decimal_separator'] ) {
 			return $position;
 		}
 
-		// The lone separator matches the currency's thousand separator instead. A dot in a
-		// comma-decimal currency is ambiguous -- a single occurrence with a 1-2 digit tail
-		// still reads as a decimal point even though the currency expects '.' as its thousand
-		// separator. A comma in a dot-decimal currency is never ambiguous this way: it's
-		// always thousands grouping (e.g. "1,23" on a GBP form is 123, not 1.23).
-		if ( '.' !== $present || ',' !== $currency['decimal_separator'] || 1 !== substr_count( $amount, $present ) ) {
+		// A comma in a currency that groups thousands with a comma is never a decimal point
+		// (e.g. "1,23" on a GBP form is 123, not 1.23).
+		if ( ',' === $present && ',' === $currency['thousand_separator'] ) {
 			return false;
 		}
+
+		// Otherwise a single separator is ambiguous: a 1-2 digit tail reads as a decimal point
+		// ("20.00" on a EUR form, "12.50" on a JPY form, "12,50" on a ZAR form), while a longer
+		// tail reads as thousands grouping ("1.234" on a EUR form is 1234).
 
 		$tail_length = strlen( $amount ) - $position - 1;
 

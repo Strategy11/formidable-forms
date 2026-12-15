@@ -70,47 +70,70 @@ class test_FrmCurrencyHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Every row of the shared fixture must parse the same here as in the front end's
+	 * preparePrice() (tests/js/preparePrice.test.mjs reads the same file). If the two
+	 * drift apart, FrmFieldTotal::validate_total() rejects totals the browser computed.
+	 *
+	 * @covers FrmCurrencyHelper::prepare_price
+	 */
+	public function test_prepare_price_matches_shared_fixture() {
+		foreach ( self::get_prepare_price_fixture() as $row ) {
+			$currency = FrmCurrencyHelper::get_currency( $row['currency'] );
+
+			// Keep the fixture honest: its separators must be the real currency configuration.
+			$this->assertSame( $currency['thousand_separator'], $row['thousand_separator'], $row['currency'] . ' thousand separator' );
+			$this->assertSame( $currency['decimal_separator'], $row['decimal_separator'], $row['currency'] . ' decimal separator' );
+
+			$this->assertSame(
+				$row['expected'],
+				FrmCurrencyHelper::prepare_price( $row['price'], $currency ),
+				sprintf( '%s price "%s"', $row['currency'], $row['price'] )
+			);
+		}
+	}
+
+	/**
 	 * @covers FrmCurrencyHelper::prepare_price
 	 */
 	public function test_prepare_price() {
-		$eur = array(
-			'thousand_separator' => '.',
-			'decimal_separator'  => ',',
-			'decimals'           => 2,
-		);
-		$gbp = array(
-			'thousand_separator' => ',',
-			'decimal_separator'  => '.',
-			'decimals'           => 2,
-		);
+		$eur = FrmCurrencyHelper::get_currency( 'EUR' );
+		$usd = FrmCurrencyHelper::get_currency( 'USD' );
 
-		// A shopper can type an amount in a different locale's format than the form's
-		// configured currency expects. Trusting the currency's configured separators here
-		// used to collide the two into one, silently truncating "1,030.21" to 1.03
-		// (formidable-forms#3381, same root cause as #3379/#3380).
-		$this->assertSame( '1030.21', FrmCurrencyHelper::prepare_price( '1,030.21', $eur ) );
-		$this->assertSame( '1030.21', FrmCurrencyHelper::prepare_price( '1.030,21', $gbp ) );
+		// A US-style amount on a EUR form used to collide both separators into "1.030.21",
+		// which the float cast silently truncated to 1.03 (formidable-forms#3381).
+		$this->assertSame( 1030.21, (float) FrmCurrencyHelper::prepare_price( '1,030.21', $eur ) );
 
-		// A dot in a comma-decimal currency is ambiguous: one or two trailing digits read as
-		// a decimal, three read as thousands.
-		$this->assertSame( '20.00', FrmCurrencyHelper::prepare_price( '20.00', $eur ) );
-		$this->assertSame( '1.5', FrmCurrencyHelper::prepare_price( '1.5', $eur ) );
-		$this->assertSame( '1234', FrmCurrencyHelper::prepare_price( '1.234', $eur ) );
+		// Negative amounts keep their sign.
+		$this->assertSame( '-1234.5', FrmCurrencyHelper::prepare_price( '-1.234,5', $eur ) );
+		$this->assertSame( '-12.5', FrmCurrencyHelper::prepare_price( '-12.5', $usd ) );
 
-		// A currency whose decimal_separator is neither ',' nor '.' (e.g. JPY, 0 decimals)
-		// never treats a lone dot as ambiguous -- always thousands grouping.
-		$jpy = array(
-			'thousand_separator' => ',',
-			'decimal_separator'  => '',
-			'decimals'           => 0,
-		);
-		$this->assertSame( '123', FrmCurrencyHelper::prepare_price( '1.23', $jpy ) );
+		// Nothing numeric to parse.
+		$this->assertSame( 0, FrmCurrencyHelper::prepare_price( '', $usd ) );
+		$this->assertSame( 0, FrmCurrencyHelper::prepare_price( '   ', $usd ) );
+		$this->assertSame( 0, FrmCurrencyHelper::prepare_price( 'abc', $usd ) );
 
-		// A comma in a dot-decimal currency is never ambiguous -- always thousands grouping.
-		$this->assertSame( '123', FrmCurrencyHelper::prepare_price( '1,23', $gbp ) );
+		// A float from a calculation is read as a plain number.
+		$this->assertSame( '12.5', FrmCurrencyHelper::prepare_price( 12.5, $eur ) );
+	}
 
-		// A repeated occurrence of whichever character turns out to be the decimal separator
-		// doesn't collide into a second decimal point.
-		$this->assertSame( '1234567.89', FrmCurrencyHelper::prepare_price( '1,234.567,89', $eur ) );
+	/**
+	 * @covers FrmCurrencyHelper::format_price
+	 */
+	public function test_format_price_parses_string_amounts() {
+		$eur = FrmCurrencyHelper::get_currency( 'EUR' );
+		$usd = FrmCurrencyHelper::get_currency( 'USD' );
+
+		$this->assertSame( '$1,030.21', FrmCurrencyHelper::format_price( '1,030.21', $usd ) );
+		$this->assertSame( '$1,030.21', FrmCurrencyHelper::format_price( '1.030,21', $usd ) );
+		$this->assertSame( '1.030,21 &#8364;', FrmCurrencyHelper::format_price( '1,030.21', $eur ) );
+		$this->assertSame( '1.234.567,00 &#8364;', FrmCurrencyHelper::format_price( '1,234,567', $eur ) );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	private static function get_prepare_price_fixture() {
+		$json = file_get_contents( dirname( __DIR__ ) . '/fixtures/currency/prepare-price.json' );
+		return json_decode( $json, true );
 	}
 }
