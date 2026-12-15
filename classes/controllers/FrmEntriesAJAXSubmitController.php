@@ -18,9 +18,10 @@ class FrmEntriesAJAXSubmitController {
 		// This is called before we exit early to cover the conflict in Pro as well.
 		self::fix_woocommerce_conflict();
 
-		if ( is_callable( 'FrmProEntriesController::ajax_create' ) ) {
-			// Let Pro handle AJAX Submit if it's available.
+		if ( FrmAppHelper::pro_is_installed() && is_callable( 'FrmProEntriesController::ajax_create' ) ) {
+			// Let Pro handle AJAX Submit if it's loaded.
 			// This is because Pro requires additional code to support other Pro features.
+			// Unlicensed Pro has the class but no hooks, so is_callable() alone is not enough.
 			return;
 		}
 
