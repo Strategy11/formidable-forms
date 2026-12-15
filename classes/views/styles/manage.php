@@ -29,6 +29,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 	<?php require FrmAppHelper::plugin_path() . '/classes/views/shared/errors.php'; ?>
 
+	<?php
+	$style_labels = array();
+
+	foreach ( $styles as $style ) {
+		$style_labels[ $style->ID ] = $style->post_title . ( ! empty( $style->menu_order ) ? ' (' . __( 'default', 'formidable' ) . ')' : '' );
+	}
+	$style_labels[''] = __( 'Styling disabled', 'formidable' );
+	?>
+	<template id="frm_style_assignment_options">
+		<?php foreach ( $style_labels as $style_id => $style_label ) { ?>
+			<option value="<?php echo esc_attr( $style_id ); ?>"><?php echo esc_html( $style_label ); ?></option>
+		<?php } ?>
+	</template>
+
 	<table class="widefat fixed striped">
 		<thead>
 			<tr>
@@ -48,13 +62,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 					$forms,
 					/**
 					 * @param stdClass       $form
-					 * @param array<WP_Post> $styles
+					 * @param array          $style_labels
 					 * @param WP_Post        $default_style
 					 * @param string         $row_view_file_path
 					 *
 					 * @return void
 					 */
-					function ( $form ) use ( $styles, $default_style, $row_view_file_path ) {
+					function ( $form ) use ( $style_labels, $default_style, $row_view_file_path ) {
 						$active_style_id = isset( $form->options['custom_style'] ) ? (int) $form->options['custom_style'] : 1;
 
 						if ( 1 === $active_style_id ) {
