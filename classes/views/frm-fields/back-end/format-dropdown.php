@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $field_id = $field['id'];
 ?>
 <p class="frm6 frm_form_field frm-format-dropdown">
-	<label for="format_dropdown_<?php echo esc_attr( $field_id ); ?>">
+	<label for="frm_format_dropdown_<?php echo esc_attr( $field_id ); ?>">
 		<?php esc_html_e( 'Format', 'formidable' ); ?>
 	</label>
 
