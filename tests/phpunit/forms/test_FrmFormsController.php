@@ -584,4 +584,52 @@ class test_FrmFormsController extends FrmUnitTest {
 		$this->assertSame( array(), FrmFormsController::hidden_columns( array( 'settings' ) ) );
 		$this->assertSame( array(), FrmFormsController::hidden_columns( false ) );
 	}
+
+	/**
+	 * Pro's classes exist when Pro is installed but not licensed, yet it prints no currency script.
+	 *
+	 * @covers FrmFormsController::footer_js
+	 */
+	public function test_footer_js_prints_currency_js_when_pro_classes_exist_but_pro_is_not_loaded() {
+		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			$this->markTestSkipped( 'Pro classes are not available.' );
+		}
+
+		add_filter( 'frm_pro_installed', '__return_false' );
+
+		$this->assertStringContainsString( 'var frmcurrency=', $this->get_footer_js_output() );
+
+		remove_filter( 'frm_pro_installed', '__return_false' );
+	}
+
+	/**
+	 * @covers FrmFormsController::footer_js
+	 */
+	public function test_footer_js_leaves_currency_js_to_pro_when_pro_is_loaded() {
+		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			$this->markTestSkipped( 'Pro classes are not available.' );
+		}
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		$this->assertStringNotContainsString( 'var frmcurrency=', $this->get_footer_js_output() );
+
+		remove_filter( 'frm_pro_installed', '__return_true' );
+	}
+
+	private function get_footer_js_output() {
+		global $frm_vars;
+
+		$original_vars = $frm_vars;
+
+		$frm_vars['forms_loaded'] = array( 'form' );
+		$frm_vars['currency']     = array( 'thousand_separator' => ',' );
+
+		ob_start();
+		FrmFormsController::footer_js();
+		$output   = ob_get_clean();
+		$frm_vars = $original_vars;
+
+		return $output;
+	}
 }
