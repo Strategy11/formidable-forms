@@ -631,4 +631,111 @@ class test_FrmFormsController extends FrmUnitTest {
 		$this->assertStringContainsString( 'Editor draft field', do_shortcode( $shortcode ) );
 		$this->assertStringContainsString( 'Editor draft field', FrmSimpleBlocksController::simple_form_render( array( 'formId' => $form_id ) ) );
 	}
+
+	/**
+	 * The forms list settings dropdown replaces the Screen Options tab on the forms list page only.
+	 *
+	 * @covers FrmFormsController::maybe_load_listing_hooks
+	 */
+	public function test_maybe_load_listing_hooks_hides_screen_options() {
+		remove_filter( 'screen_options_show_screen', '__return_false' );
+
+		$this->set_admin_screen( 'admin.php?page=formidable&frm_action=edit&id=1' );
+		FrmFormsController::maybe_load_listing_hooks();
+		$this->assertFalse( has_filter( 'screen_options_show_screen', '__return_false' ), 'Screen Options should stay on pages other than the forms list.' );
+
+		$this->set_admin_screen( 'admin.php?page=formidable' );
+		FrmFormsController::maybe_load_listing_hooks();
+		$screen_options_filter = has_filter( 'screen_options_show_screen', '__return_false' );
+		$settings_last_filter  = has_filter( 'manage_toplevel_page_formidable_columns', 'FrmFormsController::move_settings_column_last' );
+
+		remove_filter( 'screen_options_show_screen', '__return_false' );
+		remove_filter( 'get_user_option_managetoplevel_page_formidablecolumnshidden', 'FrmFormsController::hidden_columns' );
+		remove_filter( 'manage_toplevel_page_formidable_columns', 'FrmFormsController::get_columns', 0 );
+		remove_filter( 'manage_toplevel_page_formidable_columns', 'FrmFormsController::move_settings_column_last', PHP_INT_MAX );
+		remove_filter( 'manage_toplevel_page_formidable_sortable_columns', 'FrmFormsController::get_sortable_columns' );
+
+		$this->assertSame( 10, $screen_options_filter, 'Screen Options should be hidden on the forms list page.' );
+		$this->assertSame( PHP_INT_MAX, $settings_last_filter, 'The settings column should be moved last after every other column filter.' );
+	}
+
+	/**
+	 * @covers FrmFormsController::move_settings_column_last
+	 */
+	public function test_move_settings_column_last() {
+		$columns = array(
+			'cb'       => '',
+			'name'     => 'Form Title',
+			'settings' => 'List settings',
+			'embeds'   => 'Embeds',
+			'custom'   => 'Added by another plugin',
+		);
+
+		$this->assertSame(
+			array( 'cb', 'name', 'embeds', 'custom', 'settings' ),
+			array_keys( FrmFormsController::move_settings_column_last( $columns ) ),
+			'The settings column should be last, and the other columns should keep their order.'
+		);
+		$this->assertSame( 'List settings', FrmFormsController::move_settings_column_last( $columns )['settings'] );
+
+		unset( $columns['settings'] );
+		$this->assertSame( $columns, FrmFormsController::move_settings_column_last( $columns ), 'Columns without settings, as in the trash view, should be unchanged.' );
+	}
+
+	/**
+	 * @covers FrmFormsController::hidden_columns
+	 */
+	public function test_hidden_columns_never_hides_settings() {
+		$this->assertSame( array( 'created_at', 'id' ), FrmFormsController::hidden_columns( array( 'created_at', 'settings', 'id' ) ) );
+		$this->assertSame( array(), FrmFormsController::hidden_columns( array( 'settings' ) ) );
+		$this->assertSame( array(), FrmFormsController::hidden_columns( false ) );
+	}
+
+	/**
+	 * Pro's classes exist when Pro is installed but not licensed, yet it prints no currency script.
+	 *
+	 * @covers FrmFormsController::footer_js
+	 */
+	public function test_footer_js_prints_currency_js_when_pro_classes_exist_but_pro_is_not_loaded() {
+		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			$this->markTestSkipped( 'Pro classes are not available.' );
+		}
+
+		add_filter( 'frm_pro_installed', '__return_false' );
+
+		$this->assertStringContainsString( 'var frmcurrency=', $this->get_footer_js_output() );
+
+		remove_filter( 'frm_pro_installed', '__return_false' );
+	}
+
+	/**
+	 * @covers FrmFormsController::footer_js
+	 */
+	public function test_footer_js_leaves_currency_js_to_pro_when_pro_is_loaded() {
+		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			$this->markTestSkipped( 'Pro classes are not available.' );
+		}
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		$this->assertStringNotContainsString( 'var frmcurrency=', $this->get_footer_js_output() );
+
+		remove_filter( 'frm_pro_installed', '__return_true' );
+	}
+
+	private function get_footer_js_output() {
+		global $frm_vars;
+
+		$original_vars = $frm_vars;
+
+		$frm_vars['forms_loaded'] = array( 'form' );
+		$frm_vars['currency']     = array( 'thousand_separator' => ',' );
+
+		ob_start();
+		FrmFormsController::footer_js();
+		$output   = ob_get_clean();
+		$frm_vars = $original_vars;
+
+		return $output;
+	}
 }
