@@ -379,7 +379,8 @@ wp.domReady( () => {
 		};
 
 		let timeout = null;
-		confirmationInput.addEventListener( 'keydown', () => {
+		// Listen on input, not keydown, so a pasted or dropped value also enables the button.
+		confirmationInput.addEventListener( 'input', () => {
 			clearTimeout( timeout );
 			timeout = setTimeout( () => {
 				setActive( 'delete all' === confirmationInput.value.toLowerCase().trim() );
@@ -414,6 +415,8 @@ wp.domReady( () => {
 		// This runs before the confirm handler in admin.js, which submits the list's form.
 		confirmButton.addEventListener( 'click', sendExtraFields );
 		$modal.one( 'dialogclose', () => {
+			// A check still pending after close would change the shared button after it was reset.
+			clearTimeout( timeout );
 			confirmButton.removeEventListener( 'click', sendExtraFields );
 			confirmButton.classList.remove( 'frm-btn-inactive' );
 		} );
