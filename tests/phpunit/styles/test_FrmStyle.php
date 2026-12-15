@@ -472,7 +472,7 @@ class test_FrmStyle extends FrmUnitTest {
 			}
 
 			/**
-			 * @param string $id
+			 * @param mixed $id
 			 */
 			public function update( $id = 'default' ) {
 				return array();
