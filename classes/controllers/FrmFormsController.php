@@ -51,7 +51,11 @@ class FrmFormsController {
 		add_filter( 'get_user_option_managetoplevel_page_formidablecolumnshidden', 'FrmFormsController::hidden_columns' );
 
 		add_filter( 'manage_toplevel_page_formidable_columns', 'FrmFormsController::get_columns', 0 );
+		add_filter( 'manage_toplevel_page_formidable_columns', 'FrmFormsController::move_settings_column_last', PHP_INT_MAX );
 		add_filter( 'manage_toplevel_page_formidable_sortable_columns', 'FrmFormsController::get_sortable_columns' );
+
+		// The list settings dropdown replaces the Screen Options tab on this page.
+		add_filter( 'screen_options_show_screen', '__return_false' );
 	}
 
 	/**
@@ -1425,6 +1429,27 @@ class FrmFormsController {
 	}
 
 	/**
+	 * Keep the list settings column last, after any columns added by other plugins.
+	 *
+	 * @since x.x
+	 *
+	 * @param array<string,string> $columns The forms list columns, keyed by column name.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function move_settings_column_last( $columns ) {
+		if ( ! isset( $columns['settings'] ) ) {
+			return $columns;
+		}
+
+		$settings = $columns['settings'];
+		unset( $columns['settings'] );
+		$columns['settings'] = $settings;
+
+		return $columns;
+	}
+
+	/**
 	 * @return array<string,string>
 	 */
 	public static function get_sortable_columns() {
@@ -1459,7 +1484,8 @@ class FrmFormsController {
 			$hidden_columns[] = 'form_key';
 		}
 
-		return $hidden_columns;
+		// The list settings column holds the settings dropdown, so it can never be hidden.
+		return array_values( array_diff( $hidden_columns, array( 'settings' ) ) );
 	}
 
 	/**
@@ -3975,8 +4001,8 @@ class FrmFormsController {
 
 		FrmHoneypot::maybe_print_honeypot_js();
 
-		if ( ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
-			// Load currency JS if Pro is not installed.
+		if ( ! FrmAppHelper::pro_is_installed() || ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+			// Load currency JS if Pro is not loaded.
 			FrmFormsHelper::load_currency_js();
 		}
 	}
