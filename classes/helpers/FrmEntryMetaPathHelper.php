@@ -39,7 +39,7 @@ class FrmEntryMetaPathHelper {
 	 *
 	 * @since x.x
 	 *
-	 * @param array|null $posted   The submission, passed by reference.
+	 * @param array      $posted   The submission, passed by reference.
 	 * @param int|string $field_id The field being validated.
 	 * @param mixed      $value    The validated field value.
 	 * @param array      $args     The parent field, row pointer and nested path.
