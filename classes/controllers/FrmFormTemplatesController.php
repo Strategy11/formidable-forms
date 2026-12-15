@@ -692,6 +692,7 @@ class FrmFormTemplatesController {
 		$version         = FrmAppHelper::plugin_version();
 		$js_dependencies = array(
 			'wp-i18n',
+			'wp-dom-ready',
 			// This prevents a console error "wp.hooks is undefined" in WP versions older than 5.7.
 			'wp-hooks',
 			'formidable_dom',
@@ -710,6 +711,7 @@ class FrmFormTemplatesController {
 		wp_register_script( self::SCRIPT_HANDLE, $plugin_url . '/js/form-templates.js', $js_dependencies, $version, true );
 		wp_localize_script( self::SCRIPT_HANDLE, 'frmFormTemplatesVars', self::get_js_variables() );
 		wp_enqueue_script( self::SCRIPT_HANDLE );
+		wp_set_script_translations( self::SCRIPT_HANDLE, 'formidable' );
 
 		/**
 		 * Fires after "Form Templates" enqueue assets.

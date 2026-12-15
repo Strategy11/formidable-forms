@@ -148,6 +148,10 @@
 	}
 
 	#frm_bs_dropdown .frm_bstooltip {
-		display: block !important;
+		display: block;
+		position: static !important;
+		width: auto;
+		height: auto;
+		clip-path: none;
 	}
 }

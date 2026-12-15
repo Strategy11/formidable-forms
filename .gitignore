@@ -71,6 +71,8 @@ lib/vendor/*/*/readme.txt
 # PHPUnit
 .phpunit.result.cache
 .phpunit.cache/*
+# Form export the PHPUnit helper FrmUnitTest::generate_xml() writes to the working directory.
+/temp.xml
 
 # PHP CS Fixer
 .php-cs-fixer.cache

@@ -458,11 +458,12 @@ DEFAULT_HTML;
 		}
 
 		$input_atts = array(
-			'type'        => 'text',
-			'name'        => $this->html_name( $name ),
-			'id'          => $this->html_id(),
-			'value'       => $value,
-			'placeholder' => $placeholder,
+			'type'            => 'text',
+			'name'            => $this->html_name( $name ),
+			'id'              => $this->html_id(),
+			'value'           => $value,
+			'placeholder'     => $placeholder,
+			'aria-labelledby' => 'field_label_' . $this->field_id,
 		);
 
 		if ( $read_only ) {
@@ -915,7 +916,6 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	protected function field_choices_heading_attrs( $args ) {
-		return;
 	}
 
 	/**
@@ -928,7 +928,6 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	protected function show_priority_field_choices( $args = array() ) {
-		return;
 	}
 
 	/**
@@ -941,7 +940,6 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	public function show_extra_field_choices( $args ) {
-		return;
 	}
 
 	/**
@@ -954,7 +952,6 @@ DEFAULT_HTML;
 	 * @return void
 	 */
 	public function show_after_default( $args ) {
-		return;
 	}
 
 	/**

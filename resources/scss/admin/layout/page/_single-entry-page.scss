@@ -20,3 +20,29 @@
 #form_entries_page .misc-pub-section .frm_delete_entry .frmsvg {
 	color: var(--error-700);
 }
+
+.frm-payment-notes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-sm);
+	margin: 0;
+	padding: 0;
+	overflow-wrap: break-word;
+	word-break: break-word;
+}
+
+.frm-payment-note {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap-xs);
+	margin: 0;
+}
+
+.frm-payment-note-id {
+	margin: 0;
+	padding: 2px 6px;
+	color: var(--grey-700);
+	font-size: 0.9em;
+	background: var(--grey-100);
+	border-radius: 4px;
+}

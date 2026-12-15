@@ -140,7 +140,7 @@ module.exports = function createFieldLoading( {
 			return;
 		}
 
-		++builder.state.activeFieldLoadRequestsldLoadRequests;
+		++builder.state.activeFieldLoadRequests;
 		fieldLoadStarted = true;
 
 		jQuery.ajax( {
@@ -184,7 +184,7 @@ module.exports = function createFieldLoading( {
 	 * @return {void}
 	 */
 	function completeFieldLoadRequest() {
-		--builder.state.activeFieldLoadRequestsldLoadRequests;
+		--builder.state.activeFieldLoadRequests;
 		fillFieldLoadQueue();
 	}
 
@@ -200,6 +200,7 @@ module.exports = function createFieldLoading( {
 			const field = document.getElementById( `frm_field_id_${ fieldId }` );
 			if ( field?.classList.contains( 'frm_field_loading' ) ) {
 				placeholderSpinnerObserver?.unobserve( field );
+				field.classList.add( 'frm_field_load_failed' );
 				field.textContent = __( 'Unable to load field.', 'formidable' );
 			}
 		} );
@@ -368,7 +369,7 @@ module.exports = function createFieldLoading( {
 	 * Settings panels far from the viewport load only when needed. A field whose logic uses this
 	 * one gets its settings first, so a renamed choice reaches its logic and is saved with it.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @param {string}   fieldId The field whose choices changed.
 	 * @param {Function} update  Reads and changes the loaded logic rows.
 	 * @return {void}
@@ -390,7 +391,7 @@ module.exports = function createFieldLoading( {
 	/**
 	 * Apply the logic changes made while these fields' settings failed to load.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 * @param {string[]} fieldIds The fields whose settings were just cached.
 	 * @return {void}
 	 */
@@ -471,7 +472,29 @@ module.exports = function createFieldLoading( {
 	}
 
 	/**
+	 * Save buttons whose save is already waiting for field settings.
+	 *
+	 * @since 7.2
+	 * @type {WeakSet<HTMLElement>}
+	 */
+	const buttonsWaitingToSave = new WeakSet();
+
+	/**
+	 * Stop showing a save button as waiting for field settings.
+	 *
+	 * @since 7.2
+	 * @param {HTMLElement} button The save button that was clicked.
+	 * @return {void}
+	 */
+	function endDeferredSave( button ) {
+		buttonsWaitingToSave.delete( button );
+		button.removeAttribute( 'aria-busy' );
+	}
+
+	/**
 	 * Hold a save until the settings that edits are waiting on have arrived.
+	 *
+	 * Clicking the button again while it waits doesn't queue another save.
 	 *
 	 * @since 7.1
 	 * @param {Function}    save   The save handler to call again.
@@ -483,8 +506,15 @@ module.exports = function createFieldLoading( {
 			return false;
 		}
 
+		if ( buttonsWaitingToSave.has( button ) ) {
+			return true;
+		}
+
+		buttonsWaitingToSave.add( button );
 		button.classList.add( 'frm_loading_button' );
+		button.setAttribute( 'aria-busy', 'true' );
 		waitForAwaitedFieldSettings( fieldsAwaitingSettings ).then( failedFieldIds => {
+			endDeferredSave( button );
 			if ( ! failedFieldIds.length ) {
 				fieldsFailedOnSave.clear();
 			} else if ( ! confirmSaveWithoutFieldSettings( failedFieldIds, button ) ) {
@@ -493,6 +523,7 @@ module.exports = function createFieldLoading( {
 			button.classList.remove( 'frm_loading_button' );
 			save.call( button );
 		} ).catch( error => {
+			endDeferredSave( button );
 			console.error( error );
 			builder.fieldEditor.showFormSaveFailed( button, __( 'The form could not be saved. Please try again.', 'formidable' ) );
 		} );

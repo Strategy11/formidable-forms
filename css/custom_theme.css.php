@@ -26,7 +26,7 @@ if ( ! $pro_is_installed && $default_style ) {
 	$styles = array( $default_style->ID => $default_style );
 }
 
-$defaults      = FrmStylesHelper::get_settings_for_output( $default_style );
+$defaults      = FrmStylesHelper::get_settings_for_output( $default_style, $saved_styles_only ?? false );
 $important     = ! empty( $defaults['important_style'] ) ? ' !important' : '';
 $use_chosen_js = FrmStylesHelper::use_chosen_js();
 
@@ -761,7 +761,8 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
-$style_css_merger = new FrmStyleCssMerger();
+// Only the stylesheet sent to browsers is merged. The PDF add-on includes this file too, and its renderer doesn't support :is().
+$style_css_merger = new FrmStyleCssMerger( ! empty( $merge_style_rules ) );
 
 foreach ( $styles as $style ) {
 	ob_start();

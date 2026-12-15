@@ -38,6 +38,36 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		$expected = 'frm_style_test.with_frm_style';
 		$this->assertSame( $expected, $settings['style_class'] );
 		$this->assertSame( '#000000', $settings['fieldset_color'] );
+		$saved = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( 'frm_style_' . $style->post_name . '.with_frm_style', $saved['style_class'] );
+	}
+
+	/**
+	 * @covers FrmStylesHelper::get_settings_for_output
+	 */
+	public function test_get_settings_for_output_fills_missing_saved_settings() {
+		$frm_style    = new FrmStyle( 'default' );
+		$defaults     = $frm_style->get_defaults();
+		$style        = $frm_style->get_one();
+		$post_content = $style->post_content;
+		unset( $post_content['field_border_width'], $post_content['submit_padding'] );
+		$post_content['field_pad'] = '4px 9px';
+		$style->post_content       = $post_content;
+
+		$settings = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( $defaults['field_border_width'], $settings['field_border_width'] );
+		$this->assertSame( $defaults['submit_padding'], $settings['submit_padding'] );
+		$this->assertSame( '4px 9px', $settings['field_pad'], 'A saved setting should not be replaced by its default' );
+
+		$style->post_content = wp_json_encode( $post_content );
+		$settings            = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( '4px 9px', $settings['field_pad'], 'Saved settings stored as JSON should be decoded' );
+		$this->assertSame( $defaults['submit_padding'], $settings['submit_padding'] );
+
+		$style->post_content = 'not valid settings';
+		$settings            = FrmStylesHelper::get_settings_for_output( $style, true );
+		$this->assertSame( $defaults['field_border_width'], $settings['field_border_width'] );
+		$this->assertSame( 'frm_style_' . $style->post_name . '.with_frm_style', $settings['style_class'] );
 	}
 
 	/**
@@ -52,6 +82,115 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		$settings     = FrmStylesHelper::get_settings_for_output( $style );
 		$css_contains = substr_count( $compiled_css, '}.frm_forms.' . $settings['style_class'] . '{' );
 		$this->assertSame( 1, $css_contains, 'Multiple or no occurrences of style found' );
+	}
+
+	public function test_refill_only_caches_the_saved_stylesheet_on_an_ordinary_get() {
+		$style   = new FrmStyle();
+		$request = array( $_GET, $_POST, $_SERVER );
+
+		try {
+			$_GET                      = array( 'action' => 'frmpro_css' );
+			$_POST                     = array();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$style->save_settings();
+			$saved = get_transient( 'frmpro_css' );
+			$this->assertNotEmpty( $saved );
+			delete_transient( 'frmpro_css' );
+
+			$_POST = array(
+				'action'            => 'frm_change_styling',
+				'frm_style_setting' => array(),
+			);
+			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$_POST = array();
+
+			foreach ( array( 'api', 'flat', 'frm_scope_custom_css' ) as $variant ) {
+				$_GET[ $variant ] = '1';
+				$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+				unset( $_GET[ $variant ] );
+			}
+
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+			$this->assertFalse( FrmStyleCssCache::maybe_refill() );
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			$this->assertFalse( get_transient( 'frmpro_css' ) );
+			$this->assertSame( $saved, FrmStyleCssCache::maybe_refill() );
+			$this->assertSame( $saved, get_transient( 'frmpro_css' ) );
+
+			// A hash mismatch returns the compiled CSS so the request can reuse it, without caching it.
+			delete_transient( 'frmpro_css' );
+			update_option( 'frm_saved_css_hash', 'different' );
+			$this->assertSame( $saved, FrmStyleCssCache::maybe_refill() );
+			$this->assertFalse( get_transient( 'frmpro_css' ) );
+		} finally {
+			list( $_GET, $_POST, $_SERVER ) = $request;
+		}
+	}
+
+	/**
+	 * The saved hash covers the translated header, so a save by an admin with another locale
+	 * must still let a site visitor's request refill the cache.
+	 *
+	 * @covers FrmStyleCssCache::compile
+	 */
+	public function test_refill_caches_stylesheet_saved_by_admin_with_another_locale() {
+		$request = array( $_GET, $_POST, $_SERVER );
+		$admin   = $this->factory->user->create(
+			array(
+				'role'   => 'administrator',
+				'locale' => 'de_DE',
+			)
+		);
+		$header  = 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated';
+		$filter  = function ( $translation, $text, $domain ) use ( $header ) {
+			if ( 'formidable' === $domain && $header === $text && 'de_DE' === determine_locale() ) {
+				return '[de_DE] ' . $text;
+			}
+			return $translation;
+		};
+
+		add_filter( 'gettext', $filter, 10, 3 );
+
+		try {
+			$_GET                      = array( 'action' => 'frmpro_css' );
+			$_POST                     = array();
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+
+			$this->set_admin_screen();
+			wp_set_current_user( $admin );
+			$this->assertSame( 'de_DE', determine_locale(), 'The admin should use the German locale.' );
+			( new FrmStyle() )->save_settings();
+			delete_transient( 'frmpro_css' );
+
+			wp_set_current_user( 0 );
+			$this->assertNotSame( 'de_DE', determine_locale(), 'A site visitor should use the site locale.' );
+			$css = FrmStyleCssCache::maybe_refill();
+
+			$this->assertIsString( $css, 'The stylesheet should be compiled.' );
+			$this->assertSame( $css, get_transient( 'frmpro_css' ), 'The stylesheet should be cached when it matches the saved hash.' );
+		} finally {
+			remove_filter( 'gettext', $filter, 10 );
+			list( $_GET, $_POST, $_SERVER ) = $request;
+		}
+	}
+
+	public function test_compile_ignores_posted_preview_settings() {
+		$post = $_POST;
+
+		try {
+			$_POST = array(
+				'action'            => 'frm_change_styling',
+				'frm_style_setting' => array(
+					'post_content' => array( 'font' => 'FrmPreviewOnlyFont' ),
+				),
+			);
+			$this->assertTrue( FrmStylesHelper::previewing_style() );
+
+			$css = FrmStyleCssCache::compile( new FrmStyle() );
+			$this->assertStringNotContainsString( 'FrmPreviewOnlyFont', $css );
+		} finally {
+			$_POST = $post;
+		}
 	}
 
 	public function test_hex2rgb() {
@@ -316,24 +455,55 @@ class test_FrmStylesHelper extends FrmUnitTest {
 
 		$this->assertContains( 'title_color', $settings );
 		$this->assertContains( 'fieldset_bg_color', $settings );
+		$this->assertContains( 'submit_bg_color', $settings );
+		$this->assertContains( 'submit_text_color', $settings );
 		$this->assertSame( array_values( array_unique( $settings ) ), $settings );
 
-		// Pro versions that are still supported use these directly in their CSS templates.
+		// The Lite templates output these only as CSS variables, or skip them when they are empty.
+		$lite_settings = array(
+			'description_color',
+			'description_margin',
+			'check_label_color',
+			'width',
+			'font',
+			'border_color',
+			'submit_width',
+		);
+
+		foreach ( $lite_settings as $key ) {
+			$this->assertContains( $key, $settings );
+		}
+
+		// Without Pro, the settings only the Pro templates use directly can update with JavaScript too.
 		$used_directly_by_pro = array(
 			'font_size',
 			'label_color',
+			'text_color',
 			'field_pad',
-			'collapse_pos',
+			'field_height',
+			'field_border_width',
 			'error_text',
-			'success_text_color',
-			'section_border_color',
-			'progress_border_color',
-			'progress_size',
 		);
 
 		foreach ( $used_directly_by_pro as $key ) {
+			$this->assertContains( $key, $settings );
+		}
+
+		// Lite still uses these directly, or only in a calculation.
+		$used_directly_by_lite = array(
+			'direction',
+			'submit_margin',
+			'submit_bg_img',
+			'collapse_pos',
+			'progress_border_color',
+		);
+
+		foreach ( $used_directly_by_lite as $key ) {
 			$this->assertNotContains( $key, $settings );
 		}
+
+		// Pro versions before 7.0.1 output style CSS without filtering this list, so the settings they use directly need the server.
+		$this->assert_live_preview_settings_without_pro_filter( array_merge( $used_directly_by_pro, array( 'border_color_active' ) ), $lite_settings );
 
 		$filter = function ( $settings ) {
 			$settings   = array_diff( $settings, array( 'title_color' ) );
@@ -359,6 +529,180 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		add_filter( 'frm_style_live_preview_settings', '__return_null' );
 		$this->assertSame( array(), FrmStylesHelper::get_live_preview_settings() );
 		remove_filter( 'frm_style_live_preview_settings', '__return_null' );
+	}
+
+	/**
+	 * Check the live preview settings when an older Pro version outputs style CSS without the frm_style_live_preview_settings filter.
+	 *
+	 * @param array<string> $excluded Settings that need new CSS from the server.
+	 * @param array<string> $included Settings that still update with JavaScript.
+	 *
+	 * @return void
+	 */
+	private function assert_live_preview_settings_without_pro_filter( $excluded, $included ) {
+		$callback = 'FrmProStylesController::output_single_style';
+
+		if ( has_action( 'frm_output_single_style', $callback ) ) {
+			// Pro is active in this test run, and it adds the filter.
+			return;
+		}
+
+		add_action( 'frm_output_single_style', $callback );
+		$settings = FrmStylesHelper::get_live_preview_settings();
+		remove_action( 'frm_output_single_style', $callback );
+
+		foreach ( $excluded as $key ) {
+			$this->assertNotContains( $key, $settings );
+		}
+
+		foreach ( $included as $key ) {
+			$this->assertContains( $key, $settings );
+		}
+	}
+
+	/**
+	 * The styler preview updates the live submit button settings with CSS variables only,
+	 * so the submit button rule must read them from CSS variables.
+	 */
+	public function test_submit_button_rule_uses_css_vars() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+
+		$post_content['submit_bg_color']   = '123456';
+		$post_content['submit_text_color'] = '654321';
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style    = '';
+		$defaults = array();
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/\.frm_form_submit_style\s*\{([^}]*)\}/', $css, $matches ), 'The submit button rule is missing' );
+		$rule = preg_replace( '/\s+/', '', $matches[1] );
+
+		$this->assertStringContainsString( 'background:var(--submit-bg-color,#123456)', $rule );
+		$this->assertStringContainsString( 'color:var(--submit-text-color,#654321)', $rule );
+
+		$live_settings = FrmStylesHelper::get_live_preview_settings();
+
+		foreach ( array( 'font-size', 'border-color', 'font-weight', 'border-radius', 'padding' ) as $property ) {
+			$this->assertSame( 1, preg_match( '/(?:^|;)' . $property . ':var\(--(submit-[a-z-]+),/', $rule, $var_match ), $property . ' does not use a CSS variable' );
+			$this->assertContains( str_replace( '-', '_', $var_match[1] ), $live_settings );
+		}
+	}
+
+	/**
+	 * A theme's global --font must not override the saved font on a standalone submit button,
+	 * so the submit rule reads a variable that only the style wrapper declares.
+	 */
+	public function test_submit_font_uses_scoped_var() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+
+		$post_content['font']         = 'Georgia, serif';
+		$post_content['submit_style'] = 0;
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style    = '';
+		$defaults = array();
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/\.frm_form_submit_style\s*\{([^}]*)\}/', $css, $matches ), 'The submit button rule is missing' );
+		$rule = preg_replace( '/\s+/', '', $matches[1] );
+		$this->assertStringContainsString( 'font-family:var(--frm-submit-font-family,Georgia,serif)', $rule );
+
+		// The template sets $style_class, and the wrapper rule is the only rule with that bare selector.
+		$this->assertSame( 1, preg_match( '/(?:^|\})\s*\.' . preg_quote( $style_class, '/' ) . '\s*\{([^}]*)\}/', $css, $wrapper ), 'The style wrapper rule is missing' );
+		$this->assertStringContainsString( '--frm-submit-font-family:var(--font);', preg_replace( '/\s+/', '', $wrapper[1] ) );
+	}
+
+	/**
+	 * A style never prints a variable for an empty setting, and the default style variables are on the same element,
+	 * so an empty setting must not be read through var(). The declaration keeps the empty value, as before 7.1.2.
+	 *
+	 * @covers FrmStylesHelper::get_css_var_or_value
+	 */
+	public function test_empty_settings_do_not_inherit_default_style_vars() {
+		$frm_style    = new FrmStyle();
+		$post_content = $frm_style->get_defaults();
+		$rule_css     = array();
+		$empty_keys   = array(
+			'submit_bg_color',
+			'submit_width',
+			'submit_font_size',
+			'submit_height',
+			'submit_text_color',
+			'submit_weight',
+			'submit_border_radius',
+			'submit_padding',
+			'width',
+			'border_color',
+			'text_color',
+		);
+
+		foreach ( $empty_keys as $key ) {
+			$post_content[ $key ] = '';
+		}
+
+		$post_content['submit_style'] = 0;
+
+		$_POST = array(
+			'action'            => 'frm_change_styling',
+			'style_name'        => 'frm_style_test',
+			'frm_style_setting' => array(
+				'post_content' => $post_content,
+			),
+		);
+
+		$style            = '';
+		$defaults         = array();
+		$pro_is_installed = true;
+		ob_start();
+		include FrmAppHelper::plugin_path() . '/css/_single_theme.css.php';
+		$css = ob_get_clean();
+
+		$css   = preg_replace( '/\s+/', '', $css );
+		$rules = array(
+			'.frm_form_submit_style{',
+			'.frm_form_field.frm_left_container{',
+			'.frm_form_field.frm_right_container{',
+			'#frm_loading.progress-striped.progress-bar{',
+			'.frm_form_field.frm_totaltextarea{',
+		);
+
+		foreach ( $rules as $selector ) {
+			$this->assertSame( 1, preg_match( '/' . preg_quote( $selector, '/' ) . '([^}]*)\}/', $css, $matches ), 'The ' . $selector . ' rule is missing.' );
+
+			foreach ( $empty_keys as $key ) {
+				$message = 'An empty ' . $key . ' setting should not be read from a CSS variable in ' . $selector . '.';
+				$this->assertStringNotContainsString( 'var(--' . str_replace( '_', '-', $key ), $matches[1], $message );
+			}
+
+			$rule_css[ $selector ] = $matches[1];
+		}
+
+		$this->assertStringContainsString( 'width:auto;', $rule_css['.frm_form_submit_style{'], 'An empty submit width should fall back to auto.' );
+		$this->assertStringContainsString( 'font-size:;', $rule_css['.frm_form_submit_style{'], 'An empty submit font size should leave the declaration empty.' );
+		$this->assertSame( 'grid-template-columns:auto;', $rule_css['.frm_form_field.frm_left_container{'], 'An empty label width should leave the label column out.' );
+
+		$_POST = array();
 	}
 
 	/**

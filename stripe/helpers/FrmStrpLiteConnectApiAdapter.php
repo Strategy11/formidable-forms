@@ -10,6 +10,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmStrpLiteConnectApiAdapter {
 
 	/**
+	 * Payment and setup intents already retrieved during this request, keyed by intent ID.
+	 * One submission can check the same intent from several places, and every check is a request
+	 * to the Connect server. An intent is forgotten as soon as this request changes it.
+	 *
+	 * @since 7.2
+	 *
+	 * @var array<string, object>
+	 */
+	private static $intents = array();
+
+	/**
 	 * @return bool
 	 */
 	public static function initialize_api() {
@@ -17,11 +28,14 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $sub_id
+	 * @param string $mode   'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function cancel_subscription( $sub_id ) {
+	public static function cancel_subscription( $sub_id, $mode = 'auto' ) {
 		if ( ! FrmTransLiteSubscription::current_user_can_cancel( $sub_id, 'stripe' ) ) {
 			return false;
 		}
@@ -29,7 +43,7 @@ class FrmStrpLiteConnectApiAdapter {
 		if ( FrmAppHelper::current_user_can( 'frm_edit_entries' ) || current_user_can( 'administrator' ) ) {
 			$customer_id = false;
 		} else {
-			$customer = self::get_customer_by_id( get_current_user_id() );
+			$customer = self::get_customer_by_id( get_current_user_id(), $mode );
 
 			if ( ! is_object( $customer ) ) {
 				return false;
@@ -38,7 +52,7 @@ class FrmStrpLiteConnectApiAdapter {
 			$customer_id = $customer->id;
 		}
 
-		return FrmStrpLiteConnectHelper::cancel_subscription( $sub_id, $customer_id );
+		return FrmStrpLiteConnectHelper::cancel_subscription( $sub_id, $customer_id, $mode );
 	}
 
 	/**
@@ -58,23 +72,41 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $payment_id
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return bool
 	 */
-	public static function refund_payment( $payment_id ) {
-		return FrmStrpLiteConnectHelper::refund_payment( $payment_id );
+	public static function refund_payment( $payment_id, $mode = 'auto' ) {
+		// The payment ID may be a charge ID, so the intent it belongs to isn't known.
+		self::forget_intents();
+		return FrmStrpLiteConnectHelper::refund_payment( $payment_id, $mode );
 	}
 
 	/**
 	 * Get the payment intent from Stripe
 	 *
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $payment_id
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function get_intent( $payment_id ) {
-		return FrmStrpLiteConnectHelper::get_intent( $payment_id );
+	public static function get_intent( $payment_id, $mode = 'auto' ) {
+		if ( ! isset( self::$intents[ $payment_id ] ) ) {
+			$intent = FrmStrpLiteConnectHelper::get_intent( $payment_id, $mode );
+
+			if ( ! is_object( $intent ) ) {
+				return $intent;
+			}
+
+			self::$intents[ $payment_id ] = $intent;
+		}
+
+		return self::$intents[ $payment_id ];
 	}
 
 	/**
@@ -85,13 +117,16 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @param array $options
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $options
+	 * @param string $mode    'auto', 'live', or 'test'.
 	 *
 	 * @return object|string
 	 */
-	public static function get_customer( $options = array() ) {
+	public static function get_customer( $options = array(), $mode = 'auto' ) {
 		$user_id                   = ! empty( $options['user_id'] ) ? $options['user_id'] : get_current_user_id();
-		$meta_name                 = FrmStrpLiteAppHelper::get_customer_id_meta_name();
+		$meta_name                 = FrmStrpLiteAppHelper::get_customer_id_meta_name( $mode );
 		$customer_id_error_message = '';
 
 		if ( $user_id ) {
@@ -115,7 +150,7 @@ class FrmStrpLiteConnectApiAdapter {
 		}
 
 		$a_customer_id_value_was_previously_set = ! empty( $customer_id );
-		$customer_id                            = FrmStrpLiteConnectHelper::get_customer_id( $options );
+		$customer_id                            = FrmStrpLiteConnectHelper::get_customer_id( $options, $mode );
 
 		if ( $customer_id ) {
 			$customer_id_is_actually_an_error_message = ! str_contains( $customer_id, 'cus_' );
@@ -158,19 +193,22 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
-	 * @param int $user_id
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param int    $user_id
+	 * @param string $mode    'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function get_customer_by_id( $user_id ) {
-		$meta_name   = FrmStrpLiteAppHelper::get_customer_id_meta_name();
+	public static function get_customer_by_id( $user_id, $mode = 'auto' ) {
+		$meta_name   = FrmStrpLiteAppHelper::get_customer_id_meta_name( $mode );
 		$customer_id = get_user_meta( $user_id, $meta_name, true );
 
 		if ( ! $customer_id ) {
 			return false;
 		}
 
-		if ( ! FrmStrpLiteConnectHelper::validate_customer( $customer_id ) ) {
+		if ( ! FrmStrpLiteConnectHelper::validate_customer( $customer_id, $mode ) ) {
 			delete_user_meta( $user_id, $meta_name );
 			return false;
 		}
@@ -179,39 +217,51 @@ class FrmStrpLiteConnectApiAdapter {
 	}
 
 	/**
+	 * @since 7.2 Added the $mode parameter.
+	 *
 	 * @param string $event_id
+	 * @param string $mode     'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function get_event( $event_id ) {
-		return FrmStrpLiteConnectHelper::get_event( $event_id );
+	public static function get_event( $event_id, $mode = 'auto' ) {
+		return FrmStrpLiteConnectHelper::get_event( $event_id, $mode );
 	}
 
 	/**
-	 * @param array $plan
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $plan
+	 * @param string $mode 'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function maybe_create_plan( $plan ) {
-		return FrmStrpLiteConnectHelper::maybe_create_plan( $plan );
+	public static function maybe_create_plan( $plan, $mode = 'auto' ) {
+		return FrmStrpLiteConnectHelper::maybe_create_plan( $plan, $mode );
 	}
 
 	/**
-	 * @param array $new_charge
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $new_charge
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return false|object|string
 	 */
-	public static function create_subscription( $new_charge ) {
-		return FrmStrpLiteConnectHelper::create_subscription( $new_charge );
+	public static function create_subscription( $new_charge, $mode = 'auto' ) {
+		return FrmStrpLiteConnectHelper::create_subscription( $new_charge, $mode );
 	}
 
 	/**
-	 * @param array $new_charge
+	 * @since 7.2 Added the $mode parameter.
+	 *
+	 * @param array  $new_charge
+	 * @param string $mode       'auto', 'live', or 'test'.
 	 *
 	 * @return mixed
 	 */
-	public static function create_intent( $new_charge ) {
-		return FrmStrpLiteConnectHelper::create_intent( $new_charge );
+	public static function create_intent( $new_charge, $mode = 'auto' ) {
+		return FrmStrpLiteConnectHelper::create_intent( $new_charge, $mode );
 	}
 
 	/**
@@ -222,6 +272,7 @@ class FrmStrpLiteConnectApiAdapter {
 	 * @return mixed
 	 */
 	public static function update_intent( $intent_id, $data, $mode = 'auto' ) {
+		self::forget_intent( $intent_id );
 		return FrmStrpLiteConnectHelper::update_intent( $intent_id, $data, $mode );
 	}
 
@@ -230,26 +281,65 @@ class FrmStrpLiteConnectApiAdapter {
 	 * This is called when a form is loaded.
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string      $customer_id Customer ID beginning with cus_.
 	 * @param array|false $payment_method_types If false the types will defaults to array( 'card', 'link' ).
+	 * @param string      $mode                 'auto', 'live', or 'test'.
 	 *
 	 * @return false|object|string
 	 */
-	public static function create_setup_intent( $customer_id, $payment_method_types = false ) {
-		return FrmStrpLiteConnectHelper::create_setup_intent( $customer_id, $payment_method_types );
+	public static function create_setup_intent( $customer_id, $payment_method_types = false, $mode = 'auto' ) {
+		return FrmStrpLiteConnectHelper::create_setup_intent( $customer_id, $payment_method_types, $mode );
 	}
 
 	/**
 	 * Get a setup intent (used for Stripe link recurring payments).
 	 *
 	 * @since 6.5, introduced in v3.0 of the Stripe add on.
+	 * @since 7.2 Added the $mode parameter.
 	 *
 	 * @param string $setup_id
+	 * @param string $mode     'auto', 'live', or 'test'.
 	 *
 	 * @return false|object|string
 	 */
-	public static function get_setup_intent( $setup_id ) {
-		return FrmStrpLiteConnectHelper::get_setup_intent( $setup_id );
+	public static function get_setup_intent( $setup_id, $mode = 'auto' ) {
+		if ( ! isset( self::$intents[ $setup_id ] ) ) {
+			$setup_intent = FrmStrpLiteConnectHelper::get_setup_intent( $setup_id, $mode );
+
+			if ( ! is_object( $setup_intent ) ) {
+				return $setup_intent;
+			}
+
+			self::$intents[ $setup_id ] = $setup_intent;
+		}
+
+		return self::$intents[ $setup_id ];
+	}
+
+	/**
+	 * Drop an intent retrieved earlier in this request, so the next lookup gets its new state.
+	 *
+	 * @since 7.2
+	 *
+	 * @param string $intent_id The payment or setup intent ID.
+	 *
+	 * @return void
+	 */
+	private static function forget_intent( $intent_id ) {
+		unset( self::$intents[ $intent_id ] );
+	}
+
+	/**
+	 * Drop every intent retrieved earlier in this request. Use this when a change can't be tied to
+	 * one intent ID, or before work that needs the current state from Stripe, like each webhook event.
+	 *
+	 * @since 7.2
+	 *
+	 * @return void
+	 */
+	public static function forget_intents() {
+		self::$intents = array();
 	}
 }

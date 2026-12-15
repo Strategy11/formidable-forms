@@ -10,6 +10,52 @@
 class test_FrmTransLiteAppHelper extends FrmUnitTest {
 
 	/**
+	 * Only one request can claim a status change, so the payment actions run once.
+	 *
+	 * @covers FrmTransLiteAppHelper::claim_payment_status_change
+	 */
+	public function test_claim_payment_status_change() {
+		( new FrmTransLiteDb() )->upgrade();
+
+		$frm_payment = new FrmTransLitePayment();
+		$payment_id  = $frm_payment->create(
+			array(
+				'amount'     => '10.00',
+				'paysys'     => 'stripe',
+				'receipt_id' => 'pi_claim',
+				'status'     => 'pending',
+			)
+		);
+
+		$from = array( 'pending', 'failed' );
+
+		$this->assertFalse( FrmTransLiteAppHelper::claim_payment_status_change( $payment_id, 'complete', array( 'failed' ) ), 'Another status should not be claimed.' );
+		$this->assertTrue( FrmTransLiteAppHelper::claim_payment_status_change( $payment_id, 'complete', $from ) );
+		$this->assertFalse( FrmTransLiteAppHelper::claim_payment_status_change( $payment_id, 'complete', $from ), 'A second request should not claim it again.' );
+		$this->assertFalse( FrmTransLiteAppHelper::claim_payment_status_change( $payment_id, 'complete' ), 'A payment already in the new status should not be claimed.' );
+		$this->assertTrue( FrmTransLiteAppHelper::claim_payment_status_change( $payment_id, 'refunded' ) );
+		$this->assertSame( 'refunded', $frm_payment->get_one( $payment_id )->status );
+	}
+
+	/**
+	 * @covers FrmTransLiteAppHelper::get_api_helper_class_for_gateway
+	 */
+	public function test_get_api_helper_class_for_gateway() {
+		$gateways = function ( $gateways ) {
+			$gateways['strp_fixture']    = array( 'class' => 'StrpLite' );
+			$gateways['missing_fixture'] = array( 'class' => 'MissingGatewayFixture' );
+			return $gateways;
+		};
+		add_filter( 'frm_payment_gateways', $gateways );
+
+		$this->assertSame( 'FrmStrpLiteApiHelper', FrmTransLiteAppHelper::get_api_helper_class_for_gateway( 'strp_fixture' ) );
+		$this->assertSame( '', FrmTransLiteAppHelper::get_api_helper_class_for_gateway( 'missing_fixture' ), 'A class that does not exist should not be returned.' );
+		$this->assertSame( '', FrmTransLiteAppHelper::get_api_helper_class_for_gateway( 'unknown_fixture' ) );
+
+		remove_filter( 'frm_payment_gateways', $gateways );
+	}
+
+	/**
 	 * Pro hooks other payment settings into the same action, so only Pro's address callback
 	 * should stop Lite from rendering its own address settings.
 	 */

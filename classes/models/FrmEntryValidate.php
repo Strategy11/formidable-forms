@@ -621,7 +621,10 @@ class FrmEntryValidate {
 
 		$new_errors = $field_obj->validate( $args );
 
-		if ( $new_errors && $field_obj instanceof FrmFieldCaptcha && ! empty( $args['is_new_submission'] ) ) {
+		// A draft is not a submission. Flagging it would save the draft as a spam entry.
+		$saving_draft = FrmEntriesHelper::DRAFT_ENTRY_STATUS === FrmAppHelper::get_post_param( 'frm_saving_draft', 0, 'absint' );
+
+		if ( $new_errors && $field_obj instanceof FrmFieldCaptcha && ! empty( $args['is_new_submission'] ) && ! $saving_draft ) {
 			$error_key = 'field' . $args['id'];
 			$reason    = $field_obj->get_validation_failure_reason();
 
@@ -705,7 +708,7 @@ class FrmEntryValidate {
 	 * @return string
 	 */
 	private static function create_regular_expression_from_format( $pattern ) {
-		$pattern = preg_quote( $pattern );
+		$pattern = preg_quote( $pattern, '/' );
 
 		// Firefox doesn't like escaped dashes or colons
 		$pattern = str_replace( array( '\-', '\:' ), array( '-', ':' ), $pattern );
@@ -715,7 +718,6 @@ class FrmEntryValidate {
 		$pattern = str_replace( 'A', '[A-Z]', $pattern );
 		$pattern = str_replace( 'a', '[a-zA-Z]', $pattern );
 		$pattern = str_replace( '*', 'w', $pattern );
-		$pattern = str_replace( '/', '\/', $pattern );
 
 		if ( str_contains( $pattern, '\?' ) ) {
 			$parts   = explode( '\?', $pattern );
