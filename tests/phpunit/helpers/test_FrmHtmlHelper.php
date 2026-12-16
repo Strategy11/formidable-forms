@@ -79,4 +79,46 @@ class test_FrmHtmlHelper extends FrmUnitTest {
 			$this->assertStringNotContainsString( 'id="named_toggle_on_label"', $html, 'The on label should stay hidden when labels are disabled.' );
 		}
 	}
+
+	public function test_toggle_without_visible_labels_gives_wrapping_label_text() {
+		foreach ( array( '0', 'Description Excerpt' ) as $name ) {
+			$html = FrmHtmlHelper::toggle( 'sr_toggle', 'sr_toggle', array( 'aria-label-attr' => $name ) );
+
+			$this->assertMatchesRegularExpression(
+				'/<label class="frm_toggle_block"[^>]*>\s*<span class="screen-reader-text">' . preg_quote( $name, '/' ) . '<\/span>/',
+				$html,
+				'The wrapping label should contain the accessible name as screen reader text.'
+			);
+		}
+	}
+
+	public function test_toggle_screen_reader_text_is_escaped() {
+		$html = FrmHtmlHelper::toggle( 'escaped_toggle', 'escaped_toggle', array( 'aria-label-attr' => '<b>Bold</b> & "quoted"' ) );
+
+		$this->assertStringContainsString(
+			'<span class="screen-reader-text">&lt;b&gt;Bold&lt;/b&gt; &amp; &quot;quoted&quot;</span>',
+			$html,
+			'The screen reader text should be escaped.'
+		);
+		$this->assertStringNotContainsString( '<b>Bold</b>', $html, 'Raw HTML should not be printed.' );
+	}
+
+	public function test_toggle_screen_reader_text_only_when_needed() {
+		$cases = array(
+			'visible labels with a name' => array(
+				'show_labels'     => true,
+				'off_label'       => 'Off',
+				'on_label'        => 'On',
+				'aria-label-attr' => 'Named',
+			),
+			'no explicit name'           => array(),
+			'empty explicit name'        => array( 'aria-label-attr' => '' ),
+		);
+
+		foreach ( $cases as $case => $args ) {
+			$html = FrmHtmlHelper::toggle( 'plain_toggle', 'plain_toggle', $args );
+
+			$this->assertStringNotContainsString( 'screen-reader-text', $html, 'No screen reader text should be added: ' . $case );
+		}
+	}
 }

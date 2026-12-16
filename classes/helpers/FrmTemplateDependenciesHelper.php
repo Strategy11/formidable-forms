@@ -115,7 +115,7 @@ class FrmTemplateDependenciesHelper {
 				(string) $id,
 				$addon['plugin'],
 				$directory,
-				preg_replace( '/^formidable-/', '', $directory ),
+				self::get_views_variant( $addon ) ? '' : preg_replace( '/^formidable-/', '', $directory ),
 				$addon['slug'] ?? '',
 				$addon['title'] ?? '',
 				$addon['display_name'] ?? '',

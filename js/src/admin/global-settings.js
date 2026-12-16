@@ -176,6 +176,21 @@ wp.hooks.addAction( 'frmAdminGlobalSettingsInit', 'formidable', function( {
 
 	const manageStyleSettings = document.getElementById( 'manage_styles_settings' );
 	if ( manageStyleSettings ) {
+		const options = document.getElementById( 'frm_style_assignment_options' );
+		const populateStyleOptions = ( { target } ) => {
+			if ( ! options || ! target.matches( 'select[data-name]' ) || target.dataset.populated ) {
+				return;
+			}
+
+			const selectedValue = target.value;
+			target.replaceChildren( options.content.cloneNode( true ) );
+			target.value = selectedValue;
+			target.selectedOptions[ 0 ].defaultSelected = true;
+			target.dataset.populated = '1';
+		};
+		manageStyleSettings.addEventListener( 'focusin', populateStyleOptions );
+		manageStyleSettings.addEventListener( 'pointerdown', populateStyleOptions );
+
 		manageStyleSettings.addEventListener(
 			'change',
 			event => {
