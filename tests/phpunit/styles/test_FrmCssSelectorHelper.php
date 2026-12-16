@@ -96,6 +96,16 @@ class test_FrmCssSelectorHelper extends FrmUnitTest {
 			'A parenthesis inside quotes should not change the nesting depth.'
 		);
 		$this->assertSame(
+			array( '[title="x\\"y]"]', '.b', '[title="x\\"y,z"] .d', '.e' ),
+			FrmCssSelectorHelper::split_selector_list( '[title="x\\"y]"], .b, [title="x\\"y,z"] .d, .e' ),
+			'An escaped quote should not end the quoted value.'
+		);
+		$this->assertSame(
+			array( '.foo\\( .bar', '.other', '.w-\\[10px\\]' ),
+			FrmCssSelectorHelper::split_selector_list( '.foo\\( .bar, .other, .w-\\[10px\\]' ),
+			'An escaped parenthesis or bracket outside quotes should not change the nesting depth.'
+		);
+		$this->assertSame(
 			array( FrmStyleCssMerger::PLACEHOLDER . ' .a', FrmStyleCssMerger::PLACEHOLDER . ' .b' ),
 			FrmCssSelectorHelper::split_selector_list( FrmStyleCssMerger::PLACEHOLDER . ' .a, ' . FrmStyleCssMerger::PLACEHOLDER . ' .b' ),
 			'The style class placeholder should not be trimmed.'
