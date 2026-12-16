@@ -399,6 +399,80 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Commas inside :is() separate the selectors in its list, not the rule's selectors.
+	 */
+	public function test_nest_keeps_is_selector_list_together() {
+		$css    = '.ps-cards :is(.frm_radio,.frm_checkbox) > label { margin:0; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .ps-cards :is(.frm_radio,.frm_checkbox) > label', $result );
+		$this->assertStringContainsString( '.ps-cards.' . $this->scope_name . ' :is(.frm_radio,.frm_checkbox) > label', $result );
+		$this->assertSame( 2, substr_count( $result, $this->scope_name ), 'The rule should get exactly the descendant and direct scoped selectors.' );
+	}
+
+	/**
+	 * A selector that starts with :is() keeps its list together, including a space after a comma.
+	 */
+	public function test_nest_selector_starting_with_is() {
+		$css    = ':is(.frm_radio, .frm_checkbox) label, .frm_opt_container { margin:0; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' :is(.frm_radio, .frm_checkbox) label', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ':is(.frm_radio, .frm_checkbox) label', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .frm_opt_container', $result );
+		$this->assertSame( 4, substr_count( $result, $this->scope_name ), 'Each of the two selectors should get the descendant and direct scoped forms.' );
+	}
+
+	/**
+	 * Nesting then unnesting a selector with :is() gives back the original selector once.
+	 */
+	public function test_nest_unnest_roundtrip_is_selector_list() {
+		$selector = '.ps-cards :is(.frm_radio,.frm_checkbox) > label:has(input:checked)';
+		$nested   = $this->helper->nest( $selector . ' { color: red; }', $this->scope_name );
+		$result   = $this->helper->unnest( $nested, $this->scope_name );
+
+		$this->assertSame( 1, substr_count( $result, $selector ) );
+		$this->assertStringNotContainsString( $this->scope_name, $result );
+		$this->assertStringNotContainsString( ',', str_replace( '(.frm_radio,.frm_checkbox)', '', $result ), 'Only the selector list inside :is() should have a comma.' );
+	}
+
+	/**
+	 * A bracket inside a quoted attribute value does not end the first compound selector early or late.
+	 */
+	public function test_nest_unbalanced_bracket_in_quoted_attribute() {
+		$css    = 'a[title="x)"] b, a[title=\'y]\'] i { color: red; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x)"] b', $result );
+		$this->assertStringContainsString( 'a[title="x)"].' . $this->scope_name . ' b', $result );
+		$this->assertStringContainsString( 'a[title=\'y]\'].' . $this->scope_name . ' i', $result );
+
+		$unnested = $this->helper->unnest( $result, $this->scope_name );
+
+		$this->assertStringNotContainsString( $this->scope_name, $unnested );
+		$this->assertSame( 1, substr_count( $unnested, 'a[title="x)"] b' ) );
+	}
+
+	/**
+	 * An escaped quote inside a quoted attribute value does not end the value.
+	 */
+	public function test_nest_escaped_quote_in_quoted_attribute() {
+		$css    = 'a[title="x\\"y)"] b, a[title="x\\"y,z"] i { color: red; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x\\"y)"] b', $result );
+		$this->assertStringContainsString( 'a[title="x\\"y)"].' . $this->scope_name . ' b', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x\\"y,z"] i', $result );
+		$this->assertStringContainsString( 'a[title="x\\"y,z"].' . $this->scope_name . ' i', $result );
+		$this->assertSame( 4, substr_count( $result, $this->scope_name ), 'Each of the two selectors should get the descendant and direct scoped forms.' );
+
+		$unnested = $this->helper->unnest( $result, $this->scope_name );
+
+		$this->assertStringNotContainsString( $this->scope_name, $unnested );
+		$this->assertSame( 1, substr_count( $unnested, 'a[title="x\\"y)"] b' ) );
+	}
+
+	/**
 	 * Test unnesting a direct-scoped descendant selector.
 	 */
 	public function test_unnest_direct_scope_descendant() {
@@ -407,5 +481,40 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 
 		$this->assertStringContainsString( '.parent .child', $result );
 		$this->assertStringNotContainsString( $this->scope_name, $result );
+	}
+
+	/**
+	 * An escaped parenthesis outside quotes is part of the class name, so it does not change the nesting depth.
+	 */
+	public function test_nest_escaped_parenthesis_in_class_name() {
+		$result = $this->helper->nest( '.foo\\( .bar, .other { color: red; }', $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .foo\\( .bar', $result );
+		$this->assertStringContainsString( '.foo\\(.' . $this->scope_name . ' .bar', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .other', $result );
+		$this->assertStringContainsString( '.other.' . $this->scope_name, $result );
+
+		$result = $this->helper->nest( '.foo\\( .bar { color: red; }', $this->scope_name );
+
+		$this->assertStringContainsString( '.foo\\(.' . $this->scope_name . ' .bar', $result, 'The direct scope should go on the first compound selector.' );
+	}
+
+	/**
+	 * At-rules like @font-face and @page hold declarations, not style rules, so they are kept as they are.
+	 */
+	public function test_nest_unnest_keeps_declaration_only_at_rules() {
+		$css    = '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); } @page { margin: 1in; } .a { color: red; }';
+		$nested = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); }', $nested );
+		$this->assertStringContainsString( '@page { margin: 1in; }', $nested );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .a', $nested );
+
+		$unnested = $this->helper->unnest( $nested, $this->scope_name );
+
+		$this->assertStringContainsString( '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); }', $unnested );
+		$this->assertStringContainsString( '@page { margin: 1in; }', $unnested );
+
+		$this->assertSame( $nested, $this->helper->nest( $unnested, $this->scope_name ), 'A nest and unnest round trip should not change the CSS.' );
 	}
 }

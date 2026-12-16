@@ -1076,8 +1076,9 @@ class FrmListHelper {
 			}
 
 			if ( ! $this->has_min_items() && ! $with_id ) {
-				// Hide the labels visually but show the border. Header cells keep their name for screen readers, except the checkbox cell, which stays empty.
-				$column_display_name = 'cb' === $column_key ? '' : '<span class="screen-reader-text">' . esc_html( wp_strip_all_tags( $column_label ) ) . '</span>';
+				// Keep the footer headers named when their controls are hidden.
+				$label               = 'cb' === $column_key ? __( 'Select All', 'formidable' ) : wp_strip_all_tags( $column_label );
+				$column_display_name = '<span class="screen-reader-text">' . esc_html( $label ) . '</span>';
 			}
 			echo "<th scope=\"col\" $id $class $aria_sort_attr>$column_display_name</th>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}//end foreach
