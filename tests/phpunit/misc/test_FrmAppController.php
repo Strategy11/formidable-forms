@@ -289,4 +289,54 @@ class test_FrmAppController extends FrmUnitTest {
 			'other page'                   => array( 'formidable-entries', array( 'frm_action' => 'edit' ), '' ),
 		);
 	}
+
+	/**
+	 * @covers FrmAppController::maybe_remove_command_palette
+	 *
+	 * @dataProvider command_palette_cases
+	 *
+	 * @param string $page          The admin page slug.
+	 * @param bool   $filter_value  The value returned by the frm_load_command_palette filter.
+	 * @param bool   $expect_loaded True if the command palette should still load.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'command_palette_cases' )]
+	public function test_maybe_remove_command_palette( $page, $filter_value, $expect_loaded ) {
+		$saved_get = $_GET;
+		$_GET      = array( 'page' => $page );
+		$callback  = $filter_value ? '__return_true' : '__return_false';
+
+		remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		add_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		add_filter( 'frm_load_command_palette', $callback );
+
+		try {
+			$this->run_private_method( array( 'FrmAppController', 'maybe_remove_command_palette' ) );
+			$priority = has_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		} finally {
+			$_GET = $saved_get;
+			remove_filter( 'frm_load_command_palette', $callback );
+			remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+			add_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		}
+
+		if ( $expect_loaded ) {
+			$this->assertSame( 10, $priority, 'The command palette should still load on the "' . $page . '" page.' );
+		} else {
+			$this->assertFalse( $priority, 'The command palette should not load on the "' . $page . '" page.' );
+		}
+	}
+
+	/**
+	 * @return array<string, array{string, bool, bool}>
+	 */
+	public static function command_palette_cases() {
+		return array(
+			'form list'          => array( 'formidable', false, false ),
+			'form templates'     => array( 'formidable-form-templates', false, false ),
+			'applications'       => array( 'formidable-applications', false, false ),
+			'filter turns it on' => array( 'formidable-form-templates', true, true ),
+			'other plugin page'  => array( 'some-other-plugin', false, true ),
+			'no page parameter'  => array( '', false, true ),
+		);
+	}
 }
