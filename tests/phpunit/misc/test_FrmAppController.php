@@ -327,6 +327,36 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * The admin_init hook is what removes the command palette, so a Formidable page load skips it.
+	 *
+	 * @covers FrmAppController::admin_init
+	 *
+	 * @return void
+	 */
+	public function test_admin_init_removes_command_palette() {
+		if ( FrmAppHelper::doing_ajax() ) {
+			$this->markTestSkipped( 'Run without ajax' );
+		}
+
+		$saved_get = $_GET;
+		$_GET      = array( 'page' => 'formidable' );
+
+		remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		add_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+
+		try {
+			FrmAppController::admin_init();
+			$priority = has_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		} finally {
+			$_GET = $saved_get;
+			remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+			add_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+		}
+
+		$this->assertFalse( $priority, 'admin_init should remove the command palette on Formidable pages.' );
+	}
+
+	/**
 	 * @return array<string, array{string, bool, bool}>
 	 */
 	public static function command_palette_cases() {
