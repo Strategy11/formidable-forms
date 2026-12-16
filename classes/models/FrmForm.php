@@ -669,10 +669,15 @@ class FrmForm {
 			$new_field['field_order'] = $field->field_order;
 		}
 
-		// Don't save the template option.
-		if ( is_array( $new_field['options'] ) && isset( $new_field['options']['000'] ) ) {
-			unset( $new_field['options']['000'] );
+		if ( ! is_array( $new_field['options'] ) ) {
+			return;
 		}
+
+		// Don't save the template option.
+		unset( $new_field['options']['000'] );
+
+		// FrmField reads options back with wp_unslash, so they are saved slashed to keep their backslashes.
+		$new_field['options'] = wp_slash( $new_field['options'] );
 	}
 
 	/**
