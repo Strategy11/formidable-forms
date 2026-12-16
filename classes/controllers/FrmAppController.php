@@ -940,6 +940,10 @@ class FrmAppController {
 
 		if ( self::page_has_embed_modal( $page ) ) {
 			$dependencies[] = 'formidable_embed';
+		} elseif ( 'formidable-form-templates' === $page ) {
+			// Pro's new form modal calls .autocomplete() here without declaring it.
+			// Keep it until the minimum Pro version declares jquery-ui-autocomplete itself.
+			$dependencies[] = 'jquery-ui-autocomplete';
 		}
 
 		if ( FrmAppHelper::is_style_editor_page( 'edit' ) ) {

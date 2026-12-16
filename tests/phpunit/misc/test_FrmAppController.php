@@ -297,13 +297,14 @@ class test_FrmAppController extends FrmUnitTest {
 	 *
 	 * @dataProvider admin_js_dependency_cases
 	 *
-	 * @param string $admin_file         The admin file being loaded.
-	 * @param array  $query              The query string parameters.
-	 * @param bool   $expect_embed       True if the embed modal script should load.
-	 * @param bool   $expect_multiselect True if the multiselect script should load.
+	 * @param string $admin_file          The admin file being loaded.
+	 * @param array  $query               The query string parameters.
+	 * @param bool   $expect_embed        True if the embed modal script should load.
+	 * @param bool   $expect_multiselect  True if the multiselect script should load.
+	 * @param bool   $expect_autocomplete True if jQuery UI autocomplete should load, directly or through the embed modal script.
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'admin_js_dependency_cases' )]
-	public function test_get_admin_js_dependencies( $admin_file, $query, $expect_embed, $expect_multiselect ) {
+	public function test_get_admin_js_dependencies( $admin_file, $query, $expect_embed, $expect_multiselect, $expect_autocomplete ) {
 		global $pagenow;
 		$saved_pagenow = $pagenow;
 		$saved_get     = $_GET;
@@ -323,14 +324,17 @@ class test_FrmAppController extends FrmUnitTest {
 
 		$this->assertSame( $expect_embed, in_array( 'formidable_embed', $dependencies, true ), 'The embed modal script was loaded on the wrong screen.' );
 		$this->assertSame( $expect_multiselect, in_array( 'bootstrap-multiselect', $dependencies, true ), 'The multiselect script was loaded on the wrong screen.' );
+
+		$has_autocomplete = in_array( 'jquery-ui-autocomplete', $dependencies, true ) || in_array( 'formidable_embed', $dependencies, true );
+		$this->assertSame( $expect_autocomplete, $has_autocomplete, 'jQuery UI autocomplete was loaded on the wrong screen.' );
 	}
 
 	/**
-	 * @return array<string, array{string, array, bool, bool}>
+	 * @return array<string, array{string, array, bool, bool, bool}>
 	 */
 	public static function admin_js_dependency_cases() {
 		return array(
-			'forms list'      => array( 'admin.php', array( 'page' => 'formidable' ), true, true ),
+			'forms list'      => array( 'admin.php', array( 'page' => 'formidable' ), true, true, true ),
 			'form builder'    => array(
 				'admin.php',
 				array(
@@ -339,15 +343,17 @@ class test_FrmAppController extends FrmUnitTest {
 				),
 				true,
 				true,
+				true,
 			),
-			'style editor'    => array( 'admin.php', array( 'page' => 'formidable-styles' ), true, false ),
-			'views list'      => array( 'edit.php', array( 'post_type' => 'frm_display' ), true, true ),
-			'entries'         => array( 'admin.php', array( 'page' => 'formidable-entries' ), false, false ),
-			'global settings' => array( 'admin.php', array( 'page' => 'formidable-settings' ), false, true ),
-			'import export'   => array( 'admin.php', array( 'page' => 'formidable-import' ), false, true ),
-			'add-ons'         => array( 'admin.php', array( 'page' => 'formidable-addons' ), false, false ),
-			'dashboard'       => array( 'admin.php', array( 'page' => 'formidable-dashboard' ), false, false ),
-			'unknown page'    => array( 'admin.php', array( 'page' => 'formidable-something-new' ), false, true ),
+			'style editor'    => array( 'admin.php', array( 'page' => 'formidable-styles' ), true, false, true ),
+			'views list'      => array( 'edit.php', array( 'post_type' => 'frm_display' ), true, true, true ),
+			'form templates'  => array( 'admin.php', array( 'page' => 'formidable-form-templates' ), false, true, true ),
+			'entries'         => array( 'admin.php', array( 'page' => 'formidable-entries' ), false, false, false ),
+			'global settings' => array( 'admin.php', array( 'page' => 'formidable-settings' ), false, true, false ),
+			'import export'   => array( 'admin.php', array( 'page' => 'formidable-import' ), false, true, false ),
+			'add-ons'         => array( 'admin.php', array( 'page' => 'formidable-addons' ), false, false, false ),
+			'dashboard'       => array( 'admin.php', array( 'page' => 'formidable-dashboard' ), false, false, false ),
+			'unknown page'    => array( 'admin.php', array( 'page' => 'formidable-something-new' ), false, true, false ),
 		);
 	}
 
