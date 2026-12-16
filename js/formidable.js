@@ -3027,11 +3027,14 @@ function frmFrontFormJS() {
 	}
 
 	/**
+	 * Keep in sync with the pattern in FrmCurrencyHelper::prepare_price(), including the
+	 * leading minus sign, so a negative price keeps its sign on both sides.
+	 *
 	 * @param {Object} currency The currency object.
 	 * @return {RegExp} The regular expression object.
 	 */
 	function getRegexForPrice( currency ) {
-		let regexString = '[0-9,.';
+		let regexString = '[\\-]*[0-9,.';
 
 		if ( currency.thousand_separator !== '.' && currency.thousand_separator !== ',' ) {
 			regexString += currency.thousand_separator;

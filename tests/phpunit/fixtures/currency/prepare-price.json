@@ -250,5 +250,26 @@
         "decimal_separator": ",",
         "price": "1.234.567,89",
         "expected": "1234567.89"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "-5.50",
+        "expected": "-5.50"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "-1,030.21",
+        "expected": "-1030.21"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "-1.234,5",
+        "expected": "-1234.5"
     }
 ]
