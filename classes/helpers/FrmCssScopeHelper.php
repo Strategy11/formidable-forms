@@ -44,6 +44,8 @@ class FrmCssScopeHelper {
 				// Don't nest keyframes content
 				if ( str_contains( $rule, '@keyframes' ) ) {
 					$output[] = "\n" . $rule . ' {' . $inner_content . '}' . "\n";
+				} elseif ( $this->has_no_selectors( $rule ) ) {
+					$output[] = "\n" . rtrim( $rule ) . ' {' . $inner_content . '}' . "\n";
 				} else {
 					$output[] = "\n" . $rule . ' {';
 					$output[] = $this->nest( $inner_content, $class_name );
@@ -123,9 +125,13 @@ class FrmCssScopeHelper {
 				$closing_brace = $this->find_matching_brace( $css, $brace_pos );
 				$inner_content = substr( $css, $brace_pos + 1, $closing_brace - $brace_pos - 1 );
 
-				$output[] = "\n" . $rule . ' {';
-				$output[] = $this->unnest( $inner_content, $class_name );
-				$output[] = '}' . "\n";
+				if ( $this->has_no_selectors( $rule ) ) {
+					$output[] = "\n" . rtrim( $rule ) . ' {' . $inner_content . '}' . "\n";
+				} else {
+					$output[] = "\n" . $rule . ' {';
+					$output[] = $this->unnest( $inner_content, $class_name );
+					$output[] = '}' . "\n";
+				}
 
 				$i      = $closing_brace + 1;
 				$buffer = '';
@@ -160,6 +166,26 @@ class FrmCssScopeHelper {
 		}//end while
 
 		return implode( '', $output );
+	}
+
+	/**
+	 * Check if an at-rule holds declarations or descriptors instead of style rules, like
+	 * "@font-face" or "@page". Its block has no selectors to scope, so it is kept as it is.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $rule The at-rule prelude, like "@font-face" or "@media (max-width: 600px)".
+	 *
+	 * @return bool
+	 */
+	private function has_no_selectors( $rule ) {
+		if ( ! preg_match( '/^@([a-z-]+)/i', $rule, $matches ) ) {
+			return false;
+		}
+
+		$at_rules = array( 'font-face', 'page', 'counter-style', 'property', 'font-palette-values', 'font-feature-values', 'viewport' );
+
+		return in_array( strtolower( $matches[1] ), $at_rules, true );
 	}
 
 	/**
@@ -335,12 +361,15 @@ class FrmCssScopeHelper {
 		for ( $i = 0; $i < $length; $i++ ) {
 			$char = $selector[ $i ];
 
+			// An escaped character, like \" in a value or \( in a class name, is not a delimiter.
+			if ( '\\' === $char ) {
+				++$i;
+				continue;
+			}
+
 			// Brackets and whitespace inside a quoted attribute value are part of the value.
 			if ( '' !== $quote ) {
-				if ( '\\' === $char ) {
-					// An escaped character, like \", does not end the value.
-					++$i;
-				} elseif ( $char === $quote ) {
+				if ( $char === $quote ) {
 					$quote = '';
 				}
 

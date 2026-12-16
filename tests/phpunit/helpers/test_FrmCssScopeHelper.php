@@ -482,4 +482,39 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 		$this->assertStringContainsString( '.parent .child', $result );
 		$this->assertStringNotContainsString( $this->scope_name, $result );
 	}
+
+	/**
+	 * An escaped parenthesis outside quotes is part of the class name, so it does not change the nesting depth.
+	 */
+	public function test_nest_escaped_parenthesis_in_class_name() {
+		$result = $this->helper->nest( '.foo\\( .bar, .other { color: red; }', $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .foo\\( .bar', $result );
+		$this->assertStringContainsString( '.foo\\(.' . $this->scope_name . ' .bar', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .other', $result );
+		$this->assertStringContainsString( '.other.' . $this->scope_name, $result );
+
+		$result = $this->helper->nest( '.foo\\( .bar { color: red; }', $this->scope_name );
+
+		$this->assertStringContainsString( '.foo\\(.' . $this->scope_name . ' .bar', $result, 'The direct scope should go on the first compound selector.' );
+	}
+
+	/**
+	 * At-rules like @font-face and @page hold declarations, not style rules, so they are kept as they are.
+	 */
+	public function test_nest_unnest_keeps_declaration_only_at_rules() {
+		$css    = '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); } @page { margin: 1in; } .a { color: red; }';
+		$nested = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); }', $nested );
+		$this->assertStringContainsString( '@page { margin: 1in; }', $nested );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .a', $nested );
+
+		$unnested = $this->helper->unnest( $nested, $this->scope_name );
+
+		$this->assertStringContainsString( '@font-face { font-family: "X"; src: url(x.woff2) format("woff2"); }', $unnested );
+		$this->assertStringContainsString( '@page { margin: 1in; }', $unnested );
+
+		$this->assertSame( $nested, $this->helper->nest( $unnested, $this->scope_name ), 'A nest and unnest round trip should not change the CSS.' );
+	}
 }
