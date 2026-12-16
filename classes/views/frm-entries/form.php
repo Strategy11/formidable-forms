@@ -41,13 +41,15 @@ $frm_hide_fields = FrmAppHelper::get_post_param( 'frm_hide_fields_' . $form->id,
 
 ?>
 <div class="frm_form_fields <?php echo esc_attr( apply_filters( 'frm_form_fields_class', '', $values ) ); ?>">
-<fieldset>
+<fieldset role="none">
 <?php
+// The form wide fieldset stays for styling and scripts. Its role="none" stops screen readers from repeating the legend on every field.
+
 /**
  * @since 5.5.1
  */
 do_action( 'frm_before_title', compact( 'form' ) );
-echo FrmAppHelper::maybe_kses( FrmFormsHelper::replace_shortcodes( $values['before_html'], $form, $title, $description ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+echo FrmFormsHelper::hide_screen_reader_legend( FrmAppHelper::maybe_kses( FrmFormsHelper::replace_shortcodes( $values['before_html'], $form, $title, $description ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 ?>
 <div <?php echo wp_strip_all_tags( apply_filters( 'frm_fields_container_class', 'class="frm_fields_container"' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 <?php do_action( 'frm_after_title', compact( 'form' ) ); ?>
