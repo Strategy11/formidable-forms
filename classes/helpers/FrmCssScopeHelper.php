@@ -337,7 +337,13 @@ class FrmCssScopeHelper {
 
 			// Brackets and whitespace inside a quoted attribute value are part of the value.
 			if ( '' !== $quote ) {
-				$quote = $char === $quote ? '' : $quote;
+				if ( '\\' === $char ) {
+					// An escaped character, like \", does not end the value.
+					++$i;
+				} elseif ( $char === $quote ) {
+					$quote = '';
+				}
+
 				continue;
 			}
 

@@ -454,6 +454,25 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * An escaped quote inside a quoted attribute value does not end the value.
+	 */
+	public function test_nest_escaped_quote_in_quoted_attribute() {
+		$css    = 'a[title="x\\"y)"] b, a[title="x\\"y,z"] i { color: red; }';
+		$result = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x\\"y)"] b', $result );
+		$this->assertStringContainsString( 'a[title="x\\"y)"].' . $this->scope_name . ' b', $result );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' a[title="x\\"y,z"] i', $result );
+		$this->assertStringContainsString( 'a[title="x\\"y,z"].' . $this->scope_name . ' i', $result );
+		$this->assertSame( 4, substr_count( $result, $this->scope_name ), 'Each of the two selectors should get the descendant and direct scoped forms.' );
+
+		$unnested = $this->helper->unnest( $result, $this->scope_name );
+
+		$this->assertStringNotContainsString( $this->scope_name, $unnested );
+		$this->assertSame( 1, substr_count( $unnested, 'a[title="x\\"y)"] b' ) );
+	}
+
+	/**
 	 * Test unnesting a direct-scoped descendant selector.
 	 */
 	public function test_unnest_direct_scope_descendant() {

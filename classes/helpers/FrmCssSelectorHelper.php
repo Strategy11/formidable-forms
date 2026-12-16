@@ -41,7 +41,12 @@ class FrmCssSelectorHelper {
 			$char = $selector[ $i ];
 
 			if ( '' !== $quote ) {
-				$quote = $char === $quote ? '' : $quote;
+				if ( '\\' === $char && $i + 1 < $length ) {
+					// An escaped character, like \", does not end the value.
+					$char .= $selector[ ++$i ];
+				} elseif ( $char === $quote ) {
+					$quote = '';
+				}
 			} elseif ( '"' === $char || "'" === $char ) {
 				$quote = $char;
 			} elseif ( '(' === $char || '[' === $char ) {
