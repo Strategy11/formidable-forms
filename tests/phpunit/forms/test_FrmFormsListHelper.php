@@ -154,6 +154,11 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 		$this->assertStringContainsString( '<span class="screen-reader-text">Form Title</span></th>', $footer, 'The sortable footer header should keep its label.' );
 		$this->assertStringContainsString( '<span class="screen-reader-text">ID</span></th>', $footer, 'The footer header should keep its label.' );
 		$this->assertStringNotContainsString( '<a href=', $footer, 'The hidden footer header should not contain a focusable sort link.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should stay empty.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should not render a checkbox.' );
+		$this->assertMatchesRegularExpression(
+			'/<th[^>]*column-cb[^>]*><span class="screen-reader-text">Select All<\/span><\/th>/',
+			$footer,
+			'The footer checkbox header cell should keep a screen reader name.'
+		);
 	}
 }
