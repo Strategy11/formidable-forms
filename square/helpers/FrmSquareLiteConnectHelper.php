@@ -315,21 +315,13 @@ class FrmSquareLiteConnectHelper {
 	}
 
 	/**
-	 * @return string
-	 */
-	private static function get_mode_value() {
-		$settings = FrmSquareLiteAppHelper::get_settings();
-		return $settings->settings->test_mode ? 'test' : 'live';
-	}
-
-	/**
 	 * @param string $mode either 'auto', 'live', or 'test'.
 	 *
 	 * @return bool|string
 	 */
 	public static function get_merchant_id( $mode = 'auto' ) {
 		if ( 'auto' === $mode ) {
-			$mode = self::get_mode_value();
+			$mode = FrmSquareLiteAppHelper::active_mode();
 		}
 		return get_option( self::get_merchant_id_option_name( $mode ) );
 	}
@@ -584,7 +576,9 @@ class FrmSquareLiteConnectHelper {
 	 * @return bool
 	 */
 	public static function refund_payment( $receipt_id ) {
-		$data = self::post_with_authenticated_body( 'refund_payment', array( 'receipt_id' => $receipt_id ) );
+		$record      = ( new FrmTransLitePayment() )->get_one_by( $receipt_id, 'receipt_id' );
+		$credentials = isset( $record->test ) ? self::get_body_for_mode( $record->test ? 'test' : 'live' ) : array();
+		$data        = self::post_with_authenticated_body( 'refund_payment', array_merge( $credentials, compact( 'receipt_id' ) ) );
 		return is_object( $data );
 	}
 
@@ -636,6 +630,11 @@ class FrmSquareLiteConnectHelper {
 
 		if ( false === $data || empty( $data->event_ids ) ) {
 			return array();
+		}
+
+		$mode = FrmSquareLiteAppHelper::active_mode();
+		if ( isset( $data->events_by_mode->$mode, $data->events_by_mode->unknown ) ) {
+			return array_merge( $data->events_by_mode->$mode, $data->events_by_mode->unknown );
 		}
 
 		return $data->event_ids;
@@ -697,7 +696,9 @@ class FrmSquareLiteConnectHelper {
 	 * @return bool
 	 */
 	public static function cancel_subscription( $subscription_id ) {
-		return false !== self::post_with_authenticated_body( 'cancel_subscription', compact( 'subscription_id' ) );
+		$record      = ( new FrmTransLiteSubscription() )->get_one_by( $subscription_id, 'sub_id' );
+		$credentials = isset( $record->test ) ? self::get_body_for_mode( $record->test ? 'test' : 'live' ) : array();
+		return false !== self::post_with_authenticated_body( 'cancel_subscription', array_merge( $credentials, compact( 'subscription_id' ) ) );
 	}
 
 	/**

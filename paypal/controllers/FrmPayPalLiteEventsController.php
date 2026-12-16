@@ -68,13 +68,32 @@ class FrmPayPalLiteEventsController {
 	public function process_events() {
 		$this->flush_response();
 
-		$unprocessed_event_ids = FrmPayPalLiteConnectHelper::get_unprocessed_event_ids();
-
-		if ( $unprocessed_event_ids ) {
-			$this->process_event_ids( $unprocessed_event_ids );
-		}
-
+		$this->poll_connect_events();
 		wp_send_json_success();
+	}
+
+	/**
+	 * Process each connected merchant's queue in its own environment.
+	 *
+	 * @return void
+	 */
+	private function poll_connect_events() {
+		foreach ( array( 'live', 'test' ) as $mode ) {
+			if ( ! FrmPayPalLiteConnectHelper::get_merchant_id( $mode ) ) {
+				continue;
+			}
+
+			// Use the same credentials to poll, fetch, handle and acknowledge this queue.
+			$event_mode = static function () use ( $mode ) {
+				return $mode;
+			};
+			add_filter( 'frm_paypal_active_mode', $event_mode, PHP_INT_MAX );
+			try {
+				$this->process_event_ids( FrmPayPalLiteConnectHelper::get_unprocessed_event_ids() );
+			} finally {
+				remove_filter( 'frm_paypal_active_mode', $event_mode, PHP_INT_MAX );
+			}
+		}
 	}
 
 	/**

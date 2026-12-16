@@ -47,7 +47,16 @@ class FrmPayPalLiteAppHelper {
 	 * @psalm-return 'live'|'test'
 	 */
 	public static function active_mode() {
-		return self::get_settings()->settings->test_mode ? 'test' : 'live';
+		$mode = self::get_settings()->settings->test_mode ? 'test' : 'live';
+
+		/**
+		 * Filter the PayPal mode for the current request.
+		 *
+		 * @param string $mode The configured payment mode.
+		 */
+		$filtered_mode = apply_filters( 'frm_paypal_active_mode', $mode );
+
+		return in_array( $filtered_mode, array( 'live', 'test' ), true ) ? $filtered_mode : $mode;
 	}
 
 	/**

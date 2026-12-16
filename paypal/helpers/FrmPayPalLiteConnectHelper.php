@@ -667,21 +667,13 @@ class FrmPayPalLiteConnectHelper {
 	}
 
 	/**
-	 * @return string
-	 */
-	private static function get_mode_value() {
-		$settings = FrmPayPalLiteAppHelper::get_settings();
-		return $settings->settings->test_mode ? 'test' : 'live';
-	}
-
-	/**
 	 * @param string $mode either 'auto', 'live', or 'test'.
 	 *
 	 * @return bool|string
 	 */
 	public static function get_merchant_id( $mode = 'auto' ) {
 		if ( 'auto' === $mode ) {
-			$mode = self::get_mode_value();
+			$mode = FrmPayPalLiteAppHelper::active_mode();
 		}
 		return get_option( self::get_merchant_id_option_name( $mode ) );
 	}
@@ -943,6 +935,11 @@ class FrmPayPalLiteConnectHelper {
 		/**
 		 * @var array $data->event_ids
 		 */
+		$mode = FrmPayPalLiteAppHelper::active_mode();
+		if ( isset( $data->events_by_mode->$mode, $data->events_by_mode->unknown ) ) {
+			return array_merge( $data->events_by_mode->$mode, $data->events_by_mode->unknown );
+		}
+
 		return $data->event_ids;
 	}
 
@@ -1095,7 +1092,9 @@ class FrmPayPalLiteConnectHelper {
 	 * @return false|object
 	 */
 	public static function refund_payment( $capture_id ) {
-		return self::post_with_authenticated_body( 'refund_capture', array( 'capture_id' => $capture_id ) );
+		$record      = ( new FrmTransLitePayment() )->get_one_by( $capture_id, 'receipt_id' );
+		$credentials = isset( $record->test ) ? self::get_body_for_mode( $record->test ? 'test' : 'live' ) : array();
+		return self::post_with_authenticated_body( 'refund_capture', array_merge( $credentials, compact( 'capture_id' ) ) );
 	}
 
 	/**
@@ -1104,7 +1103,9 @@ class FrmPayPalLiteConnectHelper {
 	 * @return false|object
 	 */
 	public static function cancel_subscription( $subscription_id ) {
-		return self::post_with_authenticated_body( 'cancel_subscription', compact( 'subscription_id' ) );
+		$record      = ( new FrmTransLiteSubscription() )->get_one_by( $subscription_id, 'sub_id' );
+		$credentials = isset( $record->test ) ? self::get_body_for_mode( $record->test ? 'test' : 'live' ) : array();
+		return self::post_with_authenticated_body( 'cancel_subscription', array_merge( $credentials, compact( 'subscription_id' ) ) );
 	}
 
 	/**
