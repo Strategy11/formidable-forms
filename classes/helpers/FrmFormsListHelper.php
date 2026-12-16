@@ -127,6 +127,7 @@ class FrmFormsListHelper extends FrmListHelper {
 		$this->total_items  = $total_items;
 		$this->entry_counts = array();
 
+		// A spam filter can choose a different rule for each form, so count those forms individually.
 		if ( $this->items && ! has_filter( 'frm_exclude_spam_entries' ) ) {
 			$form_ids           = wp_list_pluck( $this->items, 'id' );
 			$where              = FrmSpamEntriesHelper::exclude_spam( array( 'form_id' => $form_ids ), '' );
