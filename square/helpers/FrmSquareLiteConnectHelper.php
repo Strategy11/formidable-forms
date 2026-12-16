@@ -631,7 +631,10 @@ class FrmSquareLiteConnectHelper {
 	/**
 	 * Get the queue in server order. Older servers only return event IDs.
 	 *
+	 * @since x.x
+	 *
 	 * @param string $mode The merchant environment.
+	 *
 	 * @return array
 	 */
 	public static function get_event_queue( $mode ) {
@@ -646,8 +649,11 @@ class FrmSquareLiteConnectHelper {
 	}
 
 	/**
+	 * @since x.x
+	 *
 	 * @param string $event_id The last consecutive completed event.
 	 * @param string $mode The merchant environment.
+	 *
 	 * @return void
 	 */
 	public static function set_last_processed_event_id( $event_id, $mode ) {

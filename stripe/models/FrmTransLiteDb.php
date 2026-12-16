@@ -199,10 +199,13 @@ class FrmTransLiteDb {
 	/**
 	 * Find the local transaction identified by a gateway event.
 	 *
+	 * @since x.x
+	 *
 	 * @param string $id The receipt or subscription ID.
 	 * @param string $field The ID column to match.
 	 * @param string $gateway The payment gateway.
 	 * @param string $mode The event environment.
+	 *
 	 * @return object|null
 	 */
 	public function get_gateway_record( $id, $field, $gateway, $mode ) {

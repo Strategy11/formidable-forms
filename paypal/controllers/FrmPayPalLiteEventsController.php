@@ -220,6 +220,8 @@ class FrmPayPalLiteEventsController {
 	 * still return is never fetched or handled again. A count limit could drop an event that is
 	 * still pending, for example one that belongs to another site and is never acknowledged.
 	 *
+	 * @since x.x
+	 *
 	 * @return array<int|string, int>
 	 */
 	private function get_handled_events() {
