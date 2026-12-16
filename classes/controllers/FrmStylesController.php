@@ -953,7 +953,7 @@ class FrmStylesController {
 		if ( $single_style_settings ) {
 			// If the single style settings are passed, return the custom CSS from the single style settings.
 			if ( ! empty( $single_style_settings['single_style_custom_css'] ) && ! empty( $single_style_settings['enable_style_custom_css'] ) ) {
-				return $single_style_settings['single_style_custom_css'];
+				return self::scope_single_style_custom_css( $single_style_settings['single_style_custom_css'], $single_style_settings );
 			}
 
 			return '';
@@ -970,6 +970,31 @@ class FrmStylesController {
 		$style     = $frm_style->get_default_style();
 
 		return $style->post_content['custom_css'];
+	}
+
+	/**
+	 * Scope a style's Custom CSS to the style, so it only reaches the forms that use the style.
+	 *
+	 * The styler scopes Custom CSS when a style is saved, but a style saved another way, like the
+	 * update-style ability, keeps the CSS as it was sent. Scoping CSS that is already scoped changes nothing.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $css      The style's Custom CSS.
+	 * @param array  $settings The style settings, with the style_class from FrmStylesHelper::get_settings_for_output().
+	 *
+	 * @return string
+	 */
+	private static function scope_single_style_custom_css( $css, $settings ) {
+		$style_class = explode( '.', $settings['style_class'] ?? '' )[0];
+
+		if ( ! str_starts_with( $style_class, 'frm_style_' ) ) {
+			return $css;
+		}
+
+		$css_scope_helper = new FrmCssScopeHelper();
+
+		return $css_scope_helper->nest( $css_scope_helper->unnest( $css, $style_class ), $style_class );
 	}
 
 	/**

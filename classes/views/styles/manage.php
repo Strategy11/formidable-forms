@@ -65,7 +65,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					/**
 					 * @param stdClass       $form
 					 * @param array          $style_labels
-					 * @param WP_Post        $default_style
+					 * @param WP_Post|null   $default_style
 					 * @param string         $row_view_file_path
 					 *
 					 * @return void
@@ -75,7 +75,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 						if ( 1 === $active_style_id ) {
 							// Use the default style
-							$active_style_id = $default_style->ID;
+							$active_style_id = $default_style->ID ?? 0;
 						}
 
 						include $row_view_file_path;
