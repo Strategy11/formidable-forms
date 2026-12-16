@@ -352,6 +352,69 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * A style's Custom CSS saved without the styler, like through the update-style ability, is not scoped yet.
+	 * It must be scoped when it is printed, or it reaches every form on the site.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_scopes_unscoped_style_css() {
+		$settings = $this->get_single_style_settings( '.frm_repeat_buttons:not(.frm_hidden) { display:flex; }' );
+		$css      = FrmStylesController::get_custom_css( $settings );
+
+		$this->assertStringContainsString( '.frm_style_test1 .frm_repeat_buttons:not(.frm_hidden)', $css );
+		$this->assertStringContainsString( '.frm_repeat_buttons.frm_style_test1:not(.frm_hidden)', $css );
+
+		foreach ( FrmCssSelectorHelper::split_selector_list( strstr( $css, '{', true ) ) as $selector ) {
+			$this->assertStringContainsString( 'frm_style_test1', $selector, 'No selector should be left without the style class.' );
+		}
+	}
+
+	/**
+	 * Custom CSS saved from the styler is already scoped, and is printed as it was saved.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_keeps_scoped_style_css() {
+		$css_scope_helper = new FrmCssScopeHelper();
+		$scoped_css       = $css_scope_helper->nest( '.ps-cards :is(.frm_radio,.frm_checkbox) > label { margin:0; }', 'frm_style_test1' );
+
+		$this->assertSame( $scoped_css, FrmStylesController::get_custom_css( $this->get_single_style_settings( $scoped_css ) ) );
+	}
+
+	/**
+	 * Without a saved style class, like in a preview of an unnamed style, the Custom CSS is printed as it is.
+	 * Disabled Custom CSS is not printed.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_without_style_class() {
+		$css      = '.frm_repeat_buttons { display:flex; }';
+		$settings = $this->get_single_style_settings( $css );
+
+		$settings['style_class'] = 'with_frm_style';
+		$this->assertSame( $css, FrmStylesController::get_custom_css( $settings ) );
+
+		$settings['enable_style_custom_css'] = 0;
+		$this->assertSame( '', FrmStylesController::get_custom_css( $settings ) );
+	}
+
+	/**
+	 * @param string $css The style's Custom CSS.
+	 *
+	 * @return array
+	 */
+	private function get_single_style_settings( $css ) {
+		return array(
+			'single_style_custom_css' => $css,
+			'enable_style_custom_css' => 1,
+			'style_class'             => 'frm_style_test1.with_frm_style',
+		);
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function submit_style_toggle_provider() {
