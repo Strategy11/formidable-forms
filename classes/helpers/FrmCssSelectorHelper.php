@@ -40,8 +40,13 @@ class FrmCssSelectorHelper {
 		for ( $i = 0; $i < $length; $i++ ) {
 			$char = $selector[ $i ];
 
-			if ( '' !== $quote ) {
-				$quote = $char === $quote ? '' : $quote;
+			if ( '\\' === $char && $i + 1 < $length ) {
+				// An escaped character, like \" in a value or \( in a class name, is not a delimiter.
+				$char .= $selector[ ++$i ];
+			} elseif ( '' !== $quote ) {
+				if ( $char === $quote ) {
+					$quote = '';
+				}
 			} elseif ( '"' === $char || "'" === $char ) {
 				$quote = $char;
 			} elseif ( '(' === $char || '[' === $char ) {

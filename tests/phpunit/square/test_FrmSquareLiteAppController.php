@@ -249,6 +249,252 @@ class test_FrmSquareLiteAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * Square's verifyBuyer throws "An unexpected error occurred while verifying buyer" for an
+	 * empty or unknown countryCode, and the buyer cannot pay. An unmapped country used to be
+	 * sent as an empty string, so the code has to be left out instead.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_leaves_out_an_unknown_country() {
+		$field_id = $this->create_address_field( 'international' );
+		$details  = $this->add_address_data( $this->address( 'Narnia' ), $field_id );
+
+		$this->assertArrayNotHasKey( 'countryCode', $details );
+		$this->assertSame( array( '1 Main St', '' ), $details['addressLines'] );
+		$this->assertSame( 'London', $details['city'] );
+
+		$details = $this->add_address_data( $this->address( '' ), $field_id );
+
+		$this->assertArrayNotHasKey( 'countryCode', $details, 'A country left blank must not be sent as an empty code.' );
+
+		$details = $this->add_address_data( $this->address( 'United Kingdom' ), $field_id );
+
+		$this->assertSame( 'GB', $details['countryCode'] );
+	}
+
+	/**
+	 * A posted address without some of its keys sent null values and logged a warning for each.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_fills_missing_address_keys() {
+		$field_id = $this->create_address_field( 'international' );
+		$details  = $this->add_address_data(
+			array(
+				'line1' => '1 Main St',
+				'line2' => '',
+			),
+			$field_id
+		);
+
+		$this->assertSame( '', $details['city'] );
+		$this->assertSame( '', $details['state'] );
+		$this->assertSame( '', $details['postalCode'] );
+		$this->assertArrayNotHasKey( 'countryCode', $details );
+	}
+
+	/**
+	 * A US address field has no country dropdown, so its country is always US.
+	 *
+	 * @see FrmSquareLiteAppController::maybe_add_address_data
+	 */
+	public function test_maybe_add_address_data_uses_us_for_a_us_address() {
+		$field_id = $this->create_address_field( 'us' );
+		$details  = $this->add_address_data( $this->address( '' ), $field_id );
+
+		$this->assertSame( 'US', $details['countryCode'] );
+	}
+
+	/**
+	 * The subscription request reads the same billing contact, which leaves out countryCode
+	 * for a blank or unknown country. Reading it anyway logged an "Undefined array key"
+	 * warning and sent a null country to the connect server.
+	 *
+	 * @see FrmSquareLiteActionsController::trigger_recurring_payment
+	 */
+	public function test_trigger_recurring_payment_leaves_out_an_unknown_country() {
+		$field_id = $this->create_address_field( 'international' );
+		$warnings = array();
+		$address  = $this->get_subscription_address( $field_id, '', $warnings );
+
+		$this->assertArrayNotHasKey( 'country', $address );
+		$this->assertSame( '1 Main St', $address['addressLine1'] );
+		$this->assertSame( array(), $warnings );
+
+		$address = $this->get_subscription_address( $field_id, 'United Kingdom', $warnings );
+
+		$this->assertSame( 'GB', $address['country'] );
+		$this->assertSame( array(), $warnings );
+	}
+
+	/**
+	 * @dataProvider country_code_provider
+	 *
+	 * @param mixed  $country
+	 * @param string $expected
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'country_code_provider' )]
+	public function test_get_country_code_for_verification( $country, $expected ) {
+		$this->assertSame( $expected, $this->run_private_method( array( 'FrmSquareLiteAppController', 'get_country_code_for_verification' ), array( $country ) ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function country_code_provider() {
+		return array(
+			'English name'           => array( 'United Kingdom', 'GB' ),
+			'name with a diacritic'  => array( "Côte d'Ivoire", 'CI' ),
+			'different letter case'  => array( 'germany', 'DE' ),
+			'surrounding whitespace' => array( ' Germany ', 'DE' ),
+			'uppercase ISO code'     => array( 'GB', 'GB' ),
+			'lowercase ISO code'     => array( 'gb', 'GB' ),
+			'unknown two letters'    => array( 'ZZ', '' ),
+			'unknown name'           => array( 'Narnia', '' ),
+			'empty'                  => array( '', '' ),
+			'not a string'           => array( array( 'GB' ), '' ),
+		);
+	}
+
+	/**
+	 * The address field posts the country name from its dropdown, and the dropdown is
+	 * translated on a non-English site. Only English names used to be matched.
+	 */
+	public function test_get_country_code_for_verification_matches_a_translated_name() {
+		$filter = function ( $translation, $text, $domain ) {
+			return 'formidable' === $domain && 'Germany' === $text ? 'Deutschland' : $translation;
+		};
+		add_filter( 'gettext', $filter, 10, 3 );
+
+		$code = $this->run_private_method( array( 'FrmSquareLiteAppController', 'get_country_code_for_verification' ), array( 'Deutschland' ) );
+
+		remove_filter( 'gettext', $filter, 10 );
+
+		$this->assertSame( 'DE', $code );
+	}
+
+	/**
+	 * @param string $address_type
+	 *
+	 * @return int
+	 */
+	private function create_address_field( $address_type ) {
+		return $this->factory->field->create(
+			array(
+				'form_id'       => $this->factory->form->create(),
+				'type'          => 'address',
+				'field_options' => array( 'address_type' => $address_type ),
+			)
+		);
+	}
+
+	/**
+	 * @param string $country
+	 *
+	 * @return array
+	 */
+	private function address( $country ) {
+		return array(
+			'line1'   => '1 Main St',
+			'line2'   => '',
+			'city'    => 'London',
+			'state'   => '',
+			'zip'     => 'SW1A 1AA',
+			'country' => $country,
+		);
+	}
+
+	/**
+	 * @param array $address
+	 * @param int   $field_id
+	 *
+	 * @return array The billing contact details with the address added.
+	 */
+	private function add_address_data( $address, $field_id ) {
+		$details = array( 'givenName' => 'Jane' );
+
+		$this->run_private_method( array( 'FrmSquareLiteAppController', 'maybe_add_address_data' ), array( &$details, $address, $field_id ) );
+
+		return $details;
+	}
+
+	/**
+	 * Run a subscription payment with a posted address, and catch the request
+	 * before it reaches the connect server.
+	 *
+	 * @param int    $field_id The address field.
+	 * @param string $country  The posted country.
+	 * @param array  $warnings Filled with any PHP warning or notice raised on the way.
+	 *
+	 * @return array The customer address sent to create_subscription.
+	 */
+	private function get_subscription_address( $field_id, $country, &$warnings ) {
+		$merchant_option = $this->run_private_method( array( 'FrmSquareLiteConnectHelper', 'get_merchant_id_option_name' ) );
+		update_option( $merchant_option, 'test-merchant' );
+
+		$_POST              = array(
+			'item_meta' => array( $field_id => $this->address( $country ) ),
+		);
+		$card_nonce         = 'cnon:card-nonce-ok';
+		$verification_value = 'verf:test';
+		// Assigned separately so Mago does not read the token values as literal passwords.
+		$_POST['square-token']              = $card_nonce;
+		$_POST['square-verification-token'] = $verification_value;
+
+		$action = (object) array(
+			'ID'           => 0,
+			'menu_order'   => 0,
+			'post_content' => array(
+				'currency'             => 'usd',
+				'email'                => 'jane@example.com',
+				'billing_first_name'   => '',
+				'billing_last_name'    => '',
+				'billing_address'      => $field_id,
+				'description'          => 'Monthly plan',
+				'trial_interval_count' => 0,
+				'payment_limit'        => '',
+				'repeat_cadence'       => 'MONTHLY',
+			),
+		);
+		$atts   = array(
+			'action' => $action,
+			'entry'  => (object) array(
+				'id'      => 0,
+				'form_id' => 0,
+			),
+			'amount' => '10.00',
+		);
+
+		$info   = array();
+		$filter = function ( $preempt, $args ) use ( &$info ) {
+			$info = $args['body']['info'];
+			return new WP_Error( 'frm_test', 'Request stopped by the test.' );
+		};
+		add_filter( 'pre_http_request', $filter, 10, 2 );
+
+		$warnings = array();
+		set_error_handler(
+			function ( $errno, $errstr ) use ( &$warnings ) {
+				$warnings[] = $errstr;
+				return true;
+			},
+			E_WARNING | E_NOTICE
+		);
+
+		try {
+			$this->run_private_method( array( 'FrmSquareLiteActionsController', 'trigger_recurring_payment' ), array( $atts ) );
+		} finally {
+			restore_error_handler();
+			remove_filter( 'pre_http_request', $filter, 10 );
+			delete_option( $merchant_option );
+		}
+
+		$this->assertArrayHasKey( 'address', $info['customer'], 'The address was not sent to create_subscription.' );
+
+		return $info['customer']['address'];
+	}
+
+	/**
 	 * @param int    $form_id
 	 * @param string $amount     The amount setting, either a literal or a field shortcode.
 	 * @param string $currency   The three letter currency code.
