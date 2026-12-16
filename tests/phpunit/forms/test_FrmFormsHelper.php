@@ -755,6 +755,12 @@ class test_FrmFormsHelper extends FrmUnitTest {
 
 		$already_hidden = '<legend class="frm_screen_reader" aria-hidden="false">Contact</legend>';
 		$this->assertSame( $already_hidden, FrmFormsHelper::hide_screen_reader_legend( $already_hidden ), 'An existing aria-hidden attribute should not be duplicated.' );
+
+		$spaced_hidden = '<legend aria-hidden = "false" class="frm_screen_reader">Contact</legend>';
+		$this->assertSame( $spaced_hidden, FrmFormsHelper::hide_screen_reader_legend( $spaced_hidden ), 'An existing aria-hidden with spaces around = should not be duplicated.' );
+
+		$similar_class = '<legend class="frm_screen_reader-custom">Contact</legend>';
+		$this->assertSame( $similar_class, FrmFormsHelper::hide_screen_reader_legend( $similar_class ), 'A class that only starts with frm_screen_reader should not change.' );
 	}
 
 	/**
@@ -767,6 +773,16 @@ class test_FrmFormsHelper extends FrmUnitTest {
 		$this->assertSame( ' aria-label="Preview"', FrmFormsHelper::maybe_add_form_aria_label( ' aria-label="Preview"', $form ), 'An existing aria-label should win.' );
 		$this->assertSame( ' aria-labelledby="t"', FrmFormsHelper::maybe_add_form_aria_label( ' aria-labelledby="t"', $form ), 'An existing aria-labelledby should win.' );
 		$this->assertSame( '', FrmFormsHelper::maybe_add_form_aria_label( '', (object) array( 'name' => '' ) ), 'A form without a name gets no label.' );
+		$this->assertSame(
+			' aria-label = "Preview"',
+			FrmFormsHelper::maybe_add_form_aria_label( ' aria-label = "Preview"', $form ),
+			'An existing aria-label with spaces around = should win.'
+		);
+		$this->assertSame(
+			' data-aria-label="x" aria-label="Contact &quot;Us&quot; now"',
+			FrmFormsHelper::maybe_add_form_aria_label( ' data-aria-label="x"', $form ),
+			'A data-aria-label attribute is not a label.'
+		);
 	}
 
 	public function test_rendered_form_fieldset_does_not_name_a_group() {
@@ -777,5 +793,18 @@ class test_FrmFormsHelper extends FrmUnitTest {
 		$this->assertStringContainsString( '<fieldset role="none">', $html );
 		$this->assertStringContainsString( 'aria-label="' . esc_attr( $form->name ) . '"', $html );
 		$this->assertStringContainsString( '<legend aria-hidden="true" class="frm_screen_reader">', $html );
+	}
+
+	public function test_rendered_form_without_form_tag_keeps_fieldset_group() {
+		$form_id = $this->factory->form->get_id_by_key( $this->contact_form_key );
+
+		add_filter( 'frm_include_form_tag', '__return_false' );
+		$html = FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) );
+		remove_filter( 'frm_include_form_tag', '__return_false' );
+
+		$this->assertStringNotContainsString( '<form ', $html );
+		$this->assertStringContainsString( '<fieldset>', $html, 'Without a form tag the fieldset should still name a group.' );
+		$this->assertStringNotContainsString( 'role="none"', $html );
+		$this->assertStringContainsString( '<legend class="frm_screen_reader">', $html, 'Without a form tag the legend should stay readable.' );
 	}
 }

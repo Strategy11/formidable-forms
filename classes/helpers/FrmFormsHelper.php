@@ -1320,7 +1320,7 @@ BEFORE_HTML;
 		}
 
 		return preg_replace(
-			'/<legend(?=[^>]*\bclass=["\'][^"\']*\bfrm_screen_reader\b)(?![^>]*\baria-hidden=)/i',
+			'/<legend(?=[^>]*(?<![\w-])class\s*=\s*["\'][^"\']*(?<![\w-])frm_screen_reader(?![\w-]))(?![^>]*(?<![\w-])aria-hidden\s*=)/i',
 			'<legend aria-hidden="true"',
 			$html
 		);
@@ -1337,7 +1337,7 @@ BEFORE_HTML;
 	 * @return string
 	 */
 	public static function maybe_add_form_aria_label( $attributes, $form ) {
-		if ( '' === trim( wp_strip_all_tags( (string) $form->name ) ) || preg_match( '/\baria-label(ledby)?=/i', $attributes ) ) {
+		if ( '' === trim( wp_strip_all_tags( (string) $form->name ) ) || preg_match( '/(?<![\w-])aria-label(ledby)?\s*=/i', $attributes ) ) {
 			return $attributes;
 		}
 

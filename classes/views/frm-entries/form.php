@@ -41,15 +41,25 @@ $frm_hide_fields = FrmAppHelper::get_post_param( 'frm_hide_fields_' . $form->id,
 
 ?>
 <div class="frm_form_fields <?php echo esc_attr( apply_filters( 'frm_form_fields_class', '', $values ) ); ?>">
-<fieldset role="none">
 <?php
 // The form wide fieldset stays for styling and scripts. Its role="none" stops screen readers from repeating the legend on every field.
-
+// Without a form tag (frm_include_form_tag returns false) nothing else names the form, so the fieldset group and its legend are kept.
+$frm_has_form_tag   = ! isset( $include_form_tag ) || $include_form_tag;
+$frm_fieldset_attrs = $frm_has_form_tag ? array( 'role' => 'none' ) : array();
+?>
+<fieldset<?php FrmAppHelper::array_to_html_params( $frm_fieldset_attrs, true ); ?>>
+<?php
 /**
  * @since 5.5.1
  */
 do_action( 'frm_before_title', compact( 'form' ) );
-echo FrmFormsHelper::hide_screen_reader_legend( FrmAppHelper::maybe_kses( FrmFormsHelper::replace_shortcodes( $values['before_html'], $form, $title, $description ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+$frm_before_html = FrmAppHelper::maybe_kses( FrmFormsHelper::replace_shortcodes( $values['before_html'], $form, $title, $description ) );
+
+if ( $frm_has_form_tag ) {
+	$frm_before_html = FrmFormsHelper::hide_screen_reader_legend( $frm_before_html );
+}
+
+echo $frm_before_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 ?>
 <div <?php echo wp_strip_all_tags( apply_filters( 'frm_fields_container_class', 'class="frm_fields_container"' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 <?php do_action( 'frm_after_title', compact( 'form' ) ); ?>
