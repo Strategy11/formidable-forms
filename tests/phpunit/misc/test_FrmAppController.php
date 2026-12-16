@@ -291,6 +291,67 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmAppController::get_admin_js_dependencies
+	 * @covers FrmAppController::page_has_embed_modal
+	 * @covers FrmAppController::page_uses_multiselect
+	 *
+	 * @dataProvider admin_js_dependency_cases
+	 *
+	 * @param string $admin_file         The admin file being loaded.
+	 * @param array  $query              The query string parameters.
+	 * @param bool   $expect_embed       True if the embed modal script should load.
+	 * @param bool   $expect_multiselect True if the multiselect script should load.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'admin_js_dependency_cases' )]
+	public function test_get_admin_js_dependencies( $admin_file, $query, $expect_embed, $expect_multiselect ) {
+		global $pagenow;
+		$saved_pagenow = $pagenow;
+		$saved_get     = $_GET;
+		$_GET          = $query;
+		$pagenow       = $admin_file; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$page          = $query['page'] ?? '';
+
+		try {
+			$dependencies = $this->run_private_method(
+				array( 'FrmAppController', 'get_admin_js_dependencies' ),
+				array( $page, FrmAppHelper::plugin_url(), FrmAppHelper::plugin_version() )
+			);
+		} finally {
+			$_GET    = $saved_get;
+			$pagenow = $saved_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+
+		$this->assertSame( $expect_embed, in_array( 'formidable_embed', $dependencies, true ), 'The embed modal script was loaded on the wrong screen.' );
+		$this->assertSame( $expect_multiselect, in_array( 'bootstrap-multiselect', $dependencies, true ), 'The multiselect script was loaded on the wrong screen.' );
+	}
+
+	/**
+	 * @return array<string, array{string, array, bool, bool}>
+	 */
+	public static function admin_js_dependency_cases() {
+		return array(
+			'forms list'      => array( 'admin.php', array( 'page' => 'formidable' ), true, true ),
+			'form builder'    => array(
+				'admin.php',
+				array(
+					'page'       => 'formidable',
+					'frm_action' => 'edit',
+				),
+				true,
+				true,
+			),
+			'style editor'    => array( 'admin.php', array( 'page' => 'formidable-styles' ), true, false ),
+			'views list'      => array( 'edit.php', array( 'post_type' => 'frm_display' ), true, true ),
+			'entries'         => array( 'admin.php', array( 'page' => 'formidable-entries' ), false, false ),
+			'global settings' => array( 'admin.php', array( 'page' => 'formidable-settings' ), false, true ),
+			'import export'   => array( 'admin.php', array( 'page' => 'formidable-import' ), false, true ),
+			'add-ons'         => array( 'admin.php', array( 'page' => 'formidable-addons' ), false, false ),
+			'dashboard'       => array( 'admin.php', array( 'page' => 'formidable-dashboard' ), false, false ),
+			'unknown page'    => array( 'admin.php', array( 'page' => 'formidable-something-new' ), false, true ),
+		);
+	}
+
+	/**
 	 * @covers FrmAppController::maybe_remove_command_palette
 	 *
 	 * @dataProvider command_palette_cases
