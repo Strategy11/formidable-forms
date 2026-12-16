@@ -824,7 +824,6 @@ class FrmAppController {
 		if ( str_starts_with( $page, 'formidable' ) || ( $pagenow === 'edit.php' && $post_type === 'frm_display' ) ) {
 			self::enqueue_global_settings_scripts( $page );
 
-			wp_enqueue_script( 'admin-widgets' );
 			wp_enqueue_style( 'widgets' );
 			self::maybe_deregister_popper1();
 			wp_enqueue_script( 'formidable_admin' );
@@ -928,8 +927,6 @@ class FrmAppController {
 			'formidable_admin_global',
 			'jquery',
 			'jquery-ui-core',
-			'jquery-ui-draggable',
-			'jquery-ui-sortable',
 			'bootstrap_tooltip',
 			'wp-i18n',
 			// Required in WP versions older than 5.7
@@ -950,14 +947,25 @@ class FrmAppController {
 			$dependencies[] = 'formidable-color-picker';
 		}
 
+		if ( 'formidable-views-editor' === $page ) {
+			// Older versions of the Views editor use these without declaring them.
+			$dependencies = array_merge( $dependencies, self::get_drag_and_drop_js_dependencies() );
+		}
+
 		$page_script = self::get_admin_page_script( $page );
 
 		if ( ! $page_script ) {
 			return $dependencies;
 		}
 
+		$page_script_dependencies = array( 'jquery', 'wp-hooks', 'wp-i18n' );
+
+		if ( 'formidable_builder' === $page_script ) {
+			$page_script_dependencies = array_merge( $page_script_dependencies, self::get_drag_and_drop_js_dependencies() );
+		}
+
 		// Register page hooks before the shared script creates the public admin API.
-		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', array( 'jquery', 'wp-hooks', 'wp-i18n' ), $version, true );
+		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', $page_script_dependencies, $version, true );
 		wp_set_script_translations( $page_script, 'formidable' );
 		$dependencies[] = $page_script;
 
@@ -1009,6 +1017,19 @@ class FrmAppController {
 		);
 
 		return ! in_array( $page, $pages_without_multiselect, true );
+	}
+
+	/**
+	 * Get the jQuery UI scripts that drag and drop needs.
+	 *
+	 * These load only where something is dragged, never on every Formidable admin page.
+	 *
+	 * @since x.x
+	 *
+	 * @return string[]
+	 */
+	private static function get_drag_and_drop_js_dependencies() {
+		return array( 'jquery-ui-sortable', 'jquery-ui-draggable', 'jquery-ui-droppable' );
 	}
 
 	/**
