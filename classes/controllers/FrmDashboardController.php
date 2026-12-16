@@ -78,7 +78,7 @@ class FrmDashboardController {
 		return new FrmDashboardHelper(
 			array(
 				'counters'           => array(
-					'counters' => self::view_args_counters( FrmForm::get_latest_form(), $counters_value ),
+					'counters' => self::view_args_counters( $counters_value ),
 				),
 				'license'            => array(),
 				'get_free_templates' => array(),
@@ -130,13 +130,12 @@ class FrmDashboardController {
 	/**
 	 * Init top counters widgets view args used to construct FrmDashboardHelper.
 	 *
-	 * @param false|object $latest_available_form If a form is available, we utilize its ID to direct the 'Create New Entry' link of the entries counter CTA when no entries exist.
-	 * @param array        $counters_value The counter values for "Total Forms" & "Total Entries".
+	 * @param array $counters_value The total form and entry counts.
 	 *
 	 * @return array
 	 */
-	private static function view_args_counters( $latest_available_form, $counters_value ) {
-		$add_entry_cta_link = false !== $latest_available_form && isset( $latest_available_form->id ) ? admin_url( 'admin.php?page=formidable-entries&frm_action=new&form=' . $latest_available_form->id ) : ''; // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+	private static function view_args_counters( $counters_value ) {
+		$add_entry_link = self::get_add_entry_link( $counters_value['entries'] );
 
 		$lite_counters = array(
 			self::view_args_build_counter( __( 'Total Forms', 'formidable' ), array(), $counters_value['forms'] ),
@@ -144,8 +143,8 @@ class FrmDashboardController {
 				__( 'Total Entries', 'formidable' ),
 				self::view_args_build_cta(
 					__( 'Add Entry', 'formidable' ),
-					$add_entry_cta_link,
-					self::display_counter_cta( 'entries', $counters_value['entries'], $latest_available_form )
+					$add_entry_link,
+					'' !== $add_entry_link
 				),
 				$counters_value['entries']
 			),
@@ -174,6 +173,29 @@ class FrmDashboardController {
 		}
 
 		return array_merge( $lite_counters, $pro_counters_placeholder );
+	}
+
+	/**
+	 * The dashboard links to the latest form so the user can add their first entry.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $entry_count Total entries across all forms.
+	 *
+	 * @return string
+	 */
+	private static function get_add_entry_link( $entry_count ) {
+		if ( $entry_count ) {
+			return '';
+		}
+
+		$form = FrmForm::get_latest_form();
+
+		if ( ! $form ) {
+			return '';
+		}
+
+		return admin_url( 'admin.php?page=formidable-entries&frm_action=new&form=' . $form->id );
 	}
 
 	/**
@@ -281,6 +303,7 @@ class FrmDashboardController {
 
 	/**
 	 * A function to handle the counters cta from the top: Total Forms, Total Entries, All Views, Installed Apps.
+	 * Lite no longer calls this, but Pro uses it for the All Views and Installed Apps counters.
 	 *
 	 * @param string       $counter_type
 	 * @param int          $counter_value
