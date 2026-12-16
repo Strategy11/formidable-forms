@@ -132,13 +132,13 @@ class test_FrmTemplateDependenciesHelper extends FrmAjaxUnitTest {
 				'value'   => wp_json_encode(
 					array(
 						array(
-							'title'  => 'Views',
-							'slug'   => 'views',
+							'title'  => 'Visual Views',
+							'slug'   => 'visual-views',
 							'plugin' => $basename,
 						),
 						array(
-							'title'  => 'Visual Views',
-							'slug'   => 'visual-views',
+							'title'  => 'Views',
+							'slug'   => 'views',
 							'plugin' => $basename,
 						),
 					)
@@ -154,6 +154,9 @@ class test_FrmTemplateDependenciesHelper extends FrmAjaxUnitTest {
 
 		wp_cache_set( 'plugins', array( '' => array( $basename => array( 'Version' => '5.13' ) ) ), 'plugins' );
 		$this->assertSame( array(), FrmTemplateDependenciesHelper::get_missing_addons( $this->template_url ), 'An active copy of Visual Views should satisfy the requirement.' );
+		$this->cache_templates( array( 'used_addons' => array( 'Views' ) ) );
+		$missing = FrmTemplateDependenciesHelper::get_missing_addons( $this->template_url );
+		$this->assertSame( 'Views', $missing[0]['name'], 'The shared plugin directory must not make Visual Views match a Legacy Views requirement.' );
 		wp_cache_delete( 'plugins', 'plugins' );
 	}
 
