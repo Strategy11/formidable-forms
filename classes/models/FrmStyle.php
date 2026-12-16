@@ -46,7 +46,7 @@ class FrmStyle {
 		$min_slug_value = 37;
 		$key            = base_convert( random_int( $min_slug_value, $max_slug_value ), 10, 36 );
 
-		$style = array(
+		return (object) array(
 			'post_type'    => FrmStylesController::$post_type,
 			'ID'           => '',
 			'post_title'   => __( 'New Style', 'formidable' ),
@@ -55,8 +55,6 @@ class FrmStyle {
 			'menu_order'   => '',
 			'post_status'  => 'publish',
 		);
-
-		return (object) $style;
 	}
 
 	/**
@@ -652,12 +650,10 @@ class FrmStyle {
 
 		if ( ! $style_ids ) {
 			global $wpdb;
-			// Make sure there wasn't a conflict with the query
 			$query     = $wpdb->prepare( 'SELECT ID FROM ' . $wpdb->posts . ' WHERE post_type=%s AND post_status=%s ORDER BY post_title ASC LIMIT 99', FrmStylesController::$post_type, 'publish' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-			$style_ids = FrmDb::check_cache( 'frm_backup_style_check', 'frm_styles', $query, 'get_col' );
+			$style_ids = FrmDb::check_cache( 'frm_backup_style_ids', 'frm_styles', $query, 'get_col' );
 
 			if ( ! $style_ids ) {
-				// Create a new style if there are none
 				$new             = $this->get_new();
 				$new->post_title = __( 'Formidable Style', 'formidable' );
 				$new->post_name  = $new->post_title;
@@ -669,52 +665,39 @@ class FrmStyle {
 			}
 		}
 
-		// Hydrate by ID, not a second get_posts() call: a pre_get_posts filter that emptied the query above would empty this too.
-		$temp_styles = array();
+		$default_values = $this->get_defaults();
+		$default_style  = false;
+		$styles         = array();
 
 		_prime_post_caches( $style_ids, false, false );
 
 		foreach ( $style_ids as $style_id ) {
 			$style = get_post( $style_id );
 
-			if ( $style ) {
-				$temp_styles[ $style_id ] = $style;
+			if ( ! $style || FrmStylesController::$post_type !== $style->post_type || 'publish' !== $style->post_status ) {
+				continue;
 			}
-		}
 
-		if ( ! $temp_styles ) {
-			// Every cached ID is stale; drop the group so the next call re-queries.
-			FrmDb::cache_delete_group( 'frm_styles' );
-			return array();
-		}
-
-		$default_values = $this->get_defaults();
-		$default_style  = false;
-		$styles         = array();
-
-		foreach ( $temp_styles as $style_id => $style ) {
 			$this->id = $style->ID;
 
-			if ( $style->menu_order ) {
-				if ( $default_style ) {
-					// Only return one default
-					$style->menu_order = 0;
-				} else {
-					// Check for a default style
-					$default_style = $style->ID;
-				}
+			if ( $default_style ) {
+				$style->menu_order = 0;
+			} elseif ( $style->menu_order ) {
+				$default_style = true;
 			}
 
 			$style->post_content = FrmAppHelper::maybe_json_decode( $style->post_content );
-
-			// Fill default values
 			$style->post_content = $this->override_defaults( $style->post_content );
 			$style->post_content = wp_parse_args( $style->post_content, $default_values );
 
 			$styles[ $style_id ] = $style;
 		}//end foreach
 
-		if ( ! $default_style ) {
+		if ( count( $styles ) !== count( $style_ids ) ) {
+			FrmDb::cache_delete_group( 'frm_styles' );
+		}
+
+		if ( $styles && ! $default_style ) {
 			$styles[ array_key_first( $styles ) ]->menu_order = 1;
 		}
 
