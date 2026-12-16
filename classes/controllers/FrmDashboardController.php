@@ -303,6 +303,7 @@ class FrmDashboardController {
 
 	/**
 	 * A function to handle the counters cta from the top: Total Forms, Total Entries, All Views, Installed Apps.
+	 * Lite no longer calls this, but Pro uses it for the All Views and Installed Apps counters.
 	 *
 	 * @param string       $counter_type
 	 * @param int          $counter_value
