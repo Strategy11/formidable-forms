@@ -210,6 +210,7 @@ class test_FrmPayPalLiteActionsController extends FrmUnitTest {
 	 */
 	private function handle_capture_event( $event_type ) {
 		$controller = new FrmPayPalLiteEventsController();
+		$this->set_private_property( $controller, 'mode', 'test' );
 		$this->set_private_property(
 			$controller,
 			'event',

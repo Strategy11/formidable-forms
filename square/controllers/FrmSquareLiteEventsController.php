@@ -16,6 +16,16 @@ class FrmSquareLiteEventsController {
 	private $event;
 
 	/**
+	 * @var string The environment of the event being handled.
+	 */
+	private $mode = 'auto';
+
+	/**
+	 * @var bool Whether a payment or subscription matched on this site.
+	 */
+	private $event_is_owned = false;
+
+	/**
 	 * Tell Square Connect API that the request came through by flushing early before processing.
 	 * Flushing early allows the API to end the request earlier.
 	 *
@@ -65,62 +75,67 @@ class FrmSquareLiteEventsController {
 				continue;
 			}
 
-			// Use the same credentials to poll, fetch, handle and acknowledge this queue.
-			$event_mode = static function () use ( $mode ) {
-				return $mode;
-			};
-			add_filter( 'frm_square_active_mode', $event_mode, PHP_INT_MAX );
-			try {
-				$this->process_event_ids( FrmSquareLiteConnectHelper::get_unprocessed_event_ids() );
-			} finally {
-				remove_filter( 'frm_square_active_mode', $event_mode, PHP_INT_MAX );
+			$this->mode  = $mode;
+			$queue       = FrmSquareLiteConnectHelper::get_event_queue( $mode );
+			$cursor      = '';
+			$can_advance = true;
+
+			foreach ( $queue['ids'] as $event_id ) {
+				$done = in_array( $event_id, $queue['other_mode_ids'], true ) || $this->process_event_id( $event_id );
+				if ( ! $done ) {
+					$can_advance = false;
+				}
+				if ( $can_advance ) {
+					$cursor = $event_id;
+				}
 			}
-		}
+
+			if ( '' !== $cursor ) {
+				FrmSquareLiteConnectHelper::set_last_processed_event_id( $cursor, $mode );
+			}
+		}//end foreach
 	}
 
 	/**
-	 * @since 6.22
-	 *
-	 * @param array<string> $event_ids
-	 *
-	 * @return void
+	 * @param string $event_id The queued event.
+	 * @return bool Whether the cursor may advance past this event.
 	 */
-	private function process_event_ids( $event_ids ) {
-		foreach ( $event_ids as $event_id ) {
-			if ( $this->should_skip_event( $event_id ) ) {
-				continue;
-			}
-
-			set_transient( 'frm_square_last_process_' . $event_id, time(), 60 );
-
-			$this->event = FrmSquareLiteConnectHelper::get_event( $event_id );
-
-			if ( ! is_object( $this->event ) ) {
-				$this->count_failed_event( $event_id );
-				continue;
-			}
-
-			$this->handle_event();
-			$this->track_handled_event( $event_id );
-			FrmSquareLiteConnectHelper::process_event( $event_id );
-		}
-	}
-
-	/**
-	 * @since 6.22
-	 *
-	 * @param string $event_id
-	 *
-	 * @return bool True if the event should be skipped.
-	 */
-	private function should_skip_event( $event_id ) {
-		if ( $this->last_attempt_to_process_event_is_too_recent( $event_id ) ) {
+	private function process_event_id( $event_id ) {
+		$key     = $this->mode . '_' . $event_id;
+		$handled = get_option( self::$events_to_skip_option_name );
+		if ( is_array( $handled ) && ( in_array( $key, $handled, true ) || in_array( $event_id, $handled, true ) ) ) {
 			return true;
 		}
+		if ( $this->last_attempt_to_process_event_is_too_recent( $key ) ) {
+			return false;
+		}
 
-		$option = get_option( self::$events_to_skip_option_name );
+		set_transient( 'frm_square_last_process_' . $key, time(), 60 );
+		$pending_ack = 'frm_square_pending_ack_' . $key;
+		if ( ! get_transient( $pending_ack ) ) {
+			$this->event = FrmSquareLiteConnectHelper::get_event( $event_id, $this->mode );
+			if ( ! is_object( $this->event ) ) {
+				return $this->count_failed_event( $key );
+			}
 
-		return is_array( $option ) && in_array( $event_id, $option, true );
+			$this->event_is_owned = false;
+			$this->handle_event();
+			if ( ! $this->event_is_owned ) {
+				$this->track_handled_event( $key );
+				return true;
+			}
+
+			// Retry acknowledgement without repeating local payment actions.
+			set_transient( $pending_ack, 1, 4 * DAY_IN_SECONDS );
+		}
+
+		if ( false === FrmSquareLiteConnectHelper::process_event( $event_id, $this->mode ) ) {
+			return false;
+		}
+
+		$this->track_handled_event( $key );
+		delete_transient( $pending_ack );
+		return true;
 	}
 
 	/**
@@ -138,7 +153,7 @@ class FrmSquareLiteEventsController {
 	 *
 	 * @param string $event_id
 	 *
-	 * @return void
+	 * @return bool
 	 */
 	private function count_failed_event( $event_id ) {
 		$transient_name  = 'frm_square_failed_event_' . $event_id;
@@ -148,9 +163,11 @@ class FrmSquareLiteEventsController {
 
 		if ( $failed_count >= $maximum_retries ) {
 			$this->track_handled_event( $event_id );
-		} else {
-			set_transient( $transient_name, $failed_count, 4 * DAY_IN_SECONDS );
+			return true;
 		}
+
+		set_transient( $transient_name, $failed_count, 4 * DAY_IN_SECONDS );
+		return false;
 	}
 
 	/**
@@ -180,13 +197,31 @@ class FrmSquareLiteEventsController {
 	}
 
 	/**
+	 * @param FrmTransLiteDb $model The payment or subscription model.
+	 * @param string         $id The ID referenced by the event.
+	 * @param string         $field The ID column.
+	 * @return object|null
+	 */
+	private function get_matching_record( $model, $id, $field ) {
+		$record = $model->get_gateway_record( $id, $field, 'square', $this->mode );
+		if ( $record ) {
+			$this->event_is_owned = true;
+		}
+		return $record;
+	}
+
+	/**
 	 * @return void
 	 */
 	private function handle_event() {
 		switch ( $this->event->type ) {
 			case 'payment.created':
-				$payment_id   = $this->event->data->id;
-				$subscription = FrmSquareLiteConnectHelper::get_subscription_id_for_payment( $payment_id );
+				$payment_id = $this->event->data->id;
+				if ( $this->get_matching_record( new FrmTransLitePayment(), $payment_id, 'receipt_id' ) ) {
+					return;
+				}
+
+				$subscription = FrmSquareLiteConnectHelper::get_subscription_id_for_payment( $payment_id, $this->mode );
 
 				if ( is_object( $subscription ) && isset( $subscription->id ) ) {
 					$subscription_id = $subscription->id;
@@ -196,7 +231,7 @@ class FrmSquareLiteEventsController {
 			case 'payment.updated':
 				$payment_id  = $this->event->data->id;
 				$frm_payment = new FrmTransLitePayment();
-				$payment     = $frm_payment->get_one_by( $payment_id, 'receipt_id' );
+				$payment     = $this->get_matching_record( $frm_payment, $payment_id, 'receipt_id' );
 
 				if ( $payment ) {
 					$status = $this->event->data->object->payment->status;
@@ -221,7 +256,7 @@ class FrmSquareLiteEventsController {
 			case 'subscription.updated':
 				$subscription_id = $this->event->data->id;
 				$frm_sub         = new FrmTransLiteSubscription();
-				$sub             = $frm_sub->get_one_by( $subscription_id, 'sub_id' );
+				$sub             = $this->get_matching_record( $frm_sub, $subscription_id, 'sub_id' );
 
 				if ( $sub ) {
 					$status = $this->event->data->object->subscription->status;
@@ -248,17 +283,9 @@ class FrmSquareLiteEventsController {
 	 * @return void
 	 */
 	private function add_subscription_payment( $subscription_id ) {
-		$payment_id  = $this->event->data->id;
-		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one_by( $payment_id, 'receipt_id' );
-
-		if ( $payment ) {
-			// Avoid adding the same payment twice.
-			return;
-		}
-
-		$frm_sub = new FrmTransLiteSubscription();
-		$sub     = $frm_sub->get_one_by( $subscription_id, 'sub_id' );
+		$payment_id = $this->event->data->id;
+		$frm_sub    = new FrmTransLiteSubscription();
+		$sub        = $this->get_matching_record( $frm_sub, $subscription_id, 'sub_id' );
 
 		if ( ! $sub ) {
 			return;
@@ -275,7 +302,7 @@ class FrmSquareLiteEventsController {
 
 		$begin_date   = gmdate( 'Y-m-d' );
 		$expire_date  = '0000-00-00';
-		$subscription = FrmSquareLiteConnectHelper::get_subscription( $sub->sub_id );
+		$subscription = FrmSquareLiteConnectHelper::get_subscription( $sub->sub_id, $this->mode );
 
 		if ( is_object( $subscription ) ) {
 			if ( ! empty( $subscription->start_date ) ) {
@@ -302,7 +329,7 @@ class FrmSquareLiteEventsController {
 				'action_id'   => $sub->action_id,
 				'receipt_id'  => $payment_id,
 				'sub_id'      => $sub->id,
-				'test'        => 'test' === FrmSquareLiteAppHelper::active_mode() ? 1 : 0,
+				'test'        => 'test' === $this->mode ? 1 : 0,
 				'begin_date'  => $begin_date,
 				'expire_date' => $expire_date,
 			)
