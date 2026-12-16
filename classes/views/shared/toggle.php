@@ -72,6 +72,9 @@ if ( $use_container ) {
 }
 ?>
 	<label class="frm_toggle_block" <?php FrmAppHelper::array_to_html_params( $div_params, true ); ?>>
+		<?php if ( isset( $aria_attrs['aria-label'] ) && ! $off_label_shown && ! $on_label_shown ) { ?>
+			<span class="screen-reader-text"><?php echo esc_html( $aria_attrs['aria-label'] ); ?></span>
+		<?php } ?>
 		<?php if ( $off_label_shown ) { ?>
 			<span id="<?php echo esc_attr( $id ); ?>_off_label" class="frm_off_label frm_toggle_opt frm-leading-none"><?php echo esc_html( $off_label ); ?></span>
 		<?php } ?>
