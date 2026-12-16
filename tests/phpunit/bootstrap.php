@@ -32,6 +32,7 @@ require_once __DIR__ . '/base/frm_factory.php';
 require_once __DIR__ . '/base/FrmPHPUnitCompatibility.php';
 require_once __DIR__ . '/base/FrmUnitTest.php';
 require_once __DIR__ . '/base/FrmAjaxUnitTest.php';
+require_once __DIR__ . '/base/FrmConnectServerUnitTest.php';
 
 // Ensure that the plugin has been installed and activated.
 FrmUnitTest::frm_install();

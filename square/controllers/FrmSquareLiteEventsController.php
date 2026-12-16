@@ -82,9 +82,11 @@ class FrmSquareLiteEventsController {
 
 			foreach ( $queue['ids'] as $event_id ) {
 				$done = in_array( $event_id, $queue['other_mode_ids'], true ) || $this->process_event_id( $event_id );
+
 				if ( ! $done ) {
 					$can_advance = false;
 				}
+
 				if ( $can_advance ) {
 					$cursor = $event_id;
 				}
@@ -98,28 +100,34 @@ class FrmSquareLiteEventsController {
 
 	/**
 	 * @param string $event_id The queued event.
+	 *
 	 * @return bool Whether the cursor may advance past this event.
 	 */
 	private function process_event_id( $event_id ) {
 		$key     = $this->mode . '_' . $event_id;
-		$handled = get_option( self::$events_to_skip_option_name );
-		if ( is_array( $handled ) && ( in_array( $key, $handled, true ) || in_array( $event_id, $handled, true ) ) ) {
+		$handled = $this->get_handled_events();
+
+		if ( isset( $handled[ $key ] ) || isset( $handled[ $event_id ] ) ) {
 			return true;
 		}
+
 		if ( $this->last_attempt_to_process_event_is_too_recent( $key ) ) {
 			return false;
 		}
 
 		set_transient( 'frm_square_last_process_' . $key, time(), 60 );
 		$pending_ack = 'frm_square_pending_ack_' . $key;
+
 		if ( ! get_transient( $pending_ack ) ) {
 			$this->event = FrmSquareLiteConnectHelper::get_event( $event_id, $this->mode );
+
 			if ( ! is_object( $this->event ) ) {
 				return $this->count_failed_event( $key );
 			}
 
 			$this->event_is_owned = false;
 			$this->handle_event();
+
 			if ( ! $this->event_is_owned ) {
 				$this->track_handled_event( $key );
 				return true;
@@ -172,7 +180,8 @@ class FrmSquareLiteEventsController {
 
 	/**
 	 * Track an event to no longer process.
-	 * This is called for successful events, and also for failed events after a number of retries.
+	 * This is called for successful events, events that belong to another site or environment,
+	 * and failed events after a number of retries.
 	 *
 	 * @since 6.22
 	 *
@@ -181,32 +190,58 @@ class FrmSquareLiteEventsController {
 	 * @return void
 	 */
 	private function track_handled_event( $event_id ) {
+		$option              = $this->get_handled_events();
+		$option[ $event_id ] = time();
+		update_option( self::$events_to_skip_option_name, $option, false );
+	}
+
+	/**
+	 * Get the events to skip, keyed by event with the time each one was tracked.
+	 * The Connect server only returns events from the last 4 days, then deletes them.
+	 * Entries are only dropped once they are older than that window, so an event the server can
+	 * still return is never fetched or handled again. A count limit could drop an event that is
+	 * still pending, for example one that belongs to another site and is never acknowledged.
+	 *
+	 * @return array<int|string, int>
+	 */
+	private function get_handled_events() {
 		$option = get_option( self::$events_to_skip_option_name );
 
-		if ( is_array( $option ) ) {
-			if ( count( $option ) > 1000 ) {
-				// Prevent the option from getting too big by removing the front item before adding the next.
-				array_shift( $option );
-			}
-		} else {
-			$option = array();
+		if ( ! is_array( $option ) ) {
+			return array();
 		}
 
-		$option[] = $event_id;
-		update_option( self::$events_to_skip_option_name, $option, false );
+		$now     = time();
+		$handled = array();
+		// Keep entries a day longer than the 4 days the Connect server returns events for.
+		$expired = $now - 5 * DAY_IN_SECONDS;
+
+		foreach ( $option as $key => $value ) {
+			if ( is_int( $key ) && is_string( $value ) ) {
+				// Older versions stored a list of event IDs without the time they were tracked.
+				$handled[ $value ] = $now;
+			} elseif ( is_int( $value ) && $value > $expired ) {
+				$handled[ $key ] = $value;
+			}
+		}
+
+		return $handled;
 	}
 
 	/**
 	 * @param FrmTransLiteDb $model The payment or subscription model.
 	 * @param string         $id The ID referenced by the event.
 	 * @param string         $field The ID column.
+	 *
 	 * @return object|null
 	 */
 	private function get_matching_record( $model, $id, $field ) {
 		$record = $model->get_gateway_record( $id, $field, 'square', $this->mode );
+
 		if ( $record ) {
 			$this->event_is_owned = true;
 		}
+
 		return $record;
 	}
 
@@ -217,6 +252,7 @@ class FrmSquareLiteEventsController {
 		switch ( $this->event->type ) {
 			case 'payment.created':
 				$payment_id = $this->event->data->id;
+
 				if ( $this->get_matching_record( new FrmTransLitePayment(), $payment_id, 'receipt_id' ) ) {
 					return;
 				}
