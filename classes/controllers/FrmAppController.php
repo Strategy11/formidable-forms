@@ -669,6 +669,7 @@ class FrmAppController {
 		if ( ! FrmAppHelper::doing_ajax() ) {
 			// Don't continue during ajax calls
 			self::admin_js();
+			self::maybe_remove_command_palette();
 		}
 
 		self::trigger_page_load_hooks();
@@ -716,6 +717,37 @@ class FrmAppController {
 		if ( class_exists( $class ) && method_exists( $class, 'load_page' ) ) {
 			call_user_func( array( $class, 'load_page' ) );
 		}
+	}
+
+	/**
+	 * Skip the WordPress command palette on Formidable admin pages.
+	 *
+	 * WordPress loads the command palette on every admin page, and it brings the whole
+	 * block editor script stack with it. Formidable pages do not use it, and skipping it
+	 * removes about 40 scripts and hundreds of milliseconds of script time per page load.
+	 * Scripts that another plugin lists as a dependency still load as usual.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_remove_command_palette() {
+		if ( ! FrmAppHelper::simple_get( 'page', 'sanitize_title' ) || ! FrmAppHelper::is_formidable_admin() ) {
+			return;
+		}
+
+		/**
+		 * Filters whether the WordPress command palette loads on Formidable admin pages.
+		 *
+		 * @since x.x
+		 *
+		 * @param bool $load_command_palette True to load the command palette. Default false.
+		 */
+		if ( apply_filters( 'frm_load_command_palette', false ) ) {
+			return;
+		}
+
+		remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
 	}
 
 	/**

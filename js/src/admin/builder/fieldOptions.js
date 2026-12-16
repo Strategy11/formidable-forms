@@ -127,6 +127,11 @@ module.exports = function createFieldOptions( {
 
 	function markRequired() {
 		/*jshint validthis:true */
+		if ( this.readOnly ) {
+			// A read-only box stays checked, but the click handler sees it already toggled.
+			return;
+		}
+
 		const thisid = this.id.replace( 'frm_', '' );
 		const fieldId = thisid.replace( 'req_field_', '' );
 		const { checked } = this;
