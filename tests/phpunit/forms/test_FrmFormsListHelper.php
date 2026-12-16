@@ -202,6 +202,40 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmFormsListHelper::print_column_headers
+	 */
+	public function test_checkbox_column_header_is_th() {
+		$this->set_user_by_role( 'administrator' );
+		$this->set_admin_screen( 'admin.php?page=formidable' );
+		FrmFormsController::maybe_load_listing_hooks();
+
+		// Prime WP core's per-screen `get_column_headers()` cache the same way admin-header.php's
+		// Screen Options rendering does in a real page load, before the list table's own instance
+		// filter is registered - otherwise that instance filter (a back-compat no-op) runs second
+		// and wipes the controller's real columns back to an empty array.
+		get_column_headers( 'toplevel_page_formidable' );
+
+		$list_helper = new FrmFormsListHelper(
+			array(
+				'params' => FrmForm::get_admin_params( 0 ),
+				'screen' => 'toplevel_page_formidable',
+			)
+		);
+		$list_helper->prepare_items();
+
+		ob_start();
+		$list_helper->display();
+		$html  = ob_get_clean();
+		$thead = substr( $html, 0, strpos( $html, '</thead>' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/<th[^>]*scope="col"[^>]*id=[\'"]cb[\'"][^>]*>/',
+			$thead,
+			'The cb column header cell must be a real <th scope="col">, not a <td>, for IBM table_headers_exists.'
+		);
+	}
+
+	/**
 	 * The footer hides header labels when there are fewer than 5 forms, but each header cell keeps a name.
 	 */
 	public function test_footer_headers_keep_screen_reader_labels_with_few_items() {
@@ -233,6 +267,11 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 		$this->assertStringContainsString( '<span class="screen-reader-text">Form Title</span></th>', $footer, 'The sortable footer header should keep its label.' );
 		$this->assertStringContainsString( '<span class="screen-reader-text">ID</span></th>', $footer, 'The footer header should keep its label.' );
 		$this->assertStringNotContainsString( '<a href=', $footer, 'The hidden footer header should not contain a focusable sort link.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should stay empty.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should not render a checkbox.' );
+		$this->assertMatchesRegularExpression(
+			'/<th[^>]*column-cb[^>]*><span class="screen-reader-text">Select All<\/span><\/th>/',
+			$footer,
+			'The footer checkbox header cell should keep a screen reader name.'
+		);
 	}
 }
