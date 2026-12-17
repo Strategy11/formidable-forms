@@ -350,7 +350,7 @@ class FrmAppController {
 			),
 		);
 
-		$views_installed = is_callable( 'FrmProAppHelper::views_is_installed' ) && FrmProAppHelper::views_is_installed();
+		$views_installed = FrmLoadedProHelper::views_is_installed();
 
 		if ( ! $views_installed ) {
 			$nav_items[] = array(
@@ -1987,7 +1987,7 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_components_scripts() {
-		if ( is_callable( array( 'FrmProFormsController', 'enqueue_pro_web_components_script' ) ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormsController::enqueue_pro_web_components_script' ) ) {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 

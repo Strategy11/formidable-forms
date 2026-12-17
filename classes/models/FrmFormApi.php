@@ -400,7 +400,7 @@ class FrmFormApi {
 	 * @return false|object
 	 */
 	public function get_pro_updater() {
-		if ( FrmAppHelper::pro_is_installed() && is_callable( 'FrmProAppHelper::get_updater' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProAppHelper::get_updater' ) ) {
 			$updater = FrmProAppHelper::get_updater();
 			$this->set_license( $updater->license );
 
