@@ -622,7 +622,7 @@ class FrmFieldsController {
 	 * An all-blank textarea leaves one blank option, so the field is never left
 	 * with none.
 	 *
-	 * @since 6.36
+	 * @since x.x
 	 *
 	 * @param string $opts
 	 * @param bool   $keep_leading_blank
@@ -666,7 +666,7 @@ class FrmFieldsController {
 	 * blank, whatever its label ("Select|", "|"), for the reason given on
 	 * parse_bulk_edit_opts().
 	 *
-	 * @since 6.36
+	 * @since x.x
 	 *
 	 * @param array $opts
 	 * @param bool  $keep_leading_blank
