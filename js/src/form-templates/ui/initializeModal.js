@@ -39,7 +39,7 @@ export async function initializeModal() {
 	wp.hooks.addAction( 'frmAdmin.beforeOpenConfirmModal', 'frmFormTemplates', options => {
 		const { $info: confirmModal } = options;
 
-		confirmModal.dialog( 'option', 'width', MODAL_SIZES.CREATE_TEMPLATE );
+		frmDom.modal.setWidth( confirmModal, MODAL_SIZES.CREATE_TEMPLATE );
 		offsetModalY( confirmModal, '103px' );
 	} );
 }
