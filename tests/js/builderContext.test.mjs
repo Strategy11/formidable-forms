@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-globalThis.wp = { hooks: { applyFilters: ( hook, value ) => value } };
+globalThis.wp = {
+	hooks: { applyFilters: ( hook, value ) => value },
+	i18n: {
+		__: text => text,
+		_n: ( single, plural, count ) => 1 === count ? single : plural,
+		sprintf: ( template, ...values ) => values.reduce( ( text, value ) => text.replace( /%[sd]/, String( value ) ), template ),
+	},
+};
 
 const { getBadges } = await import( '../../js/src/admin/builderContext.js' );
 

@@ -3,7 +3,8 @@
  *
  * @since x.x
  */
-import { __, sprintf } from '@wordpress/i18n';
+// The runtime wp.i18n, not a bundled copy, so the translations WordPress loads apply.
+const { __, sprintf } = wp.i18n;
 
 const FIELD_DETAILS_STORAGE_KEY = 'frm-builder-field-details';
 const FIELD_SELECTOR = 'li.form-field[data-fid]';

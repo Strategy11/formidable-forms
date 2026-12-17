@@ -3,7 +3,8 @@
  *
  * @since x.x
  */
-import { __, _n, sprintf } from '@wordpress/i18n';
+// The runtime wp.i18n, not a bundled copy, so the translations WordPress loads apply.
+const { __, _n, sprintf } = wp.i18n;
 
 const FIELD_SELECTOR = 'li.form-field[data-fid]';
 const SECTION_SELECTOR = 'li.edit_field_type_divider';
