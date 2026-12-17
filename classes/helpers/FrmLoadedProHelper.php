@@ -18,6 +18,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 class FrmLoadedProHelper {
 
 	/**
+	 * Whether each form has a field type that is shown differently without Pro, by form ID.
+	 * A page can show the same form more than once, so each form is only checked once.
+	 *
+	 * @since x.x
+	 *
+	 * @var array<int, bool>
+	 */
+	private static $forms_with_pro_field_types = array();
+
+	/**
 	 * Check if a Pro function can be used.
 	 *
 	 * @since x.x
@@ -119,7 +129,26 @@ class FrmLoadedProHelper {
 	 * @return bool
 	 */
 	private static function form_has_pro_field_types( $form_id ) {
-		$field_types = array_unique( wp_list_pluck( FrmField::get_all_for_form( $form_id ), 'type' ) );
+		if ( ! isset( self::$forms_with_pro_field_types[ $form_id ] ) ) {
+			self::$forms_with_pro_field_types[ $form_id ] = self::check_for_pro_field_types( $form_id );
+		}
+
+		return self::$forms_with_pro_field_types[ $form_id ];
+	}
+
+	/**
+	 * Check the fields of a form and of its repeaters for a field type that is shown differently without Pro.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $form_id The form ID.
+	 *
+	 * @return bool
+	 */
+	private static function check_for_pro_field_types( $form_id ) {
+		// Repeater fields are saved in a child form, so include them.
+		$fields      = FrmField::get_all_for_form( $form_id, '', 'exclude', 'include' );
+		$field_types = array_unique( wp_list_pluck( $fields, 'type' ) );
 
 		foreach ( $field_types as $field_type ) {
 			$lite_field_type = FrmFieldsController::change_type( $field_type );

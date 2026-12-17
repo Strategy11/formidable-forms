@@ -124,6 +124,59 @@ class test_FrmLoadedProHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmLoadedProHelper::form_has_pro_field_types
+	 */
+	public function test_form_has_pro_field_types_checks_repeaters() {
+		$form_id     = $this->factory->form->create();
+		$repeater_id = $this->factory->form->create( array( 'parent_form_id' => $form_id ) );
+		$this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$this->factory->field->create(
+			array(
+				'form_id' => $repeater_id,
+				'type'    => 'data',
+			)
+		);
+
+		$has_pro_field_types = $this->run_private_method( array( 'FrmLoadedProHelper', 'form_has_pro_field_types' ), array( $form_id ) );
+
+		$this->assertTrue( $has_pro_field_types, 'A Pro field that is only inside a repeater is found.' );
+	}
+
+	/**
+	 * @covers FrmLoadedProHelper::form_has_pro_field_types
+	 */
+	public function test_form_has_pro_field_types_checks_each_form_once() {
+		$form_id = $this->factory->form->create();
+		$this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+
+		$scans         = 0;
+		$count_scans   = static function ( $fields ) use ( &$scans ) {
+			++$scans;
+			return $fields;
+		};
+		$check_form_id = array( $form_id );
+
+		add_filter( 'frm_pro_available_fields', $count_scans );
+		$first  = $this->run_private_method( array( 'FrmLoadedProHelper', 'form_has_pro_field_types' ), $check_form_id );
+		$second = $this->run_private_method( array( 'FrmLoadedProHelper', 'form_has_pro_field_types' ), $check_form_id );
+		remove_filter( 'frm_pro_available_fields', $count_scans );
+
+		$this->assertFalse( $first, 'A form with only Lite fields has no Pro field types.' );
+		$this->assertSame( $first, $second, 'The saved result matches the first check.' );
+		$this->assertSame( 1, $scans, 'The fields of a form are only checked once per request, even when the form is shown again.' );
+	}
+
+	/**
 	 * @param stdClass $form The form to check.
 	 *
 	 * @return string
