@@ -222,24 +222,26 @@ input[disabled] {
 }
 
 /* Icon while dragging */
-.frmbutton.ui-draggable-dragging {
-	pointer-events: none;
+.frmbutton {
 
-	a {
-		color: var(--grey-900) !important;
-		background: var(--grey-100);
-		text-decoration: none;
-		display: inline-flex !important;
-		gap: var(--gap-xs);
-		align-items: center;
-		border-radius: var(--small-radius) !important;
-		padding: 11px var(--gap-md) 11px var(--gap-xs) !important;
-		box-shadow: var(--box-shadow-md);
+	&.ui-draggable-dragging {
+		pointer-events: none;
+
+		a {
+			color: var(--grey-900) !important;
+			background: var(--grey-100);
+			text-decoration: none;
+			display: inline-flex !important;
+			gap: var(--gap-xs);
+			align-items: center;
+			border-radius: var(--small-radius) !important;
+			padding: 11px var(--gap-md) 11px var(--gap-xs) !important;
+		}
 	}
-}
 
-.frmbutton.frm_at_limit {
-	opacity: 0.5;
+	&.frm_at_limit {
+		opacity: 0.5;
+	}
 }
 
 /**
@@ -271,10 +273,10 @@ input[disabled] {
 		var(--frm-pill-travel) transform cubic-bezier(0.165, 0.84, 0.44, 1),
 		var(--frm-pill-travel) width cubic-bezier(0.165, 0.84, 0.44, 1),
 		var(--frm-pill-travel) height cubic-bezier(0.165, 0.84, 0.44, 1);
-}
 
-.frm-insert-fields-hover.frm-animating {
-	opacity: 0.45;
+	&.frm-animating {
+		opacity: 0.45;
+	}
 }
 
 #frm-insert-fields .field_type_list.frm-has-hover-pill {

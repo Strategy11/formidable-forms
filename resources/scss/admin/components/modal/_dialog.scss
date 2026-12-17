@@ -9,26 +9,26 @@
 	border: none;
 	background-color: #fff;
 	max-width: 100% !important;
-}
 
-.frm-dialog .postbox {
-	background: transparent;
-	box-shadow: none;
-	border: none;
-	line-height: var(--leading);
-}
+	.postbox {
+		background: transparent;
+		box-shadow: none;
+		border: none;
+		line-height: var(--leading);
+	}
 
-.frm-dialog input[type="text"],
-.frm-dialog textarea {
-	font-size: var(--text-md);
-}
+	input[type="text"],
+	textarea {
+		font-size: var(--text-md);
+	}
 
-.frm-dialog textarea {
-	height: 75px;
-}
+	textarea {
+		height: 75px;
+	}
 
-.frm-dialog button.frm-button-primary {
-	margin-right: 10px;
+	button.frm-button-primary {
+		margin-right: 10px;
+	}
 }
 
 .frm-dialog .frm-sub-label,
