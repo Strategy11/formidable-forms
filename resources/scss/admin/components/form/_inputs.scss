@@ -39,7 +39,7 @@ button.frm_choose_image_box,
 	line-height: var(--leading);
 }
 
-// WP core reserves 24px on the right for its native select arrow; don't let the shared padding above claw that back.
+/* WP core reserves 24px on the right for its native select arrow; don't let the shared padding above claw that back.*/
 .frm-white-body .wrap select {
 	padding-right: 24px;
 }
@@ -92,20 +92,23 @@ button.frm_choose_image_box,
  * The slider unit select has border-width 0, so its box belongs to .frm-slider-value. The colour
  * picker is a <button> styled as a field, so it picked up WordPress's button hover.
  */
-.frm_wrap .frm-slider-value,
-.frm_wrap .wp-picker-container .wp-color-result {
+.frm_wrap {
 
-	/* .wp-color-result ships transition: all — name the properties instead. */
-	transition:
-		0.12s border-color ease,
-		0.12s box-shadow ease;
-}
+	.frm-slider-value,
+	.wp-picker-container .wp-color-result {
 
-.frm_wrap .frm-slider-value:hover,
-.frm_wrap .wp-picker-container .wp-color-result:hover:not(:focus) {
-	border-color: var(--grey-300);
-	border-color: color-mix(in oklab, var(--grey-400) 30%, var(--grey-300));
-	box-shadow: var(--box-shadow-sm);
+		/* .wp-color-result ships transition: all — name the properties instead. */
+		transition:
+			0.12s border-color ease,
+			0.12s box-shadow ease;
+	}
+
+	.frm-slider-value:hover,
+	.wp-picker-container .wp-color-result:hover:not(:focus) {
+		border-color: var(--grey-300);
+		border-color: color-mix(in oklab, var(--grey-400) 30%, var(--grey-300));
+		box-shadow: var(--box-shadow-sm);
+	}
 }
 
 /**
@@ -131,24 +134,27 @@ button.frm_choose_image_box {
 
 /* Canvas previews hold their resting state; the field card answers the cursor instead. Split by
    control type because the two have different resting shadows. */
-#frm-show-fields :is( input:not([type="checkbox"]):not([type="radio"]), textarea, select ):hover:not(:disabled):not([readonly]):not(:focus) {
-	border-color: var(--grey-300);
-	box-shadow: var(--box-shadow-xs);
-}
+#frm-show-fields {
 
-#frm-show-fields :is( input[type="checkbox"], input[type="radio"] ):hover:not(:disabled):not([readonly]):not(:focus),
-#frm-show-fields :is( input[type="checkbox"], input[type="radio"] ):has(+ label:hover):not(:disabled):not([readonly]):not(:focus),
-#frm-show-fields label:hover > :is( input[type="checkbox"], input[type="radio"] ):not(:disabled):not([readonly]):not(:focus) {
-	border-color: var(--grey-300);
-	box-shadow: var(--box-shadow-sm);
-}
+	:is( input:not([type="checkbox"]):not([type="radio"]), textarea, select ):hover:not(:disabled):not([readonly]):not(:focus) {
+		border-color: var(--grey-300);
+		box-shadow: var(--box-shadow-xs);
+	}
 
-/* Matching !important, because the checked hover it is cancelling carries one. */
-#frm-show-fields input[type="checkbox"]:checked:hover:not(:disabled):not([readonly]):not(:focus),
-#frm-show-fields input[type="checkbox"]:checked:has(+ label:hover):not(:disabled):not([readonly]):not(:focus),
-#frm-show-fields label:hover > input[type="checkbox"]:checked:not(:disabled):not([readonly]):not(:focus) {
-	background-color: var(--border-color-active, var(--primary-500)) !important;
-	border-color: var(--border-color-active, var(--primary-500)) !important;
+	:is( input[type="checkbox"], input[type="radio"] ):hover:not(:disabled):not([readonly]):not(:focus),
+	:is( input[type="checkbox"], input[type="radio"] ):has(+ label:hover):not(:disabled):not([readonly]):not(:focus),
+	label:hover > :is( input[type="checkbox"], input[type="radio"] ):not(:disabled):not([readonly]):not(:focus) {
+		border-color: var(--grey-300);
+		box-shadow: var(--box-shadow-sm);
+	}
+
+	/* Matching !important, because the checked hover it is cancelling carries one. */
+	input[type="checkbox"]:checked:hover:not(:disabled):not([readonly]):not(:focus),
+	input[type="checkbox"]:checked:has(+ label:hover):not(:disabled):not([readonly]):not(:focus),
+	label:hover > input[type="checkbox"]:checked:not(:disabled):not([readonly]):not(:focus) {
+		background-color: var(--border-color-active, var(--primary-500)) !important;
+		border-color: var(--border-color-active, var(--primary-500)) !important;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -170,11 +176,11 @@ button.frm_choose_image_box {
 	border: 1px solid var(--grey-300);
 	display: inline-block;
 	padding-right: 14px;
-}
 
-.frm_input_with_suffix input {
-	border: 0 !important;
-	padding-right: 5px !important;
+	input {
+		border: 0 !important;
+		padding-right: 5px !important;
+	}
 }
 
 .frm_wrap ::-webkit-datetime-edit {
@@ -211,12 +217,15 @@ To achieve this, we exclude them above and duplicate these rules specifically fo
 	line-height: 2;
 }
 
-.frm_wrap input[type="number"] {
-	height: auto;
-}
+.frm_wrap {
 
-.frm_wrap select {
-	padding: 2px;
+	input[type="number"] {
+		height: auto;
+	}
+
+	select {
+		padding: 2px;
+	}
 }
 
 .wp-admin .frm_wrap select,
@@ -263,7 +272,6 @@ textarea[id^="frm_calc_"]::placeholder {
 
 .frm_wrap .frm_form_builder select {
 	line-height: var(--leading);
-	height: var(--text-md);
 	width: 100%;
 }
 
@@ -304,8 +312,4 @@ textarea[id^="frm_calc_"]::placeholder {
 .frm-fields button.btn {
 	height: var(--h-md);
 	text-align: inherit;
-}
-
-.global-font .field-group input[type="text"] {
-	width: auto;
 }
