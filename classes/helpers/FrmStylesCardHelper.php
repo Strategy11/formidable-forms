@@ -479,7 +479,7 @@ class FrmStylesCardHelper {
 	 * @return array
 	 */
 	public function get_styles() {
-		if ( is_callable( 'FrmProStylesController::get_styles_for_styler' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProStylesController::get_styles_for_styler' ) ) {
 			return FrmProStylesController::get_styles_for_styler( $this->active_style );
 		}
 		return array( $this->default_style );
