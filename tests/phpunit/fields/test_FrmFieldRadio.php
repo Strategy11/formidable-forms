@@ -76,7 +76,7 @@ class test_FrmFieldRadio extends FrmUnitTest {
 	 * @return void
 	 */
 	public function test_checked_matches_normalized_saved_choices() {
-		$this->expectOutputString( ' checked="checked"' );
+		$this->expectOutputString( " checked='checked'" );
 		$choices = array( 'red', ' Black &amp; White ' );
 		FrmAppHelper::checked( $choices, 'blue' );
 		FrmAppHelper::checked( $choices, 'Black & White' );

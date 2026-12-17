@@ -2605,7 +2605,7 @@ class FrmAppHelper {
 	 * @return void
 	 */
 	public static function checked( $values, $current ) {
-		self::kses_echo( str_replace( "'", '"', checked( self::check_selected( $values, $current ), true, false ) ) );
+		checked( self::check_selected( $values, $current ) );
 	}
 
 	/**
