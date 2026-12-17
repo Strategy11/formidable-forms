@@ -21,27 +21,30 @@
 	background-color: #fff;
 }
 
-.frm-alt-table th {
-	width: 200px;
-}
+.frm-alt-table {
 
-.frm-alt-table tr,
-.frm-alt-table tr.frm-odd {
-	background-color: transparent;
-}
+	th {
+		width: 200px;
+	}
 
-.frm-alt-table tr.frm-even {
-	background-color: var(--sidebar-color);
-}
+	tr,
+	tr.frm-odd {
+		background-color: transparent;
+	}
 
-.frm-alt-table th,
-.frm-alt-table td {
-	background-color: transparent;
-	vertical-align: top;
-	text-align: left;
-	padding: 20px;
-}
+	tr.frm-even {
+		background-color: var(--sidebar-color);
+	}
 
-.frm-alt-table h3 {
-	margin-bottom: 0;
+	th,
+	td {
+		background-color: transparent;
+		vertical-align: top;
+		text-align: left;
+		padding: 20px;
+	}
+
+	h3 {
+		margin-bottom: 0;
+	}
 }

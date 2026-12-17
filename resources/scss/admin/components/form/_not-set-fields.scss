@@ -2,13 +2,16 @@
  * Not Set Fields
  */
 
-.frm-not-set input {
-	color: var(--primary-500) !important;
-	font-size: 13px;
-}
+.frm-not-set {
 
-.frm-not-set .frmsvg,
-.frm-not-set i {
-	color: var(--primary-700);
-	opacity: 1;
+	input {
+		color: var(--primary-500) !important;
+		font-size: 13px;
+	}
+
+	.frmsvg,
+	i {
+		color: var(--primary-700);
+		opacity: 1;
+	}
 }
