@@ -15,16 +15,19 @@
 	float: none;
 }
 
-.frm_form_action_settings .frm_spinner.frm-wait,
-.frm_form_action_settings .frm_spinner.spinner {
-	visibility: visible;
-	float: none;
-	vertical-align: bottom;
-}
+.frm_form_action_settings {
 
-.frm_form_action_settings .frm_loading {
-	font-size: 15px;
-	text-align: center;
+	.frm_spinner.frm-wait,
+	.frm_spinner.spinner {
+		visibility: visible;
+		float: none;
+		vertical-align: bottom;
+	}
+
+	.frm_loading {
+		font-size: 15px;
+		text-align: center;
+	}
 }
 
 .frm_ajax_settings_tab .frm-wait,
