@@ -71,7 +71,7 @@ class FrmBuilderPreviewHelper {
 			return false;
 		}
 
-		if ( ! empty( $display['conf_field'] ) && ! is_callable( 'FrmProFieldsController::add_confirmation_field_preview' ) ) {
+		if ( ! empty( $display['conf_field'] ) && ! FrmLoadedProHelper::is_callable( 'FrmProFieldsController::add_confirmation_field_preview' ) ) {
 			// Older Pro versions print the confirmation preview from the add_field.php view.
 			return false;
 		}
