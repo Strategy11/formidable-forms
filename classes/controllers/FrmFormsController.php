@@ -3709,7 +3709,7 @@ class FrmFormsController {
 		$atts['message'] = self::prepare_submit_message( $atts['form'], $atts['entry_id'], $atts );
 
 		if ( ! isset( $atts['form']->options['show_form'] ) || $atts['form']->options['show_form'] ) {
-			if ( isset( $atts['action'] ) && 'update' === $atts['action'] && is_callable( array( 'FrmProEntriesController', 'show_front_end_form_with_entry' ) ) ) {
+			if ( isset( $atts['action'] ) && 'update' === $atts['action'] && FrmLoadedProHelper::is_callable( 'FrmProEntriesController::show_front_end_form_with_entry' ) ) {
 				$entry = FrmEntry::getOne( $atts['entry_id'] );
 
 				if ( $entry ) {
@@ -4001,7 +4001,7 @@ class FrmFormsController {
 
 		FrmHoneypot::maybe_print_honeypot_js();
 
-		if ( ! FrmAppHelper::pro_is_installed() || ! method_exists( 'FrmProFormsHelper', 'load_currency_js' ) ) {
+		if ( ! FrmLoadedProHelper::is_callable( 'FrmProFormsHelper::load_currency_js' ) ) {
 			// Load currency JS if Pro is not loaded.
 			FrmFormsHelper::load_currency_js();
 		}
