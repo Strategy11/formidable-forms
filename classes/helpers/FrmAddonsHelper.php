@@ -368,6 +368,7 @@ class FrmAddonsHelper {
 
 	/**
 	 * Shows five star rating, used on Views page if only Lite plugins are installed.
+	 * The stars are decorative and hidden from assistive technology. Show the score as text nearby.
 	 *
 	 * @since 6.17
 	 *
@@ -378,7 +379,7 @@ class FrmAddonsHelper {
 	public static function show_five_star_rating( $color = 'black' ) {
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
-		<span style="color: <?php echo esc_attr( $color ); ?>;">
+		<span style="color: <?php echo esc_attr( $color ); ?>;" aria-hidden="true">
 			<?php
 			for ( $i = 0; $i < 5; $i++ ) {
 				readfile( FrmAppHelper::plugin_path() . '/images/star.svg' );

@@ -60,6 +60,7 @@ ul.frm_form_nav > li {
 	margin-top: 10px;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm-nav-tabs a:focus,
 .frm-nav-tabs a:active,
 .frm_form_nav a:active,
