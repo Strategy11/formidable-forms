@@ -8,16 +8,19 @@ li.ui-state-default.edit_field_type_divider .frm-show-click {
 	display: none;
 }
 
-.frm_form_field.ui-sortable-helper .frm-field-action-icons,
-.frm_form_field.ui-sortable-helper .frm_form_fields,
-.frm_form_field.ui-sortable-helper .frm_description,
-.frm_form_field.ui-sortable-helper .description {
-	display: none;
-}
+.frm_form_field {
 
-.frm_form_field.ui-sortable-helper .frm_primary_label,
-.frm_form_field.ui-sortable-helper .frm_inner_field_container {
-	margin: 0 !important;
+	&.ui-sortable-helper .frm-field-action-icons,
+	&.ui-sortable-helper .frm_form_fields,
+	&.ui-sortable-helper .frm_description,
+	&.ui-sortable-helper .description {
+		display: none;
+	}
+
+	&.ui-sortable-helper .frm_primary_label,
+	&.ui-sortable-helper .frm_inner_field_container {
+		margin: 0 !important;
+	}
 }
 
 .frm-single-settings .frm-show-click {

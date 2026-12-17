@@ -34,49 +34,54 @@ h2.frm-h2,
 	display: block;
 }
 
-.frm_form_settings .howto {
-	color: var(--grey-500);
-	font-size: var(--text-sm);
-	margin-top: 8px;
+.frm_form_settings {
+
+	.howto {
+		color: var(--grey-500);
+		font-size: var(--text-sm);
+		margin-top: 8px;
+	}
+
+	.advanced_settings .form-table {
+		margin-top: 0;
+	}
+
+	#success_url {
+		width: 95%;
+	}
+
+	.frm-form-setting-tabs a .frmsvg {
+		width: 24px;
+		height: 24px;
+	}
 }
 
-.frm_form_settings .advanced_settings .form-table {
-	margin-top: 0;
-}
+.frm_wrap {
 
-.frm_form_settings td.frm_175_width {
-	width: 175px;
-}
+	.ui-autocomplete {
+		padding: 3px 0;
+		max-height: 310px;
+	}
 
-.frm_form_settings #success_url {
-	width: 95%;
-}
+	.ui-widget {
+		font-family: inherit;
+	}
 
-.frm_form_settings .frm-form-setting-tabs a .frmsvg {
-	width: 24px;
-	height: 24px;
-}
+	.ui-autocomplete {
 
-.frm_wrap .ui-autocomplete {
-	padding: 3px 0;
-	max-height: 310px;
-}
+		li {
+			padding: 2px 4px;
+			background: none;
+			color: var(--grey-700);
+			border: none;
+			font-weight: 400;
+		}
 
-.frm_wrap .ui-widget {
-	font-family: inherit;
-}
-
-.frm_wrap .ui-autocomplete li {
-	padding: 2px 4px;
-	background: none;
-	color: var(--grey-700);
-	border: none;
-	font-weight: 400;
-}
-
-.frm_wrap .ui-autocomplete .ui-menu-item-wrapper.ui-state-active {
-	border: none;
-	font-weight: inherit;
+		.ui-menu-item-wrapper.ui-state-active {
+			border: none;
+			font-weight: inherit;
+		}
+	}
 }
 
 .frm_select_with_label {

@@ -2,12 +2,15 @@
  * Layout - List Entry Page
  */
 
-.frm_list_entry_page h2 {
-	float: left;
-}
+.frm_list_entry_page {
 
-.frm_list_entry_page h2 + .error {
-	clear: both;
+	h2 {
+		float: left;
+	}
+
+	h2 + .error {
+		clear: both;
+	}
 }
 
 /* "Select all N entries" strip above the entries table */
