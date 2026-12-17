@@ -6,20 +6,23 @@ ul.frm-category-tabs {
 	margin-top: 2px;
 }
 
-.frm-category-tabs > li a,
-.frm-category-tabs > li a:active {
-	outline: none;
-	box-shadow: none;
-	display: flex;
-	gap: var(--gap-xs);
-	align-items: center;
-}
+.frm-category-tabs {
 
-.frm-category-tabs > li.active .frmsvg,
-.frm-category-tabs > li.active i,
-.frm-category-tabs > li.active span,
-.frm-category-tabs > li.active a {
-	color: var(--primary-500);
+	> li a,
+	> li a:active {
+		outline: none;
+		box-shadow: none;
+		display: flex;
+		gap: var(--gap-xs);
+		align-items: center;
+	}
+
+	> li.active .frmsvg,
+	> li.active i,
+	> li.active span,
+	> li.active a {
+		color: var(--primary-500);
+	}
 }
 
 .frm_wrap .manage-menus {
