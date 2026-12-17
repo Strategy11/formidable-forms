@@ -66,6 +66,13 @@ beforeEach( async () => {
 	storageBlocked = false;
 
 	globalThis.window = window;
+	globalThis.wp = {
+		i18n: {
+			__: text => text,
+			_n: ( single, plural, count ) => 1 === count ? single : plural,
+			sprintf: ( template, ...values ) => values.reduce( ( text, value ) => text.replace( /%[sd]/, String( value ) ), template ),
+		},
+	};
 	globalThis.document = document;
 	globalThis.MutationObserver = window.MutationObserver;
 	globalThis.requestAnimationFrame = window.requestAnimationFrame.bind( window );
