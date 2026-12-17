@@ -409,7 +409,7 @@ class test_FrmFieldsController extends FrmUnitTest {
 
 	public function test_parse_bulk_edit_opts_keeps_leading_blank_when_flagged() {
 		$opts = $this->parse_bulk_edit_opts( "\nOne\n\nTwo", true );
-
+		$this->assertSame( array( '', 'One', 'Two' ), $opts );
 	}
 
 	public function test_parse_bulk_edit_opts_drops_leading_blank_when_not_flagged() {
