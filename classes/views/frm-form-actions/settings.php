@@ -272,7 +272,7 @@ $single_action_attrs = array(
 		<?php esc_html_e( 'Add Action', 'formidable' ); ?>
 	</button>
 	<?php if ( $show_payment_setup ) { ?>
-		<section class="frm-payment-setup frm-mt-md" aria-labelledby="frm-payment-setup-heading">
+		<section class="frm-payment-setup" aria-labelledby="frm-payment-setup-heading">
 			<h3 id="frm-payment-setup-heading"><?php esc_html_e( 'Accept payments with your forms', 'formidable' ); ?></h3>
 			<p><?php esc_html_e( 'Choose a gateway to connect with Formidable Lite. Setup opens in a new tab.', 'formidable' ); ?></p>
 			<div class="frm-payment-setup-links">
