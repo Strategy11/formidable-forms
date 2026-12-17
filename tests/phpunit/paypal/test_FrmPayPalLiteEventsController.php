@@ -76,6 +76,7 @@ class test_FrmPayPalLiteEventsController extends FrmConnectServerUnitTest {
 		$this->assertSame( 1, $this->completed_count );
 		$this->assertCount( 1, $this->get_requests_for( 'process_event' ) );
 		$this->assertArrayNotHasKey( 'live_evt_owned', $this->get_skip_list() );
+		$this->assertArrayHasKey( 'pending_ack_live_evt_owned', $this->get_skip_list() );
 		$this->assertFalse( get_option( 'frm_paypal_connect_last_processed_event_id_live' ), 'The cursor must not pass an event that was not acknowledged.' );
 
 		// Reset the status so a second run of the local action would be visible.
@@ -93,8 +94,40 @@ class test_FrmPayPalLiteEventsController extends FrmConnectServerUnitTest {
 		$this->assertCount( 1, $process_requests );
 		$this->assertSame( 'evt_owned', $process_requests[0]['event_id'] );
 		$this->assertArrayHasKey( 'live_evt_owned', $this->get_skip_list() );
-		$this->assertFalse( get_transient( 'frm_paypal_pending_ack_live_evt_owned' ) );
+		$this->assertArrayNotHasKey( 'pending_ack_live_evt_owned', $this->get_skip_list(), 'The pending acknowledgement must be cleared once it succeeds.' );
 		$this->assertSame( 'evt_owned', get_option( 'frm_paypal_connect_last_processed_event_id_live' ) );
+	}
+
+	/**
+	 * When the acknowledgement fails and the transients are lost (for example an object cache flush),
+	 * the next poll still retries only the acknowledgement.
+	 */
+	public function test_pending_acknowledgement_survives_lost_transients() {
+		$this->connect_modes( array( 'live' ) );
+		$payment_id = $this->create_payment( 'cap_live', 0 );
+		$this->queue_events( array( 'evt_owned' ) );
+		$this->responses['get_event']     = $this->get_payment_updated_event( 'cap_live' );
+		$this->responses['process_event'] = false;
+
+		$this->poll();
+
+		$frm_payment = new FrmTransLitePayment();
+		$this->assertSame( 1, $this->completed_count );
+		$frm_payment->update( $payment_id, array( 'status' => 'pending' ) );
+
+		// Simulate an object cache flush that drops every transient the first poll set.
+		delete_transient( 'frm_paypal_last_process_live_evt_owned' );
+		delete_transient( 'frm_paypal_pending_ack_live_evt_owned' );
+		$this->responses['process_event'] = array();
+		$this->requests                   = array();
+
+		$this->poll();
+
+		$this->assertSame( 'pending', $frm_payment->get_one( $payment_id )->status, 'The payment action must not run again.' );
+		$this->assertSame( 1, $this->completed_count );
+		$this->assertCount( 0, $this->get_requests_for( 'get_event' ) );
+		$this->assertCount( 1, $this->get_requests_for( 'process_event' ) );
+		$this->assertArrayHasKey( 'live_evt_owned', $this->get_skip_list() );
 	}
 
 	/**

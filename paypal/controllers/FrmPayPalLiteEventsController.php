@@ -134,9 +134,8 @@ class FrmPayPalLiteEventsController {
 		}
 
 		set_transient( 'frm_paypal_last_process_' . $key, time(), 60 );
-		$pending_ack = 'frm_paypal_pending_ack_' . $key;
 
-		if ( ! get_transient( $pending_ack ) ) {
+		if ( ! isset( $handled[ self::get_pending_ack_key( $key ) ] ) ) {
 			$this->event = FrmPayPalLiteConnectHelper::get_event( $event_id, $this->mode );
 
 			if ( ! is_object( $this->event ) ) {
@@ -152,7 +151,8 @@ class FrmPayPalLiteEventsController {
 			}
 
 			// Retry acknowledgement without repeating local payment actions.
-			set_transient( $pending_ack, 1, 4 * DAY_IN_SECONDS );
+			// This is stored with the handled events, so it is not lost if the object cache is flushed.
+			$this->track_pending_ack( $key );
 		}
 
 		if ( false === FrmPayPalLiteConnectHelper::process_event( $event_id, $this->mode ) ) {
@@ -160,7 +160,6 @@ class FrmPayPalLiteEventsController {
 		}
 
 		$this->track_handled_event( $key );
-		delete_transient( $pending_ack );
 		return true;
 	}
 
@@ -210,11 +209,40 @@ class FrmPayPalLiteEventsController {
 	private function track_handled_event( $event_id ) {
 		$option              = $this->get_handled_events();
 		$option[ $event_id ] = time();
+		unset( $option[ self::get_pending_ack_key( $event_id ) ] );
 		update_option( self::$events_to_skip_option_name, $option, false );
 	}
 
 	/**
+	 * Track an event that was applied locally but not acknowledged yet.
+	 * The next poll only retries the acknowledgement, so local payment actions do not run twice.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $event_id The event key, including the mode.
+	 *
+	 * @return void
+	 */
+	private function track_pending_ack( $event_id ) {
+		$option = $this->get_handled_events();
+		$option[ self::get_pending_ack_key( $event_id ) ] = time();
+		update_option( self::$events_to_skip_option_name, $option, false );
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param string $event_id The event key, including the mode.
+	 *
+	 * @return string
+	 */
+	private static function get_pending_ack_key( $event_id ) {
+		return 'pending_ack_' . $event_id;
+	}
+
+	/**
 	 * Get the events to skip, keyed by event with the time each one was tracked.
+	 * Events applied locally but not acknowledged yet are kept here too, under a pending_ack_ key.
 	 * The Connect server only returns events from the last 4 days, then deletes them.
 	 * Entries are only dropped once they are older than that window, so an event the server can
 	 * still return is never fetched or handled again. A count limit could drop an event that is
