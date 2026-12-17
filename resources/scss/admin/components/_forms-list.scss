@@ -10,8 +10,8 @@
 	height: 32px;
 	border-radius: var(--small-radius);
 	transition: background-color 120ms ease-out,
-	            color 120ms ease-out,
-	            transform 120ms ease-out;
+		            color 120ms ease-out,
+		            transform 120ms ease-out;
 
 	&:hover,
 	&:focus-visible {
@@ -20,7 +20,7 @@
 		/* !important because the resting rule this replaces carried one. */
 		color: var(--grey-900) !important;
 		transition: background-color 80ms ease-out,
-		            color 80ms ease-out;
+			            color 80ms ease-out;
 	}
 
 	&:active {
@@ -51,33 +51,33 @@
 	padding: 6px;
 	box-shadow: var(--box-shadow-lg);
 
-	// Default positioning (below button)
+	/* Default positioning (below button)*/
 	position: absolute;
 	top: 100%;
 	right: 0;
 	z-index: 1000;
 
-	// Close animation (default state when visible but not yet open)
+	/* Close animation (default state when visible but not yet open)*/
 	opacity: 0;
 	transform: scale(0.95);
 	transition: opacity 100ms ease-in,
-	            transform 100ms ease-in;
+		            transform 100ms ease-in;
 
-	// Open animation
+	/* Open animation*/
 	&.frm-forms-list-settings--visible {
 		opacity: 1;
 		transform: scale(1);
 		transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
-		            transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+			            transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
 	}
 
-	// Position above button when needed
+	/* Position above button when needed*/
 	&.frm-dropdown-above {
 		bottom: 100%;
 		top: auto;
 	}
 
-	// Position below button (default)
+	/* Position below button (default)*/
 	&.frm-dropdown-below {
 		top: 100%;
 		bottom: auto;
@@ -115,7 +115,6 @@
 }
 
 #frm-save-forms-list-settings-btn {
-	font-size: var(--text-xs);
 	line-height: var(--h-xs);
 	padding-top: 0;
 	padding-bottom: 0;
@@ -137,7 +136,7 @@
 	font-size: var(--text-sm);
 }
 
-// Collapsible box
+/* Collapsible box*/
 .frm-collapsible-box {
 
 	&__btn {
@@ -151,7 +150,7 @@
 		cursor: pointer;
 		border-radius: 6px;
 		transition: background-color 120ms ease-out,
-		            color 120ms ease-out;
+			            color 120ms ease-out;
 
 		&:hover,
 		&:focus-visible {
@@ -160,7 +159,7 @@
 			/* !important because the resting colour is outranked here too. */
 			color: var(--grey-900) !important;
 			transition: background-color 80ms ease-out,
-			            color 80ms ease-out;
+				            color 80ms ease-out;
 		}
 
 		.frmsvg {
@@ -204,13 +203,13 @@
 		cursor: pointer;
 		border-radius: 6px;
 		transition: background-color 120ms ease-out,
-		            color 120ms ease-out;
+			            color 120ms ease-out;
 
 		&:hover {
 			background-color: var(--surface-hover-compact);
 			color: var(--grey-900);
 			transition: background-color 80ms ease-out,
-			            color 80ms ease-out;
+				            color 80ms ease-out;
 		}
 	}
 
@@ -232,7 +231,7 @@
 	display: inline-block;
 	border-radius: var(--gap-2xs);
 	transition: background-color 120ms ease-out,
-	            color 120ms ease-out;
+		            color 120ms ease-out;
 
 	.frmsvg {
 		height: 10px;
@@ -247,7 +246,7 @@
 	&:focus-visible {
 		background-color: var(--primary-50);
 		transition: background-color 80ms ease-out,
-		            color 80ms ease-out;
+			            color 80ms ease-out;
 
 		.frmsvg {
 			visibility: visible;
@@ -264,15 +263,15 @@
 /* Embed locations */
 .frm-forms-list-embeds-row {
 	background-color: var(--primary-25) !important;
-}
 
-.frm-forms-list-embeds-row td[colspan] {
-	padding: 20px 20px 20px 0;
-}
+	td[colspan] {
+		padding: 20px 20px 20px 0;
+	}
 
-.frm-forms-list-embeds-row h4 {
-	font-weight: 600;
-	color: var(--grey-600);
+	h4 {
+		font-weight: 600;
+		color: var(--grey-600);
+	}
 }
 
 .frm-forms-list-embeds-posts {
@@ -286,20 +285,23 @@
 	justify-content: space-between;
 	padding: 10px 16px;
 	border-top: 1px solid var(--grey-100);
+
+	&:first-child {
+		border-top: 0;
+	}
 }
 
-.frm-forms-list-embeds-post:first-child {
-	border-top: 0;
-}
+.frm-forms-list-embeds-post__left {
 
-.frm-forms-list-embeds-post__left a svg {
-	vertical-align: top;
-	margin-right: 6px;
-}
+	a svg {
+		vertical-align: top;
+		margin-right: 6px;
+	}
 
-.frm-forms-list-embeds-post__left span {
-	color: var(--grey-500);
-	margin-left: 6px;
+	span {
+		color: var(--grey-500);
+		margin-left: 6px;
+	}
 }
 
 .frm-rotate-45 {

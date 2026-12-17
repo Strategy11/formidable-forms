@@ -12,19 +12,25 @@ body.frm-white-body ul#adminmenu > li.current > a.current::after {
 	border-right-color: #fff;
 }
 
-.frm-white-body #wpcontent {
-	padding-left: 0;
-	padding-right: 0;
+.frm-white-body {
+
+	#wpcontent {
+		padding-left: 0;
+		padding-right: 0;
+	}
+
+	.wrap #post-body {
+		padding: 0 20px;
+	}
 }
 
-.frm-white-body .wrap #post-body {
-	padding: 0 20px;
-}
+.frm-grey-body {
 
-.frm-grey-body #wpbody {
-	background: var(--grey-100);
-}
+	#wpbody {
+		background: var(--grey-100);
+	}
 
-.frm-grey-body #frm_top_bar {
-	background: #fff;
+	#frm_top_bar {
+		background: #fff;
+	}
 }

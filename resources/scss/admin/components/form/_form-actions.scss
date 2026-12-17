@@ -18,7 +18,7 @@
 	}
 }
 
-// ── Gated Content action ─────────────────────────────────────────────────── //
+/* ── Gated Content action ─────────────────────────────────────────────────── //*/
 
 @keyframes frm-gc-row-enter {
 
@@ -96,7 +96,7 @@
 	}
 }
 
-// Search
+/* Search*/
 #frm_email_addon_menu .frm-search {
 	float: unset;
 	clear: unset;
@@ -108,26 +108,29 @@
 	}
 }
 
-// Filter
-#frm-actions-filter-content:not([data-active-filter="all"]) .frm-group-heading {
-	display: none;
-}
+/* Filter*/
+#frm-actions-filter-content {
 
-// Show section headings in my_actions group
-#frm-actions-filter-content[data-active-filter="my_actions"] [data-section] .frm-group-heading {
-	display: block;
-}
+	&:not([data-active-filter="all"]) .frm-group-heading {
+		display: none;
+	}
 
-// Add spacing between sections in my_actions group
-#frm-actions-filter-content[data-active-filter="my_actions"] [data-section] {
-	margin-bottom: var(--gap-md);
+	/* Show section headings in my_actions group*/
+	&[data-active-filter="my_actions"] [data-section] .frm-group-heading {
+		display: block;
+	}
 
-	&:last-child {
-		margin-bottom: 0;
+	/* Add spacing between sections in my_actions group*/
+	&[data-active-filter="my_actions"] [data-section] {
+		margin-bottom: var(--gap-md);
+
+		&:last-child {
+			margin-bottom: 0;
+		}
 	}
 }
 
-// Action Cards
+/* Action Cards*/
 .frm_actions_list .frm-card-item.frm-card-item--outlined {
 	margin: 0;
 	transition: box-shadow 200ms ease-in-out, background-color 200ms ease-out;
@@ -176,9 +179,11 @@
 	padding: 12px !important;
 }
 
-// An action that needs a plan upgrade reads as disabled: desaturated logo, muted
-// text and a flat icon box, so what this license can't use is obvious at a glance.
-// The .frm_actions_list prefix is needed to outrank the card rules above.
+/* An action that needs a plan upgrade reads as disabled: desaturated logo, muted*/
+
+/* text and a flat icon box, so what this license can't use is obvious at a glance.*/
+
+/* The .frm_actions_list prefix is needed to outrank the card rules above.*/
 .frm_actions_list .frm-card-item.frm-action-locked {
 
 	.frm-border-icon {
@@ -199,22 +204,25 @@
 	}
 }
 
-.frm-action.frm-card-item h3 + p {
-	font-size: 13px;
+.frm-action {
+
+	&.frm-card-item h3 + p {
+		font-size: 13px;
+	}
+
+	.frm-border-icon {
+		box-sizing: border-box;
+		width: 36px;
+		height: 36px;
+	}
 }
 
-.frm-action .frm-border-icon {
-	box-sizing: border-box;
-	width: 36px;
-	height: 36px;
-}
-
-// The minmax usually uses 303px. Allow action card items to be a bit smaller.
+/* The minmax usually uses 303px. Allow action card items to be a bit smaller.*/
 .frm-list-grid-layout.frm_actions_list {
 	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 
-// Action Widgets/Settings
+/* Action Widgets/Settings*/
 .frm_posttax_opt_list {
 	border: 1px solid var(--grey-300);
 	padding: var(--gap-md) var(--gap-sm);
@@ -297,8 +305,9 @@
 		color: var(--grey-800);
 		border-radius: 4px;
 
-		// The open state rotates this button, so it keeps its own transform transition
-		// rather than taking the press scale that would overwrite that rotation.
+		/* The open state rotates this button, so it keeps its own transform transition*/
+
+		/* rather than taking the press scale that would overwrite that rotation.*/
 		transition:
 			transform 200ms ease-out,
 			0.12s background-color ease;
