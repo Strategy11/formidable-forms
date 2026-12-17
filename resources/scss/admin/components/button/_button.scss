@@ -144,6 +144,7 @@
 	color: var(--primary-500);
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm-button-tertiary:focus {
 	outline: none;
 }
@@ -332,6 +333,7 @@
 	outline: none !important;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm_wrap .preview > .button:focus,
 .frm_orange_button:hover,
 .frm_orange_button:focus,
