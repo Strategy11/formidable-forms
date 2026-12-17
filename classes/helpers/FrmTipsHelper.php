@@ -426,14 +426,4 @@ class FrmTipsHelper {
 
 		require FrmAppHelper::plugin_path() . '/classes/views/shared/admin-cta.php';
 	}
-
-	/**
-	 * @deprecated 6.21
-	 *
-	 * @return array
-	 */
-	public static function get_banner_tip() {
-		_deprecated_function( __METHOD__, '6.21' );
-		return array();
-	}
 }
