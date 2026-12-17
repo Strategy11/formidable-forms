@@ -14,24 +14,27 @@ ul.start_divider {
 	transition: all 0.4s linear;
 }
 
-.frm-section-collapsed .frm_no_section_fields,
-.frm-section-collapsed ul.start_divider {
-	height: 0;
-	min-height: 0 !important;
-}
+.frm-section-collapsed {
 
-.frm-section-collapsed ul.start_divider {
-	overflow: hidden;
-}
+	.frm_no_section_fields,
+	ul.start_divider {
+		height: 0;
+		min-height: 0 !important;
+	}
 
-.frm-section-collapsed .frm_no_section_fields {
-	overflow: hidden;
-	padding: 0;
-	opacity: 0;
-}
+	ul.start_divider {
+		overflow: hidden;
+	}
 
-.frm-section-collapsed .divider_section_only .frm-collapsed-label {
-	display: inline;
+	.frm_no_section_fields {
+		overflow: hidden;
+		padding: 0;
+		opacity: 0;
+	}
+
+	.divider_section_only .frm-collapsed-label {
+		display: inline;
+	}
 }
 
 .frm-page-collapsed .frm_clone_icon,

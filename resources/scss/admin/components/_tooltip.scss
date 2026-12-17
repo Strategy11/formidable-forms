@@ -11,7 +11,6 @@
 	font-style: normal;
 	font-weight: 400;
 	line-height: 1.5;
-	text-align: left;
 	text-align: start;
 	text-decoration: none;
 	text-shadow: none;
@@ -22,31 +21,31 @@
 	white-space: normal;
 	line-break: auto;
 	font-size: 0.875rem;
-	word-wrap: break-word;
+	overflow-wrap: break-word;
 	opacity: 0;
 
 	/* Custom rules */
 	z-index: 9999999;
 	pointer-events: none;
-}
 
-.tooltip.show {
-	opacity: 0.9;
-}
+	&.show {
+		opacity: 0.9;
+	}
 
-.tooltip .arrow {
-	position: absolute;
-	display: block;
-	width: 0.8rem;
-	height: 0.4rem;
-	margin-left: 0 !important;
-}
+	.arrow {
+		position: absolute;
+		display: block;
+		width: 0.8rem;
+		height: 0.4rem;
+		margin-left: 0 !important;
 
-.tooltip .arrow::before {
-	position: absolute;
-	content: "";
-	border-color: transparent;
-	border-style: solid;
+		&::before {
+			position: absolute;
+			content: "";
+			border-color: transparent;
+			border-style: solid;
+		}
+	}
 }
 
 .bs-tooltip-top,
@@ -178,34 +177,6 @@
 	box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.15);
 	transition: width 0.6s ease;
 	background-color: #04a4cc;
-}
-
-.tooltip.frm_tooltip {
-	position: fixed;
-	top: auto !important;
-	bottom: 0 !important;
-	left: 0 !important;
-	max-width: none;
-	width: 100% !important;
-	z-index: 99999;
-}
-
-.tooltip.frm_tooltip.bottom {
-	padding: 0;
-}
-
-.frm_tooltip .tooltip-inner {
-	max-width: none;
-	min-height: 40px !important;
-	text-align: left;
-	box-shadow: 5px 5px 25px rgba(0, 0, 0, 0.5);
-	padding: 10px 40px;
-	border-top-color: #ccc;
-	background: var(--sidebar-color);
-	color: var(--grey-700);
-	border-radius: 0;
-	opacity: 1;
-	font-size: var(--text-sm);
 }
 
 #frm_custom_css_box {
