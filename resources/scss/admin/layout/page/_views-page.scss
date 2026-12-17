@@ -1,7 +1,132 @@
 /**
- * Views Page styles
+ * Layout - Views admin pages
  */
 
-#form_views_page img.frm_no_views {
-	max-width: 100%;
+
+
+.post-type-frm_display {
+
+	#poststuff #post-body.columns-2 {
+		margin-right: var(--big-sidebar);
+	}
+
+	#post-body.columns-2 #postbox-container-1 {
+		margin-right: calc(var(--big-sidebar) * -1);
+		width: calc(var(--big-sidebar) - 40px);
+	}
+
+	#poststuff #post-body.columns-2 #side-sortables {
+		width: 100%;
+	}
+}
+
+#frm_dyncontent .hndle,
+#frm_dyncontent .handlediv {
+	display: none !important;
+}
+
+.post-type-frm_display {
+
+	.meta-box-sortables .frm_form_nav > li > a,
+	.frm_form_nav .nav-tab-active {
+		padding: 0 2px 5px;
+		line-height: 1.4;
+	}
+
+	#advanced-sortables h2.hndle,
+	#side-sortables h2.hndle,
+	#normal-sortables h2.hndle {
+		border-bottom: 1px solid var(--grey-300);
+		margin: 10px 0 0 !important;
+		padding: 0 25px 8px;
+	}
+
+	#side-sortables h2.hndle {
+		margin-top: 0 !important;
+		padding-top: 10px;
+	}
+
+	#post-body-content {
+		margin-top: var(--gap-lg);
+	}
+
+	&.edit-php #wpbody-content > .wrap {
+		margin: 0;
+	}
+
+	.postbox .hndle,
+	.postbox {
+		border-color: var(--grey-300);
+	}
+
+	#postbox-container-1 .postbox,
+	#postbox-container-2 .postbox {
+		border-radius: var(--small-radius);
+		border-color: var(--grey-300);
+		box-shadow: none;
+	}
+
+	#side-sortables {
+
+		.postbox {
+			border-radius: 0;
+			border-top-width: 0;
+			margin-bottom: 0;
+		}
+
+		.misc-pub-section {
+			padding: 15px 20px 10px;
+		}
+	}
+}
+
+.post-type-frm_display .misc-pub-section .frmsvg,
+.post-type-frm_display #post-body .misc-pub-post-status::before,
+.post-type-frm_display #post-body #visibility::before,
+.post-type-frm_display .curtime #timestamp::before,
+.post-type-frm_display #post-body .misc-pub-revisions::before,
+.post-type-frm_display span.wp-media-buttons-icon::before {
+	color: var(--grey-500);
+}
+
+.post-type-frm_display #frm_top_bar + #poststuff #submitdiv #publishing-action, /* Hide only if top bar is present */
+.post-type-frm_display #frm_top_bar + #poststuff #submitdiv #minor-publishing-actions,
+.post-type-frm_display #frm_top_bar + #poststuff #edit-slug-box,
+.post-type-frm_display .wrap h1.wp-heading-inline,
+.post-type-frm_display .wrap > .page-title-action {
+	display: none;
+}
+
+.post-type-frm_display {
+
+	#poststuff h2.nav-tab-wrapper {
+		padding-left: 10px;
+		margin-bottom: 0;
+		padding-bottom: 0;
+	}
+
+	.nav-menus-php {
+
+		.wrap {
+			margin: 10px 0 0;
+		}
+
+		.wrap p {
+			padding-left: 12px;
+			padding-right: 12px;
+		}
+	}
+
+	.nav-tab {
+		display: inline-block;
+		background-color: #f4f4f4;
+
+		&.frm_hidden {
+			display: none;
+		}
+
+		&:hover {
+			background-color: #e4e4e4;
+		}
+	}
 }
