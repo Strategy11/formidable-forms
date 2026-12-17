@@ -188,6 +188,7 @@ class FrmEntriesBulkDeleteController {
 		 *
 		 * @param int|null $deleted Null to let Lite delete the entries.
 		 * @param array    $args {
+		 *
 		 *     @type int   $form_id    The listed form, or 0 when every form is listed.
 		 *     @type bool  $select_all True to delete every entry the list matches, on every page.
 		 *     @type int[] $entry_ids  The ticked entries. Empty when select_all is true.
