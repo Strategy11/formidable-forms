@@ -61,7 +61,7 @@ class FrmSquareLiteActionsController extends FrmTransLiteActionsController {
 
 		// Use the Pro function when there are no Stripe actions.
 		// This is required for other gateways like Authorize.Net.
-		if ( is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
 			FrmProCreditCardsController::show_in_form( $field, $field_name, $atts );
 		}
 	}
@@ -259,8 +259,12 @@ class FrmSquareLiteActionsController extends FrmTransLiteActionsController {
 				'locality'                     => $billing_contact['city'],
 				'administrativeDistrictLevel1' => $billing_contact['state'],
 				'postalCode'                   => $billing_contact['postalCode'],
-				'country'                      => $billing_contact['countryCode'],
 			);
+
+			// The billing contact leaves out countryCode when the posted country is blank or unknown.
+			if ( isset( $billing_contact['countryCode'] ) ) {
+				$info['customer']['address']['country'] = $billing_contact['countryCode'];
+			}
 		}
 
 		$response = FrmSquareLiteConnectHelper::create_subscription( $info );

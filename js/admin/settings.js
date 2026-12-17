@@ -308,7 +308,7 @@
 			globalVars.sendTestEmailModal = frmAdminBuild.initModal( '#frm-send-test-email-modal', '400px' );
 		}
 
-		globalVars.sendTestEmailModal.dialog( 'open' );
+		frmDom.modal.open( globalVars.sendTestEmailModal );
 	}
 
 	function handleClickSendTestEmailBtn() {

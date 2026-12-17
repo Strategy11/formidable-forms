@@ -58,6 +58,119 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 		yield 'partial time' => array( '12:30', true );
 	}
 
+	/**
+	 * The entries column reads one batched count per page and matches the per-form count.
+	 */
+	public function test_prepare_items_batches_entry_counts() {
+		$this->set_current_user_to_1();
+		$form_ids = $this->create_forms_with_entries();
+		$counts   = $this->get_entry_column_counts( $form_ids );
+
+		$this->assertSame( array( 0, 2, 3 ), array_values( $counts['values'] ), 'Spam entries should be excluded and drafts counted.' );
+
+		foreach ( $form_ids as $form_id ) {
+			$this->assertSame( (int) FrmEntry::getRecordCount( $form_id ), $counts['values'][ $form_id ] );
+		}
+
+		$this->assertSame( array(), $counts['queries'], 'The entries column should not run a count query per form.' );
+	}
+
+	/**
+	 * A frm_exclude_spam_entries filter keeps the per-form count, so spam entries are counted when the filter allows them.
+	 */
+	public function test_prepare_items_uses_per_form_count_when_spam_filter_is_set() {
+		$this->set_current_user_to_1();
+		$form_ids = $this->create_forms_with_entries();
+		add_filter( 'frm_exclude_spam_entries', '__return_false' );
+
+		try {
+			$counts = $this->get_entry_column_counts( $form_ids );
+		} finally {
+			remove_filter( 'frm_exclude_spam_entries', '__return_false' );
+		}
+
+		$this->assertSame( array( 0, 2, 4 ), array_values( $counts['values'] ), 'The filter should include the spam entry.' );
+		$this->assertCount( count( $form_ids ), $counts['queries'], 'Each form should fall back to its own count query.' );
+	}
+
+	/**
+	 * Creates three forms with 0, 2 and 4 entries. The last form has one spam entry and one draft.
+	 *
+	 * @return int[]
+	 */
+	private function create_forms_with_entries() {
+		$form_ids = array();
+
+		foreach ( array( 'empty', 'two', 'mixed' ) as $name ) {
+			$form_ids[] = $this->factory->form->create( array( 'name' => 'batchcount ' . $name ) );
+		}
+
+		$statuses = array(
+			array( $form_ids[1], 0 ),
+			array( $form_ids[1], 0 ),
+			array( $form_ids[2], 0 ),
+			array( $form_ids[2], 0 ),
+			array( $form_ids[2], 1 ),
+			array( $form_ids[2], FrmSpamEntriesHelper::SPAM_ENTRY_STATUS ),
+		);
+
+		foreach ( $statuses as $status ) {
+			$entry_id = $this->factory->entry->create( array( 'form_id' => $status[0] ) );
+
+			if ( $status[1] ) {
+				$this->assertTrue( FrmSpamEntriesHelper::try_set_status( $entry_id, $status[1] ) );
+			}
+		}
+
+		return $form_ids;
+	}
+
+	/**
+	 * Prepares the forms list page and reads the entries column of each form.
+	 *
+	 * @param int[] $form_ids The forms to read.
+	 *
+	 * @return array The count shown per form and the entry count queries run while reading the column.
+	 */
+	private function get_entry_column_counts( $form_ids ) {
+		global $wpdb;
+
+		$request       = $_REQUEST;
+		$_REQUEST['s'] = 'batchcount';
+		$queries       = array();
+		$capture_query = static function ( $query ) use ( &$queries, $wpdb ) {
+			if ( str_contains( $query, 'COUNT(' ) && str_contains( $query, $wpdb->prefix . 'frm_items' ) ) {
+				$queries[] = $query;
+			}
+			return $query;
+		};
+
+		try {
+			$list_helper = new FrmFormsListHelper( array( 'params' => FrmForm::get_admin_params() ) );
+			$list_helper->prepare_items();
+			$items = array();
+
+			foreach ( $list_helper->items as $item ) {
+				$items[ (int) $item->id ] = $item;
+			}
+
+			$this->assertEmpty( array_diff_key( array_flip( $form_ids ), $items ), 'Every test form should be on the list page.' );
+
+			add_filter( 'query', $capture_query );
+			$values = array();
+
+			foreach ( $form_ids as $form_id ) {
+				$html               = $this->run_private_method( array( $list_helper, 'get_entries_column_value' ), array( $items[ $form_id ] ) );
+				$values[ $form_id ] = (int) wp_strip_all_tags( $html );
+			}
+		} finally {
+			remove_filter( 'query', $capture_query );
+			$_REQUEST = $request;
+		}
+
+		return compact( 'values', 'queries' );
+	}
+
 	public function test_get_posts_contain_form() {
 		$form = $this->factory->form->create_and_get();
 
@@ -86,6 +199,40 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 
 		$this->assertContains( $post_with_form, $post_ids );
 		$this->assertNotContains( $post_without_form, $post_ids );
+	}
+
+	/**
+	 * @covers FrmFormsListHelper::print_column_headers
+	 */
+	public function test_checkbox_column_header_is_th() {
+		$this->set_user_by_role( 'administrator' );
+		$this->set_admin_screen( 'admin.php?page=formidable' );
+		FrmFormsController::maybe_load_listing_hooks();
+
+		// Prime WP core's per-screen `get_column_headers()` cache the same way admin-header.php's
+		// Screen Options rendering does in a real page load, before the list table's own instance
+		// filter is registered - otherwise that instance filter (a back-compat no-op) runs second
+		// and wipes the controller's real columns back to an empty array.
+		get_column_headers( 'toplevel_page_formidable' );
+
+		$list_helper = new FrmFormsListHelper(
+			array(
+				'params' => FrmForm::get_admin_params( 0 ),
+				'screen' => 'toplevel_page_formidable',
+			)
+		);
+		$list_helper->prepare_items();
+
+		ob_start();
+		$list_helper->display();
+		$html  = ob_get_clean();
+		$thead = substr( $html, 0, strpos( $html, '</thead>' ) );
+
+		$this->assertMatchesRegularExpression(
+			'/<th[^>]*scope="col"[^>]*id=[\'"]cb[\'"][^>]*>/',
+			$thead,
+			'The cb column header cell must be a real <th scope="col">, not a <td>, for IBM table_headers_exists.'
+		);
 	}
 
 	/**
@@ -120,6 +267,11 @@ class test_FrmFormsListHelper extends FrmUnitTest {
 		$this->assertStringContainsString( '<span class="screen-reader-text">Form Title</span></th>', $footer, 'The sortable footer header should keep its label.' );
 		$this->assertStringContainsString( '<span class="screen-reader-text">ID</span></th>', $footer, 'The footer header should keep its label.' );
 		$this->assertStringNotContainsString( '<a href=', $footer, 'The hidden footer header should not contain a focusable sort link.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should stay empty.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $footer, 'The footer checkbox cell should not render a checkbox.' );
+		$this->assertMatchesRegularExpression(
+			'/<th[^>]*column-cb[^>]*><span class="screen-reader-text">Select All<\/span><\/th>/',
+			$footer,
+			'The footer checkbox header cell should keep a screen reader name.'
+		);
 	}
 }
