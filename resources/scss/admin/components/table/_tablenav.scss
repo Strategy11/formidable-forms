@@ -13,17 +13,23 @@
 }
 
 /* Center the bulk actions, item count and pagination in the row */
-.frm_wrap .tablenav .actions,
-.frm_wrap .tablenav .tablenav-pages,
-.frm_wrap .tablenav .pagination-links,
-.frm_wrap .tablenav .paging-input {
-	display: flex;
-	align-items: center;
-	gap: 4px;
-}
+.frm_wrap {
 
-.frm_wrap .tablenav .tablenav-pages {
-	gap: var(--gap-xs);
+	.tablenav {
+
+		.actions,
+		.tablenav-pages,
+		.pagination-links,
+		.paging-input {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tablenav-pages {
+			gap: var(--gap-xs);
+		}
+	}
 }
 
 /* Match the pagination buttons to the 32px current page input */
