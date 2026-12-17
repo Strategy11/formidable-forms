@@ -684,11 +684,14 @@ class FrmListHelper {
 			$html_current_page  = $current;
 			$total_pages_before = '<span class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</span><span id="table-paging" class="paging-input">';
 		} else {
+			// The bottom nav holds #table-paging, and display_tablenav() skips it below five items.
+			$described_by      = $this->has_min_items() ? " aria-describedby='table-paging'" : '';
 			$html_current_page = sprintf(
-				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d' aria-describedby='table-paging' />",
+				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d'%s />",
 				'<label for="current-page-selector" class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</label>',
 				$current,
-				strlen( $total_pages )
+				strlen( $total_pages ),
+				$described_by
 			);
 		}
 
@@ -1068,19 +1071,19 @@ class FrmListHelper {
 				);
 			}//end if
 
-			$tag   = 'cb' === $column_key ? 'td' : 'th';
-			$scope = 'th' === $tag ? 'scope="col"' : '';
-			$id    = $with_id ? "id='" . esc_attr( $column_key ) . "'" : '';
+			// The cb column's row cells are `<th scope="row">`, so its header must be a real `<th>` too (IBM table_headers_exists).
+			$id = $with_id ? "id='" . esc_attr( $column_key ) . "'" : '';
 
 			if ( $class ) {
 				$class = "class='" . esc_attr( implode( ' ', $class ) ) . "'";
 			}
 
 			if ( ! $this->has_min_items() && ! $with_id ) {
-				// Hide the labels visually but show the border. Header cells keep their name for screen readers.
-				$column_display_name = 'th' === $tag ? '<span class="screen-reader-text">' . esc_html( wp_strip_all_tags( $column_label ) ) . '</span>' : '';
+				// Keep the footer headers named when their controls are hidden.
+				$label               = 'cb' === $column_key ? __( 'Select All', 'formidable' ) : wp_strip_all_tags( $column_label );
+				$column_display_name = '<span class="screen-reader-text">' . esc_html( $label ) . '</span>';
 			}
-			echo "<$tag $scope $id $class $aria_sort_attr>$column_display_name</$tag>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo "<th scope=\"col\" $id $class $aria_sort_attr>$column_display_name</th>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}//end foreach
 	}
 
@@ -1105,11 +1108,12 @@ class FrmListHelper {
 			$this->display_tablenav( 'top' );
 		}
 		$this->screen->render_screen_reader_content( 'heading_list' );
+		$has_headers = $this->has_min_items( 1 );
 
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
-		<table class="wp-list-table <?php echo esc_attr( implode( ' ', $this->get_table_classes() ) ); ?>">
-			<?php if ( $this->has_min_items( 1 ) ) { ?>
+		<table class="wp-list-table <?php echo esc_attr( implode( ' ', $this->get_table_classes() ) ); ?>"<?php echo $has_headers ? '' : ' role="presentation"'; ?>>
+			<?php if ( $has_headers ) { ?>
 			<thead>
 				<tr>
 					<?php $this->print_column_headers(); ?>
@@ -1121,7 +1125,7 @@ class FrmListHelper {
 				<?php $this->display_rows_or_placeholder(); ?>
 			</tbody>
 
-			<?php if ( $this->has_min_items( 1 ) && $this->should_display( $args, 'display-bottom-headers' ) ) { ?>
+			<?php if ( $has_headers && $this->should_display( $args, 'display-bottom-headers' ) ) { ?>
 			<tfoot>
 				<tr>
 					<?php $this->print_column_headers( false ); ?>

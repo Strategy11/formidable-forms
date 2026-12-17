@@ -2,35 +2,56 @@
  * Components - Table Widefat
  */
 
-.frm-white-body table.widefat {
-	background: var(--lightest-grey);
-	border-width: 0;
-	box-shadow: none;
-	margin: 20px 0;
+.frm-white-body {
+
+	table.widefat {
+		background: var(--lightest-grey);
+		border-width: 0;
+		box-shadow: none;
+		margin: 20px 0;
+	}
+
+	table.widefat tfoot,
+	table.widefat thead {
+		background: #fff;
+	}
+
+	table.widefat th {
+		font-size: var(--text-md);
+	}
 }
 
-.frm-white-body table.widefat tfoot,
-.frm-white-body table.widefat thead {
-	background: #fff;
+/* Header cells are <th>, not core's <td>, so the rule above would otherwise grow them past core's sizing.*/
+
+/* Scoped to table.widefat rather than .wp-list-table: the Export table doesn't carry that class.*/
+table.widefat thead th.check-column,
+table.widefat tfoot th.check-column {
+	font-size: var(--text-sm);
+	padding: 4px 0 0 3px;
+	vertical-align: middle;
 }
 
-.frm-white-body table.widefat th {
-	font-size: var(--text-md);
-}
+.frm-white-body {
 
-.frm-white-body table.widefat th a {
-	color: var(--grey-700);
-}
+	table.widefat.frm-export-table thead th:not(.check-column) {
+		font-size: var(--text-sm);
+		vertical-align: top;
+	}
 
-/* 500 is the ramp's stop for links; 700 is where they go on hover. This sat at
+	table.widefat th a {
+		color: var(--grey-700);
+	}
+
+	/* 500 is the ramp's stop for links; 700 is where they go on hover. This sat at
    700 at rest, so a form name in the list read a shade darker than the same
    link on every other screen, and outranked .frm_wrap a:hover on specificity,
    which left it with no hover feedback at all. */
-.frm-white-body table.widefat strong a {
-	color: var(--primary-500);
-}
+	table.widefat strong a {
+		color: var(--primary-500);
+	}
 
-.frm-white-body table.widefat strong a:hover,
-.frm-white-body table.widefat strong a:active {
-	color: var(--primary-700);
+	table.widefat strong a:hover,
+	table.widefat strong a:active {
+		color: var(--primary-700);
+	}
 }

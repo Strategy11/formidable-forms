@@ -1558,6 +1558,10 @@ class FrmAppHelper {
 			// A caller passed attributes, so kses still has to decide which of them survive. Its
 			// allowlist comes from safe_html() through the frm_striphtml_allowed_tags filter, and
 			// add-ons widen it around their own icons, so there is no fixed list to check against.
+			if ( ! $is_font_icon && self::is_decorative_icon( $atts ) ) {
+				$atts['aria-hidden'] = 'true';
+			}
+
 			$html_atts = self::array_to_html_params( $atts );
 			$markup    = $is_font_icon
 			? '<i class="' . esc_attr( $class ) . '"' . $html_atts . '></i>'
@@ -1586,10 +1590,27 @@ class FrmAppHelper {
 				return;
 			}
 
-			echo '<svg class="frmsvg' . esc_attr( $class ) . '"><use href="#' . esc_attr( $icon ) . '" /></svg>';
+			echo '<svg class="frmsvg' . esc_attr( $class ) . '" aria-hidden="true"><use href="#' . esc_attr( $icon ) . '" /></svg>';
 		};
 
 		return self::clip( $callback, $echo );
+	}
+
+	/**
+	 * Check whether an SVG icon should be hidden from assistive technology.
+	 *
+	 * A sprite icon has no text alternative of its own, so it is decorative unless the caller
+	 * gave it a name, a role or a tab stop, or already decided its aria-hidden value.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $atts HTML attributes passed to icon_by_class().
+	 *
+	 * @return bool
+	 */
+	private static function is_decorative_icon( $atts ) {
+		$keep_visible = array( 'aria-hidden', 'aria-label', 'aria-labelledby', 'role', 'tabindex', 'title' );
+		return ! array_intersect( $keep_visible, array_keys( $atts ) );
 	}
 
 	/**
@@ -2347,8 +2368,9 @@ class FrmAppHelper {
 
 		$action       = self::simple_get( 'frm_action' );
 		$is_edit_mode = 'edit' === $action || ( ! $action && ! self::simple_get( 'id' ) && ! self::simple_get( 'form' ) );
+		$is_new_style = in_array( $action, array( 'new_style', 'duplicate' ), true );
 
-		if ( ! $is_edit_mode && class_exists( 'FrmProStylesController' ) && in_array( $action, array( 'new_style', 'duplicate' ), true ) ) {
+		if ( ! $is_edit_mode && $is_new_style && FrmLoadedProHelper::class_exists( 'FrmProStylesController' ) ) {
 			$is_edit_mode = true;
 		}
 
@@ -4103,7 +4125,7 @@ class FrmAppHelper {
 			'canAccessApplicationDashboard' => current_user_can( is_callable( 'FrmProApplicationsHelper::get_required_templates_capability' ) ? FrmProApplicationsHelper::get_required_templates_capability() : 'frm_edit_forms' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			'loading'                       => __( 'Loading&hellip;', 'formidable' ),
 			'nonce'                         => wp_create_nonce( 'frm_ajax' ),
-			'proIncludesSliderJs'           => is_callable( 'FrmProFormsHelper::prepare_custom_currency' ),
+			'proIncludesSliderJs'           => FrmLoadedProHelper::is_callable( 'FrmProFormsHelper::prepare_custom_currency' ),
 			'inboxSlideIn'                  => FrmInbox::get_inbox_slide_in_value_for_js(),
 			'utmMedium'                     => self::get_utm_medium(),
 		);
@@ -4471,7 +4493,7 @@ class FrmAppHelper {
 
 		self::php_version_notice();
 
-		$is_pro = self::pro_is_installed() && class_exists( 'FrmProDb' );
+		$is_pro = FrmLoadedProHelper::class_exists( 'FrmProDb' );
 
 		if ( ! $is_pro || self::meets_min_pro_version( $min_version ) ) {
 			return;
