@@ -550,7 +550,7 @@ class FrmFormsHelper {
 			return false;
 		}
 
-		if ( ! is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
+		if ( ! FrmLoadedProHelper::is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
 			// Multi-page forms are a Pro feature; in Lite every field is on the only page.
 			return true;
 		}
@@ -2592,7 +2592,7 @@ BEFORE_HTML;
 			return true;
 		}
 
-		if ( is_callable( 'FrmProFormState::get_from_request' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormState::get_from_request' ) ) {
 			$api = FrmProFormState::get_from_request( 'a', 0 );
 
 			if ( $api ) {
