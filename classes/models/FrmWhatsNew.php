@@ -252,7 +252,7 @@ class FrmWhatsNew {
 	 * @return array[]
 	 */
 	private static function merge( $lists ) {
-		$items = array_merge( ...$lists );
+		$items = array_merge( ...array_values( $lists ) );
 
 		usort(
 			$items,
