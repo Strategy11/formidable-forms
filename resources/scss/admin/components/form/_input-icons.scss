@@ -29,14 +29,17 @@ i.frm-show-inline-modal,
 	font-size: var(--text-xs);
 }
 
-.frm-search > .frmsvg,
-.frm-search span:not(.multiselect-selected-text):not(.multiselect-native-select) {
-	padding-left: var(--gap-xs);
-	padding-right: var(--gap-xs);
-}
+.frm-search {
 
-.frm-search > .frmsvg {
-	box-sizing: unset;
+	> .frmsvg,
+	span:not(.multiselect-selected-text):not(.multiselect-native-select) {
+		padding-left: var(--gap-xs);
+		padding-right: var(--gap-xs);
+	}
+
+	> .frmsvg {
+		box-sizing: unset;
+	}
 }
 
 .frm-with-right-icon .frmsvg,

@@ -2,13 +2,16 @@
  * Component: Field Dragging
  */
 
-.frmbutton.ui-draggable-dragging a {
-	border: 1px solid var(--grey-300);
-	box-shadow: var(--box-shadow-md);
-}
+.frmbutton {
 
-.frmbutton.ui-draggable-dragging span {
-	font-size: 15px;
+	&.ui-draggable-dragging a {
+		border: 1px solid var(--grey-300);
+		box-shadow: var(--box-shadow-md);
+	}
+
+	&.ui-draggable-dragging span {
+		font-size: 15px;
+	}
 }
 
 #frm-show-fields .frmbutton.ui-sortable-helper i,
