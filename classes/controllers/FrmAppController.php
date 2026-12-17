@@ -350,7 +350,7 @@ class FrmAppController {
 			),
 		);
 
-		$views_installed = is_callable( 'FrmProAppHelper::views_is_installed' ) && FrmProAppHelper::views_is_installed();
+		$views_installed = FrmLoadedProHelper::views_is_installed();
 
 		if ( ! $views_installed ) {
 			$nav_items[] = array(
@@ -485,8 +485,28 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_dialog_assets() {
-		wp_enqueue_script( 'jquery-ui-dialog' );
+		self::register_dialog_script();
+		wp_enqueue_script( 'formidable_dialog' );
 		wp_enqueue_style( 'jquery-ui-dialog' );
+	}
+
+	/**
+	 * Register the script behind every Formidable modal.
+	 *
+	 * It provides jQuery( element ).dialog() without loading the jQuery UI dialog widget and
+	 * the button, resizable and draggable widgets that come with it. When the real jQuery UI
+	 * dialog is on the page as well, the real one is used.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function register_dialog_script() {
+		if ( wp_script_is( 'formidable_dialog', 'registered' ) ) {
+			return;
+		}
+
+		wp_register_script( 'formidable_dialog', FrmAppHelper::plugin_url() . '/js/admin/dialog.js', array( 'jquery', 'jquery-ui-core' ), FrmAppHelper::plugin_version(), true );
 	}
 
 	/**
@@ -775,7 +795,8 @@ class FrmAppController {
 		wp_register_style( 'formidable-admin', $plugin_url . '/css/frm_admin.css', array(), $version );
 		wp_register_style( 'formidable-grids', $plugin_url . '/css/frm_grids.css', array(), $version );
 
-		wp_register_script( 'formidable_dom', $plugin_url . '/js/admin/dom.js', array( 'jquery', 'jquery-ui-dialog', 'wp-i18n' ), $version, true );
+		self::register_dialog_script();
+		wp_register_script( 'formidable_dom', $plugin_url . '/js/admin/dom.js', array( 'jquery', 'formidable_dialog', 'wp-i18n' ), $version, true );
 		wp_register_script( 'formidable_embed', $plugin_url . '/js/admin/embed.js', array( 'formidable_dom', 'jquery-ui-autocomplete' ), $version, true );
 		self::register_popper2();
 		wp_register_script( 'bootstrap_tooltip', $plugin_url . '/js/bootstrap.min.js', array( 'jquery', 'popper' ), '5.0.2', true );
@@ -1987,7 +2008,7 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_components_scripts() {
-		if ( is_callable( array( 'FrmProFormsController', 'enqueue_pro_web_components_script' ) ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormsController::enqueue_pro_web_components_script' ) ) {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 

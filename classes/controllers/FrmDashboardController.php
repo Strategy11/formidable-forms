@@ -167,7 +167,7 @@ class FrmDashboardController {
 			),
 		);
 
-		if ( class_exists( 'FrmProDashboardController' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProDashboardController::get_counters' ) ) {
 			$pro_counters = FrmProDashboardController::get_counters();
 			return array_merge( $lite_counters, $pro_counters );
 		}
