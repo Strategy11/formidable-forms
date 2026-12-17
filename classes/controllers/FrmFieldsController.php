@@ -1277,7 +1277,7 @@ class FrmFieldsController {
 		$autocomplete    = FrmField::get_option( $field, 'autocom' );
 
 		if ( $autocomplete ) {
-			$use_chosen = ! is_callable( 'FrmProAppHelper::use_chosen_js' ) || FrmProAppHelper::use_chosen_js();
+			$use_chosen = ! FrmLoadedProHelper::is_callable( 'FrmProAppHelper::use_chosen_js' ) || FrmProAppHelper::use_chosen_js();
 
 			if ( $use_chosen ) {
 				$use_placeholder = '';
