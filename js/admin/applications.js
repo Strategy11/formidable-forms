@@ -506,7 +506,7 @@
 			at: 'center',
 			of: window
 		};
-		jQuery( modal ).dialog( { position } );
+		frmDom.modal.setPosition( modal, position );
 	}
 
 	function getViewApplicationModalFooter( data ) {

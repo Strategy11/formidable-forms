@@ -40,12 +40,15 @@ td.frm_left_label + td {
 	padding-top: 0;
 }
 
-#html_settings label {
-	display: block;
-}
+#html_settings {
 
-#html_settings .frm_field_html_box {
-	width: 100%;
+	label {
+		display: block;
+	}
+
+	.frm_field_html_box {
+		width: 100%;
+	}
 }
 
 .frm-has-required .frm-required {
