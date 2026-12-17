@@ -229,6 +229,7 @@ try {
 			if ( isset( $configured[ $name ] ) ) {
 				continue;
 			}
+
 			if ( 'phpcs.xml' !== $standard && in_array( 'Formidable.CodeAnalysis.' . $name, $dormant, true ) ) {
 				$lines = array();
 			}
