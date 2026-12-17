@@ -215,7 +215,8 @@
 
 // Filter
 #frm-actions-filter-content h3.frm-group-heading {
-	margin-block: var(--gap-xs);
+	margin-block: 0 var(--gap-xs);
+	padding-top: 0;
 }
 
 #frm-actions-filter-content:not([data-active-filter="all"]) .frm-group-heading {
