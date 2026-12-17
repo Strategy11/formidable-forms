@@ -5,34 +5,43 @@
 		--small-sidebar: 45px;
 	}
 
-	.frm-form-setting-tabs a {
-		visibility: collapse;
-		font-size: 0;
-		padding: 0 var(--gap-sm);
-	}
+	.frm-form-setting-tabs {
 
-	.frm-form-setting-tabs a .frmsvg,
-	.frm-form-setting-tabs a i {
-		visibility: visible;
-		position: initial;
-		font-size: 18px;
+		a {
+			visibility: collapse;
+			font-size: 0;
+			padding: 0 var(--gap-sm);
+		}
+
+		a .frmsvg,
+		a i {
+			visibility: visible;
+			position: initial;
+			font-size: 18px;
+		}
 	}
 
 	#frm_builder_page #frm-insert-fields {
 		padding: 0;
 	}
 
-	.frm_wrap #frm_adv_info ul.category-tabs li {
-		display: inline-block;
-		padding: 0;
-		margin: 2px 0;
-		border-bottom: 2px solid transparent;
-	}
+	.frm_wrap {
 
-	.frm_wrap #frm_adv_info ul.category-tabs li.tabs,
-	.frm_wrap #frm_adv_info ul.category-tabs li:first-child {
-		margin-left: 0;
-		padding: 0;
+		#frm_adv_info {
+
+			ul.category-tabs li {
+				display: inline-block;
+				padding: 0;
+				margin: 2px 0;
+				border-bottom: 2px solid transparent;
+			}
+
+			ul.category-tabs li.tabs,
+			ul.category-tabs li:first-child {
+				margin-left: 0;
+				padding: 0;
+			}
+		}
 	}
 
 	.field_type_list li {
@@ -51,17 +60,20 @@
 		padding: 2px;
 	}
 
-	.frm-right-panel h3.accordion-section-title {
-		padding-right: 10px;
-		padding-left: 10px;
-		font-size: 20px;
-		white-space: nowrap;
-		overflow: hidden;
-	}
+	.frm-right-panel {
 
-	.frm-right-panel .accordion-section-title::before {
-		margin-left: 0;
-		margin-right: 3px;
+		h3.accordion-section-title {
+			padding-right: 10px;
+			padding-left: 10px;
+			font-size: 20px;
+			white-space: nowrap;
+			overflow: hidden;
+		}
+
+		.accordion-section-title::before {
+			margin-left: 0;
+			margin-right: 3px;
+		}
 	}
 
 	.frm_on_submit_type svg {
@@ -78,10 +90,10 @@
 	#frm-nav-tabs {
 		padding: 0;
 		white-space: nowrap;
-	}
 
-	#frm-nav-tabs a {
-		margin-right: 0;
+		a {
+			margin-right: 0;
+		}
 	}
 
 	#frm_small_device_message_container {
@@ -107,24 +119,24 @@
 		background: #fff;
 		border: solid 1px #fff;
 		border-radius: var(--medium-radius);
-	}
 
-	#frm_small_device_message::before {
-		content: "";
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-78%, -65%);
-		width: 900px;
-		height: 900px;
-		background-color: var(--primary-500);
-		border-radius: 50%;
-		z-index: -1;
-		opacity: 0.3;
-	}
+		&::before {
+			content: "";
+			position: absolute;
+			top: 50%;
+			left: 50%;
+			transform: translate(-78%, -65%);
+			width: 900px;
+			height: 900px;
+			background-color: var(--primary-500);
+			border-radius: 50%;
+			z-index: -1;
+			opacity: 0.3;
+		}
 
-	#frm_small_device_message > svg {
-		padding-bottom: 1rem;
+		> svg {
+			padding-bottom: 1rem;
+		}
 	}
 
 	.toplevel_page_formidable:has(#frm_small_device_message_container) #posts-filter,

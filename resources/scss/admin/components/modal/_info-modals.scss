@@ -33,10 +33,13 @@
 	color: var(--orange);
 }
 
-.info-modal-inside a.frm-standard-link {
-	color: var(--primary-500);
-}
+.info-modal-inside {
 
-.info-modal-inside a.frm-standard-link:hover {
-	color: var(--primary-700);
+	a.frm-standard-link {
+		color: var(--primary-500);
+	}
+
+	a.frm-standard-link:hover {
+		color: var(--primary-700);
+	}
 }
