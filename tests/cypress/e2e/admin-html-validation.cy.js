@@ -14,11 +14,7 @@ describe( 'Run some HTML validation', function() {
 			rules: {
 				'prefer-button': 'off',
 				'prefer-native-element': 'off',
-				'wcag/h30': 'off',
-				'valid-id': 'off',
-				'aria-label-misuse': 'off',
-				'no-missing-references': 'off',
-				'heading-level': 'off'
+				'valid-id': 'off'
 			},
 		} );
 	} );
@@ -32,9 +28,7 @@ describe( 'Run some HTML validation', function() {
 				'element-permitted-content': 'off',
 				'valid-id': 'off',
 				'prefer-button': 'off',
-				'wcag/h30': 'off',
-				'aria-label-misuse': 'off',
-				'no-redundant-role': 'off'
+				'aria-label-misuse': 'off'
 			},
 		} );
 	} );
