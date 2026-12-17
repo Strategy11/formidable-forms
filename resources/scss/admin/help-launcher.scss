@@ -210,6 +210,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	transition: background-color 150ms ease;
 
 	// WordPress rings any focused link (a:focus box-shadow). Here only keyboard focus gets a ring, drawn below.
+	/* stylelint-disable-next-line a11y/no-outline-none -- Keyboard focus gets an outline from &:focus-visible below. */
 	&:focus {
 		outline: none;
 		box-shadow: none;
@@ -498,6 +499,7 @@ body:has(.ui-widget-overlay).frm-launcher-on #frm-plugin-feedback {
 	transform: translateY(8px) scale(0.97);
 	transition: opacity 200ms ease, transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 
+	/* stylelint-disable-next-line a11y/no-outline-none -- The dialog container (tabindex="-1") only takes focus programmatically when it opens. */
 	&:focus {
 		outline: none;
 	}

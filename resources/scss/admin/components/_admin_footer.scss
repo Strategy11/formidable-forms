@@ -37,17 +37,17 @@ body.frm-hidden-overflow {
 
 .frm-admin-footer-links-socials {
 	gap: var(--gap-xs);
-}
 
-.frm-admin-footer-links-socials a {
-	color: var(--grey-500);
-}
+	a {
+		color: var(--grey-500);
+	}
 
-/* The resting rule above and .frm_wrap a:hover are both (0,2,1), and this file
+	/* The resting rule above and .frm_wrap a:hover are both (0,2,1), and this file
    loads later, so the grey won and the icons had no hover feedback at all. The
    added pseudo-class puts this at (0,2,2), which settles it. :focus-visible
    rides along so the affordance is not mouse-only. */
-.frm-admin-footer-links-socials a:hover,
-.frm-admin-footer-links-socials a:focus-visible {
-	color: var(--grey-600);
+	a:hover,
+		a:focus-visible {
+		color: var(--grey-600);
+	}
 }
