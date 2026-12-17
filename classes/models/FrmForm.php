@@ -987,8 +987,8 @@ class FrmForm {
 		$results = FrmDb::get_row( $table_name, $where );
 
 		if ( isset( $results->options ) ) {
-			FrmDb::set_cache( $results->id, $results, 'frm_form' );
 			FrmAppHelper::unserialize_or_decode( $results->options );
+			FrmDb::set_cache( $results->id, $results, 'frm_form' );
 		}
 
 		return self::prepare_form_row_data( $results );
@@ -1047,8 +1047,8 @@ class FrmForm {
 
 		if ( $results ) {
 			foreach ( $results as $result ) {
-				FrmDb::set_cache( $result->id, $result, 'frm_form' );
 				FrmAppHelper::unserialize_or_decode( $result->options );
+				FrmDb::set_cache( $result->id, $result, 'frm_form' );
 			}
 		}
 

@@ -399,6 +399,62 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertNotEmpty( $form->options );
 	}
 
+	public function test_getone_caches_decoded_options() {
+		$form = $this->factory->form->create_and_get();
+		$this->clear_form_object_cache( $form->id );
+
+		FrmForm::getOne( $form->id );
+
+		$cached = wp_cache_get( $form->id, 'frm_form' );
+		$this->assertIsObject( $cached );
+		$this->assertIsArray( $cached->options );
+	}
+
+	public function test_getall_caches_decoded_options() {
+		$form = $this->factory->form->create_and_get();
+		$this->clear_form_object_cache( $form->id );
+
+		FrmForm::getAll( array( 'id' => $form->id ) );
+
+		$cached = wp_cache_get( $form->id, 'frm_form' );
+		$this->assertIsObject( $cached );
+		$this->assertIsArray( $cached->options );
+	}
+
+	public function test_getone_returns_same_options_on_cache_miss_and_hit() {
+		$description = 'Say "hello" to C:\\path\\file and it\'s done';
+		$form_id     = $this->factory->form->create(
+			array(
+				'options' => array(
+					// Form saves receive slashed $_POST data.
+					'description' => wp_slash( $description ),
+				),
+			)
+		);
+		$this->clear_form_object_cache( $form_id );
+
+		$miss   = FrmForm::getOne( $form_id );
+		$cached = wp_cache_get( $form_id, 'frm_form' );
+		$this->assertIsObject( $cached, 'The first read should prime the form cache.' );
+		$hit = FrmForm::getOne( $form_id );
+
+		$this->assertSame( $description, $miss->options['description'] );
+		$this->assertSame( $miss->options, $hit->options );
+		$this->assertSame( $miss->options, wp_unslash( $cached->options ), 'The cache should hold the decoded options.' );
+	}
+
+	/**
+	 * Remove every cached copy of a form so the next read queries the database.
+	 *
+	 * @param int|string $form_id The form id.
+	 *
+	 * @return void
+	 */
+	private function clear_form_object_cache( $form_id ) {
+		FrmDb::cache_delete_group( 'frm_form' );
+		wp_cache_delete( $form_id, 'frm_form' );
+	}
+
 	/**
 	 * Create a form with no options column value.
 	 *
