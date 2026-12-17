@@ -8,25 +8,25 @@
 	border-radius: var(--small-radius);
 	padding: 20px;
 	margin: 10px 0;
-}
 
-.frm-feature-banner p {
-	font-size: var(--text-sm);
-}
+	p {
+		font-size: var(--text-sm);
+	}
 
-.frm-feature-banner .dismiss {
-	margin-top: -10px;
-	margin-right: -10px;
-}
+	.dismiss {
+		margin-top: -10px;
+		margin-right: -10px;
 
-.frm-feature-banner .dismiss svg {
-	color: #fff;
-}
+		svg {
+			color: #fff;
+		}
+	}
 
-.frm-feature-banner .frm-big-icon {
-	padding-right: 20px;
-	float: left;
-	min-height: 60px;
+	.frm-big-icon {
+		padding-right: 20px;
+		float: left;
+		min-height: 60px;
+	}
 }
 
 .frm-big-icon svg {

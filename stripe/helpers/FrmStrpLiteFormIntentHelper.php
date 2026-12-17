@@ -516,7 +516,7 @@ class FrmStrpLiteFormIntentHelper {
 	 * @return bool
 	 */
 	private static function payment_field_on_current_page( $form_id ) {
-		if ( ! is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
+		if ( ! FrmLoadedProHelper::is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
 			// Multi-page forms are a Pro feature, so every field is on the only page.
 			return true;
 		}
