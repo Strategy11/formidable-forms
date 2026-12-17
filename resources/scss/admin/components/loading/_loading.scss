@@ -43,6 +43,7 @@
 	text-shadow: none !important;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm_loading_button:hover,
 .frm_loading_button:active,
 .frm_loading_button:focus,
@@ -105,6 +106,7 @@
 	border-right-color: var(--primary-500);
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 input[type="submit"]:focus {
 	outline: none !important;
 }

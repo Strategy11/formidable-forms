@@ -44,6 +44,7 @@
 }
 
 /* Focus announces the static heading without treating it as an interactive control. */
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 #frm_error_modal_title:focus {
 	outline: none;
 }

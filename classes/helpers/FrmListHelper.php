@@ -684,11 +684,14 @@ class FrmListHelper {
 			$html_current_page  = $current;
 			$total_pages_before = '<span class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</span><span id="table-paging" class="paging-input">';
 		} else {
+			// The bottom nav holds #table-paging, and display_tablenav() skips it below five items.
+			$described_by      = $this->has_min_items() ? " aria-describedby='table-paging'" : '';
 			$html_current_page = sprintf(
-				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d' aria-describedby='table-paging' />",
+				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d'%s />",
 				'<label for="current-page-selector" class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</label>',
 				$current,
-				strlen( $total_pages )
+				strlen( $total_pages ),
+				$described_by
 			);
 		}
 
