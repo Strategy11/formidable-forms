@@ -9,7 +9,7 @@ function offsetModalY( $modal, amount ) {
 		at: `top+${ amount }`,
 		of: window
 	};
-	$modal.dialog( 'option', 'position', position );
+	frmDom.modal.setPosition( $modal, position );
 }
 
 function saveAndReloadFormBuilder() {
@@ -118,7 +118,7 @@ function createModals( { initModal, purifyHtml } ) {
 		 */
 		wp.hooks.doAction( 'frmAdmin.beforeOpenConfirmModal', { $info, link } );
 
-		$info.dialog( 'open' );
+		frmDom.modal.open( $info );
 		continueButton?.setAttribute( 'href', link.getAttribute( 'href' ) || link.getAttribute( 'data-href' ) );
 		return false;
 	}
@@ -216,7 +216,7 @@ function createModals( { initModal, purifyHtml } ) {
 		modal.querySelector( '.info-modal-inside' ).classList.toggle( 'frmcenter', ! msg.noCenter );
 		modal.querySelector( '.info-modal-buttons' ).classList.toggle( 'frmright', msg.noCenter );
 
-		$info.dialog( 'open' );
+		frmDom.modal.open( $info );
 		return false;
 	}
 

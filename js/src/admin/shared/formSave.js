@@ -103,7 +103,7 @@ function createFormSave( { adminState, initModal } ) {
 
 		// Set the vertical offset for the modal and open it
 		offsetModalY( modalWidget, '72px' );
-		modalWidget.dialog( 'open' );
+		frmDom.modal.open( modalWidget );
 
 		return true;
 	}
