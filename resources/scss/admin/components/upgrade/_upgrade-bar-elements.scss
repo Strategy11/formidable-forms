@@ -2,18 +2,21 @@
  * Components - Upgrade Bar Elements
  */
 
-.upgrade_to_pro a {
-	color: var(--orange);
-}
+.upgrade_to_pro {
 
-.upgrade_to_pro table .frmsvg {
-	height: var(--text-xl);
-	width: var(--text-xl);
-}
+	a {
+		color: var(--orange);
+	}
 
-.upgrade_to_pro table.widefat {
-	background-color: #fff;
-	border-collapse: collapse;
+	table .frmsvg {
+		height: var(--text-xl);
+		width: var(--text-xl);
+	}
+
+	table.widefat {
+		background-color: #fff;
+		border-collapse: collapse;
+	}
 }
 
 .frm-white-body .upgrade_to_pro table th,
