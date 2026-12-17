@@ -20,16 +20,16 @@
 		line-height: var(--leading);
 		text-align: start;
 		cursor: pointer;
-	}
 
-	.frm-block-color-toggle:disabled {
-		opacity: 0.5;
-		cursor: not-allowed;
-	}
+		&:disabled {
+			opacity: 0.5;
+			cursor: not-allowed;
+		}
 
-	.frm-block-color-toggle:focus-visible {
-		outline: 2px solid var(--primary-500, #026ee8);
-		outline-offset: 2px;
+		&:focus-visible {
+			outline: 2px solid var(--primary-500, #026ee8);
+			outline-offset: 2px;
+		}
 	}
 
 	.frm-block-color-swatch {
@@ -37,13 +37,13 @@
 		height: 20px;
 		border: 1px solid #d0d5dd;
 		border-radius: 50%;
-	}
 
-	.frm-block-color-swatch svg {
-		display: block;
-		width: 100%;
-		height: 100%;
-		border-radius: inherit;
+		svg {
+			display: block;
+			width: 100%;
+			height: 100%;
+			border-radius: inherit;
+		}
 	}
 
 	.frm-block-color-value {
@@ -52,7 +52,7 @@
 		white-space: nowrap;
 	}
 
-	// Pro 7.0.1 and older initialize the WordPress Iris picker on this input. Show Iris instead of the Lite toggle.
+	/* Pro 7.0.1 and older initialize the WordPress Iris picker on this input. Show Iris instead of the Lite toggle.*/
 	&:has(.wp-picker-container) > .frm-block-color-toggle {
 		display: none;
 	}
@@ -82,7 +82,7 @@
 		display: none;
 	}
 
-	// Keep WordPress's format selector and copy behavior, placing Copy inside the Hex field.
+	/* Keep WordPress's format selector and copy behavior, placing Copy inside the Hex field.*/
 	.frm-block-color-control:has(input[maxlength]) {
 
 		> div:last-child {

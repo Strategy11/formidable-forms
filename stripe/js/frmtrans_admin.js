@@ -180,11 +180,9 @@
 
 		// Unbind when the modal closes by any means (overlay, dismiss link, Esc key or the close button).
 		// The confirm button has the dismiss class too, but its own click handler runs before the modal closes.
-		jQuery( '#frm_confirm_modal' )
-			.off( 'dialogclose.frmtrans' )
-			.one( 'dialogclose.frmtrans', () => {
-				$confirmButton.off( 'click.frmtrans' );
-			} );
+		frmDom.modal.onClose( '#frm_confirm_modal', () => {
+			$confirmButton.off( 'click.frmtrans' );
+		}, 'frmtrans' );
 
 		return false;
 	}

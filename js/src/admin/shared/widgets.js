@@ -14,6 +14,33 @@ function initAutocomplete( container ) {
 }
 
 /**
+ * Checks if an event on a form action header should open or close the action.
+ *
+ * A click triggered on the header itself only loads the settings, so code that loads an action
+ * before copying it does not open it. A click inside the header, or Enter or Space on it, toggles it.
+ * Clicks on the duplicate and delete icons and on the on/off toggle do not.
+ *
+ * @since x.x
+ *
+ * @param {Event}       event  The click or keydown event.
+ * @param {HTMLElement} header The form action's .widget-top element.
+ * @return {boolean} True if the action should open or close.
+ */
+function shouldToggleFormAction( event, header ) {
+	if ( 'keydown' === event.type ) {
+		return true;
+	}
+
+	const { target } = event;
+
+	if ( ! target || target === header || 'function' !== typeof target.closest || ! header.contains( target ) ) {
+		return false;
+	}
+
+	return ! target.closest( '.frm_email_icons, .frm_toggle' );
+}
+
+/**
  * @since 6.31
  *
  * @param {string} deletedType
@@ -188,6 +215,12 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 		}
 
 		jQuery( b ).closest( '.frm_field_box' ).siblings().find( '.widget-inside' ).slideUp( 'fast' );
+
+		if ( cont.length && shouldToggleFormAction( event, b ) ) {
+			toggleFormAction( cont );
+			return;
+		}
+
 		if ( ( b.className !== undefined && b.className.includes( 'widget-action' ) ) || jQuery( b ).closest( '.start_divider' ).length < 1 ) {
 			return;
 		}
@@ -198,6 +231,29 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 		} else {
 			inside.slideUp( 'fast' );
 		}
+	}
+
+	/**
+	 * Opens a closed form action, or closes an open one.
+	 *
+	 * @since x.x
+	 *
+	 * @param {jQuery} $action The form action's .widget element.
+	 * @return {void}
+	 */
+	function toggleFormAction( $action ) {
+		const $inside = $action.children( '.widget-inside' );
+		const $toggleButton = $action.find( '.widget-top button.widget-action' );
+
+		// Set aria-expanded before the animation so screen readers announce the new state.
+		if ( $inside.is( ':hidden' ) ) {
+			$toggleButton.attr( 'aria-expanded', 'true' );
+			$inside.slideDown( 'fast', () => $action.addClass( 'open' ) );
+			return;
+		}
+
+		$toggleButton.attr( 'aria-expanded', 'false' );
+		$inside.slideUp( 'fast', () => $action.removeClass( 'open' ) );
 	}
 
 	/**
@@ -254,4 +310,5 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 module.exports = {
 	createWidgets,
 	initAutocomplete,
+	shouldToggleFormAction,
 };
