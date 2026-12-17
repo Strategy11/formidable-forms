@@ -7,16 +7,19 @@ select[name="m"] {
 	display: none;
 }
 
-.frm_shortcode_select optgroup option {
-	margin-left: 1em;
-}
+.frm_shortcode_select {
 
-.frm_shortcode_select optgroup {
-	padding-top: 5px;
-}
+	optgroup option {
+		margin-left: 1em;
+	}
 
-.frm_shortcode_select .frm_subopt {
-	margin-left: 2em;
+	optgroup {
+		padding-top: 5px;
+	}
+
+	.frm_subopt {
+		margin-left: 2em;
+	}
 }
 
 .misc-pub-section a.edit-frm_shortcode,
