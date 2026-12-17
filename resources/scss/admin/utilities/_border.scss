@@ -1,0 +1,40 @@
+/**
+ * Utilities - Border
+ */
+
+.frm-rounded-6 {
+	border-radius: 6px !important;
+}
+
+.frm-rounded-sm {
+	border-radius: var(--small-radius) !important;
+}
+
+.frm-rounded-12 {
+	border-radius: 12px !important;
+}
+
+.frm-rounded-md {
+	border-radius: var(--medium-radius) !important;
+}
+
+.frm-border-b {
+	border-bottom: 1px solid var(--grey-300);
+}
+
+.frm-no-border {
+	border: none !important;
+}
+
+.frm-bt-200 {
+	border-top: 1px solid var(--grey-200);
+}
+
+.frm-hr {
+	display: block;
+	height: 1px;
+	background-color: var(--grey-200);
+	margin: var(--gap-xs) 0;
+}
+
+
