@@ -241,7 +241,7 @@ class FrmFieldsController {
 	private static function get_default_preview_setting_keys( $field ) {
 		$columns  = array( 'name', 'description', 'required', 'options', 'default_value' );
 		$defaults = FrmFieldsHelper::get_default_field_options_from_field( clone $field );
-		$keys     = array_merge( $columns, array_keys( $field->field_options ), array_keys( (array) $defaults ) );
+		$keys     = array_merge( $columns, array_keys( $field->field_options ), array_keys( $defaults ) );
 
 		return array_values( array_unique( array_map( 'strval', $keys ) ) );
 	}
