@@ -2,27 +2,33 @@
  * Components - Bulk Options
  */
 
-#frm-bulk-modal .frm_grid_container {
-	grid-template-columns: repeat(12, 8.33%);
-	grid-gap: 0;
+#frm-bulk-modal {
+
+	.frm_grid_container {
+		grid-template-columns: repeat(12, 8.33%);
+		gap: 0;
+	}
+
+	.frm8 {
+		border-right: 1px solid var(--grey-300);
+		padding: 10px 20px 10px var(--gap-lg);
+	}
+
+	.frm4 {
+		padding: 10px 0;
+	}
 }
 
-#frm-bulk-modal .frm8 {
-	border-right: 1px solid var(--grey-300);
-	padding: 10px 20px 10px var(--gap-lg);
-}
+.frm-inline-modal {
 
-#frm-bulk-modal .frm4 {
-	padding: 10px 0;
-}
+	.howto {
+		margin: 5px 0 10px;
+		color: var(--grey-500);
+	}
 
-.frm-inline-modal .howto {
-	margin: 5px 0 10px;
-	color: var(--grey-500);
-}
-
-.frm-inline-modal .frm_code_list + .howto {
-	margin-bottom: 0;
+	.frm_code_list + .howto {
+		margin-bottom: 0;
+	}
 }
 
 #frm_bulk_options {
