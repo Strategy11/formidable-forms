@@ -38,6 +38,7 @@ h1 .fa-caret-down {
 	position: relative;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .dropdown-toggle:focus {
 	outline: 0;
 }
@@ -146,6 +147,7 @@ h1 .fa-caret-down {
 	border-radius: var(--small-radius);
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm-dropdown-menu > .active > a,
 .frm-dropdown-menu > .active > a:hover,
 .frm-dropdown-menu > .active > a:focus {
