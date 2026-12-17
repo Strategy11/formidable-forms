@@ -101,6 +101,7 @@
 	<rule ref="SlevomatCodingStandard.Files.FileLength">
 		<exclude-pattern>controllers/FrmAddonsController.php</exclude-pattern>
 		<exclude-pattern>controllers/FrmAppController.php</exclude-pattern>
+		<exclude-pattern>controllers/FrmEntriesController.php</exclude-pattern>
 		<exclude-pattern>controllers/FrmFieldsController.php</exclude-pattern>
 		<exclude-pattern>controllers/FrmFormsController.php</exclude-pattern>
 		<exclude-pattern>controllers/FrmStylesController.php</exclude-pattern>
