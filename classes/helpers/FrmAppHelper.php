@@ -1489,6 +1489,10 @@ class FrmAppHelper {
 			// A caller passed attributes, so kses still has to decide which of them survive. Its
 			// allowlist comes from safe_html() through the frm_striphtml_allowed_tags filter, and
 			// add-ons widen it around their own icons, so there is no fixed list to check against.
+			if ( ! $is_font_icon && self::is_decorative_icon( $atts ) ) {
+				$atts['aria-hidden'] = 'true';
+			}
+
 			$html_atts = self::array_to_html_params( $atts );
 			$markup    = $is_font_icon
 			? '<i class="' . esc_attr( $class ) . '"' . $html_atts . '></i>'
@@ -1517,10 +1521,27 @@ class FrmAppHelper {
 				return;
 			}
 
-			echo '<svg class="frmsvg' . esc_attr( $class ) . '"><use href="#' . esc_attr( $icon ) . '" /></svg>';
+			echo '<svg class="frmsvg' . esc_attr( $class ) . '" aria-hidden="true"><use href="#' . esc_attr( $icon ) . '" /></svg>';
 		};
 
 		return self::clip( $callback, $echo );
+	}
+
+	/**
+	 * Check whether an SVG icon should be hidden from assistive technology.
+	 *
+	 * A sprite icon has no text alternative of its own, so it is decorative unless the caller
+	 * gave it a name, a role or a tab stop, or already decided its aria-hidden value.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $atts HTML attributes passed to icon_by_class().
+	 *
+	 * @return bool
+	 */
+	private static function is_decorative_icon( $atts ) {
+		$keep_visible = array( 'aria-hidden', 'aria-label', 'aria-labelledby', 'role', 'tabindex', 'title' );
+		return ! array_intersect( $keep_visible, array_keys( $atts ) );
 	}
 
 	/**

@@ -106,8 +106,21 @@ function loadRunAjaxLink() {
 	jQuery.ajax = options => {
 		state.request = options;
 	};
+	// Mirrors frmDom.modal.onClose from js/admin/dom.js.
+	const frmDom = {
+		modal: {
+			onClose: ( target, callback, namespace ) => {
+				const eventName = namespace ? `dialogclose.${ namespace }` : 'dialogclose';
+				if ( namespace ) {
+					jQuery( target ).off( eventName );
+				}
+				jQuery( target ).one( eventName, callback );
+			}
+		}
+	};
 	const context = {
 		jQuery,
+		frmDom,
 		frm_trans_vars: { nonce: 'nonce', refunded: 'Refunded' },
 		document: { createElement: fakeElement, querySelector: () => null }
 	};
