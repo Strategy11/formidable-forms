@@ -5,12 +5,9 @@
 An empty object means no confirmed violations are allowed on that page.
 
 The baseline was first reviewed from twelve page scans on October 2, 2026, with
-only Lite active in wp-env on WordPress 7.1.2. It was tightened on December 16,
-2026, after decorative SVG icons were hidden from assistive technology, and the
-form builder and form settings pages were added. It now covers fourteen pages
-with 59 page/rule allowances under the existing IBM policy. The WordPress
-sidebar collapse-button issue is identified separately in each affected page's
-reason. The styles editor has its own label/name findings.
+only Lite active in wp-env on WordPress 7.1.2. The WordPress sidebar
+collapse-button issue is identified separately in each affected page's reason.
+The styles editor has its own label/name findings.
 
 All IBM rules continue to run under the `IBM_Accessibility` policy in
 `.achecker.yml`. Confirmed `violation` findings fail unless the page allows that
@@ -50,8 +47,8 @@ fixture, for example:
 
 This example describes the format, not an observed dashboard issue. Do not copy
 axe rule IDs or allow potential violations. No command automatically accepts
-findings or rewrites the baseline. Verify all fourteen page reports were produced,
-then rerun both specs after reviewing the allowances.
+findings or rewrites the baseline. Verify a report was produced for every page in
+the fixture, then rerun both specs after reviewing the allowances.
 
 Repeated gallery cards and form-row labels depend on live catalog content or
 fixture data. These allowances omit `maxViolations` and record an informational
