@@ -604,6 +604,11 @@ class FrmStylesHelper {
 			'change_margin',
 			'repeat_icon',
 			'use_base_font_size',
+			'base_font_size',
+			'position',
+			'line_height',
+			'section_border_loc',
+			'collapse_pos',
 			'field_shape_type',
 			'bg_image_id',
 			'single_style_custom_css',
@@ -1385,11 +1390,12 @@ class FrmStylesHelper {
 	 * @return bool
 	 */
 	public static function use_chosen_js() {
-		if ( ! FrmAppHelper::pro_is_installed() ) {
-			return false;
+		if ( FrmLoadedProHelper::is_callable( 'FrmProAppHelper::use_chosen_js' ) ) {
+			return FrmProAppHelper::use_chosen_js();
 		}
 
-		return is_callable( 'FrmProAppHelper::use_chosen_js' ) ? FrmProAppHelper::use_chosen_js() : true;
+		// Pro versions without the setting always use Chosen.
+		return FrmAppHelper::pro_is_installed();
 	}
 
 	/**

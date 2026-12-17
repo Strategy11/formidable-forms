@@ -23,23 +23,26 @@
 		gap: var(--gap-xs);
 	}
 
-	.frm-radio-container svg {
-		width: 16px;
-	}
+	.frm-radio-container {
 
-	.frm-radio-container .frm-radio-active-tracker {
-		display: block;
-		width: 28%;
-		height: calc(100% - 8px);
-		background: white;
-		border-radius: var(--small-radius);
-		box-shadow: var(--button-shadow);
-		position: absolute;
-		top: var(--gap-2xs);
-		bottom: 0;
-		left: var(--gap-2xs);
-		z-index: 1;
-		transition: 0.35s transform cubic-bezier(0.075, 0.82, 0.165, 1);
+		svg {
+			width: 16px;
+		}
+
+		.frm-radio-active-tracker {
+			display: block;
+			width: 28%;
+			height: calc(100% - 8px);
+			background: white;
+			border-radius: var(--small-radius);
+			box-shadow: var(--button-shadow);
+			position: absolute;
+			top: var(--gap-2xs);
+			bottom: 0;
+			left: var(--gap-2xs);
+			z-index: 1;
+			transition: 0.35s transform cubic-bezier(0.075, 0.82, 0.165, 1);
+		}
 	}
 
 	&.frm-field-shape .frm-radio-container .frm-radio-active-tracker {
