@@ -109,6 +109,80 @@
 				}
 			}
 			return output;
+		},
+
+		/**
+		 * Opens a modal that was already set up, for example by initModal or maybeCreateModal.
+		 *
+		 * Use these helpers instead of calling the dialog library directly, so callers keep
+		 * working when the library behind the modals changes.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @return {void}
+		 */
+		open: target => {
+			jQuery( target ).dialog( 'open' );
+		},
+
+		/**
+		 * Closes a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @return {void}
+		 */
+		close: target => {
+			jQuery( target ).dialog( 'close' );
+		},
+
+		/**
+		 * Changes the width of a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @param {string|number}         width  The new width, for example '550px'.
+		 * @return {void}
+		 */
+		setWidth: ( target, width ) => {
+			jQuery( target ).dialog( 'option', 'width', width );
+		},
+
+		/**
+		 * Moves a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target     The modal element, a selector or a jQuery object.
+		 * @param {Object}                [position] Where to place the modal. Centred in the window by default.
+		 * @return {void}
+		 */
+		setPosition: ( target, position ) => {
+			jQuery( target ).dialog( 'option', 'position', position || { my: 'center', at: 'center', of: window } );
+		},
+
+		/**
+		 * Runs a callback once, the next time a modal closes, whichever way it is closed.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target      The modal element, a selector or a jQuery object.
+		 * @param {Function}              callback    Runs after the modal closes.
+		 * @param {string}                [namespace] Replaces a callback added earlier with the same namespace, so callbacks do not pile up.
+		 * @return {void}
+		 */
+		onClose: ( target, callback, namespace ) => {
+			const eventName = namespace ? `dialogclose.${ namespace }` : 'dialogclose';
+			const $target = jQuery( target );
+
+			if ( namespace ) {
+				$target.off( eventName );
+			}
+
+			$target.one( eventName, callback );
 		}
 	};
 
