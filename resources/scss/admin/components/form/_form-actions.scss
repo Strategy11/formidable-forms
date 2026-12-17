@@ -214,6 +214,10 @@
 }
 
 // Filter
+#frm-actions-filter-content h3.frm-group-heading {
+	margin-block: var(--gap-xs);
+}
+
 #frm-actions-filter-content:not([data-active-filter="all"]) .frm-group-heading {
 	display: none;
 }
