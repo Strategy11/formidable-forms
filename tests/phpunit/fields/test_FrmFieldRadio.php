@@ -64,8 +64,8 @@ class test_FrmFieldRadio extends FrmUnitTest {
 			$html = ob_get_clean();
 
 			$expected = in_array( $checked, array( true, 'checked="checked"' ), true )
-			? '<input type="radio" name="choice" checked="checked" value="red"/>'
-			: '<input type="radio" name="choice"  value="red"/>';
+			? '<input type="radio" name="choice" checked=\'checked\' value="red"/>'
+			: '<input type="radio" name="choice" value="red"/>';
 			$this->assertStringContainsString( $expected, $html );
 		}
 	}

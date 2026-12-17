@@ -34,7 +34,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					echo esc_attr( $disabled );
 
 					if ( ! $selected && ! $disabled ) {
-						FrmAppHelper::kses_echo( str_replace( "'", '"', checked( true, true, false ) ) );
+						checked( true );
 						$selected = $info['form'];
 					}
 					?>
