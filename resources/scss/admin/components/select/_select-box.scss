@@ -18,6 +18,7 @@
 	background-color: transparent !important;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .wp-list-table input.frm_select_box:focus {
 	outline: none;
 	box-shadow: none;

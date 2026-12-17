@@ -66,6 +66,7 @@
 	margin-bottom: 0;
 }
 
+/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .s11-floating-links-nav-item:focus {
 	outline: 0;
 	box-shadow: none;
