@@ -55,9 +55,9 @@ const showModal = executePreOpen => async ( ...params ) => {
 	const { modalItems } = getElements();
 	hideElements( modalItems );
 
-	dialogWidget.dialog( 'option', 'width', MODAL_SIZES.GENERAL );
+	frmDom.modal.setWidth( dialogWidget, MODAL_SIZES.GENERAL );
 	await executePreOpen?.( ...params );
-	dialogWidget.dialog( 'open' );
+	frmDom.modal.open( dialogWidget );
 };
 
 // Mapping each plan to the subsequent plans it can upgrade to
@@ -129,7 +129,7 @@ export const showLeaveEmailModal = showModal( () => {
  */
 export const showCreateTemplateModal = showModal( () => {
 	const dialogWidget = getModalWidget();
-	dialogWidget.dialog( 'option', 'width', MODAL_SIZES.CREATE_TEMPLATE );
+	frmDom.modal.setWidth( dialogWidget, MODAL_SIZES.CREATE_TEMPLATE );
 
 	const { createTemplateModal } = getElements();
 	show( createTemplateModal );

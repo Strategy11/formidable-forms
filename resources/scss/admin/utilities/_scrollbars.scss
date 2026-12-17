@@ -13,8 +13,8 @@
 	&::-webkit-scrollbar-thumb,
 	::-webkit-scrollbar-thumb {
 		background: var(--grey-300);
-		-webkit-border-radius: var(--border-radius);
-		-webkit-box-shadow: none;
+		border-radius: var(--border-radius);
+		box-shadow: none;
 	}
 
 	&::-webkit-scrollbar-corner,
@@ -30,7 +30,6 @@
 .frm-single-settings .frm_field_opts_list {
 	overflow-x: hidden;
 	overflow-y: auto !important; /* Enable scrolling */
-	-ms-overflow-style: none; /* For IE and Edge */
 	scrollbar-color: transparent transparent; /* Firefox Scrollbar - transparent by default and show on hover */
 	scrollbar-width: thin;
 
