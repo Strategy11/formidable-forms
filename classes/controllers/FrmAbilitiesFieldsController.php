@@ -502,17 +502,18 @@ class FrmAbilitiesFieldsController {
 			}
 
 			if ( ! self::field_belongs_to_form( $field, $form->id ) ) {
-				return new WP_Error(
-					'frm_field_wrong_form',
-					__( 'That field does not belong to that form.', 'formidable' ),
-					array( 'status' => 404 )
-				);
+				return new WP_Error( 'frm_field_wrong_form', __( 'That field does not belong to that form.', 'formidable' ), array( 'status' => 404 ) );
 			}
 		}
 
-		// Read the field before it is gone, so the caller gets back what it deleted.
-		$data    = self::prepare_field_for_response( $field );
-		$form_id = $field->form_id;
+		$child_ids = self::get_repeater_field_ids( $field );
+		foreach ( array_merge( array( $field->id ), $child_ids ) as $field_id ) {
+			if ( ! FrmField::can_destroy( $field_id ) ) {
+				return new WP_Error( 'frm_field_delete_denied', __( 'This field cannot be deleted.', 'formidable' ), array( 'status' => 403 ) );
+			}
+		}
+
+		$data = self::prepare_field_for_response( $field );
 
 		/**
 		 * Fires before a delete-field ability call deletes a field, while its section is still intact.
@@ -523,8 +524,8 @@ class FrmAbilitiesFieldsController {
 		 */
 		do_action( 'frm_ability_before_delete_field', $field );
 
-		if ( FrmField::is_repeating_field( $field ) && ! empty( $field->field_options['form_select'] ) ) {
-			self::destroy_fields_in_repeater( $field );
+		foreach ( $child_ids as $field_id ) {
+			FrmField::destroy( $field_id );
 		}
 
 		if ( ! FrmField::destroy( $field->id ) ) {
@@ -540,7 +541,7 @@ class FrmAbilitiesFieldsController {
 		 */
 		do_action( 'frm_ability_after_delete_field', $field );
 
-		FrmField::delete_form_transient( $form_id );
+		FrmField::delete_form_transient( $field->form_id );
 		FrmForm::clear_form_cache();
 
 		return $data;
@@ -884,26 +885,16 @@ class FrmAbilitiesFieldsController {
 	}
 
 	/**
-	 * Delete the fields inside a repeater's child form.
-	 *
-	 * @since 7.0
-	 *
-	 * @param stdClass $field Repeater field.
-	 *
-	 * @return void
+	 * @param stdClass $field Field being deleted.
+	 * @return array
 	 */
-	private static function destroy_fields_in_repeater( $field ) {
-		$repeater_form = FrmForm::getOne( $field->field_options['form_select'] );
-
-		if ( ! $repeater_form ) {
-			return;
+	private static function get_repeater_field_ids( $field ) {
+		if ( ! FrmField::is_repeating_field( $field ) || empty( $field->field_options['form_select'] ) ) {
+			return array();
 		}
 
-		$field_ids = FrmDb::get_col( 'frm_fields', array( 'form_id' => $repeater_form->id ) );
-
-		foreach ( $field_ids as $field_id ) {
-			FrmField::destroy( $field_id );
-		}
+		$form = FrmForm::getOne( $field->field_options['form_select'] );
+		return $form ? FrmDb::get_col( 'frm_fields', array( 'form_id' => $form->id ) ) : array();
 	}
 
 	/**

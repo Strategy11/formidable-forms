@@ -140,7 +140,7 @@ window.frmAdminBuildJS = function() {
 		maybeHideQuantityProductFieldOption,
 		toggleOneSectionHolder,
 		toggleSectionHolder,
-	} = createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, popAllProductFields, syncLayoutClasses } );
+	} = createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, infoModal, popAllProductFields, syncLayoutClasses } );
 	const { panelInit } = createInsertPanel( { builderPage, insertCode, insertFieldCode, maybeShowModal, resetLogicBuilder, setLogicExample, showInputIcon, showShortcodes } );
 
 	/**

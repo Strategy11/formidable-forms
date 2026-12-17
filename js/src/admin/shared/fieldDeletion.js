@@ -75,11 +75,12 @@ function renumberPageBreaks() {
  * @param {HTMLElement|null} deps.fieldsContainer         The field list element.
  * @param {Function}         deps.getDefaultFieldSettings Gets the panel shown when no field is selected.
  * @param {Function}         deps.getFieldsInRow          Gets the fields in a row.
+ * @param {Function}         deps.infoModal               Shows a message in a modal.
  * @param {Function}         deps.popAllProductFields     Refreshes the product field dropdowns.
  * @param {Function}         deps.syncLayoutClasses       Resizes the fields left in a row.
  * @return {Object} The deletion helpers.
  */
-function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, popAllProductFields, syncLayoutClasses } ) {
+function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, infoModal, popAllProductFields, syncLayoutClasses } ) {
 	function countFieldTypeInForm( type ) {
 		return fieldsContainer.querySelectorAll( `li.form-field[data-ftype="${ type }"]` ).length;
 	}
@@ -164,6 +165,12 @@ function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsCon
 				action: 'frm_delete_field',
 				field_id: fieldId,
 				nonce: frmGlobal.nonce
+			},
+			error( xhr ) {
+				const message = xhr.responseJSON?.data?.message;
+				if ( message ) {
+					infoModal( message );
+				}
 			},
 			success() {
 				builderScreen?.forgetField( fieldId );
