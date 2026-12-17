@@ -1302,6 +1302,49 @@ BEFORE_HTML;
 	}
 
 	/**
+	 * Hide the screen reader only form legend from assistive technology.
+	 *
+	 * The form wide fieldset has role="none", so the legend no longer names a group.
+	 * The visible form title and the form aria-label already announce the form name,
+	 * so reading the legend too would repeat it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $html The before HTML of the form, with shortcodes already replaced.
+	 *
+	 * @return string
+	 */
+	public static function hide_screen_reader_legend( $html ) {
+		if ( ! str_contains( $html, '<legend' ) ) {
+			return $html;
+		}
+
+		return preg_replace(
+			'/<legend(?=[^>]*(?<![\w-])class\s*=\s*["\'][^"\']*(?<![\w-])frm_screen_reader(?![\w-]))(?![^>]*(?<![\w-])aria-hidden\s*=)/i',
+			'<legend aria-hidden="true"',
+			$html
+		);
+	}
+
+	/**
+	 * Name the form element with the form name, so screen readers announce it once as a form landmark.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $attributes Extra attributes for the form tag, from the frm_form_attributes filter.
+	 * @param object $form       The form being displayed.
+	 *
+	 * @return string
+	 */
+	public static function maybe_add_form_aria_label( $attributes, $form ) {
+		if ( '' === trim( wp_strip_all_tags( (string) $form->name ) ) || preg_match( '/(?<![\w-])aria-label(ledby)?\s*=/i', $attributes ) ) {
+			return $attributes;
+		}
+
+		return $attributes . ' aria-label="' . esc_attr( wp_strip_all_tags( $form->name ) ) . '"';
+	}
+
+	/**
 	 * @param string $html
 	 * @param object $form
 	 * @param bool   $title

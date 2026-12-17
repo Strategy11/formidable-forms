@@ -16,7 +16,7 @@ FrmLoadedProHelper::maybe_show_turned_off_notice( $form );
 
 if ( ! isset( $include_form_tag ) || $include_form_tag ) {
 	?>
-<form enctype="<?php echo esc_attr( apply_filters( 'frm_form_enctype', 'multipart/form-data', $form ) ); ?>" method="post" class="frm-show-form <?php do_action( 'frm_form_classes', $form ); ?>" id="form_<?php echo esc_attr( $form->form_key ); ?>" data-frm-error-config="<?php echo $error_config_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" <?php echo wp_strip_all_tags( apply_filters( 'frm_form_attributes', '', $form ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<form enctype="<?php echo esc_attr( apply_filters( 'frm_form_enctype', 'multipart/form-data', $form ) ); ?>" method="post" class="frm-show-form <?php do_action( 'frm_form_classes', $form ); ?>" id="form_<?php echo esc_attr( $form->form_key ); ?>" data-frm-error-config="<?php echo $error_config_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>" <?php echo FrmFormsHelper::maybe_add_form_aria_label( wp_strip_all_tags( apply_filters( 'frm_form_attributes', '', $form ) ), $form ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 <?php } else { ?>
 <div id="form_<?php echo esc_attr( $form->form_key ); ?>" class="frm-show-form <?php do_action( 'frm_form_classes', $form ); ?>" data-frm-error-config="<?php echo $error_config_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>">
 	<?php
