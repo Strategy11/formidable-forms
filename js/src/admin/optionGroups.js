@@ -514,7 +514,7 @@ function renameGroupFromHeader( nameInput ) {
 	// A group is a run of rows with the same name, so sharing a name with a group next to it would merge the two.
 	if ( run && [ runs[ index - 1 ], runs[ index + 1 ] ].some( neighbor => neighbor?.group === newName ) ) {
 		nameInput.value = oldName;
-		wp.a11y?.speak(
+		wp.a11y.speak(
 			sprintf(
 				/* translators: %s: Option group name. */
 				__( 'The group next to this one is already named %s. Choose a different name.', 'formidable' ),

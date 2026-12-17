@@ -986,7 +986,8 @@ class FrmAppController {
 		$page_script_dependencies = array( 'jquery', 'wp-hooks', 'wp-i18n' );
 
 		if ( 'formidable_builder' === $page_script ) {
-			$page_script_dependencies = array_merge( $page_script_dependencies, self::get_drag_and_drop_js_dependencies() );
+			$page_script_dependencies[] = 'wp-a11y';
+			$page_script_dependencies   = array_merge( $page_script_dependencies, self::get_drag_and_drop_js_dependencies() );
 		}
 
 		// Register page hooks before the shared script creates the public admin API.
