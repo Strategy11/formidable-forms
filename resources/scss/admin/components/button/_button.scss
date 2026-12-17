@@ -2,30 +2,6 @@
  * Components - Button
  */
 
-.frm_orange_button,
-.frm_reverse_button {
-	font-size: 12px;
-	border: 1px solid var(--orange);
-	color: var(--orange);
-	font-weight: 600;
-	padding: 1px 4px;
-	border-radius: 4px;
-	background: transparent;
-}
-
-.frm_reverse_button:hover,
-.frm_reverse_button:active,
-.frm_reverse_button:focus {
-	color: #fff;
-	background: var(--orange);
-	border: 1px solid var(--orange);
-}
-
-.frm_reverse_button {
-	font-size: 1em;
-	transition: all 0.2s ease;
-}
-
 .frm-button-primary,
 .wp-core-ui .button-primary.frm-button-primary,
 .wp-core-ui .button.frm-button-primary,
@@ -36,7 +12,6 @@
 .frm-white-body .frm-search .button,
 .frm-white-body .search-box .button, /* Views */
 .frm-white-body .tablenav .button,
-.frm_orange_button,
 .toplevel_page_formidable #frm_upgrade_modal .button-primary,
 .wp-core-ui.frm-white-body .button-primary,
 .wp-core-ui.frm-white-body .button-secondary,
@@ -142,28 +117,31 @@
 .frm-button-tertiary {
 	border-color: transparent;
 	color: var(--primary-500);
+
+	/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
+	&:focus {
+		outline: none;
+	}
+
+	&.frm_loading_button::before {
+		border-right-color: var(--grey-500);
+		border-bottom-color: var(--grey-500);
+	}
 }
 
-/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
-.frm-button-tertiary:focus {
-	outline: none;
-}
+.frm-button-red {
 
-.frm-button-tertiary.frm_loading_button::before {
-	border-right-color: var(--grey-500);
-	border-bottom-color: var(--grey-500);
-}
+	&,
+	&:focus {
+		--primary-color: var(--error-500);
+		--primary-500: var(--error-500);
+		--primary-700: var(--error-700);
+	}
 
-.frm-button-red,
-.frm-button-red:focus {
-	--primary-color: var(--error-500);
-	--primary-500: var(--error-500);
-	--primary-700: var(--error-700);
-}
-
-.frm-button-red:not(.frm-button-tertiary),
-.frm-button-red:not(.frm-button-tertiary):focus {
-	color: #fff !important;
+	&:not(.frm-button-tertiary),
+	&:not(.frm-button-tertiary):focus {
+		color: #fff !important;
+	}
 }
 
 .frm-white-body h2 .button,
@@ -185,10 +163,12 @@
 	display: flex;
 	gap: var(--gap-xs);
 	align-items: center;
-}
 
-.frm-with-icon svg {
-	opacity: 0.65; /* Get close to grey-500 without overriding hover colors */
+	svg {
+		opacity: 0.65;
+
+		/* Get close to grey-500 without overriding hover colors */
+	}
 }
 
 /* WordPress core and .frm-button-* set inline-block, which outranked the flex above. 4px gap per the Figma spec. */
@@ -199,16 +179,19 @@
 }
 
 /* In a button the icon takes the label color at full strength, as in Figma. */
-.frm-with-icon.button svg {
-	flex-shrink: 0;
-	opacity: 1;
-	height: 20px;
-	width: 20px;
-}
+.frm-with-icon {
 
-.frm-with-icon.frm-button-sm svg {
-	height: var(--text-md);
-	width: var(--text-md);
+	&.button svg {
+		flex-shrink: 0;
+		opacity: 1;
+		height: 20px;
+		width: 20px;
+	}
+
+	&.frm-button-sm svg {
+		height: var(--text-md);
+		width: var(--text-md);
+	}
 }
 
 .frm-white-body .button.add_media {
@@ -289,12 +272,6 @@
 	border-color: var(--grey-300);
 }
 
-.frm_orange_button {
-	border-color: #da791d !important;
-	background: var(--orange);
-	color: #fff;
-}
-
 .frm-white-body .button:not(.frm-button-primary):focus,
 .frm-white-body .button:not(.frm-button-primary):active,
 .frm-white-body .frm-button-secondary:hover,
@@ -335,8 +312,6 @@
 
 /* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
 .frm_wrap .preview > .button:focus,
-.frm_orange_button:hover,
-.frm_orange_button:focus,
 .toplevel_page_formidable #frm_upgrade_modal .button-primary:hover,
 .toplevel_page_formidable #frm_upgrade_modal .button-primary:focus,
 .toplevel_page_formidable .frm_wrap button.button-primary:hover,
@@ -344,45 +319,21 @@
 	outline: none;
 }
 
-.frm_orange_button:hover,
-.frm_orange_button:focus {
-	border-color: var(--orange) !important;
-	background: transparent;
-	color: var(--orange);
-	opacity: 1;
-}
+.frm-dismissible {
 
-.major-publishing-actions.frm_create_form_header {
-	padding: 8px 0;
-}
+	a.dismiss:focus {
+		box-shadow: none;
+	}
 
-.major-publishing-actions.frm_create_form_header .frm_create_form_header_inner {
-	font-size: 15px;
-	background: transparent;
-}
+	a.dismiss {
+		top: 10px;
+		right: 10px;
+		position: absolute;
+	}
 
-.frm-menu-boxes .frm_blank_form_text {
-	padding-bottom: 26px;
-}
-
-input.frm_insert_in_template {
-	font-size: 10px;
-	width: 98%;
-	font-weight: 400;
-}
-
-.frm-dismissible a.dismiss:focus {
-	box-shadow: none;
-}
-
-.frm-dismissible a.dismiss {
-	top: 10px;
-	right: 10px;
-	position: absolute;
-}
-
-.frm-dismissible a.dismiss svg {
-	color: var(--grey-800);
+	a.dismiss svg {
+		color: var(--grey-800);
+	}
 }
 
 .frm-btn-unstyled {
