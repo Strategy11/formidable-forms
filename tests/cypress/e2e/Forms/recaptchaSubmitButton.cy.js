@@ -23,7 +23,8 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 
 		cy.log( 'Configure a fake reCAPTCHA key so the invisible captcha field renders' );
 		cy.visit( '/wp-admin/admin.php?page=formidable-settings&t=captcha_settings' );
-		cy.get( '#frm-recaptcha' ).check( { force: true } );
+		cy.get( '#frm-recaptcha-tab' ).should( 'be.visible' ).click();
+		cy.get( '#frm-recaptcha' ).should( 'be.checked' );
 		cy.get( '#frm_pubkey' ).clear().type( 'test-site-key' );
 		cy.get( '#frm_privkey' ).clear().type( 'test-secret-key' );
 		cy.get( '#frm_re_type' ).select( 'invisible' );
@@ -36,7 +37,7 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 		cy.get( '#frm_submit_side_top', { timeout: 5000 } ).should( 'contain', 'Save' ).click();
 		cy.get( '#frm_new_form_name_input' ).type( 'Test Form' );
 		cy.get( '#frm-save-form-name-button' ).should( 'contain', 'Save' ).click();
-		cy.get( 'li[id="captcha"] a[title="Captcha"]', { timeout: 5000 } ).click( { force: true } );
+		cy.get( 'li[id="captcha"] a[title="Captcha"]', { timeout: 5000 } ).scrollIntoView().should( 'be.visible' ).click();
 		cy.get( '#frm_submit_side_top' ).should( 'contain', 'Update' ).click();
 
 		cy.get( '#frm-previewDrop', { timeout: 5000 } ).should( 'contain', 'Preview' ).click();
