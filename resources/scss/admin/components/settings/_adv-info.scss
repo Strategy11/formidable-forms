@@ -42,36 +42,30 @@
 	padding: 15px 25px;
 }
 
-#postbox-container-2 #frm_advanced .inside h3 {
-	margin: 15px -25px;
-	font-weight: 600;
-}
+.frm_wrap {
 
-.frm_wrap #submitdiv {
-	margin-bottom: 0;
-	border-width: 0 0 1px;
-	width: 100%;
-	min-width: unset;
-}
+	#submitdiv {
+		margin-bottom: 0;
+		border-width: 0 0 1px;
+		width: 100%;
+		min-width: unset;
+	}
 
-.frm_wrap #frm_adv_info .handlediv,
-.frm_wrap #frm_adv_info .hndle {
-	display: none;
-}
+	#frm_adv_info .handlediv,
+	#frm_adv_info .hndle {
+		display: none;
+	}
 
-.frm_wrap .menu-settings {
+	.menu-settings {
 
-	/* for add-on reverse compatibility */
-	border: none;
-	margin-top: 0;
-}
+		/* for add-on reverse compatibility */
+		border: none;
+		margin-top: 0;
+	}
 
-.nodrag a {
-	cursor: pointer;
-}
-
-.frm_wrap #frm_adv_info .inside {
-	margin: 0;
+	#frm_adv_info .inside {
+		margin: 0;
+	}
 }
 
 #frm_adv_info {
@@ -120,7 +114,7 @@
 
 			> * {
 				padding-bottom: var(--gap-sm);
-				max-height: unset; // Prevent double scroll
+				max-height: unset; /* Prevent double scroll*/
 
 				&:last-child {
 					padding-bottom: var(--gap-xs);

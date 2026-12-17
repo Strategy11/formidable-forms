@@ -12,7 +12,6 @@
 }
 
 .columns-2 .frm-right-panel + div {
-	padding-bottom: var(--gap-md);
 	border-left: 1px solid var(--grey-300);
 }
 
@@ -27,15 +26,18 @@
 	flex: 2;
 }
 
-.frm-white-body .columns-2 {
-	flex: 1;
-	display: flex;
-	overflow: hidden;
-}
+.frm-white-body {
 
-.frm-white-body .columns-2 > div {
-	overflow-y: auto;
-	box-sizing: border-box;
+	.columns-2 {
+		flex: 1;
+		display: flex;
+		overflow: hidden;
+
+		> div {
+			overflow-y: auto;
+			box-sizing: border-box;
+		}
+	}
 }
 
 .frm_wrap .columns-2 .frm-right-panel,

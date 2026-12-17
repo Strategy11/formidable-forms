@@ -21,12 +21,18 @@
 	position: relative;
 }
 
-#frm_builder_page #frm_field_group_controls > span:first-child {
-	margin-right: 5px;
-}
+#frm_builder_page {
 
-#frm_builder_page #frm_field_group_controls svg {
-	pointer-events: none;
+	#frm_field_group_controls {
+
+		> span:first-child {
+			margin-right: 5px;
+		}
+
+		svg {
+			pointer-events: none;
+		}
+	}
 }
 
 #frm_field_group_controls {
@@ -37,10 +43,16 @@
 	visibility: visible;
 }
 
-#frm_field_group_controls .dropdown-item a span {
-	color: var(--grey-700);
-}
+#frm_field_group_controls {
 
-#frm_field_group_controls .dropdown-item a:hover {
-	text-decoration: none;
+	.dropdown-item {
+
+		a span {
+			color: var(--grey-700);
+		}
+
+		a:hover {
+			text-decoration: none;
+		}
+	}
 }

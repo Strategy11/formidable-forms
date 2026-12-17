@@ -10,7 +10,7 @@ $back_button_attr = array_intersect_key( array_filter( $back_button_args ), arra
 	<a <?php FrmAppHelper::array_to_html_params( $back_button_attr, true ); ?>
 		tabindex="0" role="button"
 		title="<?php esc_attr_e( 'Back', 'formidable' ); ?>">
-			<svg class="frmsvg">
+			<svg class="frmsvg" aria-hidden="true">
 				<use href="#frm_back"></use>
 			</svg>
 	</a>

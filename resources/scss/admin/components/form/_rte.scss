@@ -2,10 +2,11 @@
  * Components - Rich Text Editor
  */
 
-.frm_rte {
-	background: url(../images/rte.png) no-repeat;
-}
+/**
+ * Component: RTE Textarea
+ */
 
-.frm_rte .howto {
-	margin: 10px 0 46px;
+.frm_full_rte textarea {
+	width: 98%;
+	padding: 0;
 }
