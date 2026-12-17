@@ -61,7 +61,7 @@
 				function( response ) {
 					if ( response.redirect_url !== undefined ) {
 						window.location = response.redirect_url;
-						jQuery( modal ).dialog( 'close' );
+						frmDom.modal.close( modal );
 					}
 				}
 			);
