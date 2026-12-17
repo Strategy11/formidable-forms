@@ -144,7 +144,7 @@ class FrmPayPalLiteLegacyMigrationHelper {
 		global $wpdb;
 
 		// Two admins can convert the same form before either request saves the replacement.
-		$lock = 'frm_paypal_' . md5( $wpdb->posts . ':' . (int) $legacy_action->menu_order );
+		$lock = 'frm_paypal_' . md5( $wpdb->posts . ':' . (string) $legacy_action->menu_order );
 
 		$got_lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock ) );
 
