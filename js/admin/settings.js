@@ -6,6 +6,8 @@
 		mcpConnectionTimer: null
 	};
 
+	const { doJsonPost } = frmDom.ajax;
+
 	function addEventListeners() {
 		document.addEventListener( 'change', handleChangeEvent );
 		document.addEventListener( 'keydown', handleKeyDownEvent );
@@ -28,6 +30,20 @@
 				handleSpaceDownEvent( e );
 				break;
 		}
+	}
+
+	function handleClickDismissDefaultEmailMessage( e ) {
+		if ( ! e.target.classList.contains( 'frm_dismiss_default_email_message' ) ) {
+			return;
+		}
+		e.preventDefault();
+		doJsonPost( 'dismiss_default_email_message', new FormData() )
+			.then( () => {
+				e.target.closest( '.frm_default_email_message' ).remove();
+			} )
+			.catch( error => {
+				console.error( error );
+			} );
 	}
 
 	function handleToggleChangeEvent( e ) {
@@ -68,6 +84,10 @@
 
 		if ( 'frm-send-test-email-btn' === e.target.id ) {
 			handleClickSendTestEmailBtn();
+		}
+
+		if ( e.target.classList.contains( 'frm_dismiss_default_email_message' ) ) {
+			handleClickDismissDefaultEmailMessage( e );
 		}
 	}
 

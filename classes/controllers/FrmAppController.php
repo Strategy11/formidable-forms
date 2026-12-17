@@ -801,7 +801,7 @@ class FrmAppController {
 		self::register_popper2();
 		wp_register_script( 'bootstrap_tooltip', $plugin_url . '/js/bootstrap.min.js', array( 'jquery', 'popper' ), '5.0.2', true );
 
-		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
+		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n', 'formidable_dom' ), $version, true );
 		wp_set_script_translations( 'formidable_settings', 'formidable' );
 		self::register_color_picker_script( $plugin_url, $version );
 		$frm_components_dependencies[] = 'formidable-color-picker';
