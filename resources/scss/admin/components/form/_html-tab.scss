@@ -3,10 +3,13 @@
  */
 
 /* Customize HTML Tab */
-#frm_html_tab.frm_hidden {
-	display: none;
-}
+#frm_html_tab {
 
-#frm_html_tab.active {
-	display: inline;
+	&.frm_hidden {
+		display: none;
+	}
+
+	&.active {
+		display: inline;
+	}
 }

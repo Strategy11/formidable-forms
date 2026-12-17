@@ -55,6 +55,7 @@ if ( $discount_link ) {
 					<div class="frm-testimonial__author">Emmanuel Khoury</div>
 					<div class="frm-testimonial__rating">
 						<?php FrmAddonsHelper::show_five_star_rating( '#FFD966' ); ?>
+						<span class="screen-reader-text"><?php esc_html_e( '5 out of 5 stars', 'formidable' ); ?></span>
 					</div>
 					<div class="frm-testimonial__guarantee-icon">
 						<?php FrmAddonsHelper::guarantee_icon( __( '100% No-Risk, Money Back Guarantee', 'formidable' ) ); ?>
