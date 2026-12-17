@@ -15,30 +15,30 @@
 	margin-bottom: var(--gap-xs);
 	transition: background-color 100ms ease-out;
 	cursor: pointer;
-}
 
-.frm-option-box:hover {
-	background-color: var(--grey-25);
-}
+	&:hover {
+		background-color: var(--grey-25);
+	}
 
-.frm-option-box.frm-checked {
-	background-color: var(--primary-25);
-	border-color: var(--primary-200);
-}
+	&.frm-checked {
+		background-color: var(--primary-25);
+		border-color: var(--primary-200);
+	}
 
-.frm-option-box.frm-disabled {
-	cursor: default;
-}
+	&.frm-disabled {
+		cursor: default;
+	}
 
-.frm-option-box input[type="checkbox"] {
-	margin: 0;
-}
+	input[type="checkbox"] {
+		margin: 0;
+	}
 
-.frm-option-box.frm-disabled input[type="checkbox"] {
-	opacity: 0.5;
-}
+	&.frm-disabled input[type="checkbox"] {
+		opacity: 0.5;
+	}
 
-.frm-option-box .frm_help .frmsvg {
-	width: 12px;
-	height: 12px;
+	.frm_help .frmsvg {
+		width: 12px;
+		height: 12px;
+	}
 }
