@@ -1,6 +1,11 @@
 /**
- * Component: Single Option
+ * Components - Option rows
  */
+
+.frm_indent_opt,
+td.frm_indent_opt {
+	padding-left: 25px;
+}
 
 .frm_single_option {
 	clear: both;
@@ -35,21 +40,24 @@
 	padding-left: 7px;
 }
 
-.frm_single_option:hover .frm_single_visible_hover {
-	opacity: 100;
-}
+.frm_single_option {
 
-.frm_single_option .frm-drag {
-	font-size: 23px;
-	width: 24px;
-	height: 24px;
-	margin-left: -6px;
-	margin-right: var(--gap-xs);
-	color: var(--grey-500);
-}
+	&:hover .frm_single_visible_hover {
+		opacity: 100;
+	}
 
-.frm_single_option .frm-drag::before {
-	vertical-align: middle;
+	.frm-drag {
+		font-size: 23px;
+		width: 24px;
+		height: 24px;
+		margin-left: -6px;
+		margin-right: var(--gap-xs);
+		color: var(--grey-500);
+
+		&::before {
+			vertical-align: middle;
+		}
+	}
 }
 
 .frm-drag,

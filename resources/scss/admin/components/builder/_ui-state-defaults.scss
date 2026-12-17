@@ -19,28 +19,26 @@
 .frm_sorting li.ui-state-default.edit_field_type_divider .divider_section_only:hover,
 .frm_sorting .repeat_section li.ui-state-default.edit_field_type_end_divider:hover,
 .frm_sorting li.ui-state-default.selected.edit_field_type_divider .divider_section_only,
-.frm_update_msg,
 .frm_sorting li.ui-state-default.frm_not_divider.selected,
 .frm_sorting li.ui-state-default.selected.edit_field_type_divider .divider_section_only {
 	border-color: var(--primary-500);
 	transition: 0.5s border-color ease-in-out;
 }
 
-.frm_sorting li.ui-state-default.frm_not_divider.selected {
-	box-shadow: 0 0 1px 0 var(--primary-500);
-}
+.frm_sorting {
 
-.frm_sorting li.ui-state-default {
-	transition: 0.7s box-shadow ease-in-out, 0.7s height linear;
-}
+	li.ui-state-default {
+		transition: 0.7s box-shadow ease-in-out, 0.7s height linear;
+	}
 
-.frm_sorting li.ui-state-default.frm-newly-added {
-	box-shadow: inset 0 0 2px 1px var(--blue-border);
-}
+	li.ui-state-default.frm-newly-added {
+		box-shadow: inset 0 0 2px 1px var(--blue-border);
+	}
 
-.frm_sorting li.ui-state-default.selected.edit_field_type_divider .divider_section_only .frm-show-hover {
-	visibility: visible !important;
-	display: inline !important;
+	li.ui-state-default.selected.edit_field_type_divider .divider_section_only .frm-show-hover {
+		visibility: visible !important;
+		display: inline !important;
+	}
 }
 
 .edit_field_type_end_divider > label {
@@ -53,38 +51,41 @@
  * A translucent overlay and a darker label — nothing else. Blue stays reserved for selected, and
  * leaving the border and shadow alone means one event produces one signal instead of three.
  */
-.frm_sorting li.ui-state-default.frm_not_divider {
-	border-radius: var(--small-radius);
+.frm_sorting {
 
-	/* Declared off-hover too, so the state fades out as well as in. */
-	transition:
-		0.15s background-color ease,
-		0.15s border-color ease,
-		0.15s box-shadow ease;
-}
+	li.ui-state-default.frm_not_divider {
+		border-radius: var(--small-radius);
 
-.frm_sorting li.ui-state-default.frm_not_divider:not(.selected):hover {
-	background-color: var(--surface-hover);
+		/* Declared off-hover too, so the state fades out as well as in. */
+		transition:
+			0.15s background-color ease,
+			0.15s border-color ease,
+			0.15s box-shadow ease;
+	}
 
-	/* The shared rule above turns the border --primary-500 on hover; hold it so blue stays selected-only. */
-	border-color: transparent;
+	li.ui-state-default.frm_not_divider:not(.selected):hover {
+		background-color: var(--surface-hover);
 
-	/* Repeated to beat the 0.5s border-color transition in the shared rule above. */
-	transition:
-		0.15s background-color ease,
-		0.15s border-color ease,
-		0.15s box-shadow ease;
-}
+		/* The shared rule above turns the border --primary-500 on hover; hold it so blue stays selected-only. */
+		border-color: transparent;
 
-/* Selected keeps the strongest treatment: a ring, not the old 1px blur that read as hover. */
-.frm_sorting li.ui-state-default.frm_not_divider.selected {
-	box-shadow: 0 0 0 1px var(--primary-500);
+		/* Repeated to beat the 0.5s border-color transition in the shared rule above. */
+		transition:
+			0.15s background-color ease,
+			0.15s border-color ease,
+			0.15s box-shadow ease;
+	}
 
-	/* Selecting is a deliberate click, so confirm it promptly. */
-	transition:
-		0.15s background-color ease,
-		0.15s border-color ease,
-		0.15s box-shadow ease;
+	/* Selected keeps the strongest treatment: a ring, not the old 1px blur that read as hover. */
+	li.ui-state-default.frm_not_divider.selected {
+		box-shadow: 0 0 0 1px var(--primary-500);
+
+		/* Selecting is a deliberate click, so confirm it promptly. */
+		transition:
+			0.15s background-color ease,
+			0.15s border-color ease,
+			0.15s box-shadow ease;
+	}
 }
 
 /**
