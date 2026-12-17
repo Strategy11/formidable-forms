@@ -11,12 +11,18 @@
 	width: 100%;
 }
 
-#new_fields .frm_product_price_wrapper input:first-child {
-	width: 60% !important;
-	float: left;
-}
+#new_fields {
 
-#new_fields .frm_product_price_wrapper input:nth-child(2) {
-	width: 37% !important;
-	float: right;
+	.frm_product_price_wrapper {
+
+		input:first-child {
+			width: 60% !important;
+			float: left;
+		}
+
+		input:nth-child(2) {
+			width: 37% !important;
+			float: right;
+		}
+	}
 }
