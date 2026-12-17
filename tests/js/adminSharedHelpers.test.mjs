@@ -511,6 +511,8 @@ test( 'infoModal merges defaults, and swaps the close button style when there is
 	const closeBtn = el();
 	let opened = false;
 	const $info = Object.assign( [ modal ], { dialog: action => ( opened = 'open' === action ) } );
+	// Mirrors frmDom.modal.open from js/admin/dom.js.
+	globalThis.frmDom = { modal: { open: target => target.dialog( 'open' ) } };
 	globalThis.document.getElementById = id => 'frm-info-click' === id ? closeBtn : null;
 	const purified = [];
 	const { infoModal } = createModals( { initModal: () => $info, purifyHtml: html => purified.push( html ) && `clean:${ html }` } );
