@@ -9,6 +9,7 @@ const spoken = [];
 const listeners = [];
 let execCommandResult = true;
 let execCommandCalls = 0;
+let lastTextarea = null;
 
 globalThis.wp = {
 	i18n: { __: text => text },
@@ -22,12 +23,18 @@ globalThis.document = {
 	},
 };
 globalThis.frmDom = {
-	tag: () => ( {
-		style: {},
-		setAttribute() {},
-		select() {},
-		remove() {},
-	} ),
+	tag: () => {
+		lastTextarea = {
+			attributes: {},
+			style: {},
+			setAttribute( name, value ) {
+				this.attributes[ name ] = value;
+			},
+			select() {},
+			remove() {},
+		};
+		return lastTextarea;
+	},
 };
 
 /**
@@ -105,6 +112,7 @@ beforeEach( () => {
 	spoken.length = 0;
 	execCommandResult = true;
 	execCommandCalls = 0;
+	lastTextarea = null;
 	mock.timers.reset();
 } );
 
@@ -183,6 +191,9 @@ test( 'a denied clipboard falls back to execCommand and returns focus to the but
 	await handleCopyClick( clickOn( button ) );
 
 	assert.equal( execCommandCalls, 1 );
+	// Readonly keeps a mobile keyboard from opening while the hidden textarea is selected.
+	assert.deepEqual( lastTextarea.attributes, { readonly: '' } );
+	assert.equal( lastTextarea.value, '[x]' );
 	assert.ok( button.focused );
 	assert.ok( button.classList.contains( 'is-copied' ) );
 } );
