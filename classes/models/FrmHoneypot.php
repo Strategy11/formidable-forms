@@ -137,7 +137,7 @@ class FrmHoneypot extends FrmValidate {
 		global $frm_vars;
 		$offset            = isset( $frm_vars['honeypot_selectors'] ) ? count( $frm_vars['honeypot_selectors'] ) + 1 : 1;
 		$honeypot_field_id = $max_field_id ? $max_field_id + $offset : $offset;
-		$class             = class_exists( 'FrmProFormState' ) ? 'FrmProFormState' : 'FrmFormState';
+		$class             = self::get_form_state_class();
 		$class::set_initial_value( 'honeypot_field_id', $honeypot_field_id );
 
 		$honeypot->render_field( $honeypot_field_id );
@@ -287,8 +287,20 @@ class FrmHoneypot extends FrmValidate {
 	 * @return int
 	 */
 	private function get_honeypot_field_id() {
-		$class = class_exists( 'FrmProFormState' ) ? 'FrmProFormState' : 'FrmFormState';
+		$class = self::get_form_state_class();
 		return $class::get_from_request( 'honeypot_field_id', 0 );
+	}
+
+	/**
+	 * Get the class that keeps the form state, so the honeypot field ID is read from the same place it was saved.
+	 * FrmFormState leaves the state to Pro once Pro can set it, so the same check decides both.
+	 *
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private static function get_form_state_class() {
+		return FrmLoadedProHelper::is_callable( 'FrmProFormState::set_initial_value' ) ? 'FrmProFormState' : 'FrmFormState';
 	}
 
 	/**

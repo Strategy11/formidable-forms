@@ -350,7 +350,7 @@ class FrmAppController {
 			),
 		);
 
-		$views_installed = is_callable( 'FrmProAppHelper::views_is_installed' ) && FrmProAppHelper::views_is_installed();
+		$views_installed = FrmLoadedProHelper::views_is_installed();
 
 		if ( ! $views_installed ) {
 			$nav_items[] = array(
@@ -828,8 +828,12 @@ class FrmAppController {
 			self::maybe_deregister_popper1();
 			wp_enqueue_script( 'formidable_admin' );
 			wp_set_script_translations( 'formidable_admin', 'formidable' );
-			wp_enqueue_script( 'formidable_embed' );
-			wp_set_script_translations( 'formidable_embed', 'formidable' );
+
+			if ( self::page_has_embed_modal( $page ) ) {
+				wp_enqueue_script( 'formidable_embed' );
+				wp_set_script_translations( 'formidable_embed', 'formidable' );
+			}
+
 			FrmAppHelper::localize_script( 'admin' );
 
 			wp_enqueue_style( 'formidable-animations' );
@@ -924,13 +928,23 @@ class FrmAppController {
 			'jquery',
 			'jquery-ui-core',
 			'bootstrap_tooltip',
-			'bootstrap-multiselect',
 			'wp-i18n',
 			// Required in WP versions older than 5.7
 			'wp-hooks',
 			'formidable_dom',
-			'formidable_embed',
 		);
+
+		if ( self::page_uses_multiselect( $page ) ) {
+			$dependencies[] = 'bootstrap-multiselect';
+		}
+
+		if ( self::page_has_embed_modal( $page ) ) {
+			$dependencies[] = 'formidable_embed';
+		} elseif ( 'formidable-form-templates' === $page ) {
+			// Pro's new form modal calls .autocomplete() here without declaring it.
+			// Keep it until the minimum Pro version declares jquery-ui-autocomplete itself.
+			$dependencies[] = 'jquery-ui-autocomplete';
+		}
 
 		if ( FrmAppHelper::is_style_editor_page( 'edit' ) ) {
 			// We only need to load the color picker when editing styles.
@@ -960,6 +974,53 @@ class FrmAppController {
 		$dependencies[] = $page_script;
 
 		return $dependencies;
+	}
+
+	/**
+	 * Check if the current admin screen has a link that opens the embed modal.
+	 *
+	 * The forms list, form builder, form settings and style editor have embed links for
+	 * forms, and the Views list has embed links for views. Other screens that open the
+	 * modal declare formidable_embed as a dependency of their own script.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return bool
+	 */
+	private static function page_has_embed_modal( $page ) {
+		if ( in_array( $page, array( 'formidable', 'formidable-styles', 'formidable-styles2' ), true ) ) {
+			return true;
+		}
+
+		return FrmAppHelper::is_view_builder_page();
+	}
+
+	/**
+	 * Check if the current admin screen may show a multiselect dropdown.
+	 *
+	 * Bootstrap multiselect is skipped only on the Formidable screens known to have no
+	 * multiselect dropdowns, so any other screen keeps loading it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return bool
+	 */
+	private static function page_uses_multiselect( $page ) {
+		$pages_without_multiselect = array(
+			'formidable-addons',
+			'formidable-dashboard',
+			'formidable-entries',
+			'formidable-inbox',
+			'formidable-payments',
+			'formidable-styles',
+			'formidable-styles2',
+		);
+
+		return ! in_array( $page, $pages_without_multiselect, true );
 	}
 
 	/**
@@ -1926,7 +1987,7 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_components_scripts() {
-		if ( is_callable( array( 'FrmProFormsController', 'enqueue_pro_web_components_script' ) ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormsController::enqueue_pro_web_components_script' ) ) {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 
