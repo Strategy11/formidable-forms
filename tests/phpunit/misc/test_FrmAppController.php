@@ -436,4 +436,126 @@ class test_FrmAppController extends FrmUnitTest {
 			'no page parameter'  => array( '', false, true ),
 		);
 	}
+
+	/**
+	 * Formidable modals use js/admin/dialog.js in place of the jQuery UI dialog.
+	 *
+	 * @covers FrmAppController::register_dialog_script
+	 *
+	 * @return void
+	 */
+	public function test_register_dialog_script() {
+		wp_deregister_script( 'formidable_dialog' );
+
+		FrmAppController::register_dialog_script();
+
+		$script = wp_scripts()->registered['formidable_dialog'] ?? null;
+		$this->assertNotNull( $script, 'The dialog script is not registered.' );
+		$this->assertSame( FrmAppHelper::plugin_url() . '/js/admin/dialog.js', $script->src );
+		$this->assertSame( array( 'jquery', 'jquery-ui-core' ), $script->deps );
+		$this->assertSame( FrmAppHelper::plugin_version(), $script->ver );
+		$this->assertSame( 1, $script->extra['group'] ?? 0, 'The dialog script should load in the footer.' );
+
+		// A registration made earlier, for example by an add-on, is left alone.
+		wp_deregister_script( 'formidable_dialog' );
+		wp_register_script( 'formidable_dialog', 'https://example.com/dialog.js', array(), '1.0', true );
+		FrmAppController::register_dialog_script();
+		$this->assertSame( 'https://example.com/dialog.js', wp_scripts()->registered['formidable_dialog']->src );
+
+		wp_deregister_script( 'formidable_dialog' );
+	}
+
+	/**
+	 * Formidable admin pages load the dialog replacement through formidable_dom, and no longer
+	 * load the jQuery UI dialog or the widgets it depends on.
+	 *
+	 * @covers FrmAppController::admin_js
+	 *
+	 * @return void
+	 */
+	public function test_admin_js_loads_the_dialog_replacement_instead_of_jquery_ui_dialog() {
+		$this->set_admin_screen();
+		wp_deregister_script( 'formidable_dom' );
+		wp_deregister_script( 'formidable_dialog' );
+
+		FrmAppController::admin_js();
+
+		$this->assertContains( 'formidable_dialog', wp_scripts()->registered['formidable_dom']->deps );
+		$this->assertTrue( wp_script_is( 'formidable_dialog', 'registered' ) );
+
+		$dependencies = $this->get_script_dependencies( 'formidable_admin' );
+		$this->assertContains( 'formidable_dialog', $dependencies );
+		$this->assertContains( 'jquery-ui-core', $dependencies );
+		$this->assertNotContains( 'jquery-ui-dialog', $dependencies );
+		$this->assertNotContains( 'jquery-ui-button', $dependencies );
+		$this->assertNotContains( 'jquery-ui-resizable', $dependencies );
+	}
+
+	/**
+	 * @covers FrmAppController::enqueue_dialog_assets
+	 *
+	 * @return void
+	 */
+	public function test_enqueue_dialog_assets() {
+		wp_dequeue_script( 'jquery-ui-dialog' );
+		wp_deregister_script( 'formidable_dialog' );
+
+		FrmAppController::enqueue_dialog_assets();
+
+		$this->assertTrue( wp_script_is( 'formidable_dialog', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'jquery-ui-dialog', 'enqueued' ) );
+
+		wp_dequeue_script( 'formidable_dialog' );
+	}
+
+	/**
+	 * Test mode loads formidable_dom on the front end, so it needs the dialog replacement too.
+	 *
+	 * @covers FrmTestModeController::register_and_enqueue_multiselect_dropdown_requirements
+	 *
+	 * @return void
+	 */
+	public function test_test_mode_loads_the_dialog_replacement() {
+		wp_deregister_script( 'formidable_dom' );
+		wp_deregister_script( 'formidable_dialog' );
+
+		$this->run_private_method( array( 'FrmTestModeController', 'register_and_enqueue_multiselect_dropdown_requirements' ) );
+
+		$this->assertTrue( wp_script_is( 'formidable_dom', 'enqueued' ) );
+		$dependencies = $this->get_script_dependencies( 'formidable_dom' );
+		$this->assertContains( 'formidable_dialog', $dependencies );
+		$this->assertNotContains( 'jquery-ui-dialog', $dependencies );
+
+		wp_dequeue_script( 'formidable_dom' );
+		wp_dequeue_script( 'bootstrap-multiselect' );
+	}
+
+	/**
+	 * Collects every script a registered script needs, directly or through other scripts.
+	 *
+	 * @param string $handle The script handle.
+	 *
+	 * @return string[]
+	 */
+	private function get_script_dependencies( $handle ) {
+		$registered   = wp_scripts()->registered;
+		$dependencies = array();
+		$pending      = isset( $registered[ $handle ] ) ? $registered[ $handle ]->deps : array();
+
+		while ( $pending ) {
+			$dependency = array_shift( $pending );
+
+			if ( in_array( $dependency, $dependencies, true ) ) {
+				continue;
+			}
+
+			$dependencies[] = $dependency;
+
+			if ( isset( $registered[ $dependency ] ) ) {
+				$pending = array_merge( $pending, $registered[ $dependency ]->deps );
+			}
+		}
+
+		return $dependencies;
+	}
 }
