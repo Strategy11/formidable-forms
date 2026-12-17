@@ -53,6 +53,9 @@ class FrmSquareLiteAppController {
 		wp_send_json_success( $response_data );
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function handle_disconnect() {
 		FrmAppHelper::permission_check( 'frm_change_settings' );
 
@@ -103,7 +106,7 @@ class FrmSquareLiteAppController {
 		wp_send_json_success(
 			array(
 				'verificationDetails' => $verification_details,
-				'hash'                => md5( serialize( $verification_details ) ),
+				'hash'                => hash( 'sha256', serialize( $verification_details ) ),
 			)
 		);
 	}
@@ -292,10 +295,15 @@ class FrmSquareLiteAppController {
 			return;
 		}
 
-		if ( 'us' === $address_field->field_options['address_type'] ) {
+		$address = array_merge(
+			array_fill_keys( array( 'line1', 'line2', 'city', 'state', 'zip', 'country' ), '' ),
+			$address
+		);
+
+		if ( 'us' === ( $address_field->field_options['address_type'] ?? '' ) ) {
 			$country_code = 'US';
 		} else {
-			$country_code = FrmAddressesController::get_country_code( $address['country'] );
+			$country_code = self::get_country_code_for_verification( $address['country'] );
 		}
 
 		if ( ! $address['line1'] && ! $address['line2'] && ! $address['city'] && ! $address['state'] && ! $address['zip'] && ! $country_code ) {
@@ -306,7 +314,58 @@ class FrmSquareLiteAppController {
 		$details['city']         = $address['city'];
 		$details['state']        = $address['state'];
 		$details['postalCode']   = $address['zip'];
-		$details['countryCode']  = $country_code;
+
+		// Square's verifyBuyer throws "An unexpected error occurred while verifying buyer"
+		// for an empty or unknown country code, but accepts an address without one.
+		if ( $country_code ) {
+			$details['countryCode'] = $country_code;
+		}
+	}
+
+	/**
+	 * Get the ISO 3166-1 alpha-2 code for a posted country value.
+	 *
+	 * The address field posts the country name as shown in its dropdown, which is
+	 * translated on a non-English site and can be replaced with the frm_countries
+	 * filter. FrmAddressesController::get_country_code only knows the English names,
+	 * so the translated names and codes are matched here too.
+	 *
+	 * @since x.x
+	 *
+	 * @param mixed $country The posted country value.
+	 *
+	 * @return string The uppercase country code, or an empty string when it cannot be determined.
+	 */
+	private static function get_country_code_for_verification( $country ) {
+		if ( ! is_string( $country ) ) {
+			return '';
+		}
+
+		$country = trim( $country );
+
+		if ( '' === $country ) {
+			return '';
+		}
+
+		$country_codes     = FrmAddressesController::get_country_codes();
+		$uppercase_country = strtoupper( $country );
+
+		if ( 2 === strlen( $uppercase_country ) && in_array( $uppercase_country, $country_codes, true ) ) {
+			return $uppercase_country;
+		}
+
+		$lowercase_country = strtolower( $country );
+
+		foreach ( $country_codes as $name => $code ) {
+			// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText
+			$translated_name = __( $name, 'formidable' );
+
+			if ( strtolower( $name ) === $lowercase_country || strtolower( $translated_name ) === $lowercase_country ) {
+				return $code;
+			}
+		}
+
+		return '';
 	}
 
 	/**

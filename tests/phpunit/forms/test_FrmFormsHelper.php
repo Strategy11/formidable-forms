@@ -632,4 +632,179 @@ class test_FrmFormsHelper extends FrmUnitTest {
 		$this->assertSame( 2, FrmFormsHelper::count_fields_without_submit( $fields ) );
 		$this->assertSame( 0, FrmFormsHelper::count_fields_without_submit( array() ) );
 	}
+
+	/**
+	 * @covers FrmFormsHelper::auto_add_end_section_fields
+	 */
+	public function test_auto_add_end_section_fields_only_builds_values_when_needed() {
+		$form_id = $this->factory->form->create();
+		$form    = FrmForm::getOne( $form_id );
+		$created = 0;
+		$counter = function ( $values ) use ( &$created ) {
+			++$created;
+			return $values;
+		};
+
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'divider',
+				'field_order' => 10,
+			)
+		);
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'end_divider',
+				'field_order' => 11,
+			)
+		);
+
+		add_filter( 'frm_before_field_created', $counter );
+
+		$reset_fields = false;
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		$this->assertSame( 0, $created, 'A form whose sections are all closed should not build end section values.' );
+		$this->assertFalse( $reset_fields );
+
+		// A section without an end needs one, at the position right after it.
+		$this->factory->field->create(
+			array(
+				'form_id'     => $form_id,
+				'type'        => 'divider',
+				'field_order' => 12,
+			)
+		);
+		$created = 0;
+
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		remove_filter( 'frm_before_field_created', $counter );
+
+		$end_sections = FrmField::get_all_types_in_form( $form_id, 'end_divider' );
+		$orders       = array_map( 'intval', wp_list_pluck( $end_sections, 'field_order' ) );
+
+		sort( $orders );
+		$this->assertSame( 1, $created, 'The end section values should be built once, for the new end section.' );
+		$this->assertTrue( $reset_fields );
+		$this->assertSame( array( 11, 13 ), $orders );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::auto_add_end_section_fields
+	 */
+	public function test_auto_add_end_section_fields_builds_values_once_for_several_sections() {
+		$form_id = $this->factory->form->create();
+		$form    = FrmForm::getOne( $form_id );
+		$created = 0;
+		$counter = function ( $values ) use ( &$created ) {
+			++$created;
+			return $values;
+		};
+
+		// Two sections without an end, so two end sections are created in the same pass.
+		foreach ( array( 'divider', 'text', 'divider', 'text' ) as $index => $type ) {
+			$this->factory->field->create(
+				array(
+					'form_id'     => $form_id,
+					'type'        => $type,
+					'field_order' => $index + 1,
+				)
+			);
+		}
+
+		add_filter( 'frm_before_field_created', $counter );
+
+		$reset_fields = false;
+		FrmFormsHelper::auto_add_end_section_fields( $form, FrmField::get_all_for_form( $form_id ), $reset_fields );
+
+		remove_filter( 'frm_before_field_created', $counter );
+
+		$this->assertCount( 2, FrmField::get_all_types_in_form( $form_id, 'end_divider' ) );
+		$this->assertSame( 1, $created, 'The end section values should be built once and reused for every new end section.' );
+		$this->assertTrue( $reset_fields );
+	}
+
+	/**
+	 * Screens narrower than 1200px hide the form name in the switcher, so the toggle needs a name of its own.
+	 */
+	public function test_form_switcher_toggle_has_accessible_name() {
+		$form_id = $this->factory->form->create( array( 'name' => 'Contact us' ) );
+		$this->factory->form->create();
+
+		ob_start();
+		FrmFormsHelper::form_switcher( FrmForm::getOne( $form_id ) );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown" aria-label="Contact us"', $html );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::hide_screen_reader_legend
+	 */
+	public function test_hide_screen_reader_legend() {
+		$this->assertSame(
+			'<legend aria-hidden="true" class="frm_screen_reader">Contact</legend><h3 class="frm_form_title">Contact</h3>',
+			FrmFormsHelper::hide_screen_reader_legend( '<legend class="frm_screen_reader">Contact</legend><h3 class="frm_form_title">Contact</h3>' ),
+			'The screen reader only legend should be hidden from assistive technology.'
+		);
+
+		$visible_legend = '<legend class="my_title">Contact</legend>';
+		$this->assertSame( $visible_legend, FrmFormsHelper::hide_screen_reader_legend( $visible_legend ), 'A visible custom legend should not change.' );
+
+		$already_hidden = '<legend class="frm_screen_reader" aria-hidden="false">Contact</legend>';
+		$this->assertSame( $already_hidden, FrmFormsHelper::hide_screen_reader_legend( $already_hidden ), 'An existing aria-hidden attribute should not be duplicated.' );
+
+		$spaced_hidden = '<legend aria-hidden = "false" class="frm_screen_reader">Contact</legend>';
+		$this->assertSame( $spaced_hidden, FrmFormsHelper::hide_screen_reader_legend( $spaced_hidden ), 'An existing aria-hidden with spaces around = should not be duplicated.' );
+
+		$similar_class = '<legend class="frm_screen_reader-custom">Contact</legend>';
+		$this->assertSame( $similar_class, FrmFormsHelper::hide_screen_reader_legend( $similar_class ), 'A class that only starts with frm_screen_reader should not change.' );
+	}
+
+	/**
+	 * @covers FrmFormsHelper::maybe_add_form_aria_label
+	 */
+	public function test_maybe_add_form_aria_label() {
+		$form = (object) array( 'name' => 'Contact "Us" <b>now</b>' );
+
+		$this->assertSame( ' data-x="1" aria-label="Contact &quot;Us&quot; now"', FrmFormsHelper::maybe_add_form_aria_label( ' data-x="1"', $form ) );
+		$this->assertSame( ' aria-label="Preview"', FrmFormsHelper::maybe_add_form_aria_label( ' aria-label="Preview"', $form ), 'An existing aria-label should win.' );
+		$this->assertSame( ' aria-labelledby="t"', FrmFormsHelper::maybe_add_form_aria_label( ' aria-labelledby="t"', $form ), 'An existing aria-labelledby should win.' );
+		$this->assertSame( '', FrmFormsHelper::maybe_add_form_aria_label( '', (object) array( 'name' => '' ) ), 'A form without a name gets no label.' );
+		$this->assertSame(
+			' aria-label = "Preview"',
+			FrmFormsHelper::maybe_add_form_aria_label( ' aria-label = "Preview"', $form ),
+			'An existing aria-label with spaces around = should win.'
+		);
+		$this->assertSame(
+			' data-aria-label="x" aria-label="Contact &quot;Us&quot; now"',
+			FrmFormsHelper::maybe_add_form_aria_label( ' data-aria-label="x"', $form ),
+			'A data-aria-label attribute is not a label.'
+		);
+	}
+
+	public function test_rendered_form_fieldset_does_not_name_a_group() {
+		$form_id = $this->factory->form->get_id_by_key( $this->contact_form_key );
+		$form    = FrmForm::getOne( $form_id );
+		$html    = FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) );
+
+		$this->assertStringContainsString( '<fieldset role="none">', $html );
+		$this->assertStringContainsString( 'aria-label="' . esc_attr( $form->name ) . '"', $html );
+		$this->assertStringContainsString( '<legend aria-hidden="true" class="frm_screen_reader">', $html );
+	}
+
+	public function test_rendered_form_without_form_tag_keeps_fieldset_group() {
+		$form_id = $this->factory->form->get_id_by_key( $this->contact_form_key );
+
+		add_filter( 'frm_include_form_tag', '__return_false' );
+		$html = FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) );
+		remove_filter( 'frm_include_form_tag', '__return_false' );
+
+		$this->assertStringNotContainsString( '<form ', $html );
+		$this->assertStringContainsString( '<fieldset>', $html, 'Without a form tag the fieldset should still name a group.' );
+		$this->assertStringNotContainsString( 'role="none"', $html );
+		$this->assertStringContainsString( '<legend class="frm_screen_reader">', $html, 'Without a form tag the legend should stay readable.' );
+	}
 }

@@ -46,33 +46,40 @@ fi
 # Do a dry run of the repository reset. Prompting the user for a list of all
 # files that will be removed should prevent them from losing important files!
 status "Resetting the repository to pristine condition."
-git clean -df --dry-run
-warning "About to delete everything above! Is this okay?"
-echo -n "[y]es/[n]o: "
-read answer
-if [ "$answer" != "${answer#[Yy]}" ]; then
+to_clean="$(git clean -df --dry-run)"
+if [ -z "$to_clean" ]; then
+	echo "Nothing to remove."
+else
+	echo "$to_clean"
+	warning "About to delete everything above! Is this okay?"
+	echo -n "[y]es/[n]o: "
+	read answer
+	if [ "$answer" == "${answer#[Yy]}" ]; then
+		warning "Fair enough; aborting. Tidy up your repo and try again."
+		exit 1
+	fi
 	# Remove ignored files to reset repository to pristine condition. Previous
 	# test ensures that changed files abort the plugin build.
 	status "Cleaning working directory..."
 	git clean -df
-else
-	warning "Fair enough; aborting. Tidy up your repo and try again."
-	exit 1
 fi
 
 # Run the build.
 status "Installing dependencies..."
 npm install
+# npm install can replace a symlinked node_modules, so forget any npm path bash cached from it.
+hash -r
+# Add-ons build with Lite's webpack config and loaders and minimize with Lite's terser,
+# so Lite needs its dependencies before the build. Lite's lock file needs --legacy-peer-deps.
+if [ ! -x "$lite_dir/node_modules/.bin/terser" ]; then
+	status "Installing Lite dependencies for the build and the JS minimizer..."
+	( cd "$lite_dir" && npm ci --legacy-peer-deps )
+fi
 status "Generating build..."
 # Drop the webpack cache so the release is built from scratch. Every add-on runs this script,
 # and not every build script accepts a --no-cache flag, so the cache is removed instead.
 rm -rf node_modules/.cache/webpack
 npm run build
-# Add-ons minimize with Lite's closure compiler, so make sure Lite has its dependencies.
-if [ ! -x "$lite_dir/node_modules/.bin/google-closure-compiler" ]; then
-	status "Installing Lite dependencies for the JS minimizer..."
-	( cd "$lite_dir" && npm ci )
-fi
 status "Minimizing JS..."
 npm run minimize
 
@@ -99,11 +106,4 @@ status "Preparing POT file..."
 status "Creating archive..."
 npm run zip -- $version
 
-warning "Commit changes and create a release?"
-echo -n "[y]es/[n]o: "
-read answer
-if [ "$answer" != "${answer#[Yy]}" ]; then
-	npm run git-release -- $version
-else
-	echo "Changes not committed."
-fi
+status "Done. Changes not committed."

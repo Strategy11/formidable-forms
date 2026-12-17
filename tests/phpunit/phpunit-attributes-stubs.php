@@ -51,6 +51,13 @@ namespace PHPUnit\Framework\Attributes {
 	class RunInSeparateProcess {
 	}
 
+	/**
+	 * Allows mock objects that only record calls, without configured expectations.
+	 */
+	#[\Attribute( \Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD )]
+	class AllowMockObjectsWithoutExpectations {
+	}
+
 	#[\Attribute( \Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD )]
 	class PreserveGlobalState {
 

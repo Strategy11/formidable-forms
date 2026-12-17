@@ -230,6 +230,191 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * The styler loads the CSS for every style from admin-ajax.php. Version it by the last style
+	 * update so a style save changes the URL.
+	 *
+	 * @covers FrmStylesController::admin_init
+	 */
+	public function test_admin_init_versions_saved_css_by_last_style_update() {
+		global $pagenow;
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS was not enqueued in the styler.' );
+		$this->assertSame( '20260102030405', $registered->ver );
+	}
+
+	/**
+	 * The styler enqueues the saved CSS on admin_init before a style save changes the version.
+	 * The page shown after the save must load the new version, not the copy the browser cached.
+	 *
+	 * @covers FrmStylesController::save_style
+	 */
+	public function test_save_style_enqueues_saved_css_with_new_version() {
+		global $pagenow;
+		$this->set_current_user_to_1();
+		$original_pagenow = $pagenow;
+		$pagenow          = 'admin.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$_GET['page']     = 'formidable-styles';
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		FrmStylesController::admin_init();
+
+		$style = ( new FrmStyle( 'default' ) )->get_one();
+		$_POST = array(
+			'ID'                => $style->ID,
+			'frm_style'         => wp_create_nonce( 'frm_style_nonce' ),
+			'frm_action'        => 'save',
+			'frm_style_setting' => array(
+				'post_title'   => $style->post_title,
+				'post_content' => $style->post_content,
+			),
+		);
+
+		FrmStylesController::save_style();
+		$registered = wp_styles()->registered['frm-custom-theme'] ?? null;
+		$queued     = wp_style_is( 'frm-custom-theme' );
+
+		wp_dequeue_style( 'frm-custom-theme' );
+		wp_deregister_style( 'frm-custom-theme' );
+		$_POST = array();
+		unset( $_GET['page'] );
+		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertNotNull( $registered, 'The saved CSS should still be registered after the save.' );
+		$this->assertTrue( $queued, 'The saved CSS should still be enqueued after the save.' );
+		$this->assertNotSame( '20260102030405', $registered->ver, 'The saved CSS was left on the version from before the save.' );
+		$this->assertSame( get_option( 'frm_last_style_update' ), $registered->ver );
+	}
+
+	/**
+	 * The saved CSS is only cacheable when the request is versioned by the current last style update.
+	 *
+	 * @covers FrmStylesController::should_cache_saved_css
+	 */
+	public function test_should_cache_saved_css() {
+		$method = array( 'FrmStylesController', 'should_cache_saved_css' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		unset( $_GET['ver'] );
+		$this->assertFalse( $this->run_private_method( $method ), 'A request without a version should not be cached.' );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertFalse( $this->run_private_method( $method ), 'A request for an older version should not be cached.' );
+
+		$_GET['ver'] = FrmAppHelper::plugin_version();
+		$this->assertFalse( $this->run_private_method( $method ), 'A request versioned by the plugin version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		$this->assertTrue( $this->run_private_method( $method ) );
+
+		delete_option( 'frm_last_style_update' );
+		$_GET['ver'] = '';
+		$this->assertFalse( $this->run_private_method( $method ), 'Nothing should be cached before a style is saved.' );
+
+		unset( $_GET['ver'] );
+	}
+
+	/**
+	 * Cache headers are only sent for the current version, and only when the CSS comes from the transient.
+	 *
+	 * @covers FrmStylesController::get_saved_css_cache_headers
+	 */
+	public function test_get_saved_css_cache_headers() {
+		$method = array( 'FrmStylesController', 'get_saved_css_cache_headers' );
+		update_option( 'frm_last_style_update', '20260102030405' );
+
+		$_GET['ver'] = '20260102030405';
+		$headers     = $this->run_private_method( $method, array( true ) );
+
+		$this->assertSame( 'private, max-age=' . DAY_IN_SECONDS, $headers['Cache-Control'] ?? '' );
+		$expires = strtotime( $headers['Expires'] ?? '' );
+		$this->assertNotFalse( $expires, 'The Expires header is not a valid date.' );
+		$this->assertEqualsWithDelta( time() + DAY_IN_SECONDS, $expires, 5 );
+
+		$_GET['ver'] = '20250101000000';
+		$this->assertSame( array(), $this->run_private_method( $method, array( true ) ), 'An older version should not be cached.' );
+
+		$_GET['ver'] = '20260102030405';
+		$this->assertSame( array(), $this->run_private_method( $method, array( false ) ), 'CSS refilled or rebuilt after a transient miss should not be cached.' );
+
+		unset( $_GET['ver'] );
+	}
+
+	/**
+	 * A style's Custom CSS saved without the styler, like through the update-style ability, is not scoped yet.
+	 * It must be scoped when it is printed, or it reaches every form on the site.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_scopes_unscoped_style_css() {
+		$settings = $this->get_single_style_settings( '.frm_repeat_buttons:not(.frm_hidden) { display:flex; }' );
+		$css      = FrmStylesController::get_custom_css( $settings );
+
+		$this->assertStringContainsString( '.frm_style_test1 .frm_repeat_buttons:not(.frm_hidden)', $css );
+		$this->assertStringContainsString( '.frm_repeat_buttons.frm_style_test1:not(.frm_hidden)', $css );
+
+		foreach ( FrmCssSelectorHelper::split_selector_list( strstr( $css, '{', true ) ) as $selector ) {
+			$this->assertStringContainsString( 'frm_style_test1', $selector, 'No selector should be left without the style class.' );
+		}
+	}
+
+	/**
+	 * Custom CSS saved from the styler is already scoped, and is printed as it was saved.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_keeps_scoped_style_css() {
+		$css_scope_helper = new FrmCssScopeHelper();
+		$scoped_css       = $css_scope_helper->nest( '.ps-cards :is(.frm_radio,.frm_checkbox) > label { margin:0; }', 'frm_style_test1' );
+
+		$this->assertSame( $scoped_css, FrmStylesController::get_custom_css( $this->get_single_style_settings( $scoped_css ) ) );
+	}
+
+	/**
+	 * Without a saved style class, like in a preview of an unnamed style, the Custom CSS is printed as it is.
+	 * Disabled Custom CSS is not printed.
+	 *
+	 * @covers FrmStylesController::get_custom_css
+	 * @covers FrmStylesController::scope_single_style_custom_css
+	 */
+	public function test_get_custom_css_without_style_class() {
+		$css      = '.frm_repeat_buttons { display:flex; }';
+		$settings = $this->get_single_style_settings( $css );
+
+		$settings['style_class'] = 'with_frm_style';
+		$this->assertSame( $css, FrmStylesController::get_custom_css( $settings ) );
+
+		$settings['enable_style_custom_css'] = 0;
+		$this->assertSame( '', FrmStylesController::get_custom_css( $settings ) );
+	}
+
+	/**
+	 * @param string $css The style's Custom CSS.
+	 *
+	 * @return array
+	 */
+	private function get_single_style_settings( $css ) {
+		return array(
+			'single_style_custom_css' => $css,
+			'enable_style_custom_css' => 1,
+			'style_class'             => 'frm_style_test1.with_frm_style',
+		);
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function submit_style_toggle_provider() {

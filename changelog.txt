@@ -1,4 +1,69 @@
 == Changelog ==
+= 7.2 =
+* Security: Stripe payment amounts are now checked against the amount Stripe collected before a payment gets marked as complete.
+* Security: More checks have been added when handling Stripe Link and 3D Secure return URLs.
+* Security: Stripe error messages are now escaped.
+* New: ALTCHA is now available as a built-in CAPTCHA that needs no account or API keys, and it is the default when no CAPTCHA keys are saved. Existing CAPTCHA fields on sites with no saved keys will now show ALTCHA and require it to submit.
+* New: The builder sidebar has a new Outline tab that lists pages, sections and fields in order, with search.
+* New: Dropdowns can now sort their options into option groups, including from Bulk Edit Options using ## Group name lines.
+* New: About 30 more style settings, including label, description and submit button settings, now update instantly in the visual styler preview.
+* New: Multiple Stripe Link actions with conditional logic are now supported, sharing a single payment intent.
+* New: Stripe Link now uses the web font and colors from the style.
+* New: Stripe Link now follows the Email field's required indicator.
+* New: A message is now shown when Stripe cannot load, like when Stripe.js is blocked.
+* New: Focus now moves to the error message or first invalid input after Stripe Link shows errors.
+* New: Page and View dropdowns now show the ID next to each title.
+* New: The builder sidebar tabs and text previews now work better with a keyboard and screen readers.
+* New: The frm_field_updated action now receives the previous form ID as a second argument.
+* Performance: The generated stylesheet is much smaller on sites with many styles.
+* Performance: Admin JavaScript now loads by screen, so most admin pages load much less JavaScript.
+* Performance: The builder now loads large forms faster.
+* Performance: Saving settings on a large form no longer updates every field when nothing has changed.
+* Performance: Saving an entry no longer rewrites values that have not changed, making draft saves on large forms faster.
+* Performance: Far fewer requests are now made to the Stripe Connect API.
+* Performance: The visual styler now loads faster, and the browser caches its CSS until a style is saved.
+* Performance: Product totals no longer slow down long forms with many dropdowns.
+* Performance: The Import/Export page now loads faster on sites with many forms.
+* Performance: Global Settings no longer waits on a request to GitHub for the MCP skill release while the page loads.
+* Fix: On WordPress 7.2, text after a stray < character would be removed when saving entries and settings.
+* Fix: On WordPress 7.2, Bulk Edit Options would drop every option after the first one containing a < character.
+* Fix: Stripe, PayPal and Square could load into the wrong Payment field when more than one gateway was used on the same form.
+* Fix: Payment actions like Successful Payment emails could run twice for the same Stripe payment.
+* Fix: Stripe payment amounts over 1,000 could be saved incorrectly.
+* Fix: Stripe subscription plans and renewal amounts were incorrect for zero decimal currencies like JPY.
+* Fix: Refunds and captures made in the Stripe dashboard would not update the payment status.
+* Fix: A delayed Stripe event could change a refunded payment, or move a completed payment back to failed.
+* Fix: Stripe refunds and cancellations could use the wrong mode after switching between test and live.
+* Fix: A success message could show before a 3D Secure check was finished.
+* Fix: Stripe Link payments set to capture later would be marked as failed on return.
+* Fix: Server-side validation errors would not show when using Stripe Link.
+* Fix: The Stripe Link email input would stay visible when conditional logic hid the Payment field.
+* Fix: A Stripe Link error could redirect to a blank page when no referring page was available.
+* Fix: Stripe Link would not display correctly in conversational forms or with some label layouts.
+* Fix: A retried Stripe payment could lose its customer.
+* Fix: The Refund and Cancel links would not come back after a failed request.
+* Fix: Fields added through MCP could be placed below the submit button.
+* Fix: Forms with more than 200 fields could lose their last fields when part of the cache was missing, and the builder could add a second submit button.
+* Fix: Email addresses could be flagged as spam when they contained a word from the bundled denylist.
+* Fix: Saving a draft could flag the entry as spam when CAPTCHA spam handling was set to save spam entries.
+* Fix: URL fields only validated the first part of a host name, so some invalid URLs were accepted.
+* Fix: In Pro, a style's font family would not apply when the default style had no font family set.
+* Fix: The PayPal button would always show as gold when Blue was selected.
+* Fix: The Submit button would stay disabled after closing the PayPal or Venmo pop-up and then choosing Credit Card.
+* Fix: PayPal subscriptions could show No payment methods available when the action was saved with a Card only layout.
+* Fix: The Stripe-only Capture Payment setting would show for PayPal and Square after switching from Recurring back to One-time.
+* Fix: A refunded payment would still show as Completed until the page was reloaded.
+* Fix: 14 countries in the Address dropdown had no country code, so Stripe customers created from those addresses had no country.
+* Fix: Fields added quickly in the builder could be saved out of order.
+* Fix: Hidden columns on admin list pages would reset when the inbox unread count changed.
+* Fix: A calculation's field list would include the field being edited, allowing it to reference itself.
+* Fix: In Pro, the frmEndFormLoading event would not fire after going to a previous page, and buttons could stay disabled.
+* Fix: JavaScript strings, including block titles and descriptions, could not be translated on translate.wordpress.org.
+* Fix: On the entries list for all forms, the entry link would wrap the Form column link.
+* Fix: An Undefined variable $submit_padding PHP warning has been fixed for styles saved in older versions.
+* Fix: A str_replace(): Passing null to parameter #2 ($replace) of type array|string is deprecated message has been fixed.
+* The s11-fp icon font has been reduced to the four icons still used by add-ons, helping to reduce the file size of this plugin.
+
 = 7.1.1 =
 * Fix: Invisible reCAPTCHA v2 no longer blocks form submission when "Allow multiple reCAPTCHAs" is off.
 * Fix: Clicking "Click here to set up progress indicator" in the form builder no longer causes an error, and the Rootline settings now open.

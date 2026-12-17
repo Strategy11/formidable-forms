@@ -523,6 +523,30 @@ class FrmStylesHelper {
 	}
 
 	/**
+	 * Get a style setting as a CSS variable with its value as the fallback, or the plain value when it is empty.
+	 *
+	 * A style never prints a variable for an empty setting, so var() would pick up the default style variable
+	 * from .with_frm_style instead. Printing the empty value keeps the declaration invalid, so it is dropped.
+	 *
+	 * @since 7.2
+	 *
+	 * @param array  $settings Style settings.
+	 * @param string $key      Style setting key.
+	 * @param string $fallback The value to use when the setting is empty.
+	 *
+	 * @return string
+	 */
+	public static function get_css_var_or_value( $settings, $key, $fallback = '' ) {
+		$value = isset( $settings[ $key ] ) && is_scalar( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
+
+		if ( '' === $value ) {
+			return $fallback;
+		}
+
+		return 'var(--' . str_replace( '_', '-', $key ) . ',' . $value . ')';
+	}
+
+	/**
 	 * @since 4.05.02
 	 *
 	 * @param array $settings Style settings.
@@ -580,6 +604,11 @@ class FrmStylesHelper {
 			'change_margin',
 			'repeat_icon',
 			'use_base_font_size',
+			'base_font_size',
+			'position',
+			'line_height',
+			'section_border_loc',
+			'collapse_pos',
 			'field_shape_type',
 			'bg_image_id',
 			'single_style_custom_css',
@@ -728,11 +757,12 @@ class FrmStylesHelper {
 	 * @since 2.3
 	 *
 	 * @param WP_Post $style
+	 * @param bool    $saved_styles_only Whether to bypass request-based preview settings.
 	 *
 	 * @return array
 	 */
-	public static function get_settings_for_output( $style ) {
-		if ( self::previewing_style() ) {
+	public static function get_settings_for_output( $style, $saved_styles_only = false ) {
+		if ( ! $saved_styles_only && self::previewing_style() ) {
 			$frm_style = new FrmStyle();
 
 			if ( isset( $_POST['frm_style_setting'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -765,7 +795,11 @@ class FrmStylesHelper {
 				$settings['style_class'] = $style_name . '.';
 			}
 		} else {
-			$settings                = $style->post_content;
+			$frm_style = new FrmStyle();
+
+			// A saved style may be missing settings added in later versions, or hold a value that failed to decode.
+			$saved_settings          = FrmAppHelper::maybe_json_decode( $style->post_content );
+			$settings                = wp_parse_args( is_array( $saved_settings ) ? $saved_settings : array(), $frm_style->get_defaults() );
 			$settings['style_class'] = 'frm_style_' . $style->post_name . '.';
 		}//end if
 
@@ -851,10 +885,12 @@ class FrmStylesHelper {
 	/**
 	 * Get the style settings that the styler preview can update with JavaScript, without requesting new CSS.
 	 * A setting only belongs here when its value is output as a CSS variable and nothing else.
-	 * Settings used directly in a CSS template (in a condition, a calculation, or a raw value) need the server.
-	 * This includes the templates from Pro versions that are still supported, so those settings are left out until Pro outputs them only as CSS variables.
+	 * Settings used directly in a CSS template (in a calculation or a raw value) need the server.
+	 * A template may still check if a setting is empty, since the preview requests new CSS when a value is or was empty.
+	 * This includes the templates from Pro versions that are still supported, so the settings Pro uses directly are only added when Pro can remove them again.
 	 *
 	 * @since 7.1
+	 * @since 7.2 Added the settings the Lite templates now output only as CSS variables.
 	 *
 	 * @return array<string>
 	 */
@@ -900,6 +936,13 @@ class FrmStylesHelper {
 			'section_pad',
 			'section_bg_color',
 			'repeat_icon_color',
+			'submit_font_size',
+			'submit_bg_color',
+			'submit_border_color',
+			'submit_text_color',
+			'submit_weight',
+			'submit_border_radius',
+			'submit_padding',
 			'submit_hover_bg_color',
 			'submit_hover_color',
 			'submit_hover_border_color',
@@ -913,7 +956,38 @@ class FrmStylesHelper {
 			'success_border_color',
 			'success_font_size',
 			'progress_border_size',
+			'font',
+			'width',
+			'description_font_size',
+			'description_color',
+			'description_weight',
+			'description_style',
+			'description_align',
+			'description_margin',
+			'field_width',
+			'field_margin',
+			'border_color',
+			'border_radius',
+			'border_width_error',
+			'check_label_color',
+			'check_weight',
+			'check_font_size',
+			'submit_width',
+			'submit_height',
+			'submit_border_width',
+			'submit_shadow_color',
 		);
+
+		$pro_outputs_style = has_action( 'frm_output_single_style', 'FrmProStylesController::output_single_style' );
+
+		if ( ! $pro_outputs_style ) {
+			$settings = array_merge( $settings, self::get_live_preview_settings_without_pro() );
+		}
+
+		// Pro 7.0.1 and later remove the settings their templates use directly with the filter below.
+		if ( ! $pro_outputs_style || has_filter( 'frm_style_live_preview_settings', 'FrmProStylesController::live_preview_settings' ) ) {
+			$settings = array_merge( $settings, self::get_live_preview_settings_filtered_by_pro() );
+		}
 
 		/**
 		 * Filter the style settings that the styler preview can update with JavaScript.
@@ -928,6 +1002,41 @@ class FrmStylesHelper {
 
 		// A callback may not return an array.
 		return is_array( $settings ) ? array_values( array_unique( array_filter( $settings, 'is_string' ) ) ) : array();
+	}
+
+	/**
+	 * Get the style settings that every Pro version uses directly in its style template.
+	 * Lite only uses these in CSS variables, so the preview updates them with JavaScript when Pro is not active.
+	 *
+	 * @since 7.2
+	 *
+	 * @return array<string>
+	 */
+	private static function get_live_preview_settings_without_pro() {
+		return array(
+			'field_height',
+			'field_border_width',
+		);
+	}
+
+	/**
+	 * Get the style settings that Pro versions before 7.0.1 use directly in their style template.
+	 * Pro 7.0.1 and later remove the ones they still use directly with the frm_style_live_preview_settings filter.
+	 *
+	 * @since 7.2
+	 *
+	 * @return array<string>
+	 */
+	private static function get_live_preview_settings_filtered_by_pro() {
+		return array(
+			'font_size',
+			'label_color',
+			'text_color',
+			'border_color_active',
+			'field_pad',
+			'error_text',
+			'success_text_color',
+		);
 	}
 
 	/**
@@ -1281,11 +1390,12 @@ class FrmStylesHelper {
 	 * @return bool
 	 */
 	public static function use_chosen_js() {
-		if ( ! FrmAppHelper::pro_is_installed() ) {
-			return false;
+		if ( FrmLoadedProHelper::is_callable( 'FrmProAppHelper::use_chosen_js' ) ) {
+			return FrmProAppHelper::use_chosen_js();
 		}
 
-		return is_callable( 'FrmProAppHelper::use_chosen_js' ) ? FrmProAppHelper::use_chosen_js() : true;
+		// Pro versions without the setting always use Chosen.
+		return FrmAppHelper::pro_is_installed();
 	}
 
 	/**

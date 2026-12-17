@@ -67,6 +67,14 @@ class FrmXMLController {
 			wp_die();
 		}
 
+		// The user can choose to import anyway when an add-on is not available to them.
+		$skip_addon_check = FrmAppHelper::get_param( 'skip_addon_check', '', 'post', 'absint' );
+		$missing_addons   = $skip_addon_check ? array() : FrmTemplateDependenciesHelper::get_missing_addons( $url );
+
+		if ( $missing_addons ) {
+			wp_send_json( array( 'missing_addons' => $missing_addons ) );
+		}
+
 		$response = wp_remote_get( $url );
 		$body     = wp_remote_retrieve_body( $response );
 		$xml      = simplexml_load_string( $body );
@@ -332,6 +340,15 @@ class FrmXMLController {
 		);
 		$export_format = apply_filters( 'frm_export_formats', $export_format );
 
+		// A spam filter can vary by individual form, so retain per-form counts when one is registered.
+		$entry_counts = null;
+
+		if ( $forms && ! has_filter( 'frm_exclude_spam_entries' ) ) {
+			$count_where  = FrmSpamEntriesHelper::exclude_spam( array( 'form_id' => wp_list_pluck( $forms, 'id' ) ), '' );
+			$counts       = FrmDb::get_results( 'frm_items', $count_where, 'form_id, COUNT(*) AS total', array( 'group_by' => 'form_id' ) );
+			$entry_counts = wp_list_pluck( $counts, 'total', 'form_id' );
+		}
+
 		include FrmAppHelper::plugin_path() . '/classes/views/xml/import_form.php';
 	}
 
@@ -351,7 +368,7 @@ class FrmXMLController {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, SlevomatCodingStandard.Files.LineLength.LineTooLong
-		$has_file = ! empty( $_FILES['frm_import_file'] ) && ! empty( $_FILES['frm_import_file']['name'] ) && ! empty( $_FILES['frm_import_file']['size'] ) && (int) $_FILES['frm_import_file']['size'] > 0;
+		$has_file = ! empty( $_FILES['frm_import_file'] ) && ! empty( $_FILES['frm_import_file']['name'] ) && ! empty( $_FILES['frm_import_file']['size'] ) && $_FILES['frm_import_file']['size'] > 0;
 
 		if ( ! $has_file ) {
 			$errors[] = __( 'Oops, you didn\'t select a file.', 'formidable' );
@@ -598,6 +615,8 @@ class FrmXMLController {
 	 *
 	 * @param array<string>|string $type
 	 *
+	 * @param-out array<string> $type
+	 *
 	 * @return void
 	 */
 	private static function prepare_types_array( &$type ) {
@@ -706,8 +725,6 @@ class FrmXMLController {
 			wp_raise_memory_limit();
 		}
 
-		global $wpdb;
-
 		$form = FrmForm::getOne( $form_id );
 
 		if ( ! $form ) {
@@ -742,7 +759,10 @@ class FrmXMLController {
 		 */
 		$query = apply_filters( 'frm_csv_where', $query, compact( 'form_id', 'search', 'fid', 'item_id' ) );
 
-		$entry_ids = FrmDb::get_col( $wpdb->prefix . 'frm_items it', $query );
+		$orderby   = FrmAppHelper::get_param( 'orderby', 'id', 'get', 'sanitize_title' );
+		$order     = FrmAppHelper::get_param( 'order', 'ASC', 'get', 'sanitize_title' );
+		$order_by  = FrmEntriesListHelper::get_sort_query( is_string( $orderby ) ? $orderby : 'id', is_string( $order ) ? $order : 'ASC' );
+		$entry_ids = FrmEntry::get_sorted_ids( $query, $order_by );
 		unset( $query );
 
 		if ( $entry_ids ) {

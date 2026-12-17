@@ -58,6 +58,55 @@ class test_FrmPostDropdownLabels extends FrmUnitTest {
 	}
 
 	/** @return void */
+	public function test_page_search_matches_translated_label() {
+		$id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_title'  => 'Contact',
+			)
+		);
+
+		$terms = array(
+			'Contact (ID : ' . $id . ')',
+			'Contact (Nr. ' . $id,
+			'Contact (identifiant',
+		);
+
+		foreach ( $terms as $term ) {
+			$values = wp_list_pluck( FrmSettingsController::get_page_search_results( $term, 'page' ), 'value' );
+			$this->assertContains( (string) $id, array_map( 'strval', $values ), 'Term: ' . $term );
+		}
+	}
+
+	/** @return void */
+	public function test_page_search_keeps_exact_id_when_titles_fill_the_limit() {
+		$target = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_title'  => 'Zulu',
+			)
+		);
+		$digits = (string) $target;
+
+		self::factory()->post->create_many(
+			FrmSettingsController::PAGE_SEARCH_LIMIT + 2,
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'publish',
+				'post_title'  => 'Alpha ' . $digits,
+			)
+		);
+
+		$results = FrmSettingsController::get_page_search_results( $digits, 'page' );
+		$this->assertCount( FrmSettingsController::PAGE_SEARCH_LIMIT, $results );
+		$this->assertSame( $target, (int) $results[0]['value'] );
+
+		$this->assertSame( array(), FrmSettingsController::get_page_search_results( '999999999', 'page' ) );
+	}
+
+	/** @return void */
 	public function test_autocomplete_selected_value_keeps_private_prefix() {
 		$id = self::factory()->post->create(
 			array(

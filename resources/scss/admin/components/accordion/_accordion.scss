@@ -32,13 +32,16 @@
 	background: var(--sidebar-color);
 }
 
-.frm-right-panel .frm-with-line > span {
-	background: var(--sidebar-color) !important;
-	margin-left: -4px;
-}
+.frm-right-panel {
 
-.frm-right-panel .frm-inline-modal .frm-with-line > span {
-	background: #fff !important;
+	.frm-with-line > span {
+		background: var(--sidebar-color) !important;
+		margin-left: -4px;
+	}
+
+	.frm-inline-modal .frm-with-line > span {
+		background: #fff !important;
+	}
 }
 
 .frm-with-line .frm-new-pill {
@@ -66,7 +69,11 @@
 	min-width: 40px;
 }
 
-.accordion-container .frm-dropdown-menu::before,
-.accordion-container .multiselect.dropdown-toggle::before {
-	font-family: "s11-fp" !important;
+/**
+ * Component: Accordion Title
+ */
+
+#frm_style_sidebar .accordion-section-title::after,
+#frm_view_editor_left .accordion-section-title::after {
+	content: "";
 }

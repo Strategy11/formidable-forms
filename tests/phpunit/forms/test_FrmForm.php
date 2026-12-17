@@ -50,6 +50,97 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( $before->field_options, $after->field_options );
 	}
 
+	public function test_settings_save_only_updates_fields_with_changed_custom_html() {
+		$this->set_current_user_to_1();
+
+		$form_id   = $this->factory->form->create();
+		$unchanged = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$changed   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$html      = '<div id="frm_field_[id]_container">[input]</div>';
+		$values    = array(
+			'options'       => array(),
+			'field_options' => array(
+				// Posted values are slashed, like they are in $_POST.
+				'custom_html_' . $unchanged->id => wp_slash( $html ),
+				'custom_html_' . $changed->id   => wp_slash( $html ),
+			),
+		);
+
+		$field_ids = array( $unchanged->id, $changed->id );
+
+		// The first save stores the posted HTML for both fields.
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$values['field_options'][ 'custom_html_' . $changed->id ] = wp_slash( '<div class="changed">[input]</div>' );
+
+		$updates = did_action( 'frm_field_updated' );
+		$this->save_settings_page_html( $values, $field_ids );
+
+		$this->assertSame( 1, did_action( 'frm_field_updated' ) - $updates, 'Only the field whose custom HTML changed should be updated.' );
+		$this->assertSame( $html, FrmField::getOne( $unchanged->id )->field_options['custom_html'], 'The unchanged field should keep its custom HTML.' );
+		$this->assertSame(
+			'<div class="changed">[input]</div>',
+			FrmField::getOne( $changed->id )->field_options['custom_html'],
+			'The changed field should store the new custom HTML.'
+		);
+	}
+
+	/**
+	 * Run the settings page step of FrmForm::update_fields() for each field.
+	 *
+	 * The test bootstrap defines WP_IMPORTING, and with it defined update_fields() also runs the
+	 * builder update for every field. That hides the settings page step, so it is called directly.
+	 *
+	 * @param array $values    The posted form settings.
+	 * @param array $field_ids The IDs of the fields to save.
+	 *
+	 * @return void
+	 */
+	private function save_settings_page_html( $values, $field_ids ) {
+		foreach ( $field_ids as $field_id ) {
+			$field = FrmField::getOne( $field_id );
+			$this->run_private_method( array( 'FrmForm', 'get_settings_page_html' ), array( $values, &$field ) );
+		}
+	}
+
+	public function test_settings_page_save_keeps_posted_item_meta() {
+		$form_id  = $this->factory->form->create();
+		$existing = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$missing  = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+
+		$values = FrmForm::update_fields(
+			$form_id,
+			array(
+				'options'   => array(),
+				'item_meta' => array( $existing->id => 'posted' ),
+			)
+		);
+
+		$this->assertSame( 'posted', $values['item_meta'][ $existing->id ] );
+		$this->assertArrayHasKey( $missing->id, $values['item_meta'] );
+		$this->assertSame( '', $values['item_meta'][ $missing->id ] );
+	}
+
 	public function test_create() {
 		$values  = FrmFormsHelper::setup_new_vars( false );
 		$form_id = FrmForm::create( $values );
@@ -273,6 +364,62 @@ class test_FrmForm extends FrmUnitTest {
 		$form = FrmForm::getOne( 'contact-with-email' );
 		$this->assertIsArray( $form->options );
 		$this->assertNotEmpty( $form->options );
+	}
+
+	public function test_getone_caches_decoded_options() {
+		$form = $this->factory->form->create_and_get();
+		$this->clear_form_object_cache( $form->id );
+
+		FrmForm::getOne( $form->id );
+
+		$cached = wp_cache_get( $form->id, 'frm_form' );
+		$this->assertIsObject( $cached );
+		$this->assertIsArray( $cached->options );
+	}
+
+	public function test_getall_caches_decoded_options() {
+		$form = $this->factory->form->create_and_get();
+		$this->clear_form_object_cache( $form->id );
+
+		FrmForm::getAll( array( 'id' => $form->id ) );
+
+		$cached = wp_cache_get( $form->id, 'frm_form' );
+		$this->assertIsObject( $cached );
+		$this->assertIsArray( $cached->options );
+	}
+
+	public function test_getone_returns_same_options_on_cache_miss_and_hit() {
+		$description = 'Say "hello" to C:\\path\\file and it\'s done';
+		$form_id     = $this->factory->form->create(
+			array(
+				'options' => array(
+					// Form saves receive slashed $_POST data.
+					'description' => wp_slash( $description ),
+				),
+			)
+		);
+		$this->clear_form_object_cache( $form_id );
+
+		$miss   = FrmForm::getOne( $form_id );
+		$cached = wp_cache_get( $form_id, 'frm_form' );
+		$this->assertIsObject( $cached, 'The first read should prime the form cache.' );
+		$hit = FrmForm::getOne( $form_id );
+
+		$this->assertSame( $description, $miss->options['description'] );
+		$this->assertSame( $miss->options, $hit->options );
+		$this->assertSame( $miss->options, wp_unslash( $cached->options ), 'The cache should hold the decoded options.' );
+	}
+
+	/**
+	 * Remove every cached copy of a form so the next read queries the database.
+	 *
+	 * @param int|string $form_id The form id.
+	 *
+	 * @return void
+	 */
+	private function clear_form_object_cache( $form_id ) {
+		FrmDb::cache_delete_group( 'frm_form' );
+		wp_cache_delete( $form_id, 'frm_form' );
 	}
 
 	/**

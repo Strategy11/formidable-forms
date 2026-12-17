@@ -158,6 +158,9 @@ class FrmListHelper {
 		}
 	}
 
+	/**
+	 * @return bool
+	 */
 	public function ajax_user_can() {
 		return current_user_can( 'administrator' );
 	}
@@ -169,6 +172,9 @@ class FrmListHelper {
 		return array();
 	}
 
+	/**
+	 * @return void
+	 */
 	public function display_rows() {
 		foreach ( $this->items as $item ) {
 			echo "\n\t", $this->single_row( $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -183,6 +189,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @abstract
+	 *
+	 * @return void
 	 */
 	public function prepare_items() {
 		die( 'function FrmListHelper::prepare_items() must be over-ridden in a sub-class.' );
@@ -210,6 +218,8 @@ class FrmListHelper {
 	 * An internal method that sets all the necessary pagination arguments
 	 *
 	 * @param array $args An associative array with information about the pagination.
+	 *
+	 * @return void
 	 */
 	protected function set_pagination_args( $args ) {
 		$args = wp_parse_args(
@@ -274,6 +284,8 @@ class FrmListHelper {
 	 * Message to be displayed when there are no items
 	 *
 	 * @since 2.0.18
+	 *
+	 * @return void
 	 */
 	public function no_items() {
 		esc_html_e( 'No items found.', 'formidable' );
@@ -286,6 +298,8 @@ class FrmListHelper {
 	 *
 	 * @param string $text     The search button text.
 	 * @param string $input_id The search input id.
+	 *
+	 * @return void
 	 */
 	public function search_box( $text, $input_id ) {
 		if ( empty( $_REQUEST['s'] ) && ! $this->has_items() ) {
@@ -329,6 +343,8 @@ class FrmListHelper {
 	 * Display the list of views available on this table.
 	 *
 	 * @since 2.0.18
+	 *
+	 * @return void
 	 */
 	public function views() {
 		$views = $this->get_views();
@@ -376,6 +392,8 @@ class FrmListHelper {
 	 *
 	 * @param string $which The location of the bulk actions: 'top' or 'bottom'.
 	 *                      This is designated as optional for backwards-compatibility.
+	 *
+	 * @return void
 	 */
 	protected function bulk_actions( $which = '' ) {
 		if ( null === $this->_actions ) {
@@ -534,6 +552,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @param string $current_mode
+	 *
+	 * @return void
 	 */
 	protected function view_switcher( $current_mode ) {
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
@@ -617,6 +637,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @param string $which
+	 *
+	 * @return void
 	 */
 	protected function pagination( $which ) {
 		if ( ! $this->_pagination_args ) {
@@ -662,11 +684,14 @@ class FrmListHelper {
 			$html_current_page  = $current;
 			$total_pages_before = '<span class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</span><span id="table-paging" class="paging-input">';
 		} else {
+			// The bottom nav holds #table-paging, and display_tablenav() skips it below five items.
+			$described_by      = $this->has_min_items() ? " aria-describedby='table-paging'" : '';
 			$html_current_page = sprintf(
-				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d' aria-describedby='table-paging' />",
+				"%s<input class='current-page' id='current-page-selector' type='text' name='paged' value='%s' size='%d'%s />",
 				'<label for="current-page-selector" class="screen-reader-text">' . esc_html__( 'Current Page', 'formidable' ) . '</label>',
 				$current,
-				strlen( $total_pages )
+				strlen( $total_pages ),
+				$described_by
 			);
 		}
 
@@ -760,6 +785,9 @@ class FrmListHelper {
 		return $labels[ $link ];
 	}
 
+	/**
+	 * @return string
+	 */
 	private function current_url() {
 		$current_url = set_url_scheme( 'http://' . FrmAppHelper::get_server_value( 'HTTP_HOST' ) . FrmAppHelper::get_server_value( 'REQUEST_URI' ) );
 		return remove_query_arg( array( 'hotkeys_highlight_last', 'hotkeys_highlight_first' ), $current_url );
@@ -976,6 +1004,7 @@ class FrmListHelper {
 		}
 
 		foreach ( $columns as $column_key => $column_display_name ) {
+			$column_label   = $column_display_name;
 			$class          = array( 'manage-column', "column-$column_key" );
 			$aria_sort_attr = '';
 			$order_text     = '';
@@ -1042,19 +1071,19 @@ class FrmListHelper {
 				);
 			}//end if
 
-			$tag   = 'cb' === $column_key ? 'td' : 'th';
-			$scope = 'th' === $tag ? 'scope="col"' : '';
-			$id    = $with_id ? "id='" . esc_attr( $column_key ) . "'" : '';
+			// The cb column's row cells are `<th scope="row">`, so its header must be a real `<th>` too (IBM table_headers_exists).
+			$id = $with_id ? "id='" . esc_attr( $column_key ) . "'" : '';
 
 			if ( $class ) {
 				$class = "class='" . esc_attr( implode( ' ', $class ) ) . "'";
 			}
 
 			if ( ! $this->has_min_items() && ! $with_id ) {
-				// Hide the labels but show the border.
-				$column_display_name = '';
+				// Keep the footer headers named when their controls are hidden.
+				$label               = 'cb' === $column_key ? __( 'Select All', 'formidable' ) : wp_strip_all_tags( $column_label );
+				$column_display_name = '<span class="screen-reader-text">' . esc_html( $label ) . '</span>';
 			}
-			echo "<$tag $scope $id $class $aria_sort_attr>$column_display_name</$tag>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo "<th scope=\"col\" $id $class $aria_sort_attr>$column_display_name</th>"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		}//end foreach
 	}
 
@@ -1079,11 +1108,12 @@ class FrmListHelper {
 			$this->display_tablenav( 'top' );
 		}
 		$this->screen->render_screen_reader_content( 'heading_list' );
+		$has_headers = $this->has_min_items( 1 );
 
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
-		<table class="wp-list-table <?php echo esc_attr( implode( ' ', $this->get_table_classes() ) ); ?>">
-			<?php if ( $this->has_min_items( 1 ) ) { ?>
+		<table class="wp-list-table <?php echo esc_attr( implode( ' ', $this->get_table_classes() ) ); ?>"<?php echo $has_headers ? '' : ' role="presentation"'; ?>>
+			<?php if ( $has_headers ) { ?>
 			<thead>
 				<tr>
 					<?php $this->print_column_headers(); ?>
@@ -1095,7 +1125,7 @@ class FrmListHelper {
 				<?php $this->display_rows_or_placeholder(); ?>
 			</tbody>
 
-			<?php if ( $this->has_min_items( 1 ) && $this->should_display( $args, 'display-bottom-headers' ) ) { ?>
+			<?php if ( $has_headers && $this->should_display( $args, 'display-bottom-headers' ) ) { ?>
 			<tfoot>
 				<tr>
 					<?php $this->print_column_headers( false ); ?>
@@ -1140,6 +1170,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @param string $which
+	 *
+	 * @return void
 	 */
 	protected function display_tablenav( $which ) {
 		if ( 'top' === $which ) {
@@ -1191,6 +1223,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @param string $which
+	 *
+	 * @return void
 	 */
 	protected function extra_tablenav( $which ) {
 	}
@@ -1199,6 +1233,8 @@ class FrmListHelper {
 	 * Generate the tbody element for the list table.
 	 *
 	 * @since 2.0.18
+	 *
+	 * @return void
 	 */
 	public function display_rows_or_placeholder() {
 		if ( $this->has_items() ) {
@@ -1229,6 +1265,8 @@ class FrmListHelper {
 	 * @since 2.0.18
 	 *
 	 * @param object $item The current item.
+	 *
+	 * @return void
 	 */
 	protected function single_row_columns( $item ) {
 		list( $columns, $hidden,, $primary ) = $this->get_column_info();
@@ -1260,7 +1298,7 @@ class FrmListHelper {
 				echo '>';
 
 				if ( method_exists( $this, 'column_' . $column_name ) ) {
-					echo call_user_func( array( $this, 'column_' . $column_name ), $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo (string) call_user_func( array( $this, 'column_' . $column_name ), $item ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 
 				echo $this->handle_row_actions( $item, $column_name, $primary ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
@@ -1288,6 +1326,8 @@ class FrmListHelper {
 	 * Handle an incoming ajax request (called from admin-ajax.php)
 	 *
 	 * @since 2.0.18
+	 *
+	 * @return void
 	 */
 	public function ajax_response() {
 		$this->prepare_items();

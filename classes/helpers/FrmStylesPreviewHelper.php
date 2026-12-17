@@ -21,7 +21,7 @@ class FrmStylesPreviewHelper {
 	private $form_includes_captcha = false;
 
 	/**
-	 * Track the field ids with the default label position.
+	 * Index fields with the default label position by field ID.
 	 * A field with a default label position will have a frm-default-label-position class in the styler preview.
 	 * Only fields with this class will change when you update the position setting in the styler.
 	 *
@@ -120,7 +120,7 @@ class FrmStylesPreviewHelper {
 			 */
 			function ( $position, $field ) {
 				if ( is_array( $field ) ) {
-					$this->default_label_position_field_ids[] = (int) $field['id'];
+					$this->default_label_position_field_ids[ (int) $field['id'] ] = true;
 				}
 				return $position;
 			},
@@ -137,7 +137,7 @@ class FrmStylesPreviewHelper {
 			 * @return string
 			 */
 			function ( $classes, $field ) {
-				if ( is_array( $field ) && in_array( (int) $field['id'], $this->default_label_position_field_ids, true ) ) {
+				if ( is_array( $field ) && isset( $this->default_label_position_field_ids[ (int) $field['id'] ] ) ) {
 					$classes .= ' frm-default-label-position';
 				}
 				return $classes;
@@ -269,7 +269,7 @@ class FrmStylesPreviewHelper {
 			};
 		}
 
-		if ( is_callable( 'FrmProStylesController::get_notes_for_styler_preview' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProStylesController::get_notes_for_styler_preview' ) ) {
 			$notes = array_merge( $notes, FrmProStylesController::get_notes_for_styler_preview() );
 		}
 
@@ -333,6 +333,15 @@ class FrmStylesPreviewHelper {
 	 * @return bool
 	 */
 	private function should_show_multiple_forms_warning( $style_id, $default_style_id ) {
+		// Only show the warning once per user per style.
+		// Check the dismissal first so the form count queries are skipped once it has been shown.
+		$user_id  = get_current_user_id();
+		$meta_key = 'frm_dismiss_multiple_forms_warning_' . $style_id;
+
+		if ( get_user_meta( $user_id, $meta_key, true ) ) {
+			return false;
+		}
+
 		$is_default_style = $style_id === $default_style_id;
 
 		if ( ! $is_default_style ) {
@@ -347,15 +356,6 @@ class FrmStylesPreviewHelper {
 		$form_count = FrmStylesHelper::get_form_count_for_style( $style_id, $is_default_style );
 
 		if ( $form_count <= 1 ) {
-			return false;
-		}
-
-		// Only show the warning once per user per style.
-		$user_id  = get_current_user_id();
-		$meta_key = 'frm_dismiss_multiple_forms_warning_' . $style_id;
-		$meta     = get_user_meta( $user_id, $meta_key, true );
-
-		if ( $meta ) {
 			return false;
 		}
 

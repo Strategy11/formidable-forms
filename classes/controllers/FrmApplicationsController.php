@@ -17,7 +17,7 @@ class FrmApplicationsController {
 		$label = __( 'Applications', 'formidable' );
 		$cap   = self::get_required_capability();
 
-		if ( ! current_user_can( $cap ) && is_callable( 'FrmProApplicationsHelper::get_custom_applications_capability' ) ) {
+		if ( ! current_user_can( $cap ) && FrmLoadedProHelper::is_callable( 'FrmProApplicationsHelper::get_custom_applications_capability' ) ) {
 			$custom_applications_cap = FrmProApplicationsHelper::get_custom_applications_capability();
 
 			if ( current_user_can( $custom_applications_cap ) ) {
@@ -132,24 +132,18 @@ class FrmApplicationsController {
 
 		FrmApplicationTemplate::init();
 
-		return array_reduce( $applications, array( self::class, 'reduce_template' ), array() );
-	}
+		$templates = array();
 
-	/**
-	 * @param array $total the accumulated array of reduced application data.
-	 * @param array $current data for the current template from the API.
-	 *
-	 * @return array<array>
-	 */
-	private static function reduce_template( $total, $current ) {
-		$template  = new FrmApplicationTemplate( $current );
-		$js_object = $template->as_js_object();
+		foreach ( $applications as $application ) {
+			$template  = new FrmApplicationTemplate( $application );
+			$js_object = $template->as_js_object();
 
-		if ( $js_object ) {
-			$total[] = $js_object;
+			if ( $js_object ) {
+				$templates[] = $js_object;
+			}
 		}
 
-		return $total;
+		return $templates;
 	}
 
 	/**

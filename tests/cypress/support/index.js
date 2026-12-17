@@ -24,5 +24,3 @@ import 'cypress-axe';
 import 'cypress-accessibility-checker';
 
 import 'cypress-html-validate/commands';
-
-require( 'cypress-xpath' );

@@ -135,18 +135,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 			);
 			?>
 			<div class="frm-scroll-box">
-				<table class="widefat striped frm-border frm-mt-0">
+				<table class="widefat striped frm-border frm-mt-0 frm-export-table">
 					<thead>
 						<tr>
-							<td class="column-cb check-column">
+							<th scope="col" class="column-cb check-column">
 								<label class="screen-reader-text" for="frm-export-select-all"><?php esc_html_e( 'Select All', 'formidable' ); ?></label>
 								<input id="frm-export-select-all" type="checkbox" aria-label="<?php esc_attr_e( 'Select All', 'formidable' ); ?>">
-							</td>
-							<td><?php esc_html_e( 'Form Title', 'formidable' ); ?></td>
-							<td><?php esc_html_e( 'ID / Form Key', 'formidable' ); ?></td>
-							<td><?php esc_html_e( 'Type', 'formidable' ); ?></td>
-							<td class="column-entries"><?php esc_html_e( 'Entries', 'formidable' ); ?></td>
-							<td class="column-entries"><?php esc_html_e( 'Style', 'formidable' ); ?></td>
+							</th>
+							<th scope="col"><?php esc_html_e( 'Form Title', 'formidable' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'ID / Form Key', 'formidable' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Type', 'formidable' ); ?></th>
+							<th scope="col" class="column-entries"><?php esc_html_e( 'Entries', 'formidable' ); ?></th>
+							<th scope="col" class="column-entries"><?php esc_html_e( 'Style', 'formidable' ); ?></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -182,7 +182,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								</td>
 								<td class="column-entries">
 									<a href="<?php echo esc_url( admin_url( 'admin.php?page=formidable-entries&form=' . absint( $form->id ) ) ); ?>" target="_blank">
-										<?php echo absint( FrmEntry::getRecordCount( $form->id ) ); ?>
+										<?php echo absint( null === $entry_counts ? FrmEntry::getRecordCount( $form->id ) : ( $entry_counts[ $form->id ] ?? 0 ) ); ?>
 									</a>
 								</td>
 								<td class="column-entries">

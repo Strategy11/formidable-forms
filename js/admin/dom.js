@@ -10,7 +10,7 @@
 	}
 
 	const modal = {
-		maybeCreateModal: ( id, { title, content, footer, width, dialogClass } = {} ) => {
+		maybeCreateModal: ( id, { title, content, footer, width, dialogClass, closeLabel, descriptionId } = {} ) => {
 			let modal = document.getElementById( id );
 
 			if ( ! modal ) {
@@ -25,13 +25,16 @@
 					titleElement.textContent = title;
 				}
 
-				const a = tag(
-					'a',
-					{
-						child: svg( { href: '#frm_close_icon' } ),
-						className: 'dismiss'
-					}
-				);
+				const closeIcon = svg( { href: '#frm_close_icon' } );
+				const closeControl = tag( closeLabel ? 'button' : 'a', {
+					child: closeIcon,
+					className: 'dismiss'
+				} );
+				if ( closeLabel ) {
+					closeControl.type = 'button';
+					closeControl.setAttribute( 'aria-label', closeLabel );
+					closeIcon.setAttribute( 'aria-hidden', 'true' );
+				}
 				const postbox = modal.querySelector( '.postbox' );
 
 				postbox.append(
@@ -39,7 +42,7 @@
 						className: 'frm_modal_top',
 						children: [
 							titleElement,
-							div( { child: a } )
+							div( { child: closeControl } )
 						]
 					} )
 				);
@@ -58,7 +61,7 @@
 			}
 
 			if ( ! content && ! footer ) {
-				makeModalIntoADialogAndOpen( modal, { width, dialogClass } );
+				makeModalIntoADialogAndOpen( modal, { width, dialogClass, descriptionId } );
 				return modal;
 			}
 
@@ -73,7 +76,7 @@
 				modalHelper( footer, 'frm_modal_footer' );
 			}
 
-			makeModalIntoADialogAndOpen( modal, { width, dialogClass } );
+			makeModalIntoADialogAndOpen( modal, { width, dialogClass, descriptionId } );
 			return modal;
 		},
 		footerButton: args => {
@@ -106,6 +109,80 @@
 				}
 			}
 			return output;
+		},
+
+		/**
+		 * Opens a modal that was already set up, for example by initModal or maybeCreateModal.
+		 *
+		 * Use these helpers instead of calling the dialog library directly, so callers keep
+		 * working when the library behind the modals changes.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @return {void}
+		 */
+		open: target => {
+			jQuery( target ).dialog( 'open' );
+		},
+
+		/**
+		 * Closes a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @return {void}
+		 */
+		close: target => {
+			jQuery( target ).dialog( 'close' );
+		},
+
+		/**
+		 * Changes the width of a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
+		 * @param {string|number}         width  The new width, for example '550px'.
+		 * @return {void}
+		 */
+		setWidth: ( target, width ) => {
+			jQuery( target ).dialog( 'option', 'width', width );
+		},
+
+		/**
+		 * Moves a modal that was already set up.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target     The modal element, a selector or a jQuery object.
+		 * @param {Object}                [position] Where to place the modal. Centred in the window by default.
+		 * @return {void}
+		 */
+		setPosition: ( target, position ) => {
+			jQuery( target ).dialog( 'option', 'position', position || { my: 'center', at: 'center', of: window } );
+		},
+
+		/**
+		 * Runs a callback once, the next time a modal closes, whichever way it is closed.
+		 *
+		 * @since x.x
+		 *
+		 * @param {Element|string|jQuery} target      The modal element, a selector or a jQuery object.
+		 * @param {Function}              callback    Runs after the modal closes.
+		 * @param {string}                [namespace] Replaces a callback added earlier with the same namespace, so callbacks do not pile up.
+		 * @return {void}
+		 */
+		onClose: ( target, callback, namespace ) => {
+			const eventName = namespace ? `dialogclose.${ namespace }` : 'dialogclose';
+			const $target = jQuery( target );
+
+			if ( namespace ) {
+				$target.off( eventName );
+			}
+
+			$target.one( eventName, callback );
 		}
 	};
 
@@ -441,7 +518,7 @@
 				let target;
 
 				// loop parent nodes from the target to the delegation node.
-				for ( target = e.target; target && target != this; target = target.parentNode ) {
+				for ( target = e.target; target && target !== this; target = target.parentNode ) {
 					if ( target.matches && target.matches( selector ) ) {
 						handler.call( target, e );
 						break;
@@ -623,7 +700,7 @@
 		return modal;
 	}
 
-	function makeModalIntoADialogAndOpen( modal, { width, dialogClass = '' } = {} ) {
+	function makeModalIntoADialogAndOpen( modal, { width, dialogClass = '', descriptionId } = {} ) {
 		const bodyWithModalClassName = 'frm-body-with-open-modal';
 
 		const $modal = jQuery( modal );
@@ -642,11 +719,6 @@
 					jQuery( '.frm-dialog' ).removeClass( 'ui-widget ui-widget-content ui-corner-all' );
 
 					modal.classList.remove( 'ui-dialog-content', 'ui-widget-content' );
-
-					$modal.on( 'click', 'a.dismiss', function( event ) {
-						event.preventDefault();
-						$modal.dialog( 'close' );
-					} );
 
 					const overlay = document.querySelector( '.ui-widget-overlay' );
 					if ( overlay ) {
@@ -670,7 +742,17 @@
 			// span by default, but that span is left empty since no `title` option is
 			// ever passed to .dialog(). Point it at the real visible title instead so
 			// the dialog has an accessible name.
-			$modal.dialog( 'widget' ).attr( 'aria-labelledby', `${ modal.id }-title` );
+			const dialog = $modal.dialog( 'widget' )[ 0 ];
+			dialog.setAttribute( 'aria-labelledby', `${ modal.id }-title` );
+			dialog.setAttribute( 'aria-modal', 'true' );
+			if ( descriptionId ) {
+				dialog.setAttribute( 'aria-describedby', descriptionId );
+			}
+
+			$modal.on( 'click', 'a.dismiss, button.dismiss', function( event ) {
+				event.preventDefault();
+				$modal.dialog( 'close' );
+			} );
 		}
 
 		document.body.classList.add( bodyWithModalClassName );
@@ -794,6 +876,10 @@
 			output.append( use );
 			output.classList.add( 'frmsvg' );
 		}
+
+		// A sprite icon has no text alternative, so keep it out of the accessibility tree.
+		// The element that holds the icon provides the accessible name.
+		output.setAttribute( 'aria-hidden', 'true' );
 		return output;
 	}
 

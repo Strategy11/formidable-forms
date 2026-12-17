@@ -46,7 +46,7 @@ class FrmStyle {
 		$min_slug_value = 37;
 		$key            = base_convert( random_int( $min_slug_value, $max_slug_value ), 10, 36 );
 
-		$style = array(
+		return (object) array(
 			'post_type'    => FrmStylesController::$post_type,
 			'ID'           => '',
 			'post_title'   => __( 'New Style', 'formidable' ),
@@ -55,8 +55,6 @@ class FrmStyle {
 			'menu_order'   => '',
 			'post_status'  => 'publish',
 		);
-
-		return (object) $style;
 	}
 
 	/**
@@ -85,24 +83,14 @@ class FrmStyle {
 	 * @return array<int|WP_Error>
 	 */
 	public function update( $id = 'default' ) {
-		$all_instances    = $this->get_all();
-		$css_scope_helper = new FrmCssScopeHelper();
-
-		if ( ! $id ) {
-			$all_instances[] = (array) $this->get_new();
-		}
-
 		$action_ids = array();
+		$style      = $this->get_style_for_update( $id );
 
-		foreach ( $all_instances as $new_instance ) {
-			$new_instance = (array) $new_instance;
-			$this->id     = $new_instance['ID'];
-
-			// phpcs:ignore WordPress.Security.NonceVerification.Missing, Universal.Operators.StrictComparisons
-			if ( $id != $this->id || ! $_POST || ! isset( $_POST['frm_style_setting'] ) ) {
-				// Don't continue if not saving this style.
-				continue;
-			}
+		// The nonce is checked by FrmStylesController::save_style.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( $style && isset( $_POST['frm_style_setting'] ) ) {
+			$new_instance     = (array) $style;
+			$css_scope_helper = new FrmCssScopeHelper();
 
 			// Custom CSS is no longer used from the default style, but it is still checked if the Global Setting is missing.
 			// Preserve the previous value in case Custom CSS has not been saved as a Global Setting yet.
@@ -153,11 +141,36 @@ class FrmStyle {
 
 			$new_instance['post_content'] = FrmStylesHelper::update_base_font_size( $new_instance['post_content'], $this->get_defaults() );
 			$action_ids[]                 = $this->save( $new_instance );
-		}//end foreach
+		}//end if
 
 		$this->save_settings();
 
 		return $action_ids;
+	}
+
+	/**
+	 * @param int|string $id The submitted style ID, or an empty value for a new style.
+	 *
+	 * @return stdClass|WP_Post|null
+	 */
+	private function get_style_for_update( $id ) {
+		if ( ! $id ) {
+			return $this->get_new();
+		}
+
+		if ( ! preg_match( '/^[0-9]+$/D', (string) $id ) || (int) $id < 1 ) {
+			return null;
+		}
+
+		$this->id = (int) $id;
+		$post     = get_post( $this->id );
+
+		if ( ! $post || FrmStylesController::$post_type !== $post->post_type || 'publish' !== $post->post_status ) {
+			return null;
+		}
+
+		$post->post_content = FrmAppHelper::maybe_json_decode( $post->post_content );
+		return $post;
 	}
 
 	/**
@@ -235,10 +248,10 @@ class FrmStyle {
 		$color_val  = rtrim( $color_val, ')' );
 		$color_val .= ')';
 
-		$color_rgba = substr( $color_val, strpos( $color_val, '(' ) + 1, strlen( $color_val ) - strpos( $color_val, '(' ) - 2 );
+		$color_rgba = substr( $color_val, (int) strpos( $color_val, '(' ) + 1, strlen( $color_val ) - (int) strpos( $color_val, '(' ) - 2 );
 		// Remove any excessive braces from the rgba like rgba((.
 		$color_rgba            = trim( $color_rgba, '()' );
-		$length_of_color_codes = strpos( $color_val, '(' );
+		$length_of_color_codes = (int) strpos( $color_val, '(' );
 		$new_color_values      = array();
 
 		// replace empty values by 0 or 1 (if alpha position).
@@ -287,7 +300,7 @@ class FrmStyle {
 		}
 
 		$new_color = implode( ',', $new_color_values );
-		$prefix    = substr( $color_val, 0, strpos( $color_val, '(' ) + 1 );
+		$prefix    = substr( $color_val, 0, (int) strpos( $color_val, '(' ) + 1 );
 		// Limit the number of opening braces after rgb/rgba. There should only be one.
 		$prefix    = rtrim( $prefix, '(' ) . '(';
 		$new_color = $prefix . $new_color . ')';
@@ -447,20 +460,39 @@ class FrmStyle {
 	 */
 	public function save_settings() {
 		$filename = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
-		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
+		$version  = self::get_next_css_version();
 
 		if ( ! is_file( $filename ) ) {
+			update_option( 'frm_last_style_update', $version );
 			return;
 		}
 
 		$this->clear_cache();
 
-		$css         = $this->get_css_content( $filename );
+		$css         = FrmStyleCssCache::compile( $this );
 		$create_file = new FrmCreateFile( self::get_create_style_file_args() );
 		$create_file->create_file( $css );
 
-		update_option( 'frmpro_css', $css, false );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', $css ), false );
 		set_transient( 'frmpro_css', $css, MONTH_IN_SECONDS );
+
+		// Update the version last, so a request for the new version can only get the new CSS.
+		update_option( 'frm_last_style_update', $version );
+	}
+
+	/**
+	 * Get a new version for the saved CSS. It is in the stylesheet URL, so it must change on every save
+	 * or a browser can keep its cached copy. A save in the same second as the last one moves it one past.
+	 *
+	 * @since 7.2
+	 *
+	 * @return string
+	 */
+	private static function get_next_css_version() {
+		$version      = gmdate( 'YmdHis' );
+		$last_version = (int) get_option( 'frm_last_style_update' );
+
+		return $last_version >= (int) $version ? (string) ( $last_version + 1 ) : $version;
 	}
 
 	/**
@@ -531,23 +563,6 @@ class FrmStyle {
 	}
 
 	/**
-	 * @param string $filename
-	 *
-	 * @return string
-	 */
-	private function get_css_content( $filename ) {
-		$css       = '/* ' . __( 'WARNING: Any changes made to this file will be lost when your Formidable settings are updated', 'formidable' ) . ' */' . "\n";
-		$saving    = true;
-		$frm_style = $this;
-
-		ob_start();
-		include $filename;
-		$css .= preg_replace( '/\/\*(.|\s)*?\*\//', '', str_replace( array( "\r\n", "\r", "\n", "\t", '    ' ), '', ob_get_clean() ) );
-
-		return FrmStylesController::replace_relative_url( $css );
-	}
-
-	/**
 	 * @return void
 	 */
 	private function clear_cache() {
@@ -557,6 +572,7 @@ class FrmStyle {
 			'numberposts' => 99,
 			'orderby'     => 'title',
 			'order'       => 'ASC',
+			'fields'      => 'ids',
 		);
 
 		FrmDb::delete_cache_and_transient( json_encode( $default_post_atts ), 'frm_styles' );
@@ -620,24 +636,24 @@ class FrmStyle {
 	 * @return array
 	 */
 	public function get_all( $orderby = 'title', $order = 'ASC', $limit = 99 ) {
+		// Only scalar IDs may go in frm_styles; Object Cache Pro's prefetch can't handle cached objects.
 		$post_atts = array(
 			'post_type'   => FrmStylesController::$post_type,
 			'post_status' => 'publish',
 			'numberposts' => $limit,
 			'orderby'     => $orderby,
 			'order'       => $order,
+			'fields'      => 'ids',
 		);
 
-		$temp_styles = FrmDb::check_cache( json_encode( $post_atts ), 'frm_styles', $post_atts, 'get_posts' );
+		$style_ids = FrmDb::check_cache( json_encode( $post_atts ), 'frm_styles', $post_atts, 'get_posts' );
 
-		if ( ! $temp_styles ) {
+		if ( ! $style_ids ) {
 			global $wpdb;
-			// Make sure there wasn't a conflict with the query
-			$query       = $wpdb->prepare( 'SELECT * FROM ' . $wpdb->posts . ' WHERE post_type=%s AND post_status=%s ORDER BY post_title ASC LIMIT 99', FrmStylesController::$post_type, 'publish' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-			$temp_styles = FrmDb::check_cache( 'frm_backup_style_check', 'frm_styles', $query, 'get_results' );
+			$query     = $wpdb->prepare( 'SELECT ID FROM ' . $wpdb->posts . ' WHERE post_type=%s AND post_status=%s ORDER BY post_title ASC LIMIT 99', FrmStylesController::$post_type, 'publish' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			$style_ids = FrmDb::check_cache( 'frm_backup_style_ids', 'frm_styles', $query, 'get_col' );
 
-			if ( ! $temp_styles ) {
-				// Create a new style if there are none
+			if ( ! $style_ids ) {
 				$new             = $this->get_new();
 				$new->post_title = __( 'Formidable Style', 'formidable' );
 				$new->post_name  = $new->post_title;
@@ -645,8 +661,7 @@ class FrmStyle {
 				$new             = $this->save( (array) $new );
 				$this->update( 'default' );
 
-				$post_atts['include'] = $new;
-				$temp_styles          = get_posts( $post_atts );
+				$style_ids = $new && ! is_wp_error( $new ) ? array( $new ) : array();
 			}
 		}
 
@@ -654,31 +669,36 @@ class FrmStyle {
 		$default_style  = false;
 		$styles         = array();
 
-		foreach ( $temp_styles as $style ) {
+		_prime_post_caches( $style_ids, false, false );
+
+		foreach ( $style_ids as $style_id ) {
+			$style = get_post( $style_id );
+
+			if ( ! $style || FrmStylesController::$post_type !== $style->post_type || 'publish' !== $style->post_status ) {
+				continue;
+			}
+
 			$this->id = $style->ID;
 
-			if ( $style->menu_order ) {
-				if ( $default_style ) {
-					// Only return one default
-					$style->menu_order = 0;
-				} else {
-					// Check for a default style
-					$default_style = $style->ID;
-				}
+			if ( $default_style ) {
+				$style->menu_order = 0;
+			} elseif ( $style->menu_order ) {
+				$default_style = true;
 			}
 
 			$style->post_content = FrmAppHelper::maybe_json_decode( $style->post_content );
-
-			// Fill default values
 			$style->post_content = $this->override_defaults( $style->post_content );
 			$style->post_content = wp_parse_args( $style->post_content, $default_values );
 
-			$styles[ $style->ID ] = $style;
+			$styles[ $style_id ] = $style;
 		}//end foreach
 
-		if ( ! $default_style ) {
-			$default_style                            = reset( $styles );
-			$styles[ $default_style->ID ]->menu_order = 1;
+		if ( count( $styles ) !== count( $style_ids ) ) {
+			FrmDb::cache_delete_group( 'frm_styles' );
+		}
+
+		if ( $styles && ! $default_style ) {
+			$styles[ array_key_first( $styles ) ]->menu_order = 1;
 		}
 
 		return $styles;

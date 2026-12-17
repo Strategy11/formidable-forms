@@ -9,31 +9,25 @@
 	background-color: var(--primary-25);
 }
 
-.frm-circled-icon-large {
-	width: 80px;
-	height: 80px;
-}
-
 .frm-circled-icon-green {
 	background-color: var(--success-50);
 }
 
-.frm-circled-icon .frmsvg {
-	width: 21px;
-	height: 24px;
+.frm-circled-icon {
 
-	&.frm_svg32 {
-		width: 32px !important;
-		height: 32px !important;
+	.frmsvg {
+		width: 21px;
+		height: 24px;
+
+		&.frm_svg32 {
+			width: 32px !important;
+			height: 32px !important;
+		}
 	}
-}
 
-.frm-circled-icon-large .frmsvg {
-	width: 24px;
-}
-
-.frm-circled-icon .frmsvg use {
-	color: var(--primary-500);
+	.frmsvg use {
+		color: var(--primary-500);
+	}
 }
 
 .frm-circled-icon-green .frmsvg use {

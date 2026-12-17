@@ -41,10 +41,6 @@
 		--big-sidebar: 350px;
 	}
 
-	.frm_col_one {
-		clear: none;
-	}
-
 	.frm-fields p > .frm_inline_label,
 	.frm_inline_label {
 		display: block;
@@ -77,48 +73,60 @@
 		width: auto;
 	}
 
-	.frm_wrap .frm-right-panel #frm_adv_info,
-	.frm_wrap #postbox-container-1 #frm_adv_info {
-		min-width: 275px;
+	.frm_wrap {
+
+		.frm-right-panel #frm_adv_info,
+		#postbox-container-1 #frm_adv_info {
+			min-width: 275px;
+		}
+
+		#frm_adv_info {
+
+			ul.category-tabs li,
+			ul.category-tabs li.tabs {
+				border: none;
+			}
+
+			ul.category-tabs li:first-child {
+				margin-left: 12px;
+			}
+
+			ul.category-tabs li.tabs {
+				border-bottom: 2px solid var(--primary-500);
+				padding-bottom: 8px;
+			}
+		}
 	}
 
-	.frm_wrap #frm_adv_info ul.category-tabs li,
-	.frm_wrap #frm_adv_info ul.category-tabs li.tabs {
-		border: none;
+	.post-type-frm_display {
+
+		#poststuff {
+			padding: 10px 25px;
+		}
+
+		#side-sortables .postbox {
+			margin-bottom: 20px;
+			border-radius: var(--small-radius);
+			border-top-width: 1px;
+		}
 	}
 
-	.frm_wrap #frm_adv_info ul.category-tabs li:first-child {
-		margin-left: 12px;
-	}
+	#frm_top_bar {
 
-	.frm_wrap #frm_adv_info ul.category-tabs li.tabs {
-		border-bottom: 2px solid var(--primary-500);
-		padding-bottom: 8px;
-	}
+		.frm_form_nav {
+			box-shadow: 0 -0.47px 10px 0 #1018280f;
+		}
 
-	.post-type-frm_display #poststuff {
-		padding: 10px 25px;
-	}
-
-	.post-type-frm_display #side-sortables .postbox {
-		margin-bottom: 20px;
-		border-radius: var(--small-radius);
-		border-top-width: 1px;
-	}
-
-	#frm_top_bar .frm_form_nav {
-		box-shadow: 0 -0.47px 10px 0 #1018280f;
-	}
-
-	#frm_top_bar ul.frm_form_nav {
-		padding: 1em 0;
-		position: fixed;
-		bottom: 0;
-		width: 100%;
-		background: white;
-		z-index: 99;
-		transform: translate(-50%, 0);
-		left: 50%;
+		ul.frm_form_nav {
+			padding: 1em 0;
+			position: fixed;
+			bottom: 0;
+			width: 100%;
+			background: white;
+			z-index: 99;
+			transform: translate(-50%, 0);
+			left: 50%;
+		}
 	}
 
 	.frm_page_container > .columns-2,
@@ -145,9 +153,13 @@
 
 	#frm_bs_dropdown {
 		display: block;
-	}
 
-	#frm_bs_dropdown .frm_bstooltip {
-		display: block !important;
+		.frm_bstooltip {
+			display: block;
+			position: static !important;
+			width: auto;
+			height: auto;
+			clip-path: none;
+		}
 	}
 }

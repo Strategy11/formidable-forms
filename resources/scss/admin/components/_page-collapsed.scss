@@ -42,18 +42,16 @@
 	color: currentColor;
 }
 
-.frm-collapsed i::before,
-.frm-page-collapsed .frm_arrowdown6_icon::before {
-	content: "\e913";
-}
+.frm-collapse-section {
 
-.frm-collapse-section svg {
-	fill: var(--primary-color);
-	transition: transform 0.2s ease-out, fill 0.2s ease-out;
-}
+	svg {
+		fill: var(--primary-color);
+		transition: transform 0.2s ease-out, fill 0.2s ease-out;
+	}
 
-.frm-collapse-section:hover svg {
-	fill: var(--primary-700);
+	&:hover svg {
+		fill: var(--primary-700);
+	}
 }
 
 .frm-section-collapsed .frm-collapse-section svg {
@@ -66,12 +64,12 @@
 
 .frm-collapse-me {
 	padding-bottom: 10px;
-}
 
-// Fix multiselect dropdown overlap issue with collapsed sections
-.frm-collapse-me.frm_grid_container:has(.dropdown-toggle.multiselect) {
-	position: relative;
-	z-index: 1;
+	/* Fix multiselect dropdown overlap issue with collapsed sections*/
+	&.frm_grid_container:has(.dropdown-toggle.multiselect) {
+		position: relative;
+		z-index: 1;
+	}
 }
 
 .frm-collapsed + div {
@@ -96,8 +94,6 @@
 
 	/* prevent text selection */
 	-webkit-user-select: none;
-	-moz-user-select: none;
-	-ms-user-select: none;
 	user-select: none;
 
 	&.frm-collapsed {

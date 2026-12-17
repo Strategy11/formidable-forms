@@ -17,11 +17,36 @@ class FrmAppController {
 
 		$menu_name = FrmAppHelper::get_menu_name();
 
+		add_menu_page( 'Formidable', $menu_name, 'frm_view_forms', 'formidable', 'FrmFormsController::route', self::menu_icon(), self::get_menu_position() );
+
+		// Add the badge after `add_menu_page` to keep WP screen IDs stable they use `sanitize_title( $menu_title )`.
 		if ( in_array( $menu_name, array( 'Formidable', 'Forms' ), true ) ) {
-			$menu_name .= wp_kses_post( FrmInboxController::get_notice_count() );
+			self::add_menu_badge();
+		}
+	}
+
+	/**
+	 * Add the inbox count badge to the Formidable menu.
+	 *
+	 * @since 7.2
+	 *
+	 * @return void
+	 */
+	public static function add_menu_badge() {
+		global $menu;
+
+		$badge = wp_kses_post( FrmInboxController::get_notice_count() );
+
+		if ( ! $badge ) {
+			return;
 		}
 
-		add_menu_page( 'Formidable', $menu_name, 'frm_view_forms', 'formidable', 'FrmFormsController::route', self::menu_icon(), self::get_menu_position() );
+		$menu_item = wp_list_filter( $menu, array( 2 => 'formidable' ) );
+
+		if ( $menu_item ) {
+			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standard pattern for adding menu badges.
+			$menu[ key( $menu_item ) ][0] .= $badge;
+		}
 	}
 
 	/**
@@ -325,7 +350,7 @@ class FrmAppController {
 			),
 		);
 
-		$views_installed = is_callable( 'FrmProAppHelper::views_is_installed' ) && FrmProAppHelper::views_is_installed();
+		$views_installed = FrmLoadedProHelper::views_is_installed();
 
 		if ( ! $views_installed ) {
 			$nav_items[] = array(
@@ -460,8 +485,28 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_dialog_assets() {
-		wp_enqueue_script( 'jquery-ui-dialog' );
+		self::register_dialog_script();
+		wp_enqueue_script( 'formidable_dialog' );
 		wp_enqueue_style( 'jquery-ui-dialog' );
+	}
+
+	/**
+	 * Register the script behind every Formidable modal.
+	 *
+	 * It provides jQuery( element ).dialog() without loading the jQuery UI dialog widget and
+	 * the button, resizable and draggable widgets that come with it. When the real jQuery UI
+	 * dialog is on the page as well, the real one is used.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function register_dialog_script() {
+		if ( wp_script_is( 'formidable_dialog', 'registered' ) ) {
+			return;
+		}
+
+		wp_register_script( 'formidable_dialog', FrmAppHelper::plugin_url() . '/js/admin/dialog.js', array( 'jquery', 'jquery-ui-core' ), FrmAppHelper::plugin_version(), true );
 	}
 
 	/**
@@ -644,6 +689,7 @@ class FrmAppController {
 		if ( ! FrmAppHelper::doing_ajax() ) {
 			// Don't continue during ajax calls
 			self::admin_js();
+			self::maybe_remove_command_palette();
 		}
 
 		self::trigger_page_load_hooks();
@@ -694,6 +740,37 @@ class FrmAppController {
 	}
 
 	/**
+	 * Skip the WordPress command palette on Formidable admin pages.
+	 *
+	 * WordPress loads the command palette on every admin page, and it brings the whole
+	 * block editor script stack with it. Formidable pages do not use it, and skipping it
+	 * removes about 40 scripts and hundreds of milliseconds of script time per page load.
+	 * Scripts that another plugin lists as a dependency still load as usual.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_remove_command_palette() {
+		if ( ! FrmAppHelper::simple_get( 'page', 'sanitize_title' ) || ! FrmAppHelper::is_formidable_admin() ) {
+			return;
+		}
+
+		/**
+		 * Filters whether the WordPress command palette loads on Formidable admin pages.
+		 *
+		 * @since x.x
+		 *
+		 * @param bool $load_command_palette True to load the command palette. Default false.
+		 */
+		if ( apply_filters( 'frm_load_command_palette', false ) ) {
+			return;
+		}
+
+		remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+	}
+
+	/**
 	 * @return void
 	 */
 	public static function admin_js() {
@@ -718,20 +795,18 @@ class FrmAppController {
 		wp_register_style( 'formidable-admin', $plugin_url . '/css/frm_admin.css', array(), $version );
 		wp_register_style( 'formidable-grids', $plugin_url . '/css/frm_grids.css', array(), $version );
 
-		wp_register_script( 'formidable_dom', $plugin_url . '/js/admin/dom.js', array( 'jquery', 'jquery-ui-dialog', 'wp-i18n' ), $version, true );
+		self::register_dialog_script();
+		wp_register_script( 'formidable_dom', $plugin_url . '/js/admin/dom.js', array( 'jquery', 'formidable_dialog', 'wp-i18n' ), $version, true );
 		wp_register_script( 'formidable_embed', $plugin_url . '/js/admin/embed.js', array( 'formidable_dom', 'jquery-ui-autocomplete' ), $version, true );
 		self::register_popper2();
 		wp_register_script( 'bootstrap_tooltip', $plugin_url . '/js/bootstrap.min.js', array( 'jquery', 'popper' ), '5.0.2', true );
 
-		$settings_js_vars = array(
-			'currencies' => FrmCurrencyHelper::get_currencies(),
-		);
 		wp_register_script( 'formidable_settings', $plugin_url . '/js/admin/settings.js', array( 'wp-i18n' ), $version, true );
 		wp_set_script_translations( 'formidable_settings', 'formidable' );
-		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
 		self::register_color_picker_script( $plugin_url, $version );
 		$frm_components_dependencies[] = 'formidable-color-picker';
 		wp_register_script( 'formidable-web-components', $plugin_url . '/js/formidable-web-components.js', $frm_components_dependencies, $version, true );
+		wp_set_script_translations( 'formidable-web-components', 'formidable' );
 
 		if ( self::should_show_floating_links() ) {
 			self::enqueue_floating_links( $plugin_url, $version );
@@ -770,13 +845,16 @@ class FrmAppController {
 		if ( str_starts_with( $page, 'formidable' ) || ( $pagenow === 'edit.php' && $post_type === 'frm_display' ) ) {
 			self::enqueue_global_settings_scripts( $page );
 
-			wp_enqueue_script( 'admin-widgets' );
 			wp_enqueue_style( 'widgets' );
 			self::maybe_deregister_popper1();
 			wp_enqueue_script( 'formidable_admin' );
 			wp_set_script_translations( 'formidable_admin', 'formidable' );
-			wp_enqueue_script( 'formidable_embed' );
-			wp_set_script_translations( 'formidable_embed', 'formidable' );
+
+			if ( self::page_has_embed_modal( $page ) ) {
+				wp_enqueue_script( 'formidable_embed' );
+				wp_set_script_translations( 'formidable_embed', 'formidable' );
+			}
+
 			FrmAppHelper::localize_script( 'admin' );
 
 			wp_enqueue_style( 'formidable-animations' );
@@ -870,20 +948,33 @@ class FrmAppController {
 			'formidable_admin_global',
 			'jquery',
 			'jquery-ui-core',
-			'jquery-ui-draggable',
-			'jquery-ui-sortable',
 			'bootstrap_tooltip',
-			'bootstrap-multiselect',
 			'wp-i18n',
 			// Required in WP versions older than 5.7
 			'wp-hooks',
 			'formidable_dom',
-			'formidable_embed',
 		);
+
+		if ( self::page_uses_multiselect( $page ) ) {
+			$dependencies[] = 'bootstrap-multiselect';
+		}
+
+		if ( self::page_has_embed_modal( $page ) ) {
+			$dependencies[] = 'formidable_embed';
+		} elseif ( 'formidable-form-templates' === $page ) {
+			// Pro's new form modal calls .autocomplete() here without declaring it.
+			// Keep it until the minimum Pro version declares jquery-ui-autocomplete itself.
+			$dependencies[] = 'jquery-ui-autocomplete';
+		}
 
 		if ( FrmAppHelper::is_style_editor_page( 'edit' ) ) {
 			// We only need to load the color picker when editing styles.
 			$dependencies[] = 'formidable-color-picker';
+		}
+
+		if ( 'formidable-views-editor' === $page ) {
+			// Older versions of the Views editor use these without declaring them.
+			$dependencies = array_merge( $dependencies, self::get_drag_and_drop_js_dependencies() );
 		}
 
 		$page_script = self::get_admin_page_script( $page );
@@ -892,12 +983,78 @@ class FrmAppController {
 			return $dependencies;
 		}
 
+		$page_script_dependencies = array( 'jquery', 'wp-hooks', 'wp-i18n' );
+
+		if ( 'formidable_builder' === $page_script ) {
+			$page_script_dependencies = array_merge( $page_script_dependencies, self::get_drag_and_drop_js_dependencies() );
+		}
+
 		// Register page hooks before the shared script creates the public admin API.
-		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', array( 'jquery', 'wp-hooks', 'wp-i18n' ), $version, true );
+		wp_register_script( $page_script, $plugin_url . '/js/' . $page_script . '.js', $page_script_dependencies, $version, true );
 		wp_set_script_translations( $page_script, 'formidable' );
 		$dependencies[] = $page_script;
 
 		return $dependencies;
+	}
+
+	/**
+	 * Check if the current admin screen has a link that opens the embed modal.
+	 *
+	 * The forms list, form builder, form settings and style editor have embed links for
+	 * forms, and the Views list has embed links for views. Other screens that open the
+	 * modal declare formidable_embed as a dependency of their own script.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return bool
+	 */
+	private static function page_has_embed_modal( $page ) {
+		if ( in_array( $page, array( 'formidable', 'formidable-styles', 'formidable-styles2' ), true ) ) {
+			return true;
+		}
+
+		return FrmAppHelper::is_view_builder_page();
+	}
+
+	/**
+	 * Check if the current admin screen may show a multiselect dropdown.
+	 *
+	 * Bootstrap multiselect is skipped only on the Formidable screens known to have no
+	 * multiselect dropdowns, so any other screen keeps loading it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $page The admin page slug.
+	 *
+	 * @return bool
+	 */
+	private static function page_uses_multiselect( $page ) {
+		$pages_without_multiselect = array(
+			'formidable-addons',
+			'formidable-dashboard',
+			'formidable-entries',
+			'formidable-inbox',
+			'formidable-payments',
+			'formidable-styles',
+			'formidable-styles2',
+		);
+
+		return ! in_array( $page, $pages_without_multiselect, true );
+	}
+
+	/**
+	 * Get the jQuery UI scripts that drag and drop needs.
+	 *
+	 * These load only where something is dragged, never on every Formidable admin page.
+	 *
+	 * @since x.x
+	 *
+	 * @return string[]
+	 */
+	private static function get_drag_and_drop_js_dependencies() {
+		return array( 'jquery-ui-sortable', 'jquery-ui-draggable', 'jquery-ui-droppable' );
 	}
 
 	/**
@@ -947,7 +1104,14 @@ class FrmAppController {
 	 */
 	private static function enqueue_builder_assets( $plugin_url, $version ) {
 		wp_register_style( 'formidable-settings-components', $plugin_url . '/css/admin/frm-settings-components.css', array( 'formidable-admin', 'formidable-grids' ), $version );
-		wp_register_script( 'formidable-settings-components', $plugin_url . '/js/formidable-settings-components.js', array( 'formidable_admin' ), $version, true );
+		wp_register_script(
+			'formidable-settings-components',
+			$plugin_url . '/js/formidable-settings-components.js',
+			array( 'formidable_admin', 'wp-dom-ready', 'wp-i18n' ),
+			$version,
+			true
+		);
+		wp_set_script_translations( 'formidable-settings-components', 'formidable' );
 
 		if ( ! FrmAppHelper::is_form_builder_page() ) {
 			return;
@@ -972,6 +1136,12 @@ class FrmAppController {
 		// Lite's disabled email color placeholders still use core's picker markup.
 		wp_enqueue_style( 'wp-color-picker' );
 		wp_enqueue_script( 'formidable_settings' );
+
+		// The currency selector is only on this page, so only build the list here.
+		$settings_js_vars = array(
+			'currencies' => FrmCurrencyHelper::get_currencies(),
+		);
+		wp_localize_script( 'formidable_settings', 'frmSettings', $settings_js_vars );
 	}
 
 	/**
@@ -1397,6 +1567,7 @@ class FrmAppController {
 		$tables[] = $wpdb->prefix . 'frm_payments';
 		$tables[] = $wpdb->prefix . 'frm_subscriptions';
 		$tables[] = $wpdb->prefix . 'frm_gated_tokens';
+		$tables[] = $wpdb->prefix . 'frm_altcha_replays';
 
 		return $tables;
 	}
@@ -1787,6 +1958,8 @@ class FrmAppController {
 	 * from the given inbox notice.
 	 *
 	 * @since 6.19
+	 *
+	 * @return void
 	 */
 	private static function add_missing_tables() {
 		FrmAppHelper::permission_check( 'frm_view_forms' );
@@ -1835,7 +2008,7 @@ class FrmAppController {
 	 * @return void
 	 */
 	public static function enqueue_components_scripts() {
-		if ( is_callable( array( 'FrmProFormsController', 'enqueue_pro_web_components_script' ) ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormsController::enqueue_pro_web_components_script' ) ) {
 			FrmProFormsController::enqueue_pro_web_components_script();
 		}
 

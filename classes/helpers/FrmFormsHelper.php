@@ -218,9 +218,10 @@ class FrmFormsHelper {
 		}
 		/* translators: %d: Form ID */
 		$id_label = __( '(ID %d)', 'formidable' );
+		// Screens narrower than 1200px hide the name, so the toggle gets it as its label too.
 		?>
 		<div id="frm_bs_dropdown" class="dropdown <?php echo esc_attr( is_rtl() ? 'dropdown-menu-right' : 'dropdown-menu-left' ); ?>">
-			<a href="#" id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown">
+			<a href="#" id="frm-navbarDrop" class="frm-dropdown-toggle" data-toggle="dropdown" aria-label="<?php echo esc_attr( $name ); ?>">
 				<h1>
 					<span class="frm_bstooltip" title="<?php echo esc_attr( $truncated_name === $name ? '' : $name ); ?>" data-placement="right">
 						<?php echo esc_html( $name ); ?>
@@ -549,7 +550,7 @@ class FrmFormsHelper {
 			return false;
 		}
 
-		if ( ! is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
+		if ( ! FrmLoadedProHelper::is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
 			// Multi-page forms are a Pro feature; in Lite every field is on the only page.
 			return true;
 		}
@@ -1190,7 +1191,8 @@ BEFORE_HTML;
 			return;
 		}
 
-		$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		// Most forms never need an end section, so its values are only built when one is created.
+		$end_section_values = null;
 		$open               = false;
 		$prev_order         = false;
 		$add_order          = 0;
@@ -1210,13 +1212,13 @@ BEFORE_HTML;
 			switch ( $field->type ) {
 				case 'divider':
 					// Create an end section if open.
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 
 					// Mark it open for the next end section.
 					$open = true;
 					break;
 				case 'break':
-					self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, 'move' );
+					self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $field, 'move' );
 					break;
 				case 'end_divider':
 					if ( ! $open ) {
@@ -1234,7 +1236,37 @@ BEFORE_HTML;
 			unset( $field );
 		}//end foreach
 
-		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $last_field );
+		self::maybe_create_end_section_for_form( $form, $end_section_values, $open, $reset_fields, $add_order, $last_field );
+	}
+
+	/**
+	 * Create an end section when one is open, building the new field's values the first time one is needed.
+	 *
+	 * Building the values runs queries for the next field order and a unique field key, so they are skipped
+	 * on the usual form that has no open section.
+	 *
+	 * @since 7.2
+	 *
+	 * @param object     $form               The form being loaded in the builder.
+	 * @param array|null $end_section_values The values for a new end section, or null until they are first needed.
+	 * @param bool       $open               Whether a section is open and needs to be closed.
+	 * @param bool       $reset_fields       Set to true when the fields need to be loaded again.
+	 * @param int        $add_order          How far to move the fields that come after this one.
+	 * @param object     $field              The field the end section goes after.
+	 * @param string     $move               'move' to bump the order of $field past the new end section.
+	 *
+	 * @return void
+	 */
+	private static function maybe_create_end_section_for_form( $form, &$end_section_values, &$open, &$reset_fields, &$add_order, $field, $move = 'no' ) {
+		if ( ! $open ) {
+			return;
+		}
+
+		if ( null === $end_section_values ) {
+			$end_section_values = apply_filters( 'frm_before_field_created', FrmFieldsHelper::setup_new_vars( 'end_divider', $form->id ) );
+		}
+
+		self::maybe_create_end_section( $open, $reset_fields, $add_order, $end_section_values, $field, $move );
 	}
 
 	/**
@@ -1267,6 +1299,49 @@ BEFORE_HTML;
 		$add_order   += 2;
 		$open         = false;
 		$reset_fields = true;
+	}
+
+	/**
+	 * Hide the screen reader only form legend from assistive technology.
+	 *
+	 * The form wide fieldset has role="none", so the legend no longer names a group.
+	 * The visible form title and the form aria-label already announce the form name,
+	 * so reading the legend too would repeat it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $html The before HTML of the form, with shortcodes already replaced.
+	 *
+	 * @return string
+	 */
+	public static function hide_screen_reader_legend( $html ) {
+		if ( ! str_contains( $html, '<legend' ) ) {
+			return $html;
+		}
+
+		return preg_replace(
+			'/<legend(?=[^>]*(?<![\w-])class\s*=\s*["\'][^"\']*(?<![\w-])frm_screen_reader(?![\w-]))(?![^>]*(?<![\w-])aria-hidden\s*=)/i',
+			'<legend aria-hidden="true"',
+			$html
+		);
+	}
+
+	/**
+	 * Name the form element with the form name, so screen readers announce it once as a form landmark.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $attributes Extra attributes for the form tag, from the frm_form_attributes filter.
+	 * @param object $form       The form being displayed.
+	 *
+	 * @return string
+	 */
+	public static function maybe_add_form_aria_label( $attributes, $form ) {
+		if ( '' === trim( wp_strip_all_tags( (string) $form->name ) ) || preg_match( '/(?<![\w-])aria-label(ledby)?\s*=/i', $attributes ) ) {
+			return $attributes;
+		}
+
+		return $attributes . ' aria-label="' . esc_attr( wp_strip_all_tags( $form->name ) ) . '"';
 	}
 
 	/**
@@ -2213,7 +2288,7 @@ BEFORE_HTML;
 	 * @return array An array of params whose names are reserved words or an empty array.
 	 */
 	private static function get_unsafe_params( $url ) {
-		$redirect_components = parse_url( $url );
+		$redirect_components = wp_parse_url( $url );
 
 		if ( empty( $redirect_components['query'] ) ) {
 			return array();
@@ -2517,7 +2592,7 @@ BEFORE_HTML;
 			return true;
 		}
 
-		if ( is_callable( 'FrmProFormState::get_from_request' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFormState::get_from_request' ) ) {
 			$api = FrmProFormState::get_from_request( 'a', 0 );
 
 			if ( $api ) {

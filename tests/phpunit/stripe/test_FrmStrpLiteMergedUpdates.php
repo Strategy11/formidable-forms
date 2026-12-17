@@ -36,6 +36,8 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			update_option( 'frm_strp_connect_' . $key . '_test', 'test_fixture' );
 		}
 		$this->set_private_property( 'FrmStrpLiteFormIntentHelper', 'payment_fields_cache', array() );
+		// Intents are saved for the rest of a request, so start each test without any.
+		$this->forget_intents();
 		add_filter( 'pre_http_request', array( $this, 'mock_connect' ), 10, 2 );
 	}
 
@@ -46,6 +48,18 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 		remove_filter( 'pre_http_request', array( $this, 'mock_connect' ), 10 );
 		unset( $_POST['form'] );
 		parent::tearDown();
+	}
+
+	/**
+	 * Drop the intents the Connect adapter saved, as a new request would.
+	 * When the adapter isn't loaded yet, nothing has been saved.
+	 *
+	 * @return void
+	 */
+	private function forget_intents() {
+		if ( class_exists( 'FrmStrpLiteConnectApiAdapter', false ) ) {
+			FrmStrpLiteConnectApiAdapter::forget_intents();
+		}
 	}
 
 	/**
@@ -253,6 +267,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'receipt_id' => 'pi_fixture',
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -260,8 +275,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);
@@ -298,6 +315,7 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 				'status'     => 'pending',
 				'paysys'     => 'stripe',
 				'test'       => 1,
+				'amount'     => '10.00',
 			)
 		);
 		$event = (object) array(
@@ -305,8 +323,10 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			'type' => 'payment_intent.succeeded',
 			'data' => (object) array(
 				'object' => (object) array(
-					'id'     => 'pi_fixture',
-					'object' => 'payment_intent',
+					'id'       => 'pi_fixture',
+					'object'   => 'payment_intent',
+					'amount'   => 1000,
+					'currency' => 'usd',
 				),
 			),
 		);
@@ -427,12 +447,49 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 			self::assertSame( array( 'get_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ) );
 			self::assertSame( array( false ), array_column( $intents, 'changed' ) );
 
+			// A new submission is a new request, so it does not reuse the intent saved above.
+			$this->forget_intents();
 			$this->price    = '25';
 			$this->requests = array();
 			$intents        = array( $this->intent->client_secret );
 			$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
 			self::assertSame( array( 'get_intent', 'update_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ) );
 			self::assertSame( array( true ), array_column( $intents, 'changed' ) );
+		} finally {
+			remove_filter( 'frm_content', array( $this, 'replace_price_shortcode' ) );
+		}
+	}
+
+	/**
+	 * Verify dynamic pricing leaves an intent alone when its metadata names no action on the form.
+	 */
+	public function test_dynamic_pricing_skips_intents_not_created_for_a_form_action() {
+		$form        = $this->factory->form->create_and_get();
+		$action      = $this->make_action( $form->id, 'single', '[price]' );
+		$this->price = '25';
+		$metadata    = array(
+			'no metadata'    => (object) array(),
+			'foreign action' => (object) array( 'action' => $action->ID + 1000 ),
+			'foreign list'   => (object) array( 'actions' => (string) ( $action->ID + 1000 ) ),
+		);
+		add_filter( 'frm_content', array( $this, 'replace_price_shortcode' ) );
+
+		try {
+			foreach ( $metadata as $label => $intent_metadata ) {
+				$this->forget_intents();
+				$this->requests = array();
+				$this->intent   = (object) array(
+					'id'            => 'pi_fixture',
+					'client_secret' => 'pi_fixture_secret_' . wp_generate_password( 24, false ),
+					'amount'        => 1000,
+					'metadata'      => $intent_metadata,
+				);
+				$intents        = array( $this->intent->client_secret );
+				$args           = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+				$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+				self::assertSame( array( 'get_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ), $label );
+				self::assertSame( array( false ), array_column( $intents, 'changed' ), $label );
+			}
 		} finally {
 			remove_filter( 'frm_content', array( $this, 'replace_price_shortcode' ) );
 		}
@@ -550,10 +607,12 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 					'client_secret' => $secret,
 					'status'        => $status,
 				);
-				$verified     = $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) );
+				$this->forget_intents();
+				$verified = $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) );
 				self::assertFalse( $verified, $status . ' must not be reused.' );
 			}
 
+			$this->forget_intents();
 			$this->intent->status = 'requires_payment_method';
 			self::assertSame( 'pi_fixture', $this->run_private_method( array( 'FrmStrpLiteLinkController', 'verify_intent' ), array( $form->id, $action ) ) );
 		} finally {
@@ -688,5 +747,201 @@ class test_FrmStrpLiteMergedUpdates extends FrmUnitTest {
 		} finally {
 			$frm_vars = $original_vars;
 		}
+	}
+
+	/**
+	 * A one time and a recurring action get one intent each, and only the paying action's intent
+	 * is marked active, so the browser confirms the right one.
+	 * See https://github.com/Strategy11/formidable-pro/issues/6898.
+	 */
+	public function test_one_time_and_recurring_actions_mark_one_intent_active() {
+		$form      = $this->factory->form->create_and_get();
+		$recurring = $this->make_action( $form->id, 'recurring' );
+		$one_time  = $this->make_action( $form->id );
+		$intents   = $this->run_private_method( array( 'FrmStrpLiteAuth', 'maybe_create_intents' ), array( $form->id ) );
+		$by_type   = array_column( $intents, null, 'id' );
+
+		self::assertCount( 2, $intents );
+		self::assertSame( $one_time->ID, $by_type['pi_fixture_secret_fixture']['action'] );
+		self::assertSame( $recurring->ID, $by_type['seti_fixture_secret_fixture']['action'] );
+		self::assertCount( 1, array_filter( array_column( $intents, 'active' ) ), 'Exactly one intent may be confirmed.' );
+
+		if ( ! is_callable( 'FrmProFormActionsController::action_conditions_met' ) ) {
+			// Without conditional logic the action created first is paying.
+			self::assertTrue( $by_type['seti_fixture_secret_fixture']['active'] );
+		}
+	}
+
+	/**
+	 * Two one time actions share a single intent that lists both of them.
+	 */
+	public function test_one_time_actions_share_one_intent() {
+		$form    = $this->factory->form->create_and_get();
+		$first   = $this->make_action( $form->id );
+		$second  = $this->make_action( $form->id, 'single', '20' );
+		$intents = $this->run_private_method( array( 'FrmStrpLiteAuth', 'maybe_create_intents' ), array( $form->id ) );
+
+		self::assertCount( 1, $intents );
+		self::assertTrue( $intents[0]['active'] );
+		self::assertSame( array( 'create_intent' ), array_column( $this->requests, 'frm_strp_connect_action' ) );
+
+		$metadata = $this->requests[0]['new_charge']['metadata'];
+		self::assertSame( $first->ID . ',' . $second->ID, $metadata['actions'] );
+		self::assertSame( (int) $form->id, $metadata['form'] );
+	}
+
+	/**
+	 * Re-pricing reports which posted intent is active, and leaves setup intents unpriced.
+	 */
+	public function test_pricing_reports_the_active_intent() {
+		$form      = $this->factory->form->create_and_get();
+		$recurring = $this->make_action( $form->id, 'recurring' );
+		$one_time  = $this->make_action( $form->id );
+		$intents   = array( 'seti_fixture_secret_fixture', 'pi_fixture_secret_fixture' );
+		$args      = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+
+		self::assertSame( array( $recurring->ID, $one_time->ID ), array_column( $intents, 'action' ) );
+		self::assertCount( 1, array_filter( array_column( $intents, 'active' ) ) );
+		self::assertSame( array( false, false ), array_column( $intents, 'changed' ) );
+		self::assertSame( array(), $this->requests, 'A setup intent and a single static amount need no Connect call.' );
+	}
+
+	/**
+	 * The active flag is rendered for the browser to mount against.
+	 */
+	public function test_intent_inputs_include_the_active_flag() {
+		$form    = $this->factory->form->create_and_get();
+		$intents = array(
+			array(
+				'id'     => 'seti_fixture_secret_fixture',
+				'action' => 12,
+				'active' => false,
+			),
+			array(
+				'id'     => 'pi_fixture_secret_fixture',
+				'action' => 11,
+				'active' => true,
+			),
+		);
+
+		ob_start();
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'include_intents_in_form' ), array( $intents, $form ) );
+		$html = ob_get_clean();
+
+		self::assertStringContainsString( 'value="seti_fixture_secret_fixture" data-action="12" data-active="0"', $html );
+		self::assertStringContainsString( 'value="pi_fixture_secret_fixture" data-action="11" data-active="1"', $html );
+	}
+
+	/**
+	 * A shared intent follows the selected action until the entry is submitted, then keeps the
+	 * amount it was submitted with.
+	 */
+	public function test_shared_intent_is_not_repriced_after_submit() {
+		$form  = $this->factory->form->create_and_get();
+		$first = $this->make_action( $form->id, 'single', '50' );
+		$this->make_action( $form->id, 'single', '5' );
+		$this->intent = (object) array(
+			'id'            => 'pi_fixture',
+			'client_secret' => 'pi_fixture_secret_' . wp_generate_password( 24, false ),
+			'amount'        => 1000,
+			'metadata'      => (object) array( 'action' => $first->ID ),
+		);
+		$intents      = array( $this->intent->client_secret );
+		$args         = array( $form->id, &$intents, array( 'form_id' => $form->id ) );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+		$actions = array_column( $this->requests, 'frm_strp_connect_action' );
+		self::assertSame( array( 'get_intent', 'update_intent' ), $actions, 'Before submit the shared intent follows the action.' );
+
+		$entry = $this->factory->entry->create_and_get( $this->factory->field->generate_entry_array( $form ) );
+		( new FrmTransLitePayment() )->create(
+			array(
+				'item_id'    => $entry->id,
+				'receipt_id' => $this->intent->id,
+				'status'     => 'pending',
+				'paysys'     => 'stripe',
+			)
+		);
+		$this->requests = array();
+		$intents        = array( $this->intent->client_secret );
+		$this->run_private_method( array( 'FrmStrpLiteAuth', 'update_intent_pricing' ), $args );
+		self::assertSame( array(), $this->requests, 'A submitted intent keeps its amount.' );
+		self::assertSame( array( $first->ID ), array_column( $intents, 'action' ) );
+	}
+
+	/**
+	 * A retry reuses the intent, so it keeps the customer the first attempt set, and the amount is
+	 * only sent when it changed. Stripe won't move an intent to another customer.
+	 *
+	 * @covers FrmStrpLiteLinkController::get_intent_changes
+	 */
+	public function test_intent_changes_keep_the_customer_and_skip_an_unchanged_amount() {
+		$method = array( 'FrmStrpLiteLinkController', 'get_intent_changes' );
+		$intent = (object) array(
+			'amount'   => 1000,
+			'customer' => 'cus_first_attempt',
+		);
+		$args   = array( $intent, '1000', 'cus_retry' );
+
+		// The amount from the form is a string, and Stripe returns an int.
+		self::assertSame( array(), $this->run_private_method( $method, $args ), 'An intent with the amount and a customer needs no update.' );
+
+		$intent->amount = 500;
+		self::assertSame( array( 'amount' => '1000' ), $this->run_private_method( $method, $args ), 'A changed amount is updated, and the customer is kept.' );
+
+		$intent->amount   = 1000;
+		$intent->customer = null;
+		self::assertSame( array( 'customer' => 'cus_retry' ), $this->run_private_method( $method, $args ), 'An intent without a customer gets one.' );
+	}
+
+	/**
+	 * A card that is only authorized returns from Stripe Link with requires_capture. That is a
+	 * payment that went through, so it must be marked authorized rather than failed.
+	 *
+	 * @covers FrmStrpLiteLinkController::handle_one_time_stripe_link_return_url
+	 */
+	public function test_link_return_marks_a_requires_capture_intent_as_authorized() {
+		$form         = $this->factory->form->create_and_get();
+		$action       = $this->make_action( $form->id );
+		$entry        = $this->factory->entry->create_and_get( $this->factory->field->generate_entry_array( $form ) );
+		$model        = new FrmTransLitePayment();
+		$id           = $model->create(
+			array(
+				'item_id'    => $entry->id,
+				'action_id'  => $action->ID,
+				'receipt_id' => 'pi_fixture',
+				'status'     => 'pending',
+				'paysys'     => 'stripe',
+				'amount'     => '10.00',
+				'test'       => 1,
+			)
+		);
+		$this->intent = (object) array(
+			'id'            => 'pi_fixture',
+			'object'        => 'payment_intent',
+			'client_secret' => 'pi_fixture_secret_' . wp_generate_password( 24, false ),
+			'status'        => 'requires_capture',
+			'amount'        => 1000,
+		);
+
+		// The return handler redirects and then dies, so stop it at the redirect.
+		$stop_at_redirect = function ( $location ) {
+			throw new RuntimeException( esc_url_raw( $location ) );
+		};
+		add_filter( 'wp_redirect', $stop_at_redirect );
+		$redirect = '';
+
+		try {
+			$this->run_private_method( array( 'FrmStrpLiteLinkController', 'handle_one_time_stripe_link_return_url' ), array( $this->intent->id, $this->intent->client_secret ) );
+		} catch ( RuntimeException $e ) {
+			$redirect = $e->getMessage();
+		} finally {
+			remove_filter( 'wp_redirect', $stop_at_redirect );
+			remove_all_filters( 'frm_strp_active_mode' );
+		}
+
+		self::assertNotSame( '', $redirect, 'The return handler should redirect.' );
+		self::assertStringNotContainsString( 'frm_link_error', $redirect );
+		self::assertSame( 'authorized', $model->get_one( $id )->status );
 	}
 }

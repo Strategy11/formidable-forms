@@ -262,6 +262,69 @@ class test_FrmAppHelper extends FrmUnitTest {
 		$this->assertSame( $stripped_value, $safe_value );
 	}
 
+	/**
+	 * Since WordPress 7.2, kses drops all text after a "<" that is followed by a letter and never closed.
+	 * A pre_kses filter that runs before core's own reproduces that on every WordPress version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
+	 *
+	 * @covers FrmAppHelper::kses
+	 * @covers FrmAppHelper::kses_post
+	 * @covers FrmAppHelper::strip_most_html
+	 * @covers FrmAppHelper::sanitize_with_html
+	 */
+	public function test_kses_keeps_text_after_less_than() {
+		add_filter( 'pre_kses', array( $this, 'drop_text_after_unclosed_tag' ), 1 );
+
+		$this->assertSame( 'no tags here', FrmAppHelper::kses_post( 'no tags here' ) );
+
+		$this->assertSame( 'if x&lt;y then z', FrmAppHelper::kses( 'if x<y then z' ) );
+		$this->assertSame( 'if x&lt;y then z', FrmAppHelper::kses_post( 'if x<y then z' ) );
+		$this->assertSame( 'a &lt;b c', FrmAppHelper::strip_most_html( 'a <b c' ) );
+
+		$multiline = "Line one\nunclosed <i italic text here\nLine three";
+		$expected  = "Line one\nunclosed &lt;i italic text here\nLine three";
+
+		$this->set_current_user_to_username( 'subscriber' );
+		$value = array(
+			'text'      => 'if x<y then z',
+			'paragraph' => $multiline,
+		);
+		FrmAppHelper::sanitize_with_html( $value );
+		$this->assertSame(
+			array(
+				'text'      => 'if x&lt;y then z',
+				'paragraph' => $expected,
+			),
+			$value,
+			'Text should be kept for a user who cannot edit entries.'
+		);
+
+		$this->set_current_user_to_username( 'admin' );
+		$value = $multiline;
+		FrmAppHelper::sanitize_with_html( $value );
+		$this->assertSame( $expected, $value, 'Text should be kept for a user who can edit entries.' );
+
+		// Real tags still go through kses. WordPress 7.2 also drops the text inside a script tag, so only check what every version shares.
+		$sanitized = FrmAppHelper::kses_post( 'a <b>bold</b> x<y<script>alert(1)</script>' );
+		$this->assertStringStartsWith( 'a <b>bold</b> x&lt;y', $sanitized );
+		$this->assertStringNotContainsString( '<script', $sanitized );
+		$this->assertStringNotContainsString( 'onerror', FrmAppHelper::kses_post( '<img src="x" onerror="alert(1)">' ) );
+
+		remove_filter( 'pre_kses', array( $this, 'drop_text_after_unclosed_tag' ), 1 );
+	}
+
+	/**
+	 * Mimic the WordPress 7.2 kses result for a "<" followed by a letter with no closing ">".
+	 *
+	 * @param string $content Content about to be filtered by kses.
+	 *
+	 * @return string
+	 */
+	public function drop_text_after_unclosed_tag( $content ) {
+		return preg_replace( '/<[a-zA-Z][^>]*$/s', '', $content );
+	}
+
 	public function test_kses_submit_button() {
 		$default_submit_button_html = '<div class="frm_submit">
 [if back_button]<button class="frm_prev_page" [back_hook] formnovalidate="formnovalidate" name="frm_prev_page" type="submit">[back_label]</button>[/if back_button]
@@ -312,6 +375,51 @@ class test_FrmAppHelper extends FrmUnitTest {
 
 		$icon = '<svg aria-label="WordPress" class="frmsvg" style="width:90px;height:90px"><use href="#frm_wordpress_icon" /></svg>';
 		$this->assertSame( $icon, FrmAppHelper::kses_icon( $icon ) );
+	}
+
+	/**
+	 * A sprite icon has no text alternative, so it is hidden from assistive technology unless
+	 * the caller gave it a name, a role, a tab stop or its own aria-hidden value.
+	 */
+	public function test_icon_by_class_hides_decorative_svg() {
+		$this->assertSame(
+			'<svg class="frmsvg" aria-hidden="true"><use href="#frm_plus_icon" /></svg>',
+			FrmAppHelper::icon_by_class( 'frmfont frm_plus_icon', array( 'echo' => false ) ),
+			'An icon without attributes should be hidden.'
+		);
+
+		$this->assertSame(
+			'<svg class="frmsvg" data-open="frm-box" aria-hidden="true"><use href="#frm_plus_icon" /></svg>',
+			FrmAppHelper::icon_by_class(
+				'frmfont frm_plus_icon',
+				array(
+					'data-open' => 'frm-box',
+					'echo'      => false,
+				)
+			),
+			'An icon with attributes that do not name it should be hidden.'
+		);
+
+		$named_atts = array(
+			'aria-label'      => 'Import',
+			'aria-labelledby' => 'frm-label',
+			'title'           => 'Toggle Options',
+			'role'            => 'img',
+			'tabindex'        => '0',
+			'aria-hidden'     => 'false',
+		);
+
+		foreach ( $named_atts as $att => $value ) {
+			$icon = FrmAppHelper::icon_by_class(
+				'frmfont frm_plus_icon',
+				array(
+					$att   => $value,
+					'echo' => false,
+				)
+			);
+			$this->assertStringNotContainsString( 'aria-hidden="true"', $icon, 'An icon with ' . $att . ' should stay exposed.' );
+			$this->assertStringContainsString( $att . '="' . $value . '"', $icon );
+		}
 	}
 
 	public function test_is_a_valid_color() {

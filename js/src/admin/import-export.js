@@ -129,9 +129,10 @@ wp.hooks.addAction( 'frmAdminImportExportInit', 'formidable', function( searchCo
 		}
 
 		const $thisName = this.name;
-		if ( $thisName === 'type[]' && jQuery( 'input[name="type[]"]:checked' ).val() ) {
-			$blankField.removeClass( 'frm_blank_field' );
-		} else if ( $thisName === 'frm_export_forms[]' && jQuery( this ).val() ) {
+		if (
+			( $thisName === 'type[]' && jQuery( 'input[name="type[]"]:checked' ).val() ) ||
+			( $thisName === 'frm_export_forms[]' && jQuery( this ).val() )
+		) {
 			$blankField.removeClass( 'frm_blank_field' );
 		}
 	}

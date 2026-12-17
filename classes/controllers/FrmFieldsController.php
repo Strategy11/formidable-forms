@@ -190,6 +190,8 @@ class FrmFieldsController {
 
 	/**
 	 * Create a new field with ajax
+	 *
+	 * @return void
 	 */
 	public static function create() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -264,6 +266,9 @@ class FrmFieldsController {
 		return $field;
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function duplicate() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -508,6 +513,9 @@ class FrmFieldsController {
 		return $align;
 	}
 
+	/**
+	 * @return void
+	 */
 	public static function destroy() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
@@ -519,6 +527,8 @@ class FrmFieldsController {
 
 	/**
 	 * Field Options.
+	 *
+	 * @return void
 	 */
 	public static function import_options() {
 		FrmAppHelper::permission_check( 'frm_edit_forms' );
@@ -549,16 +559,22 @@ class FrmFieldsController {
 
 		$field = FrmFieldsHelper::setup_edit_vars( $field );
 
-		$opts = FrmAppHelper::get_param( 'opts', '', 'post', 'wp_kses_post' );
+		// Sanitize each line on its own. A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
+		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
 		$opts = explode( "\n", rtrim( $opts, "\n" ) );
-		$opts = array_map( 'trim', $opts );
+		$opts = array_map(
+			static function ( $opt ) {
+				return trim( FrmAppHelper::kses_post( $opt ) );
+			},
+			$opts
+		);
 
 		$separate                = FrmAppHelper::get_param( 'separate', '', 'post', 'sanitize_text_field' );
 		$field['separate_value'] = $separate === 'true';
 
 		if ( $field['separate_value'] ) {
 			foreach ( $opts as $opt_key => $opt ) {
-				if ( str_contains( $opt, '|' ) ) {
+				if ( str_contains( $opt, '|' ) && ! FrmOptionGroupsController::is_bulk_edit_group_line( $opt, $field ) ) {
 					$vals             = explode( '|', $opt );
 					$opts[ $opt_key ] = array(
 						'label' => trim( $vals[0] ),
@@ -569,6 +585,8 @@ class FrmFieldsController {
 				unset( $opt_key, $opt );
 			}
 		}
+
+		$opts = FrmOptionGroupsController::bulk_edit_options( $opts, $field );
 
 		// Keep other options after bulk update.
 		if ( ! empty( $field['field_options']['other'] ) ) {
@@ -835,10 +853,8 @@ class FrmFieldsController {
 	 */
 	public static function display_field_options( $settings, $field_info = null ) {
 		if ( $field_info ) {
-			$settings = $field_info->display_field_settings();
-
-			// Field appears to be protected but there is a __get function in FrmFieldType that makes this public.
-			$settings['field_data'] = $field_info->field;
+			$settings               = $field_info->display_field_settings();
+			$settings['field_data'] = $field_info->get_field();
 		}
 
 		return apply_filters( 'frm_display_field_options', $settings );
@@ -1091,7 +1107,7 @@ class FrmFieldsController {
 		$autocomplete    = FrmField::get_option( $field, 'autocom' );
 
 		if ( $autocomplete ) {
-			$use_chosen = ! is_callable( 'FrmProAppHelper::use_chosen_js' ) || FrmProAppHelper::use_chosen_js();
+			$use_chosen = ! FrmLoadedProHelper::is_callable( 'FrmProAppHelper::use_chosen_js' ) || FrmProAppHelper::use_chosen_js();
 
 			if ( $use_chosen ) {
 				$use_placeholder = '';
@@ -1462,6 +1478,8 @@ class FrmFieldsController {
 
 	/**
 	 * @param array $field
+	 *
+	 * @return mixed
 	 */
 	private static function get_product_price( $field ) {
 		if ( is_array( $field['value'] ) ) {

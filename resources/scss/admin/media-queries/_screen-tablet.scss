@@ -21,26 +21,32 @@
 		display: none;
 	}
 
-	.frm_wrap .misc-pub-section {
-		padding: 6px 0;
+	.frm_wrap {
+
+		.misc-pub-section {
+			padding: 6px 0;
+
+			> a {
+				float: none;
+				white-space: nowrap;
+			}
+		}
 	}
 
-	.frm_wrap .misc-pub-section > a {
-		float: none;
-		white-space: nowrap;
-	}
+	.frm-form-setting-tabs {
 
-	.frm-form-setting-tabs a {
-		position: relative;
-		padding: 10px 5px 10px 40px;
-	}
+		a {
+			position: relative;
+			padding: 10px 5px 10px 40px;
+		}
 
-	.frm-form-setting-tabs a .frmsvg,
-	.frm-form-setting-tabs a i {
-		position: absolute;
-		left: 13px;
-		top: calc(50% - 10px);
-		margin: 0;
+		a .frmsvg,
+		a i {
+			position: absolute;
+			left: 13px;
+			top: calc(50% - 10px);
+			margin: 0;
+		}
 	}
 
 	#frm-insert-fields .button,
@@ -83,19 +89,22 @@
 		width: 18px !important;
 	}
 
-	.wp-list-table.toplevel_page_formidable .column-entries,
-	.wp-list-table.toplevel_page_formidable .column-form_key,
-	.wp-list-table.toplevel_page_formidable .column-shortcode,
-	.wp-list-table.toplevel_page_formidable .column-created_at {
-		display: none !important;
-	}
+	.wp-list-table {
 
-	.wp-list-table.toplevel_page_formidable td.column-entries,
-	.wp-list-table.toplevel_page_formidable td.column-form_key,
-	.wp-list-table.toplevel_page_formidable td.column-shortcode,
-	.wp-list-table.toplevel_page_formidable td.column-created_at {
-		padding: 3px 8px 3px 35%;
-		text-align: left;
+		&.toplevel_page_formidable .column-entries,
+		&.toplevel_page_formidable .column-form_key,
+		&.toplevel_page_formidable .column-shortcode,
+		&.toplevel_page_formidable .column-created_at {
+			display: none !important;
+		}
+
+		&.toplevel_page_formidable td.column-entries,
+		&.toplevel_page_formidable td.column-form_key,
+		&.toplevel_page_formidable td.column-shortcode,
+		&.toplevel_page_formidable td.column-created_at {
+			padding: 3px 8px 3px 35%;
+			text-align: left;
+		}
 	}
 
 	#form_entries_page .wp-list-table th.frm_hidden,
@@ -107,10 +116,6 @@
 		padding-left: 0;
 	}
 
-	.frm_right_addon .frm_remove_field {
-		bottom: 11px;
-	}
-
 	.frm-addons {
 		grid-template-columns: 1fr;
 	}
@@ -120,20 +125,23 @@
 		left: 0 !important;
 	}
 
-	.frm_single_entry_page.frm_wrap .columns-2 {
-		display: block;
-		border-bottom: none;
-	}
+	.frm_single_entry_page {
 
-	.frm_single_entry_page .wrap.frm-with-margin {
-		margin: 10px 20px;
-	}
+		&.frm_wrap .columns-2 {
+			display: block;
+			border-bottom: none;
+		}
 
-	.frm_single_entry_page #post-body-content + .frm-right-panel {
-		width: auto;
-		margin: 0 20px;
-		border: 1px solid var(--sidebar-hover);
-		border-radius: 6px;
+		.wrap.frm-with-margin {
+			margin: 10px 20px;
+		}
+
+		#post-body-content + .frm-right-panel {
+			width: auto;
+			margin: 0 20px;
+			border: 1px solid var(--sidebar-hover);
+			border-radius: 6px;
+		}
 	}
 
 	#wp-content-media-buttons a.frm_insert_form {
@@ -144,6 +152,12 @@
 	.frm_wrap input[type="checkbox"]:checked::before {
 		width: 1.2rem;
 		height: 1.2rem;
+	}
+
+	/* Core's td.check-column padding-top at this breakpoint; see _widefat.scss.*/
+	table.widefat thead th.check-column,
+	table.widefat tfoot th.check-column {
+		padding-top: 10px;
 	}
 }
 

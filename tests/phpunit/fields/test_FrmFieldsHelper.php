@@ -201,6 +201,26 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 	}
 
 	/**
+	 * Since WordPress 7.2, kses drops all text after a "<" followed by a letter.
+	 * Both sides of a comparison were cut the same way, so different values could match.
+	 * The pre_kses filter reproduces that on every WordPress version.
+	 *
+	 * @see https://github.com/Strategy11/formidable-pro/issues/7025
+	 * @see FrmFieldsHelper::value_meets_condition
+	 */
+	public function test_value_meets_condition_keeps_text_after_less_than() {
+		$drop_text_after_unclosed_tag = static function ( $content ) {
+			return preg_replace( '/<[a-zA-Z][^>]*$/s', '', $content );
+		};
+		add_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+
+		$this->assertFalse( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then q' ) );
+		$this->assertTrue( FrmFieldsHelper::value_meets_condition( 'if x<y then z', '==', 'if x<y then z' ) );
+
+		remove_filter( 'pre_kses', $drop_text_after_unclosed_tag, 1 );
+	}
+
+	/**
 	 * Covers FrmFieldsHelper::get_draft_field_results
 	 */
 	public function test_get_draft_field_results() {
@@ -231,6 +251,48 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 		$results = FrmFieldsHelper::get_draft_field_results( $form_id, array( $draft_field_id2 ) );
 		$ids     = wp_list_pluck( $results, 'id' );
 		$this->assertSame( array( (string) $draft_field_id2 ), $ids );
+	}
+
+	/**
+	 * @covers FrmFieldsHelper::get_all_draft_field_ids
+	 */
+	public function test_get_all_draft_field_ids() {
+		$form_id       = $this->factory->form->create();
+		$child_form_id = $this->factory->form->create( array( 'parent_form_id' => $form_id ) );
+		$draft_options = array( 'draft' => 1 );
+
+		$this->factory->field->create(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'text',
+			)
+		);
+		$draft_field_id       = $this->factory->field->create(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+		$child_draft_field_id = $this->factory->field->create(
+			array(
+				'form_id'       => $child_form_id,
+				'type'          => 'text',
+				'field_options' => $draft_options,
+			)
+		);
+
+		// The builder loads every field before it prints the draft field ids.
+		FrmField::get_all_for_form( $form_id );
+
+		$queries_before  = get_num_queries();
+		$draft_field_ids = FrmFieldsHelper::get_all_draft_field_ids( $form_id );
+		$queries_used    = get_num_queries() - $queries_before;
+		$draft_field_ids = array_map( 'intval', $draft_field_ids );
+
+		sort( $draft_field_ids );
+		$this->assertSame( array( $draft_field_id, $child_draft_field_id ), $draft_field_ids, 'Drafts in the form and its repeaters should be listed.' );
+		$this->assertSame( 0, $queries_used, 'The fields the builder already loaded should be reused.' );
 	}
 
 	/**

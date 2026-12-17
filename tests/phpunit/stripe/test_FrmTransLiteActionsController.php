@@ -70,6 +70,33 @@ class test_FrmTransLiteActionsController extends FrmUnitTest {
 		$this->assertSame( '111.500', $amount );
 	}
 
+	public function test_echo_capture_payment_upsell_is_hidden_unless_stripe_is_selected() {
+		$action = new FrmTransLiteAction();
+
+		$this->assertStringContainsString( 'display: none', $this->get_capture_payment_upsell( $action, array( 'paypal' ) ) );
+		$this->assertStringContainsString( 'display: none', $this->get_capture_payment_upsell( $action, array( 'square' ) ) );
+		$this->assertStringNotContainsString( 'display: none', $this->get_capture_payment_upsell( $action, array( 'stripe' ) ) );
+	}
+
+	public function test_actions_js_localizes_the_refunded_label() {
+		FrmTransLiteActionsController::actions_js();
+
+		$data = wp_scripts()->get_data( 'frmtrans_admin', 'data' );
+		$this->assertStringContainsString( '"refunded":"' . FrmTransLiteAppHelper::show_status( 'refunded' ) . '"', $data );
+	}
+
+	/**
+	 * @param FrmTransLiteAction $action
+	 * @param array              $gateway
+	 *
+	 * @return string
+	 */
+	private function get_capture_payment_upsell( $action, $gateway ) {
+		ob_start();
+		$action->echo_capture_payment_upsell( $gateway );
+		return ob_get_clean();
+	}
+
 	/**
 	 * @covers FrmTransLiteActionsController::trigger_payment_status_change
 	 */
@@ -241,6 +268,40 @@ class test_FrmTransLiteActionsController extends FrmUnitTest {
 		}
 
 		$this->assertSame( 0, FrmLiteTestGatewayActionsController::$calls, 'The add-on handles a submission with a posted gateway.' );
+	}
+
+	/**
+	 * A form can have a Payment field for each gateway. Each gateway script needs to know which
+	 * field its own action uses, or it renders into the first Payment field on the page.
+	 *
+	 * @covers FrmTransLiteActionsController::prepare_settings_for_js
+	 */
+	public function test_prepare_settings_for_js_includes_the_payment_field_of_each_action() {
+		$form_id = $this->factory->form->create();
+
+		foreach ( array(
+			'stripe' => 11,
+			'paypal' => 22,
+		) as $gateway => $field_id ) {
+			$this->factory->post->create(
+				array(
+					'post_type'    => 'frm_form_actions',
+					'post_excerpt' => 'payment',
+					'post_status'  => 'publish',
+					'menu_order'   => $form_id,
+					'post_content' => json_encode(
+						array(
+							'gateway'     => array( $gateway ),
+							'credit_card' => (string) $field_id,
+						)
+					),
+				)
+			);
+		}
+
+		$payment_fields = wp_list_pluck( FrmTransLiteActionsController::prepare_settings_for_js( $form_id ), 'credit_card' );
+
+		$this->assertEqualSets( array( 11, 22 ), $payment_fields );
 	}
 
 	/**

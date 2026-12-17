@@ -35,7 +35,6 @@ describe( 'Run some accessibility tests', function() {
 
 	const baselineRules = [
 		{ id: 'link-in-text-block', enabled: false },
-		{ id: 'region', enabled: false },
 		{ id: 'color-contrast', enabled: false },
 	];
 
@@ -43,6 +42,17 @@ describe( 'Run some accessibility tests', function() {
 	// <li role="group"> items fail aria-allowed-role); exclude it so these tests only
 	// assert on Formidable's own admin pages.
 	const excludeAdminBar = { exclude: [ [ '#wpadminbar' ] ] };
+
+	// The builder and form settings need a form ID, so read it from the Contact Us row
+	// in the form list rather than assuming which ID the fixture form received.
+	const visitContactUsForm = action => {
+		cy.ensureContactUsFormExists();
+		cy.visit( '/wp-admin/admin.php?page=formidable' );
+		cy.contains( '#the-list tr', 'Contact Us' ).find( '.row-title' ).first().invoke( 'attr', 'href' ).then( href => {
+			const formId = new URL( href, Cypress.config( 'baseUrl' ) ).searchParams.get( 'id' );
+			cy.visit( `/wp-admin/admin.php?page=formidable&frm_action=${ action }&id=${ formId }` );
+		} );
+	};
 
 	it( 'Check the dashboard page is accessible', () => {
 		cy.visit( '/wp-admin/admin.php?page=formidable-dashboard' );
@@ -67,10 +77,7 @@ describe( 'Run some accessibility tests', function() {
 	it( 'Check the form list is accessible', () => {
 		cy.visit( '/wp-admin/admin.php?page=formidable' );
 		cy.injectAxe();
-		configureAxeWithIgnoredRuleset( [
-			...baselineRules,
-			{ id: 'empty-table-header', enabled: false }
-		] );
+		configureAxeWithIgnoredRuleset( baselineRules );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );
 			expect( violations, summary ).to.have.lengthOf( 0 );
@@ -96,10 +103,7 @@ describe( 'Run some accessibility tests', function() {
 		cy.visit( '/wp-admin/admin.php?page=formidable-styles' );
 		cy.injectAxe();
 		configureAxeWithIgnoredRuleset( [
-			{ id: 'label', enabled: false },
-			{ id: 'label-title-only', enabled: false },
-			{ id: 'heading-order', enabled: false },
-			{ id: 'empty-heading', enabled: false }
+			{ id: 'label-title-only', enabled: false }
 		] );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );
@@ -113,7 +117,6 @@ describe( 'Run some accessibility tests', function() {
 		cy.injectAxe();
 		configureAxeWithIgnoredRuleset( [
 			...baselineRules,
-			{ id: 'heading-order', enabled: false },
 			{ id: 'image-alt', enabled: false }
 		] );
 		cy.checkA11y( excludeAdminBar, null, violations => {
@@ -133,7 +136,6 @@ describe( 'Run some accessibility tests', function() {
 			}
 		} );
 		configureAxeWithIgnoredRuleset( [
-			{ id: 'heading-order', enabled: false },
 			{ id: 'color-contrast', enabled: false }
 		] );
 		cy.checkA11y( excludeAdminBar, null, violations => {
@@ -146,10 +148,7 @@ describe( 'Run some accessibility tests', function() {
 	it( 'Check the import/export page is accessible', () => {
 		cy.visit( '/wp-admin/admin.php?page=formidable-import' );
 		cy.injectAxe();
-		configureAxeWithIgnoredRuleset( [
-			...baselineRules,
-			{ id: 'heading-order', enabled: false }
-		] );
+		configureAxeWithIgnoredRuleset( baselineRules );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );
 			expect( violations, summary ).to.have.lengthOf( 0 );
@@ -187,11 +186,7 @@ describe( 'Run some accessibility tests', function() {
 	it( 'Check the SMTP page is accessible', () => {
 		cy.visit( '/wp-admin/admin.php?page=formidable-smtp' );
 		cy.injectAxe();
-		configureAxeWithIgnoredRuleset( [
-			...baselineRules,
-			{ id: 'landmark-unique', enabled: false },
-			{ id: 'landmark-complementary-is-top-level', enabled: false }
-		] );
+		configureAxeWithIgnoredRuleset( baselineRules );
 		cy.checkA11y( excludeAdminBar, null, violations => {
 			const summary = logViolations( violations );
 			expect( violations, summary ).to.have.lengthOf( 0 );
@@ -210,5 +205,32 @@ describe( 'Run some accessibility tests', function() {
 			expect( violations, summary ).to.have.lengthOf( 0 );
 		} );
 		cy.checkIbmAccessibility( 'formidable-trash' );
+	} );
+
+	it( 'Check the form builder is accessible', () => {
+		visitContactUsForm( 'edit' );
+		cy.get( '#frm_form_editor_container' ).should( 'be.visible' );
+		cy.injectAxe();
+		configureAxeWithIgnoredRuleset( [
+			...baselineRules,
+			{ id: 'heading-order', enabled: false }
+		] );
+		cy.checkA11y( excludeAdminBar, null, violations => {
+			const summary = logViolations( violations );
+			expect( violations, summary ).to.have.lengthOf( 0 );
+		} );
+		cy.checkIbmAccessibility( 'form-builder' );
+	} );
+
+	it( 'Check the form settings page is accessible', () => {
+		visitContactUsForm( 'settings' );
+		cy.get( '.frm_form_settings' ).should( 'exist' );
+		cy.injectAxe();
+		configureAxeWithIgnoredRuleset( baselineRules );
+		cy.checkA11y( excludeAdminBar, null, violations => {
+			const summary = logViolations( violations );
+			expect( violations, summary ).to.have.lengthOf( 0 );
+		} );
+		cy.checkIbmAccessibility( 'form-settings' );
 	} );
 } );

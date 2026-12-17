@@ -403,7 +403,7 @@ function frmFrontFormJS() {
 		if ( addErrors ) {
 			removeFieldError( fieldContainer );
 			if ( hasErrors ) {
-				for ( key in errors ) {
+				for ( key of Object.keys( errors ) ) {
 					addFieldError( fieldContainer, key, errors );
 				}
 			}
@@ -1336,7 +1336,7 @@ function frmFrontFormJS() {
 				let $fieldCont = null;
 				const formErrors = {};
 
-				for ( const key in response.errors ) {
+				for ( const key of Object.keys( response.errors ) ) {
 					const fieldContEl = object.querySelector( `#frm_field_${ key }_container` );
 					$fieldCont = fieldContEl ? jQuery( fieldContEl ) : jQuery();
 
@@ -1841,12 +1841,20 @@ function frmFrontFormJS() {
 		return typeof frmProForm !== 'undefined' && frmProForm.goingToPreviousPage( $object );
 	}
 
-	function removeSubmitLoading( _, enable, processesRunning ) {
+	/**
+	 * Stop the loading state of a form.
+	 *
+	 * @param {jQuery|HTMLElement|undefined} $form            The form to stop loading. Every loading form on the page when empty.
+	 * @param {string|undefined}             enable           Pass 'enable' to enable the submit and save draft buttons.
+	 * @param {number|undefined}             processesRunning The number of processes still running. Nothing changes while above 0.
+	 * @return {void}
+	 */
+	function removeSubmitLoading( $form, enable, processesRunning ) {
 		if ( processesRunning > 0 ) {
 			return;
 		}
 
-		document.querySelectorAll( '.frm_loading_form, .frm_loading_prev' ).forEach( function( form ) {
+		getLoadingForms( $form ).forEach( function( form ) {
 			form.classList.remove( 'frm_loading_form', 'frm_loading_prev' );
 			jQuery( form ).trigger( 'frmEndFormLoading' );
 
@@ -1855,6 +1863,25 @@ function frmFrontFormJS() {
 				enableSaveDraft( form );
 			}
 		} );
+	}
+
+	/**
+	 * Get the loading forms that removeSubmitLoading() should stop.
+	 *
+	 * @since 7.2
+	 *
+	 * @param {jQuery|HTMLElement|undefined} $form The form that finished loading.
+	 * @return {HTMLElement[]} The passed form when it is loading, or every loading form when no form is passed.
+	 */
+	function getLoadingForms( $form ) {
+		const selector = '.frm_loading_form, .frm_loading_prev';
+		const forms = $form ? jQuery( $form ).toArray() : [];
+
+		if ( ! forms.length ) {
+			return Array.from( document.querySelectorAll( selector ) );
+		}
+
+		return forms.filter( form => form.matches( selector ) );
 	}
 
 	function showFileLoading( object ) {
@@ -1966,6 +1993,10 @@ function frmFrontFormJS() {
 			return;
 		}
 
+		if ( focusFieldErrorFromEvent( errors[ 0 ].closest( '.frm_form_field' ), errors[ 0 ], 'firstError' ) ) {
+			return;
+		}
+
 		let element = errors[ 0 ];
 		let timeoutCallback;
 		do {
@@ -2057,6 +2088,10 @@ function frmFrontFormJS() {
 		event.preventDefault();
 		container.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 
+		if ( focusFieldErrorFromEvent( container, container.querySelector( '.frm_error, [data-frm-error]' ), 'summaryLink' ) ) {
+			return;
+		}
+
 		const input = getFocusableInputInField( container );
 
 		if ( input ) {
@@ -2068,6 +2103,50 @@ function frmFrontFormJS() {
 		// which is still better than leaving focus on the summary link.
 		container.setAttribute( 'tabindex', '-1' );
 		focusInput( container );
+	}
+
+	/**
+	 * Let add-ons decide where focus goes for a field with an error, before the built-in rules run.
+	 *
+	 * Fires the frmFocusFieldError event on the document. A listener reads event.frmData and either:
+	 * - sets frmData.input to the element to focus, and Formidable focuses it (waiting if it is hidden), or
+	 * - moves focus itself and sets frmData.handled to true.
+	 *
+	 * When no listener responds, the built-in rules run as before, so add-ons that don't listen,
+	 * and older add-on versions, keep working. Field types that live in add-ons can move their focus
+	 * rules into a listener over time, while the built-in rule stays as the fallback for older versions.
+	 *
+	 * @since 7.2
+	 *
+	 * @param {HTMLElement|null} container Field container with the error.
+	 * @param {HTMLElement|null} error     The error message element, when known.
+	 * @param {string}           source    What is moving focus: 'firstError' after a submit, or 'summaryLink' for an error summary link.
+	 * @return {boolean} True when a listener chose where focus goes.
+	 */
+	function focusFieldErrorFromEvent( container, error, source ) {
+		if ( ! container ) {
+			return false;
+		}
+
+		const data = {
+			container,
+			error,
+			source,
+			input: null,
+			handled: false
+		};
+		triggerCustomEvent( document, 'frmFocusFieldError', data );
+
+		if ( data.handled ) {
+			return true;
+		}
+
+		if ( data.input instanceof HTMLElement ) {
+			focusInput( data.input );
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -2161,7 +2240,7 @@ function frmFrontFormJS() {
 			let target;
 
 			// loop parent nodes from the target to the delegation node.
-			for ( target = e.target; target && target != this; target = target.parentNode ) {
+			for ( target = e.target; target && target !== this; target = target.parentNode ) {
 				if ( target.matches && target.matches( selector ) ) {
 					handler.call( target, e );
 					break;
@@ -2502,7 +2581,7 @@ function frmFrontFormJS() {
 	 * Destroys the formidable generated global hcaptcha object since it wouldn't otherwise render.
 	 */
 	function destroyhCaptcha() {
-		if ( ! window.hasOwnProperty( 'hcaptcha' ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
+		if ( ! ( 'hcaptcha' in window ) || ! document.querySelector( '.frm-show-form .h-captcha' ) ) {
 			return;
 		}
 		window.hcaptcha = null;
@@ -2532,7 +2611,7 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function animateScroll( start, end, duration ) {
-		if ( ! window.hasOwnProperty( 'performance' ) || ! window.hasOwnProperty( 'requestAnimationFrame' ) ) {
+		if ( ! ( 'performance' in window ) || ! ( 'requestAnimationFrame' in window ) ) {
 			document.documentElement.scrollTop = end;
 			return;
 		}
@@ -2622,7 +2701,7 @@ function frmFrontFormJS() {
 	 * Check dropdowns directly to avoid evaluating a delegated `:has` selector against every event ancestor.
 	 * See https://github.com/Strategy11/formidable-pro/issues/3447.
 	 *
-	 * @since x.x
+	 * @since 7.2
 	 *
 	 * @param {Event} e The change event.
 	 * @return {void}
@@ -3176,7 +3255,7 @@ function frmFrontFormJS() {
 
 			if ( classList.includes( 'frm_ajax_submit' ) ) {
 				const fileInputs = object.querySelectorAll( 'input[type="file"]' );
-				hasFileFields = Array.from( fileInputs ).filter( input => !! input.value ).length;
+				hasFileFields = Array.from( fileInputs ).filter( input => input.value ).length;
 				if ( hasFileFields < 1 ) {
 					const actionInput = object.querySelector( 'input[name="frm_action"]' );
 					const action = actionInput ? actionInput.value : '';
@@ -3228,7 +3307,7 @@ function frmFrontFormJS() {
 				const action = actionInput ? actionInput.value : '';
 				customErrors = frmThemeOverride_jsErrors( action, object );
 				if ( Object.keys( customErrors ).length ) {
-					for ( key in customErrors ) {
+					for ( key of Object.keys( customErrors ) ) {
 						jsErrors[ key ] = customErrors[ key ];
 					}
 				}
@@ -3251,7 +3330,7 @@ function frmFrontFormJS() {
 			const form = object instanceof jQuery ? object.get( 0 ) : object;
 			removeAllErrors();
 
-			for ( key in jsErrors ) {
+			for ( key of Object.keys( jsErrors ) ) {
 				const fieldCont = form ? getFieldContainerForErrorKey( form, key ) : null;
 
 				if ( fieldCont ) {
@@ -3398,13 +3477,10 @@ function frmCaptcha( captchaSelector ) {
 		return;
 	}
 
-	let c;
 	const captchas = document.querySelectorAll( captchaSelector );
-	const cl = captchas.length;
-	for ( c = 0; c < cl; c++ ) {
-		const closestForm = captchas[ c ].closest( 'form' );
+	for ( const captcha of captchas ) {
+		const closestForm = captcha.closest( 'form' );
 		const formIsVisible = closestForm && closestForm.offsetParent !== null;
-		const captcha = captchas[ c ];
 		if ( ! formIsVisible ) {
 			// If the form is not visible, try again later in 400ms.
 			// This fixes issues where the form fades visible on page load.

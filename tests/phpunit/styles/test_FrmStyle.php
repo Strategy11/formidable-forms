@@ -317,15 +317,191 @@ class test_FrmStyle extends FrmUnitTest {
 	}
 
 	/**
+	 * Object Cache Pro's prefetch feature can't handle non-scalar values in a
+	 * custom cache group. The frm_styles group must only ever hold scalars.
+	 *
+	 * @covers FrmStyle::get_all
+	 */
+	public function test_get_all_caches_scalars_only() {
+		wp_cache_flush();
+
+		$frm_style = new FrmStyle();
+		$frm_style->get_all();
+
+		$cached_keys   = (array) wp_cache_get( 'cached_keys', 'frm_styles' );
+		$cached_values = array();
+
+		foreach ( $cached_keys as $cache_key ) {
+			$cached_value = wp_cache_get( $cache_key, 'frm_styles' );
+
+			if ( is_array( $cached_value ) ) {
+				$cached_values = array_merge( $cached_values, $cached_value );
+			}
+		}
+
+		$this->assertNotEmpty( $cached_values, 'No cached frm_styles values were actually inspected.' );
+
+		foreach ( $cached_values as $item ) {
+			$this->assertIsScalar( $item, 'frm_styles cache entries must be scalars, not objects.' );
+		}
+	}
+
+	/**
+	 * Same scalars-only requirement, but for the raw-SQL fallback path that
+	 * runs when the primary get_posts() query comes back empty.
+	 *
+	 * @covers FrmStyle::get_all
+	 */
+	public function test_get_all_fallback_path_caches_scalars_and_hydrates() {
+		$style_id = wp_insert_post(
+			array(
+				'post_type'   => FrmStylesController::$post_type,
+				'post_status' => 'publish',
+				'post_title'  => 'Fallback Path Style',
+			)
+		);
+
+		$force_empty_query = function ( $query ) {
+			if ( FrmStylesController::$post_type === $query->get( 'post_type' ) ) {
+				$query->set( 'post__in', array( 0 ) );
+			}
+		};
+
+		add_action( 'pre_get_posts', $force_empty_query );
+		wp_cache_flush();
+		// An upgrade can leave v7.2's cached database rows in a persistent object cache.
+		wp_cache_set( 'frm_backup_style_check', array( (object) array( 'ID' => $style_id ) ), 'frm_styles' );
+
+		$frm_style = new FrmStyle();
+		$styles    = $frm_style->get_all();
+
+		remove_action( 'pre_get_posts', $force_empty_query );
+
+		$this->assertArrayHasKey( $style_id, $styles, 'The fallback query should still find the style once the primary get_posts() query is blocked.' );
+
+		$cached_keys = (array) wp_cache_get( 'cached_keys', 'frm_styles' );
+		$this->assertContains( 'frm_backup_style_ids', $cached_keys, 'The fallback path should have actually run, not silently fallen through to the primary path.' );
+
+		foreach ( (array) wp_cache_get( 'frm_backup_style_ids', 'frm_styles' ) as $item ) {
+			$this->assertIsScalar( $item, 'The fallback frm_styles cache entry must be scalars too.' );
+		}
+
+		wp_delete_post( $style_id, true );
+	}
+
+	/**
+	 * @covers FrmStyle::get_all
+	 */
+	public function test_get_all_recovers_after_styles_deleted_outside_frmstyle() {
+		wp_cache_flush();
+
+		$frm_style = new FrmStyle();
+
+		foreach ( $frm_style->get_all() as $style ) {
+			// Bypasses FrmStyle, so the cached ID list goes stale.
+			wp_delete_post( $style->ID, true );
+		}
+
+		$form = (object) array(
+			'id'   => 42,
+			'name' => 'Unassigned form',
+		);
+		$html = FrmAppHelper::clip(
+			static function () use ( $form ) {
+				FrmStylesController::manage( '', array( $form ) );
+			}
+		);
+
+		$this->assertStringContainsString( 'id="frm_style_dropdown_42"', $html );
+		$this->assertNotEmpty( $frm_style->get_all(), 'A stale cached ID list must not survive the next call.' );
+	}
+
+	/**
+	 * @covers FrmStyle::get_all
+	 */
+	public function test_get_all_excludes_unpublished_styles_from_a_warm_cache() {
+		$frm_style = new FrmStyle();
+		$styles    = $frm_style->get_all();
+		$style     = reset( $styles );
+
+		wp_update_post(
+			array(
+				'ID'          => $style->ID,
+				'post_status' => 'draft',
+			)
+		);
+
+		$this->assertArrayNotHasKey( $style->ID, $frm_style->get_all() );
+	}
+
+	/**
+	 * @covers FrmStyle::get_all
+	 *
+	 * @dataProvider provide_failed_style_saves
+	 *
+	 * @param mixed $save_result
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_failed_style_saves' )]
+	public function test_get_all_returns_empty_array_when_default_style_cannot_be_saved( $save_result ) {
+		foreach ( get_posts(
+			array(
+				'post_type'   => FrmStylesController::$post_type,
+				'post_status' => 'any',
+				'numberposts' => 999,
+			)
+		) as $style_post ) {
+			wp_delete_post( $style_post->ID, true );
+		}
+
+		wp_cache_flush();
+
+		// get_post( 0 ) resolves to the global post, so a failed save must not reach it.
+		global $post;
+		$post = get_post( wp_insert_post( array( 'post_title' => 'Global post' ) ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$frm_style = new class( $save_result ) extends FrmStyle {
+
+			private $save_result;
+
+			public function __construct( $save_result ) {
+				$this->save_result = $save_result;
+			}
+
+			public function save( $settings ) {
+				return $this->save_result;
+			}
+
+			/**
+			 * @param mixed $id
+			 */
+			public function update( $id = 'default' ) {
+				return array();
+			}
+		};
+
+		$styles = $frm_style->get_all();
+		$post   = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		$this->assertSame( array(), $styles );
+	}
+
+	/**
+	 * @return array<string, array<mixed>>
+	 */
+	public static function provide_failed_style_saves() {
+		return array(
+			'WP_Error' => array( new WP_Error( 'frm_test', 'Save failed.' ) ),
+			'zero'     => array( 0 ),
+		);
+	}
+
+	/**
 	 * Inline buttons reserve a label row without aligning to descriptions or errors below inputs.
 	 *
 	 * @see https://github.com/Strategy11/formidable-pro/issues/6894
 	 */
 	public function test_generated_css_aligns_inline_submit_with_inputs() {
-		$css             = $this->run_private_method(
-			array( new FrmStyle(), 'get_css_content' ),
-			array( FrmAppHelper::plugin_path() . '/css/custom_theme.css.php' )
-		);
+		$css             = FrmStyleCssCache::compile( new FrmStyle() );
 		$submit_selector = '.with_frm_style.frm_inline_top .frm_submit.frm_flex,.with_frm_style .frm_submit.frm_flex.frm_inline_submit';
 
 		\PHPUnit\Framework\Assert::assertStringContainsString( $submit_selector . ' {align-items: flex-start;align-content: flex-start;row-gap: 0;}', $css );
@@ -338,13 +514,239 @@ class test_FrmStyle extends FrmUnitTest {
 	 * never collide (e.g. 1 Jan 10:59 and 11 Jan 00:59 both produced "111059").
 	 */
 	public function test_save_settings_stores_padded_timestamp_version() {
-		$before = gmdate( 'YmdHis' );
+		$previous = (int) get_option( 'frm_last_style_update' );
+		$before   = gmdate( 'YmdHis' );
 		( new FrmStyle() )->save_settings();
-		$after   = gmdate( 'YmdHis' );
 		$version = get_option( 'frm_last_style_update' );
 
 		$this->assertMatchesRegularExpression( '/^\d{14}$/', $version );
 		$this->assertGreaterThanOrEqual( (int) $before, (int) $version );
-		$this->assertLessThanOrEqual( (int) $after, (int) $version );
+		// The version is the current time, or past the previous version after a save in the same second.
+		$this->assertGreaterThan( $previous, (int) $version );
+	}
+
+	/**
+	 * The saved CSS is cached by the browser under its version, so two saves in the same
+	 * second must not share a version.
+	 */
+	public function test_save_settings_changes_version_on_every_save() {
+		$style = new FrmStyle();
+
+		update_option( 'frm_last_style_update', gmdate( 'YmdHis' ) );
+		$first = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$second = get_option( 'frm_last_style_update' );
+		$style->save_settings();
+		$third = get_option( 'frm_last_style_update' );
+
+		$this->assertGreaterThan( (int) $first, (int) $second, 'A save in the same second should still change the version.' );
+		$this->assertGreaterThan( (int) $second, (int) $third, 'Every save should change the version.' );
+	}
+
+	/**
+	 * The browser caches the saved CSS under its version, so the version must only change
+	 * once the new CSS is saved. Otherwise a request for the new version can get the old CSS.
+	 */
+	public function test_save_settings_updates_version_after_css() {
+		set_transient( 'frmpro_css', '.stale{}', MONTH_IN_SECONDS );
+		update_option( 'frm_saved_css_hash', hash( 'sha256', '.stale{}' ), false );
+
+		$saved_css = array();
+		$record    = function ( $value ) use ( &$saved_css ) {
+			if ( $saved_css ) {
+				// Only the first write matters. A later one cannot undo a request that already got the old CSS.
+				return $value;
+			}
+
+			$saved_css = array(
+				'transient' => get_transient( 'frmpro_css' ),
+				'hash'      => get_option( 'frm_saved_css_hash' ),
+			);
+			return $value;
+		};
+		add_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		( new FrmStyle() )->save_settings();
+		remove_filter( 'pre_update_option_frm_last_style_update', $record );
+
+		$this->assertNotEmpty( $saved_css, 'The version was not updated.' );
+		$this->assertNotSame( '.stale{}', $saved_css['transient'], 'The version was updated before the CSS transient.' );
+		$this->assertSame( get_transient( 'frmpro_css' ), $saved_css['transient'] );
+		$this->assertSame( hash( 'sha256', $saved_css['transient'] ), $saved_css['hash'], 'The version was updated before the refill hash.' );
+	}
+
+	/**
+	 * Without the CSS template there is no CSS to save, but the version still changes
+	 * so a stylesheet URL never keeps a version the browser may have cached.
+	 */
+	public function test_save_settings_updates_version_without_css_template() {
+		$template = FrmAppHelper::plugin_path() . '/css/custom_theme.css.php';
+		$moved    = $template . '.bak';
+		$previous = gmdate( 'YmdHis' );
+
+		update_option( 'frm_last_style_update', $previous );
+		$this->assertTrue( rename( $template, $moved ) ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+
+		try {
+			( new FrmStyle() )->save_settings();
+		} finally {
+			rename( $moved, $template ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_rename
+		}
+
+		$this->assertFileExists( $template );
+		$this->assertGreaterThan( (int) $previous, (int) get_option( 'frm_last_style_update' ) );
+	}
+
+	/**
+	 * Saving an existing style changes only that style, and does not load the style list before saving.
+	 *
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_saves_only_the_submitted_style() {
+		$frm_style      = new FrmStyle();
+		$style_id       = $frm_style->save( (array) $frm_style->get_new() );
+		$other_style_id = $frm_style->save( (array) $frm_style->get_new() );
+		$other_before   = $this->get_style_snapshot( $other_style_id );
+
+		$style_list_queries  = 0;
+		$queries_before_save = null;
+		$count_style_lists   = function ( $query ) use ( &$style_list_queries ) {
+			if ( FrmStylesController::$post_type === $query->get( 'post_type' ) ) {
+				++$style_list_queries;
+			}
+		};
+		$snapshot_on_save    = function () use ( &$style_list_queries, &$queries_before_save ) {
+			if ( null === $queries_before_save ) {
+				$queries_before_save = $style_list_queries;
+			}
+		};
+		add_action( 'pre_get_posts', $count_style_lists );
+		add_action( 'save_post_' . FrmStylesController::$post_type, $snapshot_on_save );
+		wp_cache_flush();
+
+		$_POST['frm_style_setting'] = array(
+			'post_title'   => 'Edited style',
+			'post_content' => array( 'text_color' => '123456' ),
+		);
+		$ids                        = $frm_style->update( $style_id );
+		unset( $_POST['frm_style_setting'] );
+		remove_action( 'pre_get_posts', $count_style_lists );
+		remove_action( 'save_post_' . FrmStylesController::$post_type, $snapshot_on_save );
+
+		$this->assertSame( array( $style_id ), $ids );
+		$this->assertSame( 0, $queries_before_save, 'The style list should not be queried before the edited style is saved.' );
+
+		$saved = ( new FrmStyle( $style_id ) )->get_one();
+		$this->assertSame( 'Edited style', $saved->post_title );
+		$this->assertSame( '123456', $saved->post_content['text_color'] );
+		$this->assertSame( $other_before, $this->get_style_snapshot( $other_style_id ) );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_with_empty_id_creates_a_new_style() {
+		$frm_style = new FrmStyle();
+		$before    = $this->count_published_styles();
+
+		$_POST['frm_style_setting'] = array(
+			'post_title'   => 'Created on save',
+			'post_content' => array(),
+		);
+		$ids                        = $frm_style->update( '' );
+		unset( $_POST['frm_style_setting'] );
+
+		$this->assertCount( 1, $ids );
+		$this->assertIsInt( $ids[0] );
+		$this->assertSame( $before + 1, $this->count_published_styles() );
+		$this->assertSame( 'Created on save', get_post( $ids[0] )->post_title );
+		$this->assertSame( FrmStylesController::$post_type, get_post( $ids[0] )->post_type );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_ignores_ids_that_are_not_published_styles() {
+		$frm_style   = new FrmStyle();
+		$style_id    = $frm_style->save( (array) $frm_style->get_new() );
+		$draft_id    = wp_insert_post(
+			array(
+				'post_type'    => FrmStylesController::$post_type,
+				'post_status'  => 'draft',
+				'post_title'   => 'Draft style',
+				'post_content' => FrmAppHelper::prepare_and_encode( $frm_style->get_defaults() ),
+			)
+		);
+		$post_id     = $this->factory->post->create( array( 'post_title' => 'Regular post' ) );
+		$watched     = array( $style_id, $draft_id, $post_id );
+		$before      = array_map( array( $this, 'get_style_snapshot' ), $watched );
+		$styles      = $this->count_published_styles();
+		$invalid_ids = array( $draft_id, $post_id, 999999, 'default', $style_id . 'abc', '-5', '00' );
+
+		// get_post( 0 ) falls back to the global post, so '00' would load this style without the ID check.
+		$GLOBALS['post'] = get_post( $style_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+
+		foreach ( $invalid_ids as $invalid_id ) {
+			$_POST['frm_style_setting'] = array(
+				'post_title'   => 'Should not be saved',
+				'post_content' => array(),
+			);
+			$ids                        = $frm_style->update( $invalid_id );
+			unset( $_POST['frm_style_setting'] );
+
+			$this->assertSame( array(), $ids, 'ID ' . $invalid_id . ' should not be saved.' );
+		}
+
+		unset( $GLOBALS['post'] );
+
+		$this->assertSame( $before, array_map( array( $this, 'get_style_snapshot' ), $watched ) );
+		$this->assertSame( $styles, $this->count_published_styles() );
+	}
+
+	/**
+	 * @covers FrmStyle::update
+	 */
+	public function test_update_without_style_settings_saves_nothing() {
+		$frm_style = new FrmStyle();
+		$style_id  = $frm_style->save( (array) $frm_style->get_new() );
+		$before    = $this->get_style_snapshot( $style_id );
+
+		unset( $_POST['frm_style_setting'] );
+
+		$this->assertSame( array(), $frm_style->update( $style_id ) );
+		$this->assertSame( $before, $this->get_style_snapshot( $style_id ) );
+	}
+
+	/**
+	 * @param int $post_id
+	 *
+	 * @return array
+	 */
+	private function get_style_snapshot( $post_id ) {
+		clean_post_cache( $post_id );
+		$post = get_post( $post_id );
+
+		return array(
+			'post_title'   => $post->post_title,
+			'post_content' => $post->post_content,
+			'post_status'  => $post->post_status,
+			'post_type'    => $post->post_type,
+		);
+	}
+
+	/**
+	 * @return int
+	 */
+	private function count_published_styles() {
+		return count(
+			get_posts(
+				array(
+					'post_type'   => FrmStylesController::$post_type,
+					'post_status' => 'publish',
+					'numberposts' => 999,
+					'fields'      => 'ids',
+				)
+			)
+		);
 	}
 }
