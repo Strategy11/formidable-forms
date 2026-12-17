@@ -296,8 +296,40 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 		$this->assertSame( array( 'One', '', 'Two' ), array_slice( $matches[1], 1 ) );
 	}
 
-	public function test_import_options_drops_leading_blank_for_select_without_placeholder() {
-		// No placeholder configured - see select_has_placeholder()'s docblock.
+	public function test_import_options_keeps_leading_blank_for_select_with_or_without_placeholder() {
+		foreach ( array( array(), array( 'placeholder' => 'Choose one' ) ) as $field_options ) {
+			$field = $this->factory->field->create_and_get(
+				array(
+					'form_id'       => $this->form_id,
+					'type'          => 'select',
+					'field_options' => $field_options,
+				)
+			);
+
+			$this->assertSame( array( '', 'One', 'Two' ), $this->import_options_labels( $field->id, "\nOne\n\nTwo", 'false' ) );
+		}
+	}
+
+	public function test_import_options_drops_leading_blank_for_multiple_select_and_radio() {
+		$multiple = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'select',
+				'field_options' => array( 'multiple' => '1' ),
+			)
+		);
+		$radio    = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
+			)
+		);
+
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $multiple->id, "\nOne\nTwo", 'false' ) );
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $radio->id, "\nOne\nTwo", 'false' ) );
+	}
+
+	public function test_import_options_keeps_leading_label_only_row_for_separate_value_select() {
 		$field = $this->factory->field->create_and_get(
 			array(
 				'form_id' => $this->form_id,
@@ -305,41 +337,34 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 			)
 		);
 
-		$labels = $this->import_options_labels( $field->id, "\nOne\nTwo", 'false' );
-
-		$this->assertSame( array( 'One', 'Two' ), $labels );
+		$this->assertSame( array( 'Select', 'One', 'Two' ), $this->import_options_labels( $field->id, "Select|\nOne|1\nTwo|2", 'true' ) );
+		$this->assertSame( array( '', 'Yes', 'No' ), $this->import_options_labels( $field->id, "|\nYes|1\nNo|0", 'true' ) );
+		// A blank-value row anywhere but first is the pre-selected collision.
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $field->id, "One|1\nMaybe|\nTwo|2", 'true' ) );
 	}
 
-	public function test_import_options_keeps_leading_blank_for_select_with_placeholder() {
-		// Placeholder configured - see select_has_placeholder()'s docblock.
+	public function test_import_options_drops_leading_label_only_row_for_separate_value_radio() {
 		$field = $this->factory->field->create_and_get(
 			array(
-				'form_id'       => $this->form_id,
-				'type'          => 'select',
-				'field_options' => array( 'placeholder' => 'Choose one' ),
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
 			)
 		);
 
-		$labels = $this->import_options_labels( $field->id, "\nOne\nTwo", 'false' );
-
-		$this->assertSame( array( '', 'One', 'Two' ), $labels );
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $field->id, "Select|\nOne|1\nTwo|2", 'true' ) );
 	}
 
-	public function test_import_options_keeps_leading_blank_pair_for_separate_value_select_with_placeholder() {
-		// Separate-value equivalent of the plain-line case above - a leading
-		// "|" (blank label, blank value) is the same placeholder row, see
-		// remove_blank_separated_values()'s docblock.
-		$field = $this->factory->field->create_and_get(
-			array(
-				'form_id'       => $this->form_id,
-				'type'          => 'select',
-				'field_options' => array( 'placeholder' => 'Choose one' ),
-			)
-		);
+	public function test_import_options_all_blank_textarea_keeps_one_blank_option() {
+		foreach ( array( 'radio', 'select' ) as $type ) {
+			$field = $this->factory->field->create_and_get(
+				array(
+					'form_id' => $this->form_id,
+					'type'    => $type,
+				)
+			);
 
-		$labels = $this->import_options_labels( $field->id, "|\nYes|1\nNo|0", 'true' );
-
-		$this->assertSame( array( '', 'Yes', 'No' ), $labels );
+			$this->assertSame( array( '' ), $this->import_options_labels( $field->id, "\n \n", 'false' ), $type );
+		}
 	}
 
 	/**
@@ -361,7 +386,9 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 			'separate' => $separate,
 		);
 
-		$response = $this->trigger_action( 'frm_import_options' );
+		// The AJAX harness appends to the last response across calls.
+		$this->_last_response = '';
+		$response             = $this->trigger_action( 'frm_import_options' );
 
 		preg_match_all( '/\[label\]" value="([^"]*)"/', $response, $matches );
 

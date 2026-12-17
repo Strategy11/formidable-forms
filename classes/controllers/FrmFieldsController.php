@@ -557,9 +557,8 @@ class FrmFieldsController {
 			return;
 		}
 
-		$field_type         = $field->type;
+		$keep_leading_blank = 'select' === $field->type && ! FrmField::is_multiple_select( $field );
 		$field              = FrmFieldsHelper::setup_edit_vars( $field );
-		$keep_leading_blank = 'select' === $field_type && self::select_has_placeholder( $field );
 
 		// Each line is sanitized on its own in parse_bulk_edit_opts(). A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
 		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
@@ -616,17 +615,12 @@ class FrmFieldsController {
 	 * FrmAppHelper::check_selected(), making that blank option render as
 	 * selected by default (formidable-pro#3385).
 	 *
-	 * A leading blank line is only kept when $keep_leading_blank says so
-	 * (select field, placeholder configured - see select_has_placeholder()).
-	 * With a placeholder, dropdown-field.php's own $placeholder/$skipped
-	 * handling absorbs this option into the placeholder it already renders,
-	 * so keeping it is harmless. Without one, nothing skips it - it would
-	 * render for real and reproduce the exact collision this method exists
-	 * to prevent, so it's dropped like any other blank line.
+	 * A leading blank line is kept when $keep_leading_blank is true (a
+	 * single-select dropdown): as the first row it is the browser's default
+	 * selection anyway, and it is the usual "please choose" row.
 	 *
-	 * A wholly-blank textarea keeps nothing at all, even when
-	 * $keep_leading_blank is true - the leading blank only makes sense as
-	 * the first row of a real option list, not as the entire result.
+	 * An all-blank textarea leaves one blank option, so the field is never left
+	 * with none.
 	 *
 	 * @since 6.36
 	 *
@@ -653,11 +647,11 @@ class FrmFieldsController {
 			)
 		);
 
-		if ( $keep_leading_blank && $opts ) {
+		if ( $keep_leading_blank ) {
 			array_unshift( $opts, '' );
 		}
 
-		return $opts;
+		return $opts ? $opts : array( '' );
 	}
 
 	/**
@@ -666,18 +660,11 @@ class FrmFieldsController {
 	 * reached via the separate-value split instead of a blank textarea line
 	 * (formidable-pro#3385). A blank label with a real value is left alone:
 	 * FrmAppHelper::check_selected() only ever compares against the value
-	 * half, and dropdown-field.php explicitly supports rendering a
-	 * blank-label option as a real, selectable choice.
+	 * half.
 	 *
-	 * A leading "|" line (blank label and blank value) is the separate-value
-	 * equivalent of parse_bulk_edit_opts()'s leading blank line, and is kept
-	 * on the same $keep_leading_blank condition for the same reason - unless
-	 * it's the only line, matching that method's wholly-blank case. $opts
-	 * here is whatever import_options() built from parse_bulk_edit_opts()'s
-	 * own output, so a caller passing $keep_leading_blank without that same
-	 * upstream filtering would need its own '' !== $opts[0] equivalent
-	 * check; there isn't one here because a raw "|" line already survives
-	 * parse_bulk_edit_opts() unfiltered (it isn't the empty string).
+	 * The first row is kept when $keep_leading_blank is true and its value is
+	 * blank, whatever its label ("Select|", "|"), for the reason given on
+	 * parse_bulk_edit_opts().
 	 *
 	 * @since 6.36
 	 *
@@ -687,36 +674,21 @@ class FrmFieldsController {
 	 * @return array
 	 */
 	private static function remove_blank_separated_values( $opts, $keep_leading_blank ) {
-		$keep_leading_blank = $keep_leading_blank && count( $opts ) > 1;
-
-		return array_values(
+		$opts = array_values(
 			array_filter(
 				$opts,
-				function ( $opt, $key ) use ( $keep_leading_blank ) {
-					if ( $keep_leading_blank && 0 === $key && is_array( $opt ) && '' === $opt['label'] && '' === $opt['value'] ) {
+				static function ( $opt, $key ) use ( $keep_leading_blank ) {
+					if ( ! is_array( $opt ) || '' !== $opt['value'] ) {
 						return true;
 					}
 
-					return ! is_array( $opt ) || '' !== $opt['value'];
+					return $keep_leading_blank && 0 === $key;
 				},
 				ARRAY_FILTER_USE_BOTH
 			)
 		);
-	}
 
-	/**
-	 * Whether a select field would render its own placeholder option, per
-	 * add_placeholder_to_select()'s own truthy check - called directly since
-	 * that method's job is echoing markup, not answering this.
-	 *
-	 * @since 6.36
-	 *
-	 * @param array $field
-	 *
-	 * @return bool
-	 */
-	private static function select_has_placeholder( $field ) {
-		return '' !== self::get_select_placeholder( $field );
+		return $opts ? $opts : array( '' );
 	}
 
 	/**
@@ -1195,27 +1167,6 @@ class FrmFieldsController {
 	}
 
 	/**
-	 * Resolves a select field's own placeholder text, falling back to
-	 * get_default_value_from_name(). Shared between add_placeholder_to_select()
-	 * and select_has_placeholder() so the two can't drift.
-	 *
-	 * @since 6.36
-	 *
-	 * @param array|object $field
-	 *
-	 * @return string
-	 */
-	private static function get_select_placeholder( $field ) {
-		$placeholder = FrmField::get_option( $field, 'placeholder' );
-
-		if ( ! $placeholder ) {
-			return self::get_default_value_from_name( $field );
-		}
-
-		return $placeholder;
-	}
-
-	/**
 	 * Maybe add a blank placeholder option before any options
 	 * in a dropdown.
 	 *
@@ -1226,7 +1177,12 @@ class FrmFieldsController {
 	 * @return bool True if placeholder was added.
 	 */
 	public static function add_placeholder_to_select( $field ) {
-		$placeholder     = self::get_select_placeholder( $field );
+		$placeholder = FrmField::get_option( $field, 'placeholder' );
+
+		if ( ! $placeholder ) {
+			$placeholder = self::get_default_value_from_name( $field );
+		}
+
 		$use_placeholder = $placeholder;
 		$autocomplete    = FrmField::get_option( $field, 'autocom' );
 

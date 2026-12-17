@@ -408,7 +408,6 @@ class test_FrmFieldsController extends FrmUnitTest {
 	}
 
 	public function test_parse_bulk_edit_opts_keeps_leading_blank_when_flagged() {
-		// $keep_leading_blank is the caller's decision - see this method's docblock.
 		$opts = $this->parse_bulk_edit_opts( "\nOne\n\nTwo", true );
 
 		$this->assertSame( array( '', 'One', 'Two' ), $opts );
@@ -419,12 +418,10 @@ class test_FrmFieldsController extends FrmUnitTest {
 		$this->assertSame( array( 'One', 'Two' ), $opts );
 	}
 
-	public function test_parse_bulk_edit_opts_wholly_blank_keeps_nothing_even_when_flagged() {
-		// A wholly-cleared textarea saves zero options, not a single
-		// leftover blank one - the leading blank only makes sense as the
-		// first row of a real list.
-		$opts = $this->parse_bulk_edit_opts( "\n\n", true );
-		$this->assertSame( array(), $opts );
+	public function test_parse_bulk_edit_opts_wholly_blank_keeps_one_blank_option() {
+		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( "\n\n", false ) );
+		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( "\n\n", true ) );
+		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( '', false ) );
 	}
 
 	/**
@@ -499,77 +496,70 @@ class test_FrmFieldsController extends FrmUnitTest {
 		);
 	}
 
-	public function test_remove_blank_separated_values_keeps_leading_blank_pair_when_flagged() {
-		// $keep_leading_blank is the caller's decision - see this method's docblock.
+	public function test_remove_blank_separated_values_keeps_leading_blank_value_row_when_flagged() {
+		foreach ( array( '', 'Select' ) as $label ) {
+			$leading = array(
+				'label' => $label,
+				'value' => '',
+			);
+			$yes     = array(
+				'label' => 'Yes',
+				'value' => '1',
+			);
+
+			$this->assertSame( array( $leading, $yes ), $this->remove_blank_separated_values( array( $leading, $yes ), true ) );
+		}
+	}
+
+	public function test_remove_blank_separated_values_drops_leading_blank_value_row_when_not_flagged() {
+		$yes = array(
+			'label' => 'Yes',
+			'value' => '1',
+		);
+
 		$opts = $this->remove_blank_separated_values(
 			array(
 				array(
-					'label' => '',
+					'label' => 'Select',
 					'value' => '',
 				),
+				$yes,
+			)
+		);
+
+		$this->assertSame( array( $yes ), $opts );
+	}
+
+	public function test_remove_blank_separated_values_drops_non_leading_blank_value_row_even_when_flagged() {
+		$yes  = array(
+			'label' => 'Yes',
+			'value' => '1',
+		);
+		$opts = $this->remove_blank_separated_values(
+			array(
+				$yes,
 				array(
-					'label' => 'Yes',
-					'value' => '1',
+					'label' => 'Select',
+					'value' => '',
 				),
 			),
 			true
 		);
 
-		$this->assertSame(
-			array(
-				array(
-					'label' => '',
-					'value' => '',
-				),
-				array(
-					'label' => 'Yes',
-					'value' => '1',
-				),
-			),
-			$opts
-		);
+		$this->assertSame( array( $yes ), $opts );
 	}
 
-	public function test_remove_blank_separated_values_drops_leading_blank_pair_when_not_flagged() {
+	public function test_remove_blank_separated_values_wholly_blank_keeps_one_blank_option() {
 		$opts = $this->remove_blank_separated_values(
 			array(
 				array(
-					'label' => '',
+					'label' => 'Blank',
 					'value' => '',
-				),
-				array(
-					'label' => 'Yes',
-					'value' => '1',
 				),
 			)
 		);
 
-		$this->assertSame(
-			array(
-				array(
-					'label' => 'Yes',
-					'value' => '1',
-				),
-			),
-			$opts
-		);
-	}
-
-	public function test_remove_blank_separated_values_wholly_blank_keeps_nothing_even_when_flagged() {
-		// Same reasoning as parse_bulk_edit_opts()'s wholly-blank case: a
-		// lone "|" line with nothing else isn't a real option list with a
-		// placeholder row, so it doesn't get to keep the placeholder either.
-		$opts = $this->remove_blank_separated_values(
-			array(
-				array(
-					'label' => '',
-					'value' => '',
-				),
-			),
-			true
-		);
-
-		$this->assertSame( array(), $opts );
+		$this->assertSame( array( '' ), $opts );
 	}
 
 	/**
@@ -578,21 +568,6 @@ class test_FrmFieldsController extends FrmUnitTest {
 	 */
 	private function remove_blank_separated_values( $opts, $keep_leading_blank = false ) {
 		return $this->run_private_method( array( 'FrmFieldsController', 'remove_blank_separated_values' ), array( $opts, $keep_leading_blank ) );
-	}
-
-	public function test_select_has_placeholder_true_when_placeholder_set() {
-		$this->assertTrue( $this->select_has_placeholder( array( 'placeholder' => 'Choose one' ) ) );
-	}
-
-	public function test_select_has_placeholder_false_when_no_placeholder() {
-		$this->assertFalse( $this->select_has_placeholder( array( 'placeholder' => '' ) ) );
-	}
-
-	/**
-	 * @param array $field
-	 */
-	private function select_has_placeholder( $field ) {
-		return $this->run_private_method( array( 'FrmFieldsController', 'select_has_placeholder' ), array( $field ) );
 	}
 
 	public function test_pull_custom_error_body_from_custom_html() {
