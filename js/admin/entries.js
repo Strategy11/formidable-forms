@@ -464,11 +464,11 @@ wp.domReady( () => {
 		}
 
 		document.querySelectorAll( '.frm-open-not-spam-modal' ).forEach( link => {
-			onClickPreventDefault( link, () => $modal.dialog( 'open' ) );
+			onClickPreventDefault( link, () => frmDom.modal.open( $modal ) );
 		} );
 
 		if ( modal.dataset.open ) {
-			$modal.dialog( 'open' );
+			frmDom.modal.open( $modal );
 		}
 	}
 } );
