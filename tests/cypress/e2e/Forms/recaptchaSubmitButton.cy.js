@@ -63,7 +63,8 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 		cy.deleteForm();
 
 		cy.visit( '/wp-admin/admin.php?page=formidable-settings&t=captcha_settings' );
-		cy.get( '#frm_pubkey' ).clear();
+		cy.get( '#frm-recaptcha-tab' ).should( 'be.visible' ).click();
+		cy.get( '#frm_pubkey' ).should( 'be.visible' ).clear();
 		cy.get( '#frm_privkey' ).clear();
 		cy.get( '#frm_re_type' ).select( '' );
 		cy.get( 'input[type="submit"][value="Update"]' ).click();
@@ -73,12 +74,18 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 		return cy.get( '.frm_forms' ).find( "button[type='submit'], input[type='submit']" ).filter( ':visible' ).first();
 	}
 
+	// The blocked widget script never renders the widget, so give it the ID the explicit renderer would.
+	function markWidgetRendered() {
+		cy.get( '.g-recaptcha, .frm-g-recaptcha' ).should( 'exist' ).invoke( 'attr', 'data-rid', '0' );
+	}
+
 	function submitInvisibleRecaptchaForm() {
 		getSubmitButton().click();
 	}
 
 	it( 'disables the submit button as soon as the invisible reCAPTCHA check begins', () => {
 		cy.visit( previewUrl, { onBeforeLoad: stubGrecaptcha } );
+		markWidgetRendered();
 
 		submitInvisibleRecaptchaForm();
 
@@ -88,7 +95,7 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 
 	it( 're-enables the submit button after 10s if the reCAPTCHA check stalls', () => {
 		cy.visit( previewUrl, { onBeforeLoad: stubGrecaptcha } );
-		cy.get( '.g-recaptcha, .frm-g-recaptcha' ).should( 'exist' );
+		markWidgetRendered();
 		cy.clock();
 
 		submitInvisibleRecaptchaForm();
@@ -102,7 +109,7 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 
 	it( "does not re-enable an unrelated in-flight form's loading state when this form's stall fallback fires", () => {
 		cy.visit( previewUrl, { onBeforeLoad: stubGrecaptcha } );
-		cy.get( '.g-recaptcha, .frm-g-recaptcha' ).should( 'exist' );
+		markWidgetRendered();
 		cy.clock();
 
 		cy.log( 'Simulate a second, unrelated form mid-AJAX-submission on the same page' );
