@@ -41,6 +41,7 @@
 		"@babel/eslint-parser": "^7.28.6",
 		"@babel/preset-env": "^7.22.15",
 		"@babel/preset-react": "^7.22.15",
+		"@double-great/stylelint-a11y": "^3.8.4",
 		"@eslint/eslintrc": "^3.3.3",
 		"@stylistic/eslint-plugin": "^5.10.0",
 		"@wordpress/babel-plugin-makepot": "^5.25.0",
