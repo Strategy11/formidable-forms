@@ -2,31 +2,31 @@
  * Component: Settings and Panel
  */
 
-.frm-right-panel > .postbox {
-	background-color: transparent;
-	border: none;
-	box-shadow: none;
-	margin: 0;
-}
+.frm-right-panel {
 
-.frm-right-panel .postbox.frm_with_icons .inside,
-.frm-right-panel .postbox .inside,
-.frm-right-panel .inside {
-	font-size: var(--text-md);
-	padding: 15px 20px 20px;
-	color: var(--grey-700);
-}
+	> .postbox {
+		background-color: transparent;
+		border: none;
+		box-shadow: none;
+		margin: 0;
+	}
 
-.frm-right-panel .misc-pub-section {
-	padding: var(--gap-xs) 0;
-	position: relative;
-}
+	.postbox.frm_with_icons .inside,
+	.postbox .inside,
+	.inside {
+		font-size: var(--text-md);
+		padding: 15px 20px 20px;
+		color: var(--grey-700);
+	}
 
-.frm-right-panel .inside a {
-	font-size: var(--text-md);
-	color: var(--grey-700);
-	padding: var(--gap-sm);
-	display: block;
+	.misc-pub-section {
+		padding: var(--gap-xs) 0;
+		position: relative;
+	}
+
+	.inside a {
+		font-size: var(--text-md);
+	}
 }
 
 .frm-form-setting-tabs {
@@ -49,27 +49,33 @@
 
 }
 
-.frm-right-panel .inside a {
-	padding: 0;
-	color: var(--primary-500);
-	display: inline-block;
-}
+.frm-right-panel {
 
-.frm-right-panel .inside a:hover {
-	color: var(--primary-700);
-}
+	.inside {
 
-.frm-right-panel .inside i {
-	margin: 0 5px;
-	display: inline-block;
-	width: 20px;
-	height: 20px;
-	color: var(--grey-500);
-}
+		a {
+			padding: 0;
+			color: var(--primary-500);
+			display: inline-block;
+		}
 
-.frm-right-panel .inside a:hover i,
-.frm-right-panel .inside a:hover .frmsvg {
-	color: var(--grey-700);
+		a:hover {
+			color: var(--primary-700);
+		}
+
+		i {
+			margin: 0 5px;
+			display: inline-block;
+			width: 20px;
+			height: 20px;
+			color: var(--grey-500);
+		}
+
+		a:hover i,
+			a:hover .frmsvg {
+			color: var(--grey-700);
+		}
+	}
 }
 
 .frm_settings_form .tabs-panel {
@@ -154,21 +160,27 @@
 	position: relative;
 }
 
-.wp-picker-container button.wp-color-result {
-	border: 1px solid var(--grey-300) !important;
+.wp-picker-container {
+
+	button.wp-color-result {
+		border: 1px solid var(--grey-300) !important;
+	}
+
+	.wp-picker-input-wrap input.hex.wp-color-picker {
+		max-width: 100%;
+		position: relative;
+	}
 }
 
-.wp-picker-container .wp-picker-input-wrap input.hex.wp-color-picker {
-	max-width: 100%;
-	position: relative;
-}
+.frm_end {
 
-.frm_end .wp-picker-holder {
-	margin-left: -145px;
-}
+	.wp-picker-holder {
+		margin-left: -145px;
+	}
 
-.frm_end.frm6 .wp-picker-holder {
-	margin-left: -86px;
+	&.frm6 .wp-picker-holder {
+		margin-left: -86px;
+	}
 }
 
 /* End of color picker CSS */

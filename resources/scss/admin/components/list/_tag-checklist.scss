@@ -2,21 +2,24 @@
  * Tag Checklist styles
  */
 
-.tagchecklist span.no_taglist {
-	display: inline;
-	float: none;
-	line-height: 15px;
-	margin-right: 0;
-	font-size: inherit;
-}
+.tagchecklist {
 
-.tagchecklist .frm_exclude_cat_list span {
-	display: inline;
-}
+	span.no_taglist {
+		display: inline;
+		float: none;
+		line-height: 15px;
+		margin-right: 0;
+		font-size: inherit;
+	}
 
-.tagchecklist span a::before {
-	line-height: 23px;
-	text-align: start;
+	.frm_exclude_cat_list span {
+		display: inline;
+	}
+
+	span a::before {
+		line-height: 23px;
+		text-align: start;
+	}
 }
 
 .frm_form_action_settings .frm_email_row .frm_tooltip_icon {
