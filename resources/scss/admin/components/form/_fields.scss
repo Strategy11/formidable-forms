@@ -6,11 +6,11 @@
 	text-align: center;
 	float: left;
 	margin-right: 10px;
-}
 
-.frm_scale input {
-	display: block;
-	margin: 5px;
+	input {
+		display: block;
+		margin: 5px;
+	}
 }
 
 .frm_multi_fields_container {
@@ -25,25 +25,20 @@
 	height: auto;
 }
 
-.frm_form_builder .frm_time_wrap .frm_time_sep {
-	vertical-align: sub;
-	vertical-align: -webkit-baseline-middle;
-}
+.frm_form_builder {
 
-.frm_form_builder input[type="range"]::-webkit-slider-runnable-track {
-	background-color: var(--blue-border);
-}
+	.frm_time_wrap .frm_time_sep {
+		vertical-align: sub;
+		vertical-align: -webkit-baseline-middle;
+	}
 
-.frm_form_builder input[type="range"]::-moz-range-track {
-	background-color: var(--blue-border);
-}
+	input[type="range"]::-webkit-slider-runnable-track {
+		background-color: var(--blue-border);
+	}
 
-.frm_form_builder input[type="range"]::-ms-fill-lower {
-	background-color: var(--blue-border);
-}
-
-.frm_form_builder input[type="range"]::-ms-fill-upper {
-	background-color: var(--blue-border);
+	input[type="range"]::-moz-range-track {
+		background-color: var(--blue-border);
+	}
 }
 
 .frm-embed-field-placeholder {
@@ -108,22 +103,25 @@
 	width: 100%;
 }
 
-.frm_form_fields textarea.wp-editor-area {
-	width: 100%;
-	border: none;
-}
+.frm_form_fields {
 
-.frm_form_fields input[type="file"],
-.frm_form_fields input[type="file"]:disabled {
-	background: transparent;
-	border: none;
-	box-shadow: none;
-	width: auto;
-}
+	textarea.wp-editor-area {
+		width: 100%;
+		border: none;
+	}
 
-.frm_form_fields select {
-	width: auto;
-	max-width: 100%;
+	input[type="file"],
+	input[type="file"]:disabled {
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		width: auto;
+	}
+
+	select {
+		width: auto;
+		max-width: 100%;
+	}
 }
 
 input[type="radio"],
@@ -149,14 +147,17 @@ input[type="checkbox"] {
 	margin-bottom: var(--gap-xs);
 }
 
-#new_fields div.frm_grid_container > .frm_primary_label {
-	margin-top: 8px;
-}
+#new_fields {
 
-#new_fields .frm_primary_label + p,
-#new_fields .frm_primary_label + .frm6 + .frm6,
-#new_fields .frm_primary_label + .frm6 + .frm-inline-modal + .frm6 {
-	margin-top: 0;
+	div.frm_grid_container > .frm_primary_label {
+		margin-top: 8px;
+	}
+
+	.frm_primary_label + p,
+	.frm_primary_label + .frm6 + .frm6,
+	.frm_primary_label + .frm6 + .frm-inline-modal + .frm6 {
+		margin-top: 0;
+	}
 }
 
 .frm_catlevel_2,
@@ -185,13 +186,16 @@ input[type="checkbox"] {
 	border-color: #ddd;
 }
 
-.frm_form_builder .frm_radio,
-.frm_form_builder .frm_checkbox {
-	display: block;
-	margin-bottom: 2px;
-}
+.frm_form_builder {
 
-.frm_form_builder .frm_radio label,
-.frm_form_builder .frm_checkbox label {
-	font-size: var(--text-sm);
+	.frm_radio,
+	.frm_checkbox {
+		display: block;
+		margin-bottom: 2px;
+	}
+
+	.frm_radio label,
+	.frm_checkbox label {
+		font-size: var(--text-sm);
+	}
 }
