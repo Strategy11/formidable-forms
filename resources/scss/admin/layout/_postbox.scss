@@ -2,18 +2,21 @@
  * Layout - Postbox
  */
 
-.frm_wrap .postbox {
-	border-color: var(--grey-300);
-	border-radius: 6px;
-	box-shadow: none;
-}
+.frm_wrap {
 
-.frm_wrap .postbox h3.hndle {
-	cursor: default;
-	padding: 10px 20px;
-	margin: 0;
-	line-height: 1.4em;
-	border-color: var(--grey-300);
+	.postbox {
+		border-color: var(--grey-300);
+		border-radius: 6px;
+		box-shadow: none;
+
+		h3.hndle {
+			cursor: default;
+			padding: 10px 20px;
+			margin: 0;
+			line-height: 1.4em;
+			border-color: var(--grey-300);
+		}
+	}
 }
 
 .frm-pre-hndle {

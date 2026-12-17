@@ -23,23 +23,20 @@
 	position: relative;
 }
 
-#frm-show-fields li.frm_cancel_sort {
-
-	/* If a section gets dropped into a section, hide it */
-	display: none;
-}
-
 .show_repeat_sec {
 	display: none;
 }
 
-.repeat_section .show_repeat_sec {
-	display: inline-block;
-	margin: 5px 0 0;
-}
+.repeat_section {
 
-.repeat_section tr.show_repeat_sec {
-	display: table-row;
+	.show_repeat_sec {
+		display: inline-block;
+		margin: 5px 0 0;
+	}
+
+	tr.show_repeat_sec {
+		display: table-row;
+	}
 }
 
 .repeat_format .frm_repeat_label,

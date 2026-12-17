@@ -9,12 +9,12 @@
 .frm-upsell-images {
 	max-width: 1110px;
 	margin: 56px auto;
-}
 
-.frm-upsell-images img {
-	display: block;
-	max-width: 100%;
-	height: auto;
+	img {
+		display: block;
+		max-width: 100%;
+		height: auto;
+	}
 }
 
 .frm-upsell-images-row {
@@ -23,14 +23,14 @@
 	align-items: center;
 	gap: 36px;
 	margin-top: 36px;
-}
 
-/**
+	/**
  * The default basis of an image is its intrinsic width, so images that share a
  * row shrink in proportion to each other and keep a common height.
  */
-.frm-upsell-images-row img {
-	min-width: 0;
+	img {
+		min-width: 0;
+	}
 }
 
 @media screen and (min-width: 600px) {
