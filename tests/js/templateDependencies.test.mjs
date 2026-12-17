@@ -90,6 +90,9 @@ globalThis.frmDom = {
 	tag: ( name, args ) => createElement( name, args ),
 	svg: () => createElement( 'svg' ),
 	modal: {
+		// Mirror the frmDom.modal helpers in js/admin/dom.js.
+		setPosition: ( target, position ) => globalThis.jQuery( target ).dialog( 'option', 'position', position || { my: 'center', at: 'center', of: globalThis } ),
+		onClose: ( target, callback ) => globalThis.jQuery( target ).one( 'dialogclose', callback ),
 		maybeCreateModal: ( id, args ) => {
 			modalArgs = args;
 			const modal = createElement( 'div' );

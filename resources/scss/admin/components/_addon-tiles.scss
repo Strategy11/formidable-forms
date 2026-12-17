@@ -2,52 +2,54 @@
  * Components - Add-on Tiles
  */
 
-.frm-addons .frm-card.frm-addon-not-installed {
-	position: relative;
-}
+.frm-addons {
 
-.frm-addons .plugin-card-top {
-	min-height: 155px;
-	padding-top: var(--gap-lg);
-	overflow: hidden;
-}
+	.frm-card.frm-addon-not-installed {
+		position: relative;
+	}
 
-.frm-addons .plugin-card-top h2 {
-	margin-top: 0;
-	font-weight: 400;
-}
+	.plugin-card-top {
+		min-height: 155px;
+		padding-top: var(--gap-lg);
+		overflow: hidden;
 
-.frm-template-row p,
-.frm-addons .plugin-card-top p {
-	opacity: 0.8;
-}
+		h2 {
+			margin-top: 0;
+			font-weight: 400;
+		}
 
-.frm-addons .plugin-card-top > :not(p):not(h2) {
+		p {
+			opacity: 0.8;
+		}
 
-	/* Hide notices from third party plugins */
-	display: none;
-}
+		> :not(p):not(h2) {
 
-.frm-addons .plugin-card-bottom {
-	padding: 5px 20px 20px;
-	text-align: center;
-	background: transparent;
-	border-top: none;
-}
+			/* Hide notices from third party plugins */
+			display: none;
+		}
+	}
 
-.frm-addons .plugin-card-bottom,
-.frm-addons .plugin-card-bottom .button {
-	font-size: 15px;
-}
+	.plugin-card-bottom {
+		padding: 5px 20px 20px;
+		text-align: center;
+		background: transparent;
+		border-top: none;
 
-.frm-addons .button,
-.frm-addons .frm-button-tertiary {
-	float: right;
-}
+		&,
+		.button {
+			font-size: 15px;
+		}
+	}
 
-.frm-addons .addon-status {
-	float: left;
-	padding-top: 4px;
+	.button,
+	.frm-button-tertiary {
+		float: right;
+	}
+
+	.addon-status {
+		float: left;
+		padding-top: 4px;
+	}
 }
 
 .frm-addon-not-installed .frm-activate-addon,

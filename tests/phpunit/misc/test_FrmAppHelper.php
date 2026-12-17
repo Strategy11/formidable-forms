@@ -421,6 +421,51 @@ class test_FrmAppHelper extends FrmUnitTest {
 		$this->assertSame( $icon, FrmAppHelper::kses_icon( $icon ) );
 	}
 
+	/**
+	 * A sprite icon has no text alternative, so it is hidden from assistive technology unless
+	 * the caller gave it a name, a role, a tab stop or its own aria-hidden value.
+	 */
+	public function test_icon_by_class_hides_decorative_svg() {
+		$this->assertSame(
+			'<svg class="frmsvg" aria-hidden="true"><use href="#frm_plus_icon" /></svg>',
+			FrmAppHelper::icon_by_class( 'frmfont frm_plus_icon', array( 'echo' => false ) ),
+			'An icon without attributes should be hidden.'
+		);
+
+		$this->assertSame(
+			'<svg class="frmsvg" data-open="frm-box" aria-hidden="true"><use href="#frm_plus_icon" /></svg>',
+			FrmAppHelper::icon_by_class(
+				'frmfont frm_plus_icon',
+				array(
+					'data-open' => 'frm-box',
+					'echo'      => false,
+				)
+			),
+			'An icon with attributes that do not name it should be hidden.'
+		);
+
+		$named_atts = array(
+			'aria-label'      => 'Import',
+			'aria-labelledby' => 'frm-label',
+			'title'           => 'Toggle Options',
+			'role'            => 'img',
+			'tabindex'        => '0',
+			'aria-hidden'     => 'false',
+		);
+
+		foreach ( $named_atts as $att => $value ) {
+			$icon = FrmAppHelper::icon_by_class(
+				'frmfont frm_plus_icon',
+				array(
+					$att   => $value,
+					'echo' => false,
+				)
+			);
+			$this->assertStringNotContainsString( 'aria-hidden="true"', $icon, 'An icon with ' . $att . ' should stay exposed.' );
+			$this->assertStringContainsString( $att . '="' . $value . '"', $icon );
+		}
+	}
+
 	public function test_is_a_valid_color() {
 		$this->assertTrue( $this->is_a_valid_color( 'rgb(49, 119, 199)' ) );
 		$this->assertTrue( $this->is_a_valid_color( 'rgba(49, 119, 199, .5)' ) );
