@@ -10,6 +10,9 @@
  * children. Only the active type's settings div is visible and has its [id]
  * select named — preventing duplicate field names on form submit.
  *
+ * The shortcode copy buttons are handled on every admin screen by shared/copyShortcode.js,
+ * which the formidable_admin script loads.
+ *
  * @since 6.33
  */
 ( function() {
@@ -148,26 +151,6 @@
 		}
 	}
 
-	/**
-	 * Transition the button to the "copied" state and revert after 1600 ms.
-	 *
-	 * Adds `.is-copied` so CSS cross-fades the copy↔check icons via scale+blur.
-	 *
-	 * @since 6.33
-	 *
-	 * @param {HTMLElement} btn - The .frm_gc_copy_shortcode button element.
-	 */
-	function showCopied( btn ) {
-		const originalLabel = btn.getAttribute( 'aria-label' );
-		btn.classList.add( 'is-copied' );
-		btn.setAttribute( 'aria-label', btn.dataset.copiedLabel || 'Copied!' );
-
-		setTimeout( () => {
-			btn.classList.remove( 'is-copied' );
-			btn.setAttribute( 'aria-label', originalLabel );
-		}, 1600 );
-	}
-
 	document.addEventListener( 'click', function( event ) {
 		const addBtn = event.target.closest( '.frm_gc_add_item' );
 		if ( addBtn ) {
@@ -186,25 +169,6 @@
 			const wrapper = removeBtn.closest( '.frm_gated_content_settings' );
 			removeBtn.closest( '.frm_gc_item_row' ).remove();
 			reindexItems( wrapper );
-			return;
-		}
-
-		const copyBtn = event.target.closest( '.frm_gc_copy_shortcode' );
-		if ( copyBtn ) {
-			const text = copyBtn.dataset.frmCopy;
-			if ( navigator.clipboard?.writeText ) {
-				navigator.clipboard.writeText( text ).then( () => showCopied( copyBtn ) );
-			} else {
-				// Fallback for browsers without Clipboard API.
-				const textarea = document.createElement( 'textarea' );
-				textarea.value = text;
-				textarea.style.cssText = 'position:fixed;opacity:0;';
-				document.body.append( textarea );
-				textarea.select();
-				document.execCommand( 'copy' );
-				textarea.remove();
-				showCopied( copyBtn );
-			}
 		}
 	} );
 
