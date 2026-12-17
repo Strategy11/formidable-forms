@@ -17,12 +17,12 @@
 	padding: var(--gap-xl);
 	border: 1px solid var(--grey-200);
 	box-shadow: var(--box-shadow-md);
-}
 
-.frm-card-box.frm-has-progress-bar {
-	position: relative;
-	overflow: hidden;
-	border-radius: var(--medium-radius);
+	&.frm-has-progress-bar {
+		position: relative;
+		overflow: hidden;
+		border-radius: var(--medium-radius);
+	}
 }
 
 .frm-card-box-progress-bar {
@@ -32,15 +32,15 @@
 	right: 0;
 	height: var(--gap-xs);
 	background-color: var(--primary-25);
-}
 
-.frm-card-box-progress-bar > span {
-	position: absolute;
-	top: 0;
-	left: 0;
-	bottom: 0;
-	width: 33%;
-	background-color: var(--primary-500);
+	> span {
+		position: absolute;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		width: 33%;
+		background-color: var(--primary-500);
+	}
 }
 
 .frm-card-box-header {

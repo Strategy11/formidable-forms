@@ -27,51 +27,54 @@
  * once per show= option - so it keeps its full width and the label takes what is left
  * over and ellipsis.
  */
-.frm_code_list.frm-full-hover a {
+.frm_code_list {
 
-	.frmsvg {
-		flex: none;
+	&.frm-full-hover a {
+
+		.frmsvg {
+			flex: none;
+		}
+
+		span:first-of-type {
+			flex: 0 1 auto;
+			min-width: 0;
+			margin: 0;
+		}
+
+		span:last-of-type {
+			flex: none;
+			margin: 0 0 0 auto;
+		}
 	}
 
-	span:first-of-type {
-		flex: 0 1 auto;
-		min-width: 0;
-		margin: 0;
-	}
-
-	span:last-of-type {
-		flex: none;
-		margin: 0 0 0 auto;
-	}
-}
-
-/**
+	/**
  * Rows built by insert_code_html have a single span for the code and leave the label as a
  * bare text node, which can't ellipsis on its own, so the code stays capped there.
  */
-.frm_code_list.frm-full-hover a span:only-of-type {
-	max-width: 83px;
-	margin-right: var(--gap-xs);
-}
-
-.frm_code_list.frm-full-hover a {
-	border-radius: var(--small-radius);
-
-	&:not(#frm-insert-condition),
-	span {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	&.frm-full-hover a span:only-of-type {
+		max-width: 83px;
+		margin-right: var(--gap-xs);
 	}
 
-	&:focus span:last-child {
-		outline: 1px solid var(--primary-500);
-		outline-offset: var(--gap-2xs);
-	}
-}
+	&.frm-full-hover a {
+		border-radius: var(--small-radius);
 
-.frm_code_list.frm-full-hover.frmcenter a {
-	display: block;
+		&:not(#frm-insert-condition),
+		span {
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		&:focus span:last-child {
+			outline: 1px solid var(--primary-500);
+			outline-offset: var(--gap-2xs);
+		}
+	}
+
+	&.frm-full-hover.frmcenter a {
+		display: block;
+	}
 }
 
 #frm-layout-classes frm-full-hover a span {
@@ -96,35 +99,38 @@
 	overflow: visible;
 }
 
-.frm_code_list.frm_grid_container {
-	grid-gap: var(--gap-xs);
-}
+.frm_code_list {
 
-.frm_code_list.frm_grid_container li {
-	width: auto;
-	margin: 0;
-}
-
-.frm_code_list.frm_grid_container a {
-	display: block;
-	font-size: var(--text-md) !important;
-	font-weight: 500;
-	text-align: center;
-	color: var(--primary-500);
-	background-color: var(--primary-25);
-	border: 1px solid var(--primary-300);
-	border-radius: var(--small-radius);
-	padding: 10px 0;
-	box-shadow: var(--box-shadow-sm);
-
-	&:hover {
-		background-color: var(--primary-500);
-		color: #fff;
+	&.frm_grid_container {
+		gap: var(--gap-xs);
 	}
 
-	&:focus-visible {
-		outline: 2px solid var(--primary-500);
-		outline-offset: -1px;
+	&.frm_grid_container li {
+		width: auto;
+		margin: 0;
+	}
+
+	&.frm_grid_container a {
+		display: block;
+		font-size: var(--text-md) !important;
+		font-weight: 500;
+		text-align: center;
+		color: var(--primary-500);
+		background-color: var(--primary-25);
+		border: 1px solid var(--primary-300);
+		border-radius: var(--small-radius);
+		padding: 10px 0;
+		box-shadow: var(--box-shadow-sm);
+
+		&:hover {
+			background-color: var(--primary-500);
+			color: #fff;
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--primary-500);
+			outline-offset: -1px;
+		}
 	}
 }
 
