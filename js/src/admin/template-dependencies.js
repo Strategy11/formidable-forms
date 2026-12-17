@@ -130,11 +130,11 @@ export function showTemplateDependencies( addons, opener, onImport, setUp = [] )
 	 */
 	const setSkipHidden = hidden => {
 		skipButton.hidden = hidden;
-		jQuery( modal ).dialog( 'option', 'position', { my: 'center', at: 'center', of: window } );
+		frmDom.modal.setPosition( modal );
 	};
 
 	let closed = false;
-	jQuery( modal ).one( 'dialogclose', () => {
+	frmDom.modal.onClose( modal, () => {
 		closed = true;
 		if ( ! opener.getClientRects().length ) {
 			// Template actions are revealed when their card has focus.

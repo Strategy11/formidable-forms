@@ -61,7 +61,7 @@ class FrmSquareLiteActionsController extends FrmTransLiteActionsController {
 
 		// Use the Pro function when there are no Stripe actions.
 		// This is required for other gateways like Authorize.Net.
-		if ( is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
 			FrmProCreditCardsController::show_in_form( $field, $field_name, $atts );
 		}
 	}
