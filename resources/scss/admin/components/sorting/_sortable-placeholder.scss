@@ -10,28 +10,32 @@ li.sortable-placeholder {
 	box-shadow: 2px -10px 0 2px var(--primary-500);
 }
 
-// WordPress common.css gives .sortable-placeholder a border and a 20px bottom margin with a more specific selector.
-// The builder caches drop target positions during a drag, so a placeholder that takes up space shifts every row below it.
-#frm_form_editor_container li.sortable-placeholder {
-	border: none;
-	margin: 0;
-}
+/* WordPress common.css gives .sortable-placeholder a border and a 20px bottom margin with a more specific selector.*/
 
-#frm_form_editor_container > ul > .frm_single_option.ui-sortable-placeholder,
-#frm_form_editor_container > ul > li.sortable-placeholder {
-	width: calc(100% - 5px) !important;
-	height: 0 !important;
-}
+/* The builder caches drop target positions during a drag, so a placeholder that takes up space shifts every row below it.*/
+#frm_form_editor_container {
 
-#frm_form_editor_container > ul > li > ul {
-	position: relative;
-}
+	li.sortable-placeholder {
+		border: none;
+		margin: 0;
+	}
 
-#frm_form_editor_container > ul > li > ul > li.sortable-placeholder,
-#frm_form_editor_container ul.start_divider > li > ul > li.sortable-placeholder {
-	position: absolute;
-	top: 20px;
-	bottom: 0;
+	> ul > .frm_single_option.ui-sortable-placeholder,
+	> ul > li.sortable-placeholder {
+		width: calc(100% - 5px) !important;
+		height: 0 !important;
+	}
+
+	> ul > li > ul {
+		position: relative;
+	}
+
+	> ul > li > ul > li.sortable-placeholder,
+	ul.start_divider > li > ul > li.sortable-placeholder {
+		position: absolute;
+		top: 20px;
+		bottom: 0;
+	}
 }
 
 .edit_field_type_divider + li.sortable-placeholder {

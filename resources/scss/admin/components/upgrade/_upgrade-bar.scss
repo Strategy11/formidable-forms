@@ -50,17 +50,17 @@
 	padding: 9px 0;
 	font-size: 12px;
 	text-align: center;
-}
 
-.frm-upgrade-bar a {
-	color: currentColor !important;
-	text-decoration: underline;
-}
+	a {
+		color: currentColor !important;
+		text-decoration: underline;
+	}
 
-.frm-upgrade-bar a:focus {
-	outline: 1px dotted var(--sidebar-hover);
-}
+	a:focus {
+		outline: 1px dotted var(--sidebar-hover);
+	}
 
-.frm-upgrade-bar span {
-	opacity: 0.9;
+	span {
+		opacity: 0.9;
+	}
 }
