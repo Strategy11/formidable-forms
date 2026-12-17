@@ -117,7 +117,10 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 			}
 		);
 		newAction.classList.remove( 'open' );
-		document.getElementById( 'frm_notification_settings' ).append( newAction );
+		const disclosure = newAction.querySelector( '.widget-action' );
+		disclosure.setAttribute( 'aria-expanded', 'false' );
+		document.getElementById( 'frm-current-form-actions' ).append( newAction );
+		disclosure.focus();
 
 		if ( wysiwygs.length ) {
 			// Re-initialize the original wysiwyg which was removed before cloning.
@@ -156,6 +159,7 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 		$top.one( 'frm-action-loaded', function() {
 			$trigger.trigger( 'click' );
 			$original.removeClass( 'open' );
+			$original[ 0 ].querySelector( '.widget-action' ).setAttribute( 'aria-expanded', 'false' );
 			$inside.hide();
 		} );
 		$top.trigger( 'click' );
@@ -223,7 +227,7 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 		const placeholderSetting = document.createElement( 'div' );
 		placeholderSetting.classList.add( `frm_single_${ type }_settings` );
 
-		const actionsList = document.getElementById( 'frm_notification_settings' );
+		const actionsList = document.getElementById( 'frm-current-form-actions' );
 		actionsList.append( placeholderSetting );
 
 		jQuery.ajax( {
@@ -258,7 +262,11 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 
 			const newAction = document.getElementById( `frm_form_action_${ actionId }` );
 
+			document.querySelector( '#frm_email_addon_menu [data-filter="my_actions"]' ).click();
 			newAction.classList.add( 'open' );
+			const disclosure = newAction.querySelector( '.widget-action' );
+			disclosure.setAttribute( 'aria-expanded', 'true' );
+			disclosure.focus( { preventScroll: true } );
 			document.getElementById( 'post-body-content' ).scroll( {
 				top: newAction.offsetTop + 10,
 				left: 0,
@@ -315,7 +323,11 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 
 	function closeOpenActions() {
 		document.querySelectorAll( '.frm_form_action_settings.open' ).forEach(
-			setting => setting.classList.remove( 'open' )
+			setting => {
+				setting.classList.remove( 'open' );
+				setting.querySelector( '.widget-action' ).setAttribute( 'aria-expanded', 'false' );
+				setting.querySelector( '.widget-inside' ).style.display = 'none';
+			}
 		);
 	}
 
@@ -829,6 +841,12 @@ wp.hooks.addAction( 'frmAdminFormSettingsInit', 'formidable', function( {
 
 		frmDom.util.documentOn( 'change', '.frm_on_submit_type input[type="radio"]', onChangeType );
 	}
+
+	document.querySelector( '.js-frm-browse-actions' )?.addEventListener( 'click', () => {
+		const allTab = document.querySelector( '#frm_email_addon_menu [data-filter="all"]' );
+		allTab.click();
+		allTab.focus();
+	} );
 
 	const $formActions = jQuery( document.getElementById( 'frm_notification_settings' ) );
 
