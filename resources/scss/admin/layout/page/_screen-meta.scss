@@ -22,20 +22,25 @@
 	right: 55px;
 }
 
-.frm-white-body #screen-meta-links .show-settings {
-	border-radius: var(--small-radius) var(--small-radius) 0 0;
-	border: 1px solid var(--grey-300);
-	border-bottom: none;
-}
+.frm-white-body {
 
-.frm-white-body.frm-lite #screen-meta-links .screen-meta-toggle {
-	right: 125px; /* Don't cover the lite upgrade button */
-}
+	#screen-meta-links .show-settings {
+		border-radius: var(--small-radius) var(--small-radius) 0 0;
+		border: 1px solid var(--grey-300);
+		border-bottom: none;
+	}
 
-.frm-white-body #screen-meta {
-	margin: 0;
-}
+	&.frm-lite #screen-meta-links .screen-meta-toggle {
+		right: 125px;
 
-.frm-white-body #screen-meta-links .show-settings::after {
-	color: var(--grey-500);
+		/* Don't cover the lite upgrade button */
+	}
+
+	#screen-meta {
+		margin: 0;
+	}
+
+	#screen-meta-links .show-settings::after {
+		color: var(--grey-500);
+	}
 }

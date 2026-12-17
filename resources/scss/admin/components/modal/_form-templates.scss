@@ -3,35 +3,31 @@
  */
 
 /* Start confirm and form templates modals */
-#frm-form-templates-modal textarea {
-	height: 108px;
-}
+#frm-form-templates-modal {
 
-#frm-form-templates-modal .frm-fields button.btn {
-	border-color: var(--grey-300);
-	color: var(--grey-900);
-	cursor: pointer;
-}
+	textarea {
+		height: 108px;
+	}
 
-#frm-form-templates-modal .frm-fields button.btn .frmsvg {
-	color: var(--grey-400);
-	width: 14px;
-	height: 14px;
-}
+	.frm-fields {
 
-#frm-form-templates-modal .frm-form-templates-modal-fieldset {
-	position: relative;
-}
+		button.btn {
+			border-color: var(--grey-300);
+			color: var(--grey-900);
+			cursor: pointer;
+		}
 
-#frm-form-templates-modal .frm-form-templates-modal-fieldset .frm-with-left-icon .frmsvg {
-	padding: 0;
-	top: 0;
-	left: 13px;
-}
+		button.btn .frmsvg {
+			color: var(--grey-400);
+			width: 14px;
+			height: 14px;
+		}
+	}
 
-/* Fixes pro issue #3508, prevent a conflict that hides the postbox in modal */
-#frm-form-templates-modal .postbox {
-	display: block !important;
+	/* Fixes pro issue #3508, prevent a conflict that hides the postbox in modal */
+	.postbox {
+		display: block !important;
+	}
 }
 
 /* Leave email modal */

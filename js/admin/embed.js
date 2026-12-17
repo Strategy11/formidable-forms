@@ -121,7 +121,7 @@
 			at: `top+${ amount }`,
 			of: window
 		};
-		$modal.dialog( 'option', 'position', position );
+		frmDom.modal.setPosition( $modal, position );
 	}
 
 	function getModalOptions() {
