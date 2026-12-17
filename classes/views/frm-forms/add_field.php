@@ -90,7 +90,7 @@ do_action( 'frm_extra_field_actions', $field['id'] );
  */
 do_action( 'frm_builder_preview_after_field', compact( 'field', 'display' ) );
 
-if ( $display['conf_field'] && ! FrmAppHelper::pro_is_callable( 'FrmProFieldsController::add_confirmation_field_preview' ) ) {
+if ( $display['conf_field'] && ! FrmLoadedProHelper::is_callable( 'FrmProFieldsController::add_confirmation_field_preview' ) ) {
 	// Backward compatibility for Pro versions that render the confirmation field
 	// preview from here instead of via the frm_builder_preview_after_field hook.
 	$input_html = sprintf(

@@ -1389,7 +1389,12 @@ class FrmStylesHelper {
 			return false;
 		}
 
-		return FrmAppHelper::pro_is_callable( 'FrmProAppHelper::use_chosen_js' ) ? FrmProAppHelper::use_chosen_js() : true;
+		if ( ! is_callable( 'FrmProAppHelper::use_chosen_js' ) ) {
+			// Pro versions without the setting always use Chosen.
+			return true;
+		}
+
+		return FrmProAppHelper::use_chosen_js();
 	}
 
 	/**

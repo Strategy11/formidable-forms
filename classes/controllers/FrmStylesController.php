@@ -427,7 +427,7 @@ class FrmStylesController {
 
 		$request_form_id = FrmAppHelper::simple_get( 'form', 'absint', 0 );
 
-		if ( $request_form_id && FrmAppHelper::pro_is_callable( 'FrmProStylesController::get_active_style_for_form' ) ) {
+		if ( $request_form_id && FrmLoadedProHelper::is_callable( 'FrmProStylesController::get_active_style_for_form' ) ) {
 			return FrmProStylesController::get_active_style_for_form( $request_form_id )->ID;
 		}
 
@@ -606,7 +606,7 @@ class FrmStylesController {
 			$js_dependencies[] = 'formidable-color-picker';
 		}
 
-		if ( FrmAppHelper::pro_is_callable( 'FrmProAppHelper::use_jquery_datepicker' ) && FrmProAppHelper::use_jquery_datepicker() ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProAppHelper::use_jquery_datepicker' ) && FrmProAppHelper::use_jquery_datepicker() ) {
 			$js_dependencies[] = 'jquery-ui-datepicker';
 		}
 

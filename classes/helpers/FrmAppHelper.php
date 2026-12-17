@@ -428,24 +428,6 @@ class FrmAppHelper {
 	}
 
 	/**
-	 * Check if a Pro function can be used. Pro's classes are available whenever Pro is active,
-	 * but Pro only loads its hooks when the license is authorized. Without them, a Pro method
-	 * can be callable while Pro is not handling the feature, so Lite should use its own fallback.
-	 *
-	 * Use is_callable() instead for license, update and version checks, which have to work
-	 * while Pro is not authorized.
-	 *
-	 * @since x.x
-	 *
-	 * @param array|string $pro_callable The Pro function, such as 'FrmProFormState::get_from_request'.
-	 *
-	 * @return bool
-	 */
-	public static function pro_is_callable( $pro_callable ) {
-		return self::pro_is_installed() && is_callable( $pro_callable );
-	}
-
-	/**
 	 * @since 4.06
 	 * @since 6.16.2 Added $check_for_settings parameter
 	 *
@@ -2296,8 +2278,9 @@ class FrmAppHelper {
 
 		$action       = self::simple_get( 'frm_action' );
 		$is_edit_mode = 'edit' === $action || ( ! $action && ! self::simple_get( 'id' ) && ! self::simple_get( 'form' ) );
+		$is_new_style = in_array( $action, array( 'new_style', 'duplicate' ), true );
 
-		if ( ! $is_edit_mode && self::pro_is_installed() && class_exists( 'FrmProStylesController' ) && in_array( $action, array( 'new_style', 'duplicate' ), true ) ) {
+		if ( ! $is_edit_mode && $is_new_style && FrmLoadedProHelper::class_exists( 'FrmProStylesController' ) ) {
 			$is_edit_mode = true;
 		}
 
@@ -4052,7 +4035,7 @@ class FrmAppHelper {
 			'canAccessApplicationDashboard' => current_user_can( is_callable( 'FrmProApplicationsHelper::get_required_templates_capability' ) ? FrmProApplicationsHelper::get_required_templates_capability() : 'frm_edit_forms' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			'loading'                       => __( 'Loading&hellip;', 'formidable' ),
 			'nonce'                         => wp_create_nonce( 'frm_ajax' ),
-			'proIncludesSliderJs'           => self::pro_is_callable( 'FrmProFormsHelper::prepare_custom_currency' ),
+			'proIncludesSliderJs'           => FrmLoadedProHelper::is_callable( 'FrmProFormsHelper::prepare_custom_currency' ),
 			'inboxSlideIn'                  => FrmInbox::get_inbox_slide_in_value_for_js(),
 			'utmMedium'                     => self::get_utm_medium(),
 		);
@@ -4420,7 +4403,7 @@ class FrmAppHelper {
 
 		self::php_version_notice();
 
-		$is_pro = self::pro_is_installed() && class_exists( 'FrmProDb' );
+		$is_pro = FrmLoadedProHelper::class_exists( 'FrmProDb' );
 
 		if ( ! $is_pro || self::meets_min_pro_version( $min_version ) ) {
 			return;

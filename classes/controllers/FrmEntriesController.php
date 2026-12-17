@@ -13,7 +13,7 @@ class FrmEntriesController {
 
 		add_submenu_page( 'formidable', 'Formidable | ' . __( 'Entries', 'formidable' ), __( 'Entries', 'formidable' ), 'frm_view_entries', 'formidable-entries', 'FrmEntriesController::route' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 
-		$views_installed = FrmAppHelper::pro_is_callable( 'FrmProAppHelper::views_is_installed' ) && FrmProAppHelper::views_is_installed();
+		$views_installed = FrmLoadedProHelper::views_is_installed();
 
 		if ( $views_installed ) {
 			self::maybe_redirect_to_views_index();

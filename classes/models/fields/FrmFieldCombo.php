@@ -440,7 +440,7 @@ class FrmFieldCombo extends FrmFieldType {
 			return $errors;
 		}
 
-		if ( FrmAppHelper::pro_is_callable( 'FrmProEntryMeta::skip_required_validation' ) && FrmProEntryMeta::skip_required_validation( $this->field ) ) {
+		if ( $this->pro_skips_required_validation() ) {
 			return $errors;
 		}
 
@@ -481,6 +481,21 @@ class FrmFieldCombo extends FrmFieldType {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * Check if Pro skips the required check for this field, such as when conditional logic hides it.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	private function pro_skips_required_validation() {
+		if ( ! FrmLoadedProHelper::is_callable( 'FrmProEntryMeta::skip_required_validation' ) ) {
+			return false;
+		}
+
+		return FrmProEntryMeta::skip_required_validation( $this->field );
 	}
 
 	/**

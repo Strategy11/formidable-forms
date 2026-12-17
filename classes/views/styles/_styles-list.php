@@ -26,7 +26,7 @@ if ( $globally_disabled ) {
 ?>
 <div <?php FrmAppHelper::array_to_html_params( $sidebar_params, true ); ?>>
 	<?php
-	$can_create_styles = FrmAppHelper::pro_is_installed() && class_exists( 'FrmProStylesPreviewHelper' );
+	$can_create_styles = FrmLoadedProHelper::class_exists( 'FrmProStylesPreviewHelper' );
 	$trigger_params    = array(
 		'id'   => 'frm_new_style_trigger',
 		'href' => '#',

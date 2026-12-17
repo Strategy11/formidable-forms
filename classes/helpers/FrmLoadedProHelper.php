@@ -1,0 +1,134 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	die( 'You are not allowed to call this page directly.' );
+}
+
+/**
+ * Checks for Pro features that only work once Pro has loaded.
+ *
+ * Pro's classes are available whenever Pro is active, but Pro only adds its hooks when the
+ * license is authorized. Without those hooks a Pro method can exist while Pro is not handling
+ * the feature, so Lite should use its own fallback instead.
+ *
+ * License, update and version checks have to work while Pro is not authorized, so they keep
+ * using is_callable() and class_exists() directly.
+ *
+ * @since x.x
+ */
+class FrmLoadedProHelper {
+
+	/**
+	 * Check if a Pro function can be used.
+	 *
+	 * @since x.x
+	 *
+	 * @param array|string $pro_callable The Pro function, such as 'FrmProFormState::get_from_request'.
+	 *
+	 * @return bool
+	 */
+	public static function is_callable( $pro_callable ) {
+		if ( ! FrmAppHelper::pro_is_installed() ) {
+			return false;
+		}
+
+		return is_callable( $pro_callable );
+	}
+
+	/**
+	 * Check if a Pro class can be used.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $pro_class The Pro class name, such as 'FrmProEntriesHelper'.
+	 *
+	 * @return bool
+	 */
+	public static function class_exists( $pro_class ) {
+		if ( ! FrmAppHelper::pro_is_installed() ) {
+			return false;
+		}
+
+		return class_exists( $pro_class );
+	}
+
+	/**
+	 * Check if the Views add-on is installed and loaded through Pro.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	public static function views_is_installed() {
+		if ( ! self::is_callable( 'FrmProAppHelper::views_is_installed' ) ) {
+			return false;
+		}
+
+		return FrmProAppHelper::views_is_installed();
+	}
+
+	/**
+	 * Check if Pro is active but did not load because its license is not authorized.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	public static function is_turned_off_by_license() {
+		if ( ! FrmAppHelper::pro_is_included() ) {
+			return false;
+		}
+
+		return ! FrmAppHelper::pro_is_installed();
+	}
+
+	/**
+	 * Tell a user who can manage the license that this form's Pro fields are turned off.
+	 * Without Pro, fields like Dynamic fields are shown as plain text inputs.
+	 *
+	 * @since x.x
+	 *
+	 * @param stdClass $form The form being shown.
+	 *
+	 * @return void
+	 */
+	public static function maybe_show_turned_off_notice( $form ) {
+		if ( ! self::is_turned_off_by_license() ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'frm_change_settings' ) ) {
+			// Only users who can fix the license see the notice.
+			return;
+		}
+
+		if ( ! self::form_has_pro_field_types( (int) $form->id ) ) {
+			return;
+		}
+
+		$license_url = admin_url( 'admin.php?page=formidable-settings' );
+		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/pro-disabled-notice.php';
+	}
+
+	/**
+	 * Check if a form, or a repeater in it, has a field type that is shown differently without Pro.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $form_id The form ID.
+	 *
+	 * @return bool
+	 */
+	private static function form_has_pro_field_types( $form_id ) {
+		$field_types = array_unique( wp_list_pluck( FrmField::get_all_for_form( $form_id ), 'type' ) );
+
+		foreach ( $field_types as $field_type ) {
+			$lite_field_type = FrmFieldsController::change_type( $field_type );
+
+			if ( $lite_field_type !== $field_type ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}

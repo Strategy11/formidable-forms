@@ -102,7 +102,7 @@ class FrmAbilitiesEntriesController {
 			),
 		);
 
-		if ( FrmAppHelper::pro_is_installed() && class_exists( 'FrmProEntriesHelper' ) ) {
+		if ( FrmLoadedProHelper::class_exists( 'FrmProEntriesHelper' ) ) {
 			$properties['search'] = array(
 				'type'        => 'string',
 				'description' => __( 'Search term to filter entries by field values. Requires form_id.', 'formidable' ),
@@ -338,7 +338,7 @@ class FrmAbilitiesEntriesController {
 
 			$where['form_id'] = (int) $form->id;
 
-			if ( ! empty( $input['search'] ) && FrmAppHelper::pro_is_installed() && class_exists( 'FrmProEntriesHelper' ) ) {
+			if ( ! empty( $input['search'] ) && FrmLoadedProHelper::class_exists( 'FrmProEntriesHelper' ) ) {
 				$search_args = array();
 
 				if ( isset( $where['is_draft'] ) ) {
@@ -603,7 +603,7 @@ class FrmAbilitiesEntriesController {
 
 		// The import value conversions below are Pro field behavior. Without Pro
 		// the values are stored as sent.
-		$include = FrmAppHelper::pro_is_installed() && class_exists( 'FrmProAppHelper' );
+		$include = FrmLoadedProHelper::class_exists( 'FrmProAppHelper' );
 
 		foreach ( $fields as $field ) {
 			if ( $set_meta ) {
@@ -749,7 +749,7 @@ class FrmAbilitiesEntriesController {
 	 * @return void
 	 */
 	private static function format_file_id( &$value, $field ) {
-		if ( FrmAppHelper::pro_is_callable( 'FrmProFileImport::import_attachment' ) && is_object( $field ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProFileImport::import_attachment' ) && is_object( $field ) ) {
 			$_REQUEST['csv_files'] = 1;
 			$value                 = FrmProFileImport::import_attachment( $value, $field );
 		} else {

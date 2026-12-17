@@ -713,7 +713,7 @@ class FrmAbilitiesFieldsController {
 	private static function maybe_create_repeat_form( $prepared, $form_id ) {
 		$is_new_repeater = 'divider' === $prepared['type'] && ! empty( $prepared['field_options']['repeat'] ) && empty( $prepared['field_options']['form_select'] );
 
-		if ( $is_new_repeater && FrmAppHelper::pro_is_callable( 'FrmProField::create_repeat_form' ) ) {
+		if ( $is_new_repeater && FrmLoadedProHelper::is_callable( 'FrmProField::create_repeat_form' ) ) {
 			$prepared['field_options']['form_select'] = FrmProField::create_repeat_form(
 				0,
 				array(

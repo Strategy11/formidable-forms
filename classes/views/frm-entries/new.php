@@ -12,7 +12,7 @@ $error_config_attr = esc_attr( wp_json_encode( FrmFormsHelper::get_error_config_
 ?>
 <div class="frm_forms <?php echo esc_attr( FrmFormsHelper::get_form_style_class( $values ) ); ?>" id="frm_form_<?php echo esc_attr( $form->id ); ?>_container" <?php echo wp_strip_all_tags( apply_filters( 'frm_form_div_attributes', '', $form ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 <?php
-FrmFormsHelper::maybe_show_pro_disabled_notice( $form );
+FrmLoadedProHelper::maybe_show_turned_off_notice( $form );
 
 if ( ! isset( $include_form_tag ) || $include_form_tag ) {
 	?>

@@ -386,7 +386,7 @@ class FrmSettingsController {
 	 * @return void
 	 */
 	public static function maybe_render_currency_selector( $frm_settings ) {
-		if ( FrmAppHelper::pro_is_callable( 'FrmProSettingsController::add_currency_settings' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProSettingsController::add_currency_settings' ) ) {
 			FrmProSettingsController::add_currency_settings();
 			return;
 		}

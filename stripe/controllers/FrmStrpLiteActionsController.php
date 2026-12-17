@@ -81,7 +81,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 
 		// Use the Pro function when there are no Stripe actions.
 		// This is required for other gateways like Authorize.Net.
-		if ( ! $actions && FrmAppHelper::pro_is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
+		if ( ! $actions && FrmLoadedProHelper::is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
 			FrmProCreditCardsController::show_in_form( $field, $field_name, $atts );
 		}
 
@@ -607,7 +607,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 			$script_url = FrmStrpLiteAppHelper::plugin_url() . 'js/frmstrp' . $suffix . '.js';
 		}
 
-		if ( FrmAppHelper::pro_is_installed() && class_exists( 'FrmProStrpLiteController' ) && ( ! $suffix || ! FrmProAppController::has_combo_js_file() ) ) {
+		if ( self::script_needs_pro_script( $suffix ) ) {
 			$dependencies[] = 'formidablepro';
 		}
 
@@ -659,6 +659,24 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 		);
 
 		wp_localize_script( 'formidable-stripe', 'frm_stripe_vars', $stripe_vars );
+	}
+
+	/**
+	 * Check if the Stripe script has to load after Pro's script. That is the case when Pro is
+	 * loaded and its script is a separate file, rather than part of the combined file.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $suffix The script suffix, '.min' or empty.
+	 *
+	 * @return bool
+	 */
+	private static function script_needs_pro_script( $suffix ) {
+		if ( ! FrmLoadedProHelper::class_exists( 'FrmProStrpLiteController' ) ) {
+			return false;
+		}
+
+		return $suffix ? ! FrmProAppController::has_combo_js_file() : true;
 	}
 
 	/**
