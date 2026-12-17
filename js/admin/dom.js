@@ -802,6 +802,10 @@
 			output.append( use );
 			output.classList.add( 'frmsvg' );
 		}
+
+		// A sprite icon has no text alternative, so keep it out of the accessibility tree.
+		// The element that holds the icon provides the accessible name.
+		output.setAttribute( 'aria-hidden', 'true' );
 		return output;
 	}
 

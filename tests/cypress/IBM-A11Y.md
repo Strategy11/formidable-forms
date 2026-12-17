@@ -4,11 +4,10 @@
 `cy.checkIbmAccessibility()`. Each page contains only its reviewed rule allowances.
 An empty object means no confirmed violations are allowed on that page.
 
-The baseline was reviewed from all twelve page scans on October 2, 2026, with
-only Lite active in wp-env on WordPress 7.1.2. It records 51 page/rule allowances
-covering 743 confirmed findings under the existing IBM policy. The WordPress
-sidebar collapse-button issue is identified separately in each affected page's
-reason. The styles editor has its own label/name findings.
+The baseline was first reviewed from twelve page scans on October 2, 2026, with
+only Lite active in wp-env on WordPress 7.1.2. The WordPress sidebar
+collapse-button issue is identified separately in each affected page's reason.
+The styles editor has its own label/name findings.
 
 All IBM rules continue to run under the `IBM_Accessibility` policy in
 `.achecker.yml`. Confirmed `violation` findings fail unless the page allows that
@@ -48,8 +47,8 @@ fixture, for example:
 
 This example describes the format, not an observed dashboard issue. Do not copy
 axe rule IDs or allow potential violations. No command automatically accepts
-findings or rewrites the baseline. Verify all twelve page reports were produced,
-then rerun both specs after reviewing the allowances.
+findings or rewrites the baseline. Verify a report was produced for every page in
+the fixture, then rerun both specs after reviewing the allowances.
 
 Repeated gallery cards and form-row labels depend on live catalog content or
 fixture data. These allowances omit `maxViolations` and record an informational
