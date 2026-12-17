@@ -35,10 +35,13 @@
 	height: 10px;
 }
 
-#frm_adv_info .frm_noallow {
-	display: none;
-}
+#frm_adv_info {
 
-#frm_adv_info #frm-conditionals .frm_noallow {
-	display: block;
+	.frm_noallow {
+		display: none;
+	}
+
+	#frm-conditionals .frm_noallow {
+		display: block;
+	}
 }

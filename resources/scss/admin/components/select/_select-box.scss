@@ -9,25 +9,20 @@
 	background-color: transparent !important;
 }
 
-.wp-list-table input.frm_select_box {
-	text-align: left;
-	font-weight: 400;
-	font-size: inherit !important;
-	border: none;
-	padding: 0 !important;
-	background-color: transparent !important;
-}
+.wp-list-table {
 
-/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
-.wp-list-table input.frm_select_box:focus {
-	outline: none;
-	box-shadow: none;
-}
+	input.frm_select_box {
+		text-align: left;
+		font-weight: 400;
+		font-size: inherit !important;
+		border: none;
+		padding: 0 !important;
+		background-color: transparent !important;
+	}
 
-.wp-list-table .frm_no_items.frm_select_box {
-	text-align: center;
-	font-weight: 700;
-	width: 500px;
-	max-width: 100%;
-	font-size: inherit;
+	/* stylelint-disable-next-line a11y/no-outline-none -- Existing focus style with no visible indicator. Add one, then remove this line. */
+	input.frm_select_box:focus {
+		outline: none;
+		box-shadow: none;
+	}
 }
