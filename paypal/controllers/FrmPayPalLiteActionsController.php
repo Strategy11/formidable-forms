@@ -82,7 +82,7 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 
 		// Use the Pro function when there are no Stripe actions.
 		// This is required for other gateways like Authorize.Net.
-		if ( is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
 			FrmProCreditCardsController::show_in_form( $field, $field_name, $atts );
 		}
 	}
@@ -2862,7 +2862,7 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 		$settings = self::maybe_create_order_data_field( $settings, $form_id, 'paypal_order_email', __( 'PayPal Email', 'formidable' ), 'email' );
 		$settings = self::maybe_create_order_data_field( $settings, $form_id, 'paypal_order_name', __( 'PayPal Name', 'formidable' ), 'name' );
 
-		if ( is_callable( 'FrmProAddressesController::get_country_code' ) ) {
+		if ( FrmLoadedProHelper::is_callable( 'FrmProAddressesController::get_country_code' ) ) {
 			return self::maybe_create_order_data_field( $settings, $form_id, 'paypal_order_address', __( 'PayPal Address', 'formidable' ), 'address' );
 		}
 
