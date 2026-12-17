@@ -1920,6 +1920,9 @@ function frmFrontFormJS() {
 	/**
 	 * Check if an element takes up space on the page, like jQuery's :visible selector.
 	 *
+	 * stripe/js/frmstrp.js has a copy of this function, since this one is not part of the frmFrontForm API.
+	 * Keep the two the same.
+	 *
 	 * @since x.x
 	 *
 	 * @param {HTMLElement} element The element to check.

@@ -7,9 +7,10 @@ import { runInNewContext } from 'node:vm';
 import { parseSync } from '@babel/core';
 
 /*
- * These helpers replace jQuery calls in the frontend scripts. Every expected value below is what
- * jQuery 3.7 (the version WordPress loads) returns for the same markup, so a test failing here
- * means the native code no longer matches the jQuery behavior it replaced.
+ * These helpers replace jQuery calls in the frontend scripts. The tests run them against small fake
+ * DOM objects, not real jQuery. Each expected value follows jQuery 3.7's rules (the version WordPress
+ * loads) for the same markup, so a test failing here likely means the native code no longer matches
+ * the jQuery behavior it replaced.
  */
 
 const FORMIDABLE_SOURCE = readFileSync( new URL( '../../js/formidable.js', import.meta.url ), 'utf8' );
