@@ -15,7 +15,7 @@
 	height: 16px;
 	border: 1px solid var(--grey-300);
 	box-shadow: var(--box-shadow-sm);
-	-webkit-appearance: none;
+	appearance: none;
 }
 
 .frm_wrap input[type="radio"]#{$outside-styler-preview} {
@@ -138,15 +138,18 @@
 	margin-bottom: 10px;
 }
 
-.frm_conf_inline .frm_inner_field_container,
-.frm_conf_inline .frm_inner_conf_container {
-	width: 49%;
-	float: left;
-}
+.frm_conf_inline {
 
-.frm_conf_inline .frm_inner_field_container {
-	margin-right: 2%;
-	clear: both;
+	.frm_inner_field_container,
+	.frm_inner_conf_container {
+		width: 49%;
+		float: left;
+	}
+
+	.frm_inner_field_container {
+		margin-right: 2%;
+		clear: both;
+	}
 }
 
 .frm_inner_field_container > label {
@@ -169,10 +172,10 @@ li.ui-state-default.selected > .frm_inner_field_container > label {
 .frm-drag-fade {
 	background-color: var(--lightest-grey) !important;
 	border-radius: 4px;
-}
 
-.frm-drag-fade * {
-	opacity: 0;
+	* {
+		opacity: 0;
+	}
 }
 
 .frm-dragging .divider_section_only,
@@ -199,10 +202,6 @@ li.ui-state-default.selected > .frm_inner_field_container > label {
 
 .frm_calc_dec {
 	width: 50px;
-}
-
-.frm_ext_sc {
-	display: none;
 }
 
 .frm_long_input {

@@ -2,33 +2,36 @@
  * Base - Headings
  */
 
-.frm-white-body h1#{$outside-styler-preview},
-.frm-white-body h2#{$outside-styler-preview},
-.frm-white-body h3#{$outside-styler-preview},
-.frm-white-body h4#{$outside-styler-preview} {
-	color: var(--grey-900);
-	font-weight: 400;
-	line-height: var(--leading) !important;
-}
+.frm-white-body {
 
-.frm-white-body .wrap h1,
-.frm-white-body h1#{$outside-styler-preview} {
-	font-size: var(--text-xl);
-}
+	h1#{$outside-styler-preview},
+	h2#{$outside-styler-preview},
+	h3#{$outside-styler-preview},
+	h4#{$outside-styler-preview} {
+		color: var(--grey-900);
+		font-weight: 400;
+		line-height: var(--leading) !important;
+	}
 
-.frm-white-body .wrap h2,
-.frm-white-body h2#{$outside-styler-preview} {
-	font-size: var(--text-lg);
-	font-weight: 500;
-}
+	.wrap h1,
+	h1#{$outside-styler-preview} {
+		font-size: var(--text-xl);
+	}
 
-.frm-white-body .wrap h3,
-.frm-white-body h3#{$outside-styler-preview} {
-	font-size: var(--text-md);
-}
+	.wrap h2,
+	h2#{$outside-styler-preview} {
+		font-size: var(--text-lg);
+		font-weight: 500;
+	}
 
-.frm-white-body .wrap h4,
-.frm-white-body h4#{$outside-styler-preview} {
-	font-size: var(--text-sm);
-	font-weight: 500;
+	.wrap h3,
+	h3#{$outside-styler-preview} {
+		font-size: var(--text-md);
+	}
+
+	.wrap h4,
+	h4#{$outside-styler-preview} {
+		font-size: var(--text-sm);
+		font-weight: 500;
+	}
 }
