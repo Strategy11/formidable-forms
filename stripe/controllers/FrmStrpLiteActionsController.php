@@ -81,7 +81,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 
 		// Use the Pro function when there are no Stripe actions.
 		// This is required for other gateways like Authorize.Net.
-		if ( ! $actions && is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
+		if ( ! $actions && FrmAppHelper::pro_is_callable( 'FrmProCreditCardsController::show_in_form' ) ) {
 			FrmProCreditCardsController::show_in_form( $field, $field_name, $atts );
 		}
 
@@ -607,7 +607,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 			$script_url = FrmStrpLiteAppHelper::plugin_url() . 'js/frmstrp' . $suffix . '.js';
 		}
 
-		if ( class_exists( 'FrmProStrpLiteController' ) && ( ! $suffix || ! FrmProAppController::has_combo_js_file() ) ) {
+		if ( FrmAppHelper::pro_is_installed() && class_exists( 'FrmProStrpLiteController' ) && ( ! $suffix || ! FrmProAppController::has_combo_js_file() ) ) {
 			$dependencies[] = 'formidablepro';
 		}
 

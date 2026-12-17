@@ -440,7 +440,7 @@ class FrmFieldCombo extends FrmFieldType {
 			return $errors;
 		}
 
-		if ( class_exists( 'FrmProEntryMeta' ) && FrmProEntryMeta::skip_required_validation( $this->field ) ) {
+		if ( FrmAppHelper::pro_is_callable( 'FrmProEntryMeta::skip_required_validation' ) && FrmProEntryMeta::skip_required_validation( $this->field ) ) {
 			return $errors;
 		}
 

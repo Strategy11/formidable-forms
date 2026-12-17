@@ -34,7 +34,7 @@ class FrmFormState {
 	 * @return void
 	 */
 	public static function set_initial_value( $key, $value ) {
-		if ( is_callable( 'FrmProFormState::set_initial_value' ) ) {
+		if ( FrmAppHelper::pro_is_callable( 'FrmProFormState::set_initial_value' ) ) {
 			// Let Pro handle state.
 			return;
 		}
@@ -97,7 +97,7 @@ class FrmFormState {
 	 * @return void
 	 */
 	public static function maybe_render_state_field( $form ) {
-		if ( is_callable( 'FrmProFormState::maybe_render_state_field' ) ) {
+		if ( FrmAppHelper::pro_is_callable( 'FrmProFormState::maybe_render_state_field' ) ) {
 			// Let Pro handle state when Pro is available.
 			// This way we can also avoid duplicate state fields if Pro isn't up to date.
 			return;

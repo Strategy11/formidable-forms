@@ -93,6 +93,24 @@ class test_FrmAppHelper extends FrmUnitTest {
 		}
 	}
 
+	/**
+	 * @covers FrmAppHelper::pro_is_callable
+	 */
+	public function test_pro_is_callable() {
+		add_filter( 'frm_pro_installed', '__return_false', 99 );
+		$not_loaded = FrmAppHelper::pro_is_callable( 'FrmAppHelper::plugin_url' );
+		remove_filter( 'frm_pro_installed', '__return_false', 99 );
+
+		add_filter( 'frm_pro_installed', '__return_true', 99 );
+		$loaded         = FrmAppHelper::pro_is_callable( 'FrmAppHelper::plugin_url' );
+		$loaded_missing = FrmAppHelper::pro_is_callable( 'FrmProNotARealClass::method' );
+		remove_filter( 'frm_pro_installed', '__return_true', 99 );
+
+		$this->assertFalse( $not_loaded, 'A callable is not usable as Pro when Pro is not loaded.' );
+		$this->assertTrue( $loaded, 'A callable is usable when Pro is loaded.' );
+		$this->assertFalse( $loaded_missing, 'A missing method is not usable even when Pro is loaded.' );
+	}
+
 	public function test_is_formidable_admin() {
 		$page_names = array(
 			'nope'               => false,

@@ -269,7 +269,7 @@ class FrmStylesPreviewHelper {
 			};
 		}
 
-		if ( is_callable( 'FrmProStylesController::get_notes_for_styler_preview' ) ) {
+		if ( FrmAppHelper::pro_is_callable( 'FrmProStylesController::get_notes_for_styler_preview' ) ) {
 			$notes = array_merge( $notes, FrmProStylesController::get_notes_for_styler_preview() );
 		}
 

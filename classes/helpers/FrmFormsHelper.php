@@ -550,7 +550,7 @@ class FrmFormsHelper {
 			return false;
 		}
 
-		if ( ! is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
+		if ( ! FrmAppHelper::pro_is_callable( 'FrmProFieldsHelper::field_on_current_page' ) ) {
 			// Multi-page forms are a Pro feature; in Lite every field is on the only page.
 			return true;
 		}
@@ -1395,6 +1395,51 @@ BEFORE_HTML;
 		} elseif ( $frm_settings->load_style === 'dynamic' ) {
 			FrmStylesController::enqueue_style();
 		}
+	}
+
+	/**
+	 * Tell a user who can manage the license that this form's Pro fields are turned off.
+	 * Pro is active but did not load because its license is not authorized, so fields like
+	 * Dynamic fields are shown as plain text inputs. Visitors only see the plain fields.
+	 *
+	 * @since x.x
+	 *
+	 * @param stdClass $form The form being shown.
+	 *
+	 * @return void
+	 */
+	public static function maybe_show_pro_disabled_notice( $form ) {
+		if ( ! FrmAppHelper::pro_is_included() || FrmAppHelper::pro_is_installed() || ! current_user_can( 'frm_change_settings' ) ) {
+			return;
+		}
+
+		if ( ! self::form_has_pro_field_types( (int) $form->id ) ) {
+			return;
+		}
+
+		$license_url = admin_url( 'admin.php?page=formidable-settings' );
+		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/pro-disabled-notice.php';
+	}
+
+	/**
+	 * Check if a form, or a repeater in it, has a field type that is shown differently without Pro.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $form_id The form ID.
+	 *
+	 * @return bool
+	 */
+	private static function form_has_pro_field_types( $form_id ) {
+		$types = array_unique( wp_list_pluck( FrmField::get_all_for_form( $form_id ), 'type' ) );
+
+		foreach ( $types as $type ) {
+			if ( FrmFieldsController::change_type( $type ) !== $type ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -2549,7 +2594,7 @@ BEFORE_HTML;
 			return true;
 		}
 
-		if ( is_callable( 'FrmProFormState::get_from_request' ) ) {
+		if ( FrmAppHelper::pro_is_callable( 'FrmProFormState::get_from_request' ) ) {
 			$api = FrmProFormState::get_from_request( 'a', 0 );
 
 			if ( $api ) {

@@ -17,7 +17,7 @@ class FrmApplicationsController {
 		$label = __( 'Applications', 'formidable' );
 		$cap   = self::get_required_capability();
 
-		if ( ! current_user_can( $cap ) && is_callable( 'FrmProApplicationsHelper::get_custom_applications_capability' ) ) {
+		if ( ! current_user_can( $cap ) && FrmAppHelper::pro_is_callable( 'FrmProApplicationsHelper::get_custom_applications_capability' ) ) {
 			$custom_applications_cap = FrmProApplicationsHelper::get_custom_applications_capability();
 
 			if ( current_user_can( $custom_applications_cap ) ) {

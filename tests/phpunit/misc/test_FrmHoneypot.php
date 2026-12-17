@@ -37,7 +37,7 @@ class test_FrmHoneypot extends FrmUnitTest {
 			)
 		);
 
-		$state_class = class_exists( 'FrmProFormState' ) ? 'FrmProFormState' : 'FrmFormState';
+		$state_class = FrmAppHelper::pro_is_callable( 'FrmProFormState::set_initial_value' ) ? 'FrmProFormState' : 'FrmFormState';
 		$state_class::set_initial_value( 'honeypot_field_id', $max_field_id ? $max_field_id + 1 : 1 );
 	}
 
@@ -75,7 +75,7 @@ class test_FrmHoneypot extends FrmUnitTest {
 		);
 
 		// The honeypot ID is set after every field exists, the way rendering a form does.
-		$state_class = class_exists( 'FrmProFormState' ) ? 'FrmProFormState' : 'FrmFormState';
+		$state_class = FrmAppHelper::pro_is_callable( 'FrmProFormState::set_initial_value' ) ? 'FrmProFormState' : 'FrmFormState';
 		$state_class::set_initial_value( 'honeypot_field_id', $field_id + 1 );
 		$honeypot_field_id = $this->run_private_method( array( $this->honeypot, 'get_honeypot_field_id' ) );
 		$settings          = FrmAppHelper::get_settings();
