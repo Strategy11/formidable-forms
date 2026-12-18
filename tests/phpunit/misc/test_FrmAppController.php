@@ -435,6 +435,113 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmAppController::maybe_remove_unused_core_styles
+	 *
+	 * @dataProvider unused_core_styles_cases
+	 *
+	 * @param string             $page            The admin page slug.
+	 * @param array<string>|false|null $filter_value The value returned by the frm_unused_core_admin_styles filter, or null to leave it unfiltered.
+	 * @param array<string>      $expect_removed  Handles that should no longer be wp-admin dependencies.
+	 * @param array<string>      $expect_kept     Handles that should still be wp-admin dependencies.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'unused_core_styles_cases' )]
+	public function test_maybe_remove_unused_core_styles( $page, $filter_value, $expect_removed, $expect_kept ) {
+		$saved_deps = $this->reset_wp_admin_style_deps();
+		$saved_get  = $_GET;
+		$_GET       = array( 'page' => $page );
+		$callback   = static function () use ( $filter_value ) {
+			return $filter_value;
+		};
+
+		if ( null !== $filter_value ) {
+			add_filter( 'frm_unused_core_admin_styles', $callback );
+		}
+
+		try {
+			$this->run_private_method( array( 'FrmAppController', 'maybe_remove_unused_core_styles' ) );
+			$deps = wp_styles()->query( 'wp-admin', 'registered' )->deps;
+		} finally {
+			$_GET = $saved_get;
+			wp_styles()->query( 'wp-admin', 'registered' )->deps = $saved_deps;
+			remove_filter( 'frm_unused_core_admin_styles', $callback );
+		}
+
+		foreach ( $expect_removed as $handle ) {
+			$this->assertNotContains( $handle, $deps, 'The "' . $handle . '" style should not load on the "' . $page . '" page.' );
+		}
+
+		foreach ( $expect_kept as $handle ) {
+			$this->assertContains( $handle, $deps, 'The "' . $handle . '" style should still load on the "' . $page . '" page.' );
+		}
+
+		$this->assertSame( array_values( $deps ), $deps, 'The wp-admin dependencies should stay a list.' );
+	}
+
+	/**
+	 * The admin_init hook is what removes the unused core styles, so a Formidable page load skips them.
+	 *
+	 * @covers FrmAppController::admin_init
+	 *
+	 * @return void
+	 */
+	public function test_admin_init_removes_unused_core_styles() {
+		if ( FrmAppHelper::doing_ajax() ) {
+			$this->markTestSkipped( 'Run without ajax' );
+		}
+
+		$saved_deps = $this->reset_wp_admin_style_deps();
+		$saved_get  = $_GET;
+		$_GET       = array( 'page' => 'formidable' );
+
+		try {
+			FrmAppController::admin_init();
+			$deps = wp_styles()->query( 'wp-admin', 'registered' )->deps;
+		} finally {
+			$_GET = $saved_get;
+			wp_styles()->query( 'wp-admin', 'registered' )->deps = $saved_deps;
+		}
+
+		$this->assertNotContains( 'revisions', $deps, 'admin_init should remove the revisions style on Formidable pages.' );
+		$this->assertContains( 'common', $deps, 'admin_init should keep the common style on Formidable pages.' );
+	}
+
+	/**
+	 * Give the wp-admin style its default WordPress dependencies, so earlier admin_init calls in the run cannot hide a removed style.
+	 *
+	 * @return array<string> The wp-admin dependencies before the reset, to put back when the test ends.
+	 */
+	private function reset_wp_admin_style_deps() {
+		$wp_admin_style = wp_styles()->query( 'wp-admin', 'registered' );
+		$default_style  = ( new WP_Styles() )->query( 'wp-admin', 'registered' );
+
+		$this->assertInstanceOf( '_WP_Dependency', $wp_admin_style );
+		$this->assertInstanceOf( '_WP_Dependency', $default_style );
+
+		$saved_deps           = $wp_admin_style->deps;
+		$wp_admin_style->deps = $default_style->deps;
+
+		return $saved_deps;
+	}
+
+	/**
+	 * @return array<string, array{string, array<string>|false|null, array<string>, array<string>}>
+	 */
+	public static function unused_core_styles_cases() {
+		$unused = array( 'about', 'dashboard', 'media', 'nav-menus', 'revisions', 'site-icon', 'themes' );
+		$used   = array( 'common', 'forms', 'admin-menu', 'list-tables', 'edit', 'widgets', 'l10n' );
+
+		return array(
+			'form list'           => array( 'formidable', null, $unused, $used ),
+			'entries'             => array( 'formidable-entries', null, $unused, $used ),
+			'filter keeps all'    => array( 'formidable', array(), array(), array_merge( $unused, $used ) ),
+			'filter not an array' => array( 'formidable', false, array(), array_merge( $unused, $used ) ),
+			'filter removes one'  => array( 'formidable', array( 'revisions' ), array( 'revisions' ), array_merge( array( 'themes', 'media' ), $used ) ),
+			'other plugin page'   => array( 'some-other-plugin', null, array(), array_merge( $unused, $used ) ),
+			'no page parameter'   => array( '', null, array(), array_merge( $unused, $used ) ),
+		);
+	}
+
+	/**
 	 * Formidable modals use js/admin/dialog.js in place of the jQuery UI dialog.
 	 *
 	 * @covers FrmAppController::register_dialog_script
