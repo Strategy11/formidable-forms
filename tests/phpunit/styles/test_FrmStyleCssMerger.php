@@ -195,7 +195,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 		$subfield = ' .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) ';
 		$input    = $subfield . 'input:not(:focus)';
-		$this->assertSame( 1, substr_count( $css, '.with_frm_style.with_frm_style' . $input ) );
+		$this->assertSame( 1, preg_match_all( '/(?:^|})\s*\.with_frm_style' . preg_quote( $input, '/' ) . '/', $css ) );
 		$this->assertStringNotContainsString( '.frm_style_combo-normal.with_frm_style' . $input, $css );
 		$important = preg_quote( '.frm_style_combo-important.with_frm_style' . $input, '/' );
 		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );

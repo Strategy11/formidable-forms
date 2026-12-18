@@ -763,8 +763,7 @@ legend.frm_hidden{
 <?php
 $share_combo_field_rule = ! empty( $merge_style_rules );
 if ( $share_combo_field_rule ) {
-	// Match the specificity of a named style wrapper. Each subfield gets its colors and borders from its own form.
-	$combo_style_class = 'with_frm_style.with_frm_style';
+	$combo_style_class = 'with_frm_style';
 	$combo_important   = '';
 	include __DIR__ . '/_combo_field_validation.css.php';
 }
