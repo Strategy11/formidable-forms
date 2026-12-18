@@ -527,6 +527,9 @@ class Tooltip extends BaseComponent {
 		toggleTouchListeners( true );
 
 		afterTransition( () => {
+			if ( this._isDisposed() ) {
+				return;
+			}
 			const prevHoverState = this._hoverState;
 			this._hoverState = null;
 			if ( HOVER_STATE_OUT === prevHoverState ) {
@@ -546,7 +549,7 @@ class Tooltip extends BaseComponent {
 		toggleTouchListeners( false );
 		this._activeTrigger = {};
 		afterTransition( () => {
-			if ( this._isWithActiveTrigger() ) {
+			if ( this._isDisposed() || this._isWithActiveTrigger() ) {
 				return;
 			}
 			if ( HOVER_STATE_SHOW !== this._hoverState ) {
@@ -631,6 +634,11 @@ class Tooltip extends BaseComponent {
 			this._hoverState = HOVER_STATE_OUT;
 			this.hide();
 		}
+	}
+
+	// The fade ends after dispose when the styler swaps a copy tooltip for a new one, and dispose clears every property.
+	_isDisposed() {
+		return null === this._element;
 	}
 
 	_isWithActiveTrigger() {

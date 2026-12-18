@@ -22,7 +22,8 @@ function installBootstrap() {
 		return;
 	}
 
-	window.bootstrap = { Dropdown, Tooltip, [ INSTALLED ]: true };
+	// Merged, so a page that also loads another plugin's Bootstrap keeps its other components.
+	window.bootstrap = Object.assign( window.bootstrap || {}, { Dropdown, Tooltip, [ INSTALLED ]: true } );
 	initDataApi();
 	initMultiselect();
 }

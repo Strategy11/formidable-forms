@@ -24,6 +24,10 @@ window.eval( readFileSync( require.resolve( 'jquery/dist/jquery.js' ), 'utf8' ) 
 	globalThis[ name ] = 'window' === name ? window : window[ name ];
 } );
 
+// Another plugin's Bootstrap, loaded first, keeps the components this does not replace.
+class OtherModal {}
+window.bootstrap = { Modal: OtherModal };
+
 const { installBootstrap } = require( '../../js/src/admin/bootstrap' );
 installBootstrap();
 
@@ -91,6 +95,7 @@ test( 'installs window.bootstrap and the jQuery plugins once', () => {
 	assert.equal( typeof $.fn.dropdown, 'function' );
 	assert.equal( typeof $.fn.tooltip, 'function' );
 	assert.equal( typeof $.fn.multiselect.Constructor, 'function' );
+	assert.equal( installed.Modal, OtherModal );
 
 	// A second bundle on the same page keeps the first one's classes and instances.
 	installBootstrap();
@@ -266,6 +271,29 @@ test( 'keyboard: Enter and Space open a toggle that is not a button, and Home an
 	assert.equal( link.nextElementSibling.classList.contains( 'show' ), false );
 	keydown( link, ' ' );
 	assert.ok( link.nextElementSibling.classList.contains( 'show' ) );
+} );
+
+test( 'a tooltip disposed while it fades out, as the styler copy button does, throws nothing', async () => {
+	area.innerHTML = '<button type="button" id="tc" title="Copy class">Copy</button>';
+	const trigger = area.querySelector( '#tc' );
+	const errors = [];
+	const onError = event => errors.push( event.error?.message || event.message );
+	window.addEventListener( 'error', onError );
+
+	let tooltip = new window.bootstrap.Tooltip( trigger, { container: 'body', placement: 'top', trigger: 'hover focus' } );
+	trigger.dispatchEvent( new window.MouseEvent( 'mouseover', { bubbles: true } ) );
+	await tick();
+	// The pointer leaves, which starts the fade out, and the styler swaps the tooltip before the fade ends.
+	trigger.dispatchEvent( new window.MouseEvent( 'mouseout', { bubbles: true, relatedTarget: area } ) );
+	tooltip.dispose();
+	trigger.setAttribute( 'title', 'Class copied' );
+	tooltip = new window.bootstrap.Tooltip( trigger, { container: 'body', placement: 'top', trigger: 'hover focus' } );
+	await tick();
+
+	window.removeEventListener( 'error', onError );
+	assert.deepEqual( errors, [] );
+	assert.equal( tooltip.getTitle(), 'Class copied' );
+	tooltip.dispose();
 } );
 
 test( 'keyboard: Escape closes an open tooltip', async () => {
