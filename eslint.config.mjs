@@ -42,7 +42,6 @@ export default [
 			'js/formidable-form-settings.js',
 			'js/formidable-global-settings.js',
 			'js/formidable-import-export.js',
-			'js/bootstrap-multiselect.js',
 			'js/formidable-settings-components.js',
 			'js/formidable-web-components.js',
 			'js/frm_testing_mode.js',

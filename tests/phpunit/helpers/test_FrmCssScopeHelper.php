@@ -517,4 +517,43 @@ class test_FrmCssScopeHelper extends FrmUnitTest {
 
 		$this->assertSame( $nested, $this->helper->nest( $unnested, $this->scope_name ), 'A nest and unnest round trip should not change the CSS.' );
 	}
+
+	/**
+	 * A comment marker inside a quoted string is part of the string, so only real comments are removed.
+	 */
+	public function test_nest_unnest_keep_comment_markers_inside_strings() {
+		$css    = '.a::before { content: "/* x */"; } /* real comment */ .b { content: \'it\\\'s /* y */\'; }';
+		$nested = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( 'content: "/* x */";', $nested );
+		$this->assertStringContainsString( 'content: \'it\\\'s /* y */\';', $nested );
+		$this->assertStringNotContainsString( 'real comment', $nested );
+
+		$unnested = $this->helper->unnest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( 'content: "/* x */";', $unnested );
+		$this->assertStringContainsString( 'content: \'it\\\'s /* y */\';', $unnested );
+		$this->assertStringNotContainsString( 'real comment', $unnested );
+	}
+
+	/**
+	 * A statement at-rule like @import ends at its semicolon, so the rule after it keeps its selector and declarations.
+	 */
+	public function test_nest_unnest_keep_rules_after_statement_at_rules() {
+		$css    = '@charset "utf-8"; @import url("a;b.css") screen; .a { color: red; }';
+		$nested = $this->helper->nest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '@charset "utf-8";', $nested );
+		$this->assertStringContainsString( '@import url("a;b.css") screen;', $nested );
+		$this->assertStringContainsString( '.' . $this->scope_name . ' .a,', $nested );
+		$this->assertStringContainsString( '.a.' . $this->scope_name . ' { color: red; }', $nested );
+
+		$unnested = $this->helper->unnest( $css, $this->scope_name );
+
+		$this->assertStringContainsString( '@import url("a;b.css") screen;', $unnested );
+		$this->assertStringContainsString( '.a { color: red; }', $unnested );
+
+		$round_trip = $this->helper->nest( $this->helper->unnest( $nested, $this->scope_name ), $this->scope_name );
+		$this->assertSame( $nested, $round_trip, 'A nest and unnest round trip should not change the CSS.' );
+	}
 }
