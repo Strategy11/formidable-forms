@@ -715,7 +715,7 @@ class FrmFormsController {
 			return;
 		}
 
-		if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
+		if ( wp_is_block_theme() ) {
 			add_filter( 'body_class', 'FrmFormsController::preview_block_theme_body_classnames' );
 		}
 		self::fallback_when_page_template_part_is_not_supported_by_theme();
@@ -4184,18 +4184,6 @@ class FrmFormsController {
 		}
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/forms-list-settings.php';
-	}
-
-	/**
-	 * @deprecated 4.0
-	 *
-	 * @param array $values
-	 *
-	 * @return void
-	 */
-	public static function create( $values = array() ) {
-		_deprecated_function( __METHOD__, '4.0', 'FrmFormsController::update' );
-		self::update( $values );
 	}
 
 	/**

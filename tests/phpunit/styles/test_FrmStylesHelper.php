@@ -9,6 +9,89 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmStylesHelper::class )]
 class test_FrmStylesHelper extends FrmUnitTest {
 
+	public function test_style_variables_compare_prepared_shape_values() {
+		$defaults = array(
+			'field_shape_type' => 'circle',
+			'border_radius'    => '5px',
+		);
+		$style    = $defaults;
+
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '', ob_get_clean() );
+
+		$style['field_shape_type'] = 'regular';
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '--border-radius:0px;', ob_get_clean() );
+	}
+
+	public function test_css_variable_values_filter_is_diffed_against_defaults() {
+		$filter_calls = 0;
+		$callback     = static function ( $values, $settings ) use ( &$filter_calls ) {
+			++$filter_calls;
+
+			if ( isset( $settings['test_accent'] ) ) {
+				$values['addon-accent'] = $settings['test_accent'];
+			}
+
+			return $values;
+		};
+		add_filter( 'frm_css_variable_values', $callback, 10, 2 );
+
+		$defaults = array(
+			'border_radius' => '5px',
+			'test_accent'   => 'red',
+		);
+		$style    = $defaults;
+
+		ob_start();
+		FrmStylesHelper::output_vars( $style );
+		$standalone = ob_get_clean();
+		$this->assertStringContainsString( '--border-radius:5px;', $standalone );
+		$this->assertStringContainsString( '--addon-accent:red;', $standalone );
+
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '', ob_get_clean() );
+
+		$style['test_accent'] = 'blue';
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '--test-accent:blue;--addon-accent:blue;', ob_get_clean() );
+
+		$filter_calls = 0;
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults, array( 'border_radius' ) );
+		$subset = ob_get_clean();
+		$this->assertSame( 0, $filter_calls );
+		$this->assertStringNotContainsString( 'addon-accent', $subset );
+
+		remove_filter( 'frm_css_variable_values', $callback, 10 );
+	}
+
+	public function test_invalid_css_variable_values_from_filter_are_dropped() {
+		$callback = static function ( $values ) {
+			$values['test-script']  = 'x;{const a=1}';
+			$values['test-array']   = array( 'red' );
+			$values['test-blank']   = '';
+			$values['test-allowed'] = 'green';
+			return $values;
+		};
+		add_filter( 'frm_css_variable_values', $callback );
+
+		ob_start();
+		FrmStylesHelper::output_vars( array( 'border_radius' => '5px' ) );
+		$output = ob_get_clean();
+
+		remove_filter( 'frm_css_variable_values', $callback );
+
+		$this->assertStringContainsString( '--test-allowed:green;', $output );
+		$this->assertStringNotContainsString( 'test-script', $output );
+		$this->assertStringNotContainsString( 'test-array', $output );
+		$this->assertStringNotContainsString( 'test-blank', $output );
+	}
+
 	public function test_get_upload_base() {
 		$base = FrmStylesHelper::get_upload_base();
 		$this->assertArrayHasKey( 'baseurl', $base );
