@@ -24,11 +24,13 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 	public function test_field_alternatives_share_the_style_wrapper() {
 		$merger = new FrmStyleCssMerger();
+
 		foreach ( array( 'a', 'b' ) as $name ) {
 			$prefix = '.frm_style_' . $name . '.with_frm_style .field ';
 			$parts  = array( 'input:not(:focus)', 'select:not(:focus)', '.editor iframe', '.captcha iframe', '.other input:focus' );
 			$css    = $prefix . implode( ',' . $prefix, $parts ) . '{color:red;}';
 			$merger->add_style( 'frm_style_' . $name, $css );
+
 			if ( 'a' === $name ) {
 				$this->assertStringNotContainsString( ':is(', $merger->get_css() );
 			}
@@ -37,6 +39,30 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$prefix   = ':is(.frm_style_a,.frm_style_b).with_frm_style .field ';
 		$expected = $prefix . ':is(input,select):not(:focus),' . $prefix . ':is(.editor,.captcha) iframe,' . $prefix . ".other input:focus{color:red;}\n";
 		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	public function test_input_type_alternatives_keep_focus_and_error_scopes() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$scope = '.' . $class . '.with_frm_style .frm_blank_field ';
+			$merger->add_style( $class, $scope . 'input[type=text],' . $scope . 'input[type=url],' . $scope . 'input[type=email]:focus{color:red;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_blank_field ';
+		$this->assertSame( $scope . 'input:is([type=text],[type=url]),' . $scope . "input[type=email]:focus{color:red;}\n", $merger->get_css() );
+	}
+
+	public function test_loading_button_keeps_its_plain_branch_and_groups_only_states() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$scope = '.' . $class . '.with_frm_style .frm_loading_form .frm_button_submit';
+			$merger->add_style( $class, $scope . ',' . $scope . ':hover,' . $scope . ':active,' . $scope . ':focus{color:transparent !important;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_loading_form .frm_button_submit';
+		$this->assertSame( $scope . ',' . $scope . ":is(:hover,:active,:focus){color:transparent !important;}\n", $merger->get_css() );
 	}
 
 	public function test_repeated_class_only_matches_siblings_with_the_same_style() {
@@ -77,6 +103,86 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$merger->add_style( 'frm_style_b', '.frm_total input{font-size:32px;} .frm_style_b .x{color:red;}' );
 
 		$this->assertSame( 1, substr_count( $merger->get_css(), '.frm_total input{font-size:32px;}' ) );
+	}
+
+	public function test_common_variable_declarations_keep_their_exact_style_scope() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--hover-background:var(--button-background, #4488bb);--font:Arial, sans-serif;--content:"x;y";';
+
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{' . $common . '--variant:' . $name . ';}' );
+		}
+
+		$css = $merger->get_css();
+		$this->assertStringContainsString( '.frm_style_a.with_frm_style,.frm_style_b.with_frm_style,.frm_style_c.with_frm_style{' . $common . '}', $css );
+		$this->assertSame( 1, substr_count( $css, '--hover-background:' ) );
+
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$this->assertStringContainsString( '.frm_style_' . $name . '.with_frm_style{--variant:' . $name . ';}', $css );
+		}
+	}
+
+	public function test_variable_group_preserves_missing_values_and_different_priorities() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-color:var(--field-color, #123456);';
+		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style{' . $common . '--label:red !important;--accent:blue;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b.with_frm_style{' . $common . '--label:red;}' );
+
+		$this->assertSame(
+			'.frm_style_a.with_frm_style,.frm_style_b.with_frm_style{' . $common . "}\n"
+			. ".frm_style_a.with_frm_style{--label:red !important;--accent:blue;}\n"
+			. ".frm_style_b.with_frm_style{--label:red;}\n",
+			$merger->get_css()
+		);
+	}
+
+	public function test_variable_fallback_declarations_stay_in_order() {
+		$merger  = new FrmStyleCssMerger();
+		$common  = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-border:1px solid var(--border-color, #cccccc);';
+		$common .= '--shared-shadow:0 1px 2px rgba(0, 0, 0, 0.15);';
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{' . $common . '--color:red !important;--color:blue;--name:' . $name . ';}' );
+		}
+
+		$css = $merger->get_css();
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$this->assertStringContainsString( '.frm_style_' . $name . '.with_frm_style{' . $common . '--color:red !important;--color:blue;--name:' . $name . ';}', $css );
+		}
+		$this->assertStringNotContainsString( ',.frm_style_b.with_frm_style{', $css );
+	}
+
+	public function test_variable_blocks_with_escapes_keep_their_original_form() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-border:1px solid var(--border-color, #cccccc);';
+		$bodies = array();
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			// The escaped quote keeps the rest of the block inside one string value.
+			$bodies[ $name ] = '.' . $class . '.with_frm_style{' . $common . '--content:"x\\";--name:' . $name . ';--end:\\"";}';
+			$merger->add_style( $class, $bodies[ $name ] );
+		}
+
+		$css = $merger->get_css();
+
+		foreach ( $bodies as $body ) {
+			$this->assertStringContainsString( $body, $css );
+		}
+	}
+
+	public function test_variable_group_is_skipped_when_it_is_not_shorter() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style{--a:1;--b:x;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b.with_frm_style{--a:1;--b:y;}' );
+
+		$this->assertSame(
+			".frm_style_a.with_frm_style{--a:1;--b:x;}\n.frm_style_b.with_frm_style{--a:1;--b:y;}\n",
+			$merger->get_css()
+		);
 	}
 
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {
@@ -180,6 +286,159 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 		$this->assertStringContainsString( $both_styles . ' .frm_form_field.frm_left_container{', $css );
 		$this->assertStringNotContainsString( '.frm_style_merge-test.with_frm_style .frm_form_field.frm_left_container', $css );
+	}
+
+	public function test_combo_validation_shares_normal_css_and_scopes_important_css() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array(
+			'combo-normal'    => 0,
+			'combo-important' => 1,
+		) as $name => $important ) {
+			$settings['important_style'] = $important;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => $name,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$subfield = ' .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) ';
+		$input    = $subfield . 'input:not(:focus)';
+		$this->assertSame( 1, preg_match_all( '/(?:^|})\s*\.with_frm_style' . preg_quote( $input, '/' ) . '/', $css ) );
+		$this->assertStringNotContainsString( '.frm_style_combo-normal.with_frm_style' . $input, $css );
+		$important = preg_quote( '.frm_style_combo-important.with_frm_style' . $input, '/' );
+		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );
+	}
+
+	public function test_combo_validation_use_one_important_rule_when_all_styles_are_important() {
+		$frm_style                   = $this->getMockBuilder( FrmStyle::class )->onlyMethods( array( 'get_all' ) )->getMock();
+		$default                     = ( new FrmStyle() )->get_default_style();
+		$settings                    = $default->post_content;
+		$settings['important_style'] = 1;
+		$default->post_content       = $settings;
+		$other                       = clone $default;
+		$other->menu_order           = 0;
+		$other->post_name            = 'also-important';
+		$frm_style->expects( $this->atLeastOnce() )->method( 'get_all' )->willReturn( array( $default, $other ) );
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selector = '.frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) select:not(:focus)';
+		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
+		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
+		$this->assertSame( '!important', $matches[1][0] );
+		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+	}
+
+	public function test_control_styles_share_normal_declarations_and_keep_important_overrides() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array( 'ordinary', 'important' ) as $priority ) {
+			$settings['important_style'] = 'important' === $priority;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => 'control-' . $priority,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$shared_rules = array(
+			array(
+				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_data_container,',
+				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_opt_container{',
+				'display:inline;',
+			),
+			array( '.with_frm_style .frm_pos_right{', 'display:inline;', 'width:var(--width);' ),
+			array( '.with_frm_style .frm_none_container .frm_primary_label,', '.with_frm_style .frm_pos_none{', 'display:none;' ),
+			array( '.with_frm_style input::placeholder,', '.with_frm_style textarea::placeholder{', 'color:var(--text-color-disabled);' ),
+			array( '.with_frm_style .frm_default,', '.with_frm_style input.frm_default,', '.with_frm_style textarea.frm_default,', '.with_frm_style select.frm_default,' ),
+		);
+
+		foreach ( $shared_rules as $parts ) {
+			$quoted  = array_map(
+				static function ( $part ) {
+					return str_replace( '\\{', '\\s*\\{', preg_quote( $part, '/' ) );
+				},
+				$parts
+			);
+			$pattern = '/(?:^|\})\s*' . implode( '\s*', $quoted ) . '/';
+			$this->assertSame( 1, preg_match_all( $pattern, $css ), 'Expected one shared rule starting with ' . $parts[0] );
+		}
+		$this->assertSame( 1, preg_match_all( '/,\s*\.with_frm_style \.placeholder\s*\{\s*color:var\(--text-color-disabled\);/', $css ) );
+
+		$selectors = array(
+			'input::placeholder',
+			'input.frm_default',
+			'.frm_pos_right',
+			'.frm_pos_none',
+			'.frm_inline_container.frm_dynamic_select_container .frm_data_container',
+		);
+
+		foreach ( $selectors as $selector ) {
+			$this->assertStringNotContainsString( '.frm_style_control-ordinary.with_frm_style ' . $selector, $css );
+		}
+
+		$pattern = '/\.frm_style_control-important\.with_frm_style textarea::placeholder\s*\{\s*color:var\(--text-color-disabled\) !important;/';
+		$this->assertMatchesRegularExpression( $pattern, $css );
+	}
+
+	public function test_control_styles_use_one_important_rule_when_all_styles_are_important() {
+		$frm_style                   = $this->getMockBuilder( FrmStyle::class )->onlyMethods( array( 'get_all' ) )->getMock();
+		$default                     = ( new FrmStyle() )->get_default_style();
+		$settings                    = $default->post_content;
+		$settings['important_style'] = 1;
+		$default->post_content       = $settings;
+		$other                       = clone $default;
+		$other->menu_order           = 0;
+		$other->post_name            = 'also-important';
+		$frm_style->expects( $this->atLeastOnce() )->method( 'get_all' )->willReturn( array( $default, $other ) );
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selector = 'textarea::placeholder';
+		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
+		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
+		$this->assertSame( '!important', $matches[1][0] );
+		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
 	}
 
 	public function test_theme_css_included_directly_is_not_merged() {
@@ -361,6 +620,24 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$expected .= ".frm_style_b .frm_section_heading{margin-top:10px}\n";
 
 		$this->assertSame( $expected, $merger->get_css(), 'The unscoped rule from style b should be printed after the style a rule it competes with.' );
+	}
+
+	public function test_inline_margin_keeps_the_two_wrapper_patterns_separate() {
+		$merger = new FrmStyleCssMerger();
+
+		foreach ( array( 'a', 'b' ) as $style ) {
+			$class = 'frm_style_' . $style;
+			$first = '.' . $class . '.with_frm_style.frm_inline_form .frm_submit ';
+			$other = '.' . $class . '.with_frm_style .frm_submit.frm_inline_submit ';
+			// The inline-submit class is on the submit container in the second pair.
+			$merger->add_style( $class, $first . 'input,' . $first . 'button,' . $other . 'input,' . $other . 'button{margin:0 !important;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style';
+		$this->assertSame(
+			$scope . '.frm_inline_form .frm_submit :is(input,button),' . $scope . " .frm_submit.frm_inline_submit :is(input,button){margin:0 !important;}\n",
+			$merger->get_css()
+		);
 	}
 
 	public function test_merging_can_be_turned_off() {

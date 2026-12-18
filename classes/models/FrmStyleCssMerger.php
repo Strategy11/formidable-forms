@@ -735,16 +735,113 @@ class FrmStyleCssMerger {
 				$groups[ $rule['body'] ]['classes'][] = '.' . $rule['class'];
 			}
 
-			foreach ( $groups as $body => $group ) {
+			if ( count( $groups ) > 1 && self::PLACEHOLDER . '.with_frm_style' === reset( $groups )['selector'] ) {
+				$groups = self::share_variable_declarations( $groups );
+			}
+
+			foreach ( $groups as $group ) {
 				$selector  = self::class_selector( $group['selector'], $group['classes'] );
 				$entries[] = array(
 					'context' => $group['context'],
-					'rule'    => $selector . '{' . $body . '}',
+					'rule'    => $selector . '{' . $group['body'] . '}',
 				);
 			}
 		}//end foreach
 
 		return self::entries_to_css( $entries );
+	}
+
+	/**
+	 * Factor declarations common to consecutive named-style blocks at the same cascade position.
+	 * Small batches bound the selector list and keep local similarities between styles.
+	 *
+	 * @param array $groups Groups with the same selector template and at-rule context.
+	 * @return array
+	 */
+	private static function share_variable_declarations( $groups ) {
+		$result = array();
+		foreach ( array_chunk( $groups, 4 ) as $batch ) {
+			array_push( $result, ...self::compact_variable_batch( $batch ) );
+		}
+
+		return $result;
+	}
+
+	/**
+	 * @param array $batch Consecutive style groups.
+	 * @return array
+	 */
+	private static function compact_variable_batch( $batch ) {
+		if ( count( $batch ) < 2 ) {
+			return $batch;
+		}
+
+		$variables = array();
+		$selectors = array();
+		foreach ( $batch as $group ) {
+			if ( 1 !== count( $group['classes'] ) || ! preg_match( '/^\.[a-zA-Z_][\w-]*$/D', $group['classes'][0] ) ) {
+				return $batch;
+			}
+
+			$values = self::get_variable_declarations( $group['body'] );
+			if ( ! $values ) {
+				return $batch;
+			}
+
+			$variables[] = $values;
+			$selectors[] = $group['classes'][0] . '.with_frm_style';
+		}
+
+		$common = array_intersect_assoc( ...$variables );
+		if ( ! $common ) {
+			return $batch;
+		}
+
+		$shared             = $batch[0];
+		$shared['selector'] = implode( ',', $selectors );
+		$shared['body']     = implode( '', $common );
+		$result             = array( $shared );
+		$saved              = ( count( $batch ) - 1 ) * strlen( $shared['body'] ) - strlen( $shared['selector'] ) - 3;
+
+		foreach ( $batch as $index => $group ) {
+			$group['body'] = implode( '', array_diff_key( $variables[ $index ], $common ) );
+			if ( '' === $group['body'] ) {
+				$saved += strlen( $selectors[ $index ] ) + 3;
+			} else {
+				$result[] = $group;
+			}
+		}
+
+		return $saved > 0 ? $result : $batch;
+	}
+
+	/**
+	 * Preserve the serialized value, including priority and significant whitespace.
+	 * Repeated names, escapes and mixed declaration blocks retain their original CSS.
+	 *
+	 * @param string $body CSS declarations.
+	 * @return array<string,string>
+	 */
+	private static function get_variable_declarations( $body ) {
+		if ( ! str_starts_with( $body, '--' ) || ! str_ends_with( $body, ';' ) || str_contains( $body, '\\' ) ) {
+			return array();
+		}
+
+		$variables    = array();
+		$declarations = FrmCssSelectorHelper::split_declarations( $body );
+		if ( '' !== array_pop( $declarations ) ) {
+			return array();
+		}
+
+		foreach ( $declarations as $declaration ) {
+			if ( ! preg_match( '/^(--[a-zA-Z0-9_-]+):/', $declaration, $match ) || isset( $variables[ $match[1] ] ) ) {
+				return array();
+			}
+
+			$variables[ $match[1] ] = $declaration . ';';
+		}
+
+		return $variables;
 	}
 
 	/**
@@ -827,15 +924,24 @@ class FrmStyleCssMerger {
 		$original_count = count( $parts );
 		$groups         = array();
 		// Limit the ancestor to a style wrapper and ordinary class selectors used by the field templates.
-		$ancestor = '^(\x00\.with_frm_style(?: (?:> )?\.[\w-]+(?::not\(\.[\w-]+\))?)* )';
-		$pattern  = '~' . $ancestor . '(?|(input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
+		$ancestor = '^(\x00\.with_frm_style(?:\.frm_inline_form)?(?: (?:> )?(?:\.[\w-]+)+(?::not\(\.[\w-]+\))?)* )';
+		$pattern  = '~' . $ancestor . '(?|(button|input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
+
+		// The type selector and any interaction state stay outside the equal-specificity attribute alternatives.
+		$input_type = '~' . $ancestor . 'input(\[type=[a-z]+\])((?::(?:focus|hover|active))?)$~D';
+
+		// Group interaction states only on the same button target and within the original declaration block.
+		$button_state = '~^(\x00\.with_frm_style (?:\.frm-edit-page-btn|input\[type=submit\]|\.frm_submit (?:input\[type=button\]|button)'
+		. '|\.frm_loading_prev \.frm_prev_page|\.frm_loading_form \.frm_button_submit))(:hover|:active|:focus)$~D';
 
 		foreach ( $parts as $index => $part ) {
-			if ( ! preg_match( $pattern, $part, $matches ) ) {
+			if ( preg_match( $input_type, $part, $matches ) ) {
+				$matches[1] .= 'input';
+			} elseif ( ! preg_match( $pattern, $part, $matches ) && ! preg_match( $button_state, $part, $matches ) ) {
 				continue;
 			}
 
-			$template                      = $matches[1] . '%s' . $matches[3];
+			$template                      = $matches[1] . '%s' . ( $matches[3] ?? '' );
 			$groups[ $template ][ $index ] = $matches[2];
 		}
 

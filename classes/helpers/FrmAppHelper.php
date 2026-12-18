@@ -5304,6 +5304,76 @@ class FrmAppHelper {
 	}
 
 	/**
+	 * Prints an icon button that copies a shortcode to the clipboard.
+	 *
+	 * The formidable_admin script handles the click on every Formidable admin screen. It copies
+	 * the shortcode, swaps the copy icon for a check mark, changes the tooltip to the copied label,
+	 * and announces the copied label to screen readers. Print the shortcode itself next to the
+	 * button, for example in a code element, since the button only shows an icon.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $shortcode The text to copy, usually a shortcode like [formidable id=5].
+	 * @param array  $args {
+	 *     Optional. Button settings.
+	 *
+	 *     @type string $label        Accessible name, also shown as the tooltip. Default 'Copy shortcode'.
+	 *     @type string $copied_label Accessible name and tooltip after a successful copy. Default 'Copied!'.
+	 *     @type string $class        Extra classes for the button, separated by spaces. Default empty.
+	 * }
+	 *
+	 * @return void
+	 */
+	public static function copy_shortcode_button( $shortcode, $args = array() ) {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'label'        => __( 'Copy shortcode', 'formidable' ),
+				'copied_label' => __( 'Copied!', 'formidable' ),
+				'class'        => '',
+			)
+		);
+
+		$button_atts = array(
+			'type'              => 'button',
+			'class'             => trim( 'frm-copy-shortcode button-link ' . $args['class'] ),
+			'data-frm-copy'     => $shortcode,
+			'data-copied-label' => $args['copied_label'],
+			'aria-label'        => $args['label'],
+		);
+		// phpcs:disable Generic.WhiteSpace.ScopeIndent
+		?>
+		<button<?php self::array_to_html_params( $button_atts, true ); ?>>
+			<svg class="frmsvg frm_svg14 frm-copy-shortcode-icon frm-copy-shortcode-icon--copy" aria-hidden="true" focusable="false">
+				<use href="#frm_clone_icon"></use>
+			</svg>
+			<svg class="frmsvg frm_svg14 frm-copy-shortcode-icon frm-copy-shortcode-icon--check" aria-hidden="true" focusable="false">
+				<use href="#frm_checkmark_icon"></use>
+			</svg>
+		</button>
+		<?php
+		// phpcs:enable Generic.WhiteSpace.ScopeIndent
+	}
+
+	/**
+	 * Gets the markup of a copy shortcode button instead of printing it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $shortcode The text to copy.
+	 * @param array  $args      Button settings. See copy_shortcode_button().
+	 *
+	 * @return string
+	 */
+	public static function get_copy_shortcode_button( $shortcode, $args = array() ) {
+		return self::clip(
+			function () use ( $shortcode, $args ) {
+				self::copy_shortcode_button( $shortcode, $args );
+			}
+		);
+	}
+
+	/**
 	 * Builds the attribute(s) a tooltip trigger needs for its text.
 	 *
 	 * On the form builder page, and in the `frm_load_field` ajax request that fills in its

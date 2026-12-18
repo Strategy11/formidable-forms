@@ -948,6 +948,8 @@ class FrmAppController {
 			// Required in WP versions older than 5.7
 			'wp-hooks',
 			'formidable_dom',
+			// Announces copied shortcodes to screen readers.
+			'wp-a11y',
 		);
 
 		if ( self::page_has_embed_modal( $page ) ) {

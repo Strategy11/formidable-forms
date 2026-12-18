@@ -324,6 +324,7 @@ class test_FrmAppController extends FrmUnitTest {
 
 		$has_autocomplete = in_array( 'jquery-ui-autocomplete', $dependencies, true ) || in_array( 'formidable_embed', $dependencies, true );
 		$this->assertSame( $expect_autocomplete, $has_autocomplete, 'jQuery UI autocomplete was loaded on the wrong screen.' );
+		$this->assertContains( 'wp-a11y', $dependencies, 'Copy shortcode buttons announce through wp.a11y on every screen.' );
 	}
 
 	/**
