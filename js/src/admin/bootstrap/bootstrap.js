@@ -6,17 +6,17 @@
  */
 
 /**
- * Only what Formidable and its add-ons use is kept. Dropdowns: the data-bs-toggle="dropdown" data API,
- * data-bs-display="static", the --bs-position: end menu alignment and the show/shown/hide/hidden
- * events. Tooltips: the placement, container, title and trigger options, and the show, hide and
- * dispose methods. Both keep getInstance, getOrCreateInstance and their jQuery plugin. They add the
- * same classes, attributes and inline styles as Bootstrap 5.0.2.
+ * Only what Formidable and its add-ons use is kept. Dropdowns: the data-bs-toggle="dropdown" data API
+ * and the show/shown/hide/hidden events. Tooltips: the placement, container, title and trigger options,
+ * and the show, hide and dispose methods. Both keep getInstance, getOrCreateInstance and their jQuery
+ * plugin, and add the same classes and attributes as Bootstrap 5.0.2. Menus and tooltips are fixed to
+ * the viewport by ./position, so a scrolling or overflow: hidden ancestor never cuts them off.
  *
  * Added for keyboard users: Enter and Space open a dropdown toggle that is not a button, Home and End
  * move to the first and last menu item, and Escape closes an open tooltip.
  */
 
-const { createPopper } = require( './popper' );
+const { positionPopup } = require( './position' );
 
 const CLASS_NAME_SHOW = 'show';
 const CLASS_NAME_FADE = 'fade';
@@ -228,10 +228,9 @@ const openDropdowns = new Set();
 class Dropdown extends BaseComponent {
 	static NAME = 'dropdown';
 
-	constructor( element, config ) {
+	constructor( element ) {
 		super( element );
-		this._popper = null;
-		this._display = config?.display || this._element.dataset.bsDisplay || 'dynamic';
+		this._position = null;
 		this._menu = this._getMenuElement();
 		this._on( 'click', event => {
 			event.preventDefault();
@@ -257,14 +256,10 @@ class Dropdown extends BaseComponent {
 			return;
 		}
 
-		if ( 'static' === this._display ) {
-			this._menu.setAttribute( 'data-bs-popper', 'static' );
-		} else {
-			this._popper = createPopper( this._element, this._menu, {
-				placement: this._getPlacement(),
-				offset: [ 0, 2 ],
-			} );
-		}
+		this._position = positionPopup( this._element, this._menu, {
+			placement: this._getPlacement(),
+			distance: 2,
+		} );
 
 		toggleTouchListeners( true );
 		this._element.focus();
@@ -284,7 +279,7 @@ class Dropdown extends BaseComponent {
 
 	dispose() {
 		openDropdowns.delete( this );
-		this._popper?.destroy();
+		this._position?.destroy();
 		super.dispose();
 	}
 
@@ -295,11 +290,10 @@ class Dropdown extends BaseComponent {
 
 		openDropdowns.delete( this );
 		toggleTouchListeners( false );
-		this._popper?.destroy();
+		this._position?.destroy();
 		this._menu.classList.remove( CLASS_NAME_SHOW );
 		this._element.classList.remove( CLASS_NAME_SHOW );
 		this._element.setAttribute( 'aria-expanded', 'false' );
-		this._menu.removeAttribute( 'data-bs-popper' );
 		trigger( this._element, 'hidden.bs.dropdown', relatedTarget );
 	}
 
@@ -312,11 +306,16 @@ class Dropdown extends BaseComponent {
 		return null;
 	}
 
-	// Menus open below their toggle, lined up with its start, or with its end when the CSS sets --bs-position: end.
+	// Menus open below their toggle, lined up with the edge their dropdown-menu-left or -right class names, else with its start.
 	_getPlacement() {
-		// Trimmed because custom properties can include spaces.
-		const isEnd = 'end' === getComputedStyle( this._menu ).getPropertyValue( '--bs-position' ).trim();
-		return isEnd === isRTL() ? 'bottom-start' : 'bottom-end';
+		const { classList } = this._menu;
+		if ( classList.contains( 'dropdown-menu-left' ) ) {
+			return 'bottom-start';
+		}
+		if ( classList.contains( 'dropdown-menu-right' ) || isRTL() ) {
+			return 'bottom-end';
+		}
+		return 'bottom-start';
 	}
 
 	_selectMenuItem( { key, target } ) {
@@ -453,7 +452,7 @@ class Tooltip extends BaseComponent {
 		const { dataset } = this._element;
 		this._hoverState = '';
 		this._activeTrigger = {};
-		this._popper = null;
+		this._position = null;
 		this._config = {
 			placement: dataset.bsPlacement || 'top',
 			title: dataset.bsTitle || '',
@@ -469,7 +468,7 @@ class Tooltip extends BaseComponent {
 	dispose() {
 		shownTooltips.delete( this );
 		this.tip?.remove();
-		this._popper?.destroy();
+		this._position?.destroy();
 		super.dispose();
 	}
 
@@ -505,20 +504,14 @@ class Tooltip extends BaseComponent {
 			this._config.container.append( tip );
 		}
 
-		if ( this._popper ) {
-			this._popper.update();
+		if ( this._position ) {
+			this._position.update();
 		} else {
-			this._popper = createPopper( this._element, tip, {
+			this._position = positionPopup( this._element, tip, {
 				placement,
-				offset: [ 0, 0 ],
 				fallbackPlacements: TOOLTIP_FALLBACK_PLACEMENTS,
 				arrow: '.tooltip-arrow',
-				onUpdate: state => this._handlePopperPlacementChange( state ),
-				onFirstUpdate: state => {
-					if ( state.options.placement !== state.placement ) {
-						this._handlePopperPlacementChange( state );
-					}
-				},
+				onUpdate: used => this._handlePlacementChange( used ),
 			} );
 		}
 
@@ -539,7 +532,7 @@ class Tooltip extends BaseComponent {
 	}
 
 	hide() {
-		if ( ! this._popper ) {
+		if ( ! this._position ) {
 			return;
 		}
 
@@ -557,8 +550,8 @@ class Tooltip extends BaseComponent {
 			}
 			this._cleanTipClass();
 			this._element.removeAttribute( 'aria-describedby' );
-			this._popper?.destroy();
-			this._popper = null;
+			this._position?.destroy();
+			this._position = null;
 		}, tip );
 		this._hoverState = '';
 	}
@@ -650,9 +643,9 @@ class Tooltip extends BaseComponent {
 		[ ...tip.classList ].filter( className => className.startsWith( 'bs-tooltip' ) ).forEach( className => tip.classList.remove( className ) );
 	}
 
-	_handlePopperPlacementChange( state ) {
+	_handlePlacementChange( placement ) {
 		this._cleanTipClass();
-		this._addAttachmentClass( this._getAttachment( state.placement ) );
+		this._addAttachmentClass( this._getAttachment( placement ) );
 	}
 }
 

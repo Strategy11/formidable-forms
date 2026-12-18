@@ -182,8 +182,7 @@ test( 'tooltip moves the title and adds aria-label only to elements without text
 
 test( 'dropdown opens from its toggle, closes on an outside click and on Escape, and honors a prevented show', async () => {
 	area.innerHTML = '<div class="dropdown"><button type="button" id="dd" data-bs-toggle="dropdown">Open</button><div class="dropdown-menu"><a class="dropdown-item" href="#">One</a></div></div>' +
-		'<div class="dropdown"><button type="button" id="dds" data-bs-toggle="dropdown" data-bs-display="static">Static</button><div class="dropdown-menu"><a class="dropdown-item" href="#">Two</a></div></div>' +
-		'<p id="outside">Outside</p>';
+				'<p id="outside">Outside</p>';
 	const toggle = area.querySelector( '#dd' );
 	const menu = toggle.nextElementSibling;
 	const events = [];
@@ -202,13 +201,13 @@ test( 'dropdown opens from its toggle, closes on an outside click and on Escape,
 	assert.equal( toggle.getAttribute( 'aria-expanded' ), 'false' );
 	assert.deepEqual( events.splice( 0 ), [ 'jq hide', 'native hide.bs.dropdown', 'jq hidden', 'native hidden.bs.dropdown' ] );
 
-	// The static display leaves Popper out.
-	const staticToggle = area.querySelector( '#dds' );
-	staticToggle.click();
-	assert.equal( staticToggle.nextElementSibling.getAttribute( 'data-bs-popper' ), 'static' );
-	staticToggle.dispatchEvent( new window.KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true, cancelable: true } ) );
-	assert.equal( staticToggle.nextElementSibling.classList.contains( 'show' ), false );
-	assert.equal( staticToggle.nextElementSibling.hasAttribute( 'data-bs-popper' ), false );
+	// Escape closes it and clears the position styles.
+	toggle.click();
+	await tick();
+	assert.equal( menu.style.position, 'fixed' );
+	toggle.dispatchEvent( new window.KeyboardEvent( 'keydown', { key: 'Escape', bubbles: true, cancelable: true } ) );
+	assert.equal( menu.classList.contains( 'show' ), false );
+	assert.equal( menu.getAttribute( 'style' ), '' );
 
 	// A jQuery handler that prevents show keeps the menu closed.
 	$( toggle ).one( 'show.bs.dropdown', event => event.preventDefault() );
@@ -230,6 +229,107 @@ function markItemsVisible( menu ) {
 	} );
 	return items;
 }
+
+// jsdom has no layout, so the tests give the viewport, the trigger and the popup their sizes.
+const { positionPopup } = require( '../../js/src/admin/bootstrap/position' );
+Object.defineProperty( window.document.documentElement, 'clientWidth', { value: 1000, configurable: true } );
+Object.defineProperty( window.document.documentElement, 'clientHeight', { value: 600, configurable: true } );
+const toRect = ( left, top, width, height ) => ( { left, top, width, height, right: left + width, bottom: top + height, x: left, y: top } );
+
+// The popup's rect follows the translate the positioner writes, as it would in a browser.
+function stubPopup( popup, width, height ) {
+	popup.getBoundingClientRect = () => {
+		const match = popup.style.transform.match( /translate\(([-\d.]+)px, ([-\d.]+)px\)/ );
+		return toRect( match ? Number( match[ 1 ] ) : 0, match ? Number( match[ 2 ] ) : 0, width, height );
+	};
+}
+
+const translateOf = popup => popup.style.transform;
+const flush = () => new Promise( resolve => window.queueMicrotask( resolve ) );
+
+test( 'popups are fixed below their trigger, flip and slide to stay on screen, and follow scrolling', async () => {
+	area.innerHTML = '<div id="scroller"><button type="button" id="pt">Open</button><div id="pp">Menu</div></div>';
+	const trigger = area.querySelector( '#pt' );
+	const popup = area.querySelector( '#pp' );
+	const scroller = trigger.parentElement;
+	let triggerRect = toRect( 100, 100, 80, 30 );
+	trigger.getBoundingClientRect = () => triggerRect;
+	stubPopup( popup, 200, 150 );
+
+	const placements = [];
+	const instance = positionPopup( trigger, popup, { placement: 'bottom-start', distance: 2, onUpdate: placement => placements.push( placement ) } );
+	await flush();
+	assert.equal( popup.style.position, 'fixed' );
+	assert.equal( popup.style.width, '200px' );
+	assert.equal( translateOf( popup ), 'translate(100px, 132px)' );
+
+	// Near the bottom of the viewport, it opens above.
+	triggerRect = toRect( 100, 500, 80, 30 );
+	scroller.dispatchEvent( new window.Event( 'scroll' ) );
+	await flush();
+	assert.equal( translateOf( popup ), 'translate(100px, 348px)' );
+	assert.equal( placements.at( -1 ), 'top-start' );
+
+	// Near the right edge, it lines up with the trigger's right edge instead.
+	triggerRect = toRect( 900, 100, 80, 30 );
+	window.document.dispatchEvent( new window.Event( 'scroll' ) );
+	await flush();
+	assert.equal( translateOf( popup ), 'translate(780px, 132px)' );
+	assert.equal( placements.at( -1 ), 'bottom-end' );
+
+	// When neither alignment fits, as for a trigger partly off screen, it slides to stay on screen.
+	stubPopup( popup, 400, 150 );
+	triggerRect = toRect( 820, 100, 200, 30 );
+	window.dispatchEvent( new window.Event( 'resize' ) );
+	await flush();
+	assert.equal( translateOf( popup ), 'translate(600px, 132px)' );
+
+	// Scrolled out of its panel, the trigger takes its popup out of sight with it.
+	scroller.style.overflowY = 'auto';
+	scroller.getBoundingClientRect = () => toRect( 0, 200, 1000, 300 );
+	window.document.dispatchEvent( new window.Event( 'scroll' ) );
+	await flush();
+	assert.equal( popup.style.visibility, 'hidden' );
+	triggerRect = toRect( 820, 250, 200, 30 );
+	window.document.dispatchEvent( new window.Event( 'scroll' ) );
+	await flush();
+	assert.equal( popup.style.visibility, '' );
+
+	instance.destroy();
+	assert.equal( popup.getAttribute( 'style' ), '' );
+	window.document.dispatchEvent( new window.Event( 'scroll' ) );
+	await flush();
+	assert.equal( popup.getAttribute( 'style' ), '' );
+} );
+
+test( 'a tooltip flips to a side that fits and points its arrow at the trigger', async () => {
+	area.innerHTML = '<span id="tt" title="Tip">?</span>';
+	const trigger = area.querySelector( '#tt' );
+	trigger.getBoundingClientRect = () => toRect( 300, 5, 20, 20 );
+	const tooltip = new window.bootstrap.Tooltip( trigger );
+	tooltip.show();
+	const tip = tooltip.getTipElement();
+	stubPopup( tip, 100, 30 );
+	await flush();
+
+	// No room above the trigger, so it goes on the right, the next fallback.
+	assert.ok( tip.classList.contains( 'bs-tooltip-end' ) );
+	assert.equal( tip.classList.contains( 'bs-tooltip-top' ), false );
+	assert.equal( translateOf( tip ), 'translate(320px, 0px)' );
+	tooltip.dispose();
+
+	trigger.getBoundingClientRect = () => toRect( 300, 200, 20, 20 );
+	const second = new window.bootstrap.Tooltip( trigger );
+	second.show();
+	stubPopup( second.getTipElement(), 100, 30 );
+	await flush();
+	const secondTip = second.getTipElement();
+	assert.ok( secondTip.classList.contains( 'bs-tooltip-top' ) );
+	assert.equal( translateOf( secondTip ), 'translate(260px, 170px)' );
+	// The arrow's width is 0 in jsdom, so it points at the trigger's middle: 310 - 260.
+	assert.equal( secondTip.firstElementChild.style.transform, 'translate(50px, 0px)' );
+	second.dispose();
+} );
 
 const keydown = ( element, key ) => element.dispatchEvent( new window.KeyboardEvent( 'keydown', { key, bubbles: true, cancelable: true } ) );
 
