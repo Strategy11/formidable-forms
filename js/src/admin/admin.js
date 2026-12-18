@@ -13,6 +13,10 @@
 /**
  * Internal dependencies
  */
+// Dropdowns, tooltips and multiselects come first, so window.bootstrap is there for everything below.
+const { installBootstrap } = require( './bootstrap' );
+installBootstrap();
+
 const { checkActiveAction, isAtLimitForActionType } = require( './formActions' );
 const { validateField } = require( './settings/validateField' );
 const { getRangeSettingsDefaults, validateNumberRangeSetting, validateStepSetting, validateRangeSettings } = require( './settings/validateRangeSettings' );
@@ -25,6 +29,7 @@ const { maybeCollapseSettings } = require( './collapsibleSettings' );
 
 const { toggleAddonState, initAddonButtons } = require( './shared/addons' );
 const { convertBootstrapMarkup } = require( './shared/bootstrapCompat' );
+const { initCopyShortcodeButtons } = require( './shared/copyShortcode' );
 const { outsideEntryFields, removeWPUnload, stopPropagation, triggerChange, triggerEvent, triggerSubmit } = require( './shared/events' );
 const { createFieldDeletion, getFieldIdsToDelete, renumberPageBreaks } = require( './shared/fieldDeletion' );
 const { getChoiceNewValueAndLabel, isProductField } = require( './shared/fields' );
@@ -46,6 +51,9 @@ const { createWidgets, initAutocomplete } = require( './shared/widgets' );
 
 require( './license' );
 require( './shared/legacyGlobals' );
+
+// Copy buttons can appear on any Formidable admin screen, so listen before any screen init runs.
+initCopyShortcodeButtons();
 
 window.frmAdminBuildJS = function() {
 	const frmAdminJs = frm_admin_js;
