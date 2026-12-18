@@ -1513,32 +1513,4 @@ class FrmForm {
 
 		return FrmDb::get_count( 'frm_forms', $args );
 	}
-
-	/**
-	 * @deprecated 2.03.05 This is still referenced in a few add ons (API, locations).
-	 *
-	 * @codeCoverageIgnore
-	 *
-	 * @param string $key
-	 *
-	 * @return int form id
-	 */
-	public static function getIdByKey( $key ) {
-		_deprecated_function( __FUNCTION__, '2.03.05', 'FrmForm::get_id_by_key' );
-		return self::get_id_by_key( $key );
-	}
-
-	/**
-	 * @deprecated 2.03.05 This is still referenced in the API add on as of v1.13.
-	 *
-	 * @codeCoverageIgnore
-	 *
-	 * @param int|string $id
-	 *
-	 * @return string
-	 */
-	public static function getKeyById( $id ) {
-		_deprecated_function( __FUNCTION__, '2.03.05', 'FrmForm::get_key_by_id' );
-		return self::get_key_by_id( $id );
-	}
 }
