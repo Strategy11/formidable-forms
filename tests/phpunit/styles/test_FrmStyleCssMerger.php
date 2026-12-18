@@ -79,6 +79,31 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $merger->get_css(), '.frm_total input{font-size:32px;}' ) );
 	}
 
+	public function test_common_variable_declarations_keep_their_exact_style_scope() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--hover-background:var(--button-background, #4488bb);--font:Arial, sans-serif;--content:"x;y";';
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{' . $common . '--variant:' . $name . ';}' );
+		}
+
+		$css = $merger->get_css();
+		$this->assertStringContainsString( '.frm_style_a.with_frm_style,.frm_style_b.with_frm_style,.frm_style_c.with_frm_style{' . $common . '}', $css );
+		$this->assertSame( 1, substr_count( $css, '--hover-background:' ) );
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$this->assertStringContainsString( '.frm_style_' . $name . '.with_frm_style{--variant:' . $name . ';}', $css );
+		}
+	}
+
+	public function test_variable_fallback_declarations_stay_in_order() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{--color:red !important;--color:blue;--name:' . $name . ';}' );
+		}
+		$this->assertSame( 2, substr_count( $merger->get_css(), '--color:red !important;--color:blue;' ) );
+	}
+
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '@media (max-width:600px){.frm_style_a .x{width:100%;}}' );
