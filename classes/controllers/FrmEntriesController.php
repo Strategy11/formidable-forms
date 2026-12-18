@@ -142,7 +142,9 @@ class FrmEntriesController {
 					return null;
 				}
 
-				self::display_list();
+				list( $message, $errors ) = FrmEntriesBulkDeleteController::get_list_notices();
+
+				self::display_list( $message, $errors );
 				return null;
 		}//end switch
 	}
@@ -198,6 +200,7 @@ class FrmEntriesController {
 		$columns[ $form_id . '_updated_at' ] = esc_html__( 'Entry update date', 'formidable' );
 		self::maybe_add_ip_col( $form_id, $columns );
 
+		$columns          = FrmEntriesBulkDeleteController::add_checkbox_column( $columns );
 		$frm_vars['cols'] = $columns;
 		$action           = FrmAppHelper::simple_get( 'frm_action', 'sanitize_title' );
 

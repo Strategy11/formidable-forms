@@ -741,6 +741,28 @@ class FrmAppController {
 	}
 
 	/**
+	 * Registers and enqueues the entries page script.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $plugin_url The plugin URL.
+	 * @param string $version    The plugin version, for cache busting.
+	 *
+	 * @return void
+	 */
+	private static function enqueue_entries_script( $plugin_url, $version ) {
+		wp_register_script( 'formidable_entries', $plugin_url . '/js/admin/entries.js', array( 'formidable_admin', 'wp-dom-ready', 'wp-hooks', 'wp-i18n' ), $version, true );
+		wp_enqueue_script( 'formidable_entries' );
+		wp_set_script_translations( 'formidable_entries', 'formidable' );
+
+		$bulk_delete_data = FrmEntriesBulkDeleteController::get_script_data();
+
+		if ( $bulk_delete_data ) {
+			wp_localize_script( 'formidable_entries', 'frmBulkDeleteEntries', $bulk_delete_data );
+		}
+	}
+
+	/**
 	 * Skip the WordPress command palette on Formidable admin pages.
 	 *
 	 * WordPress loads the command palette on every admin page, and it brings the whole
@@ -909,10 +931,7 @@ class FrmAppController {
 				// Load front end js for entries.
 				wp_enqueue_script( 'formidable' );
 
-				// Registers and enqueues the entries page scripts.
-				wp_register_script( 'formidable_entries', $plugin_url . '/js/admin/entries.js', array( 'formidable_admin', 'wp-dom-ready' ), $version, true );
-				wp_enqueue_script( 'formidable_entries' );
-				wp_set_script_translations( 'formidable_entries', 'formidable' );
+				self::enqueue_entries_script( $plugin_url, $version );
 			}
 
 			do_action( 'frm_enqueue_builder_scripts' );

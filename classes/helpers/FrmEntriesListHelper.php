@@ -98,6 +98,24 @@ class FrmEntriesListHelper extends FrmListHelper {
 	}
 
 	/**
+	 * The ids of every entry the list matches, on every page. Selecting all entries sends only
+	 * the search that was used, and this resolves it to the entries on the server.
+	 *
+	 * @since x.x
+	 *
+	 * @return int[]
+	 */
+	public function get_matching_entry_ids() {
+		global $wpdb;
+
+		$join_form_in_query = false;
+		$where              = $this->get_search_query( $join_form_in_query );
+		$query              = 'SELECT it.id FROM ' . $wpdb->prefix . 'frm_items it' . FrmDb::prepend_and_or_where( ' WHERE ', $where );
+
+		return array_map( 'absint', $wpdb->get_col( $query ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+	}
+
+	/**
 	 * @since 6.5.4
 	 *
 	 * @return string
@@ -308,6 +326,10 @@ class FrmEntriesListHelper extends FrmListHelper {
 	protected function display_tablenav( $which ) {
 		$is_footer = $which !== 'top';
 
+		if ( ! $is_footer ) {
+			FrmEntriesBulkDeleteController::nonce_field();
+		}
+
 		if ( $is_footer && ! empty( $this->items ) ) {
 			$utm = array(
 				'campaign' => 'spam-protection',
@@ -335,6 +357,10 @@ class FrmEntriesListHelper extends FrmListHelper {
 	protected function extra_tablenav( $which ) {
 		$form_id = FrmAppHelper::simple_get( 'form', 'absint' );
 
+		if ( $which === 'top' ) {
+			$this->render_total_entries();
+		}
+
 		if ( $which !== 'top' || $form_id ) {
 			return;
 		}
@@ -349,6 +375,43 @@ class FrmEntriesListHelper extends FrmListHelper {
 		FrmFormsHelper::forms_dropdown( 'form', $form_id, array( 'blank' => __( 'View all forms', 'formidable' ) ) );
 		submit_button( __( 'Filter', 'formidable' ), 'filter_action action', '', false, array( 'id' => 'post-query-submit' ) );
 		echo '</div>';
+	}
+
+	/**
+	 * Hands the number of entries the list matches to the script that offers to select all of them.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private function render_total_entries() {
+		if ( ! FrmEntriesBulkDeleteController::can_bulk_delete() ) {
+			return;
+		}
+
+		$attrs = array(
+			'id'                 => 'frm-entries-total',
+			'hidden'             => 'hidden',
+			'data-total-entries' => (int) $this->total_items,
+		);
+		echo '<span ' . FrmAppHelper::array_to_html_params( $attrs ) . '></span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * The Delete bulk action. Pro adds more actions to the list.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	protected function get_bulk_actions() {
+		if ( ! FrmEntriesBulkDeleteController::can_bulk_delete() ) {
+			return array();
+		}
+
+		return array(
+			FrmEntriesBulkDeleteController::ACTION => __( 'Delete', 'formidable' ),
+		);
 	}
 
 	/**
@@ -660,7 +723,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 	protected function confirm_bulk_delete() {
 		return sprintf(
 			/* translators: %1$s: HTML break line, %2$s: HTML bold text */
-			esc_html__( 'ALL entries in this form will be permanently deleted.%1$sWant to proceed? Type %2$s below.', 'formidable' ),
+			esc_html__( 'The selected entries will be permanently deleted.%1$sWant to proceed? Type %2$s below.', 'formidable' ),
 			'<br/>',
 			'<b>DELETE ALL</b>'
 		);

@@ -12,3 +12,61 @@
 		clear: both;
 	}
 }
+
+/* "Select all N entries" strip above the entries table */
+.frm-select-all-entries {
+	clear: both;
+	margin: 0 0 var(--gap-xs);
+	padding: 10px 16px;
+	border-radius: var(--small-radius);
+	background: var(--grey-50);
+	color: var(--grey-700);
+	text-align: center;
+}
+
+.frm-select-all-link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--primary-500);
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+/* Bulk delete confirmation modal */
+.frm-delete-all-entries-modal-confirmation {
+	text-align: left;
+
+	b {
+		color: var(--error-500);
+	}
+
+	input[type="text"] {
+		display: block;
+		width: 100%;
+		height: 36px;
+		box-sizing: border-box;
+		margin: var(--gap-sm) 0;
+		border-radius: var(--small-radius);
+		border: 1px solid var(--grey-300);
+	}
+}
+
+.frm-modal .postbox .inside .frm-delete-all-entries-modal-confirmation h2 {
+	font-weight: 500;
+	display: block;
+}
+
+#frm-confirmed-click.button.frm-btn-inactive {
+	background-color: var(--error-300) !important;
+	border: 1px solid var(--error-300);
+
+	&:hover {
+		border-color: var(--error-300) !important;
+	}
+}
