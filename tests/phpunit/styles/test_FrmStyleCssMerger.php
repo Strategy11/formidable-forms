@@ -39,6 +39,18 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( $expected, $merger->get_css() );
 	}
 
+	public function test_loading_button_keeps_its_plain_branch_and_groups_only_states() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$scope = '.' . $class . '.with_frm_style .frm_loading_form .frm_button_submit';
+			$merger->add_style( $class, $scope . ',' . $scope . ':hover,' . $scope . ':active,' . $scope . ':focus{color:transparent !important;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_loading_form .frm_button_submit';
+		$this->assertSame( $scope . ',' . $scope . ":is(:hover,:active,:focus){color:transparent !important;}\n", $merger->get_css() );
+	}
+
 	public function test_repeated_class_only_matches_siblings_with_the_same_style() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a + .frm_style_a{color:red;}' );
@@ -77,35 +89,6 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$merger->add_style( 'frm_style_b', '.frm_total input{font-size:32px;} .frm_style_b .x{color:red;}' );
 
 		$this->assertSame( 1, substr_count( $merger->get_css(), '.frm_total input{font-size:32px;}' ) );
-	}
-
-	public function test_identical_error_fallback_does_not_separate_style_rules() {
-		$merger = new FrmStyleCssMerger();
-		foreach ( array( 'a', 'b', 'c' ) as $name ) {
-			$class = 'frm_style_' . $name;
-			$merger->add_style( $class, '.' . $class . ',.frm_form_fields_error_style{color:red;}.' . $class . '{color:blue;}' );
-		}
-
-		$css = $merger->get_css();
-		$this->assertStringContainsString( ':is(.frm_style_a,.frm_style_b,.frm_style_c){color:red;}', $css );
-		$this->assertSame( 1, substr_count( $css, '.frm_form_fields_error_style{color:red;}' ) );
-		$this->assertStringEndsWith( ".frm_style_c{color:blue;}\n", $css );
-	}
-
-	public function test_submit_fallback_keeps_its_last_value_and_priority() {
-		$merger = new FrmStyleCssMerger();
-		foreach ( array(
-			'a' => 'red',
-			'b' => 'blue',
-			'c' => 'red',
-		) as $name => $color ) {
-			$class = 'frm_style_' . $name;
-			$merger->add_style( $class, '.' . $class . ' button,.frm_form_submit_style{color:' . $color . ' !important;}.' . $class . ' button:hover{color:green;}' );
-		}
-
-		$css = $merger->get_css();
-		$this->assertSame( 1, substr_count( $css, '.frm_form_submit_style{color:red !important;}' ) );
-		$this->assertGreaterThan( strpos( $css, '.frm_form_submit_style{color:blue !important;}' ), strpos( $css, '.frm_form_submit_style{color:red !important;}' ) );
 	}
 
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {

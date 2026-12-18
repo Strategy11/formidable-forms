@@ -127,7 +127,6 @@ class FrmStyleCssMerger {
 			$sequences[] = self::key_rules( $parsed[ $index ], $block['class'], $index, ! isset( $isolated[ $block['class'] ] ) );
 		}
 
-		self::remove_shadowed_fallback_rules( $sequences );
 		$order = self::merge_order( $sequences );
 
 		return self::build_css( $order, $sequences );
@@ -391,31 +390,6 @@ class FrmStyleCssMerger {
 		}//end foreach
 
 		return $split;
-	}
-
-	/**
-	 * The later global fallback wins on every element the identical earlier copy matches.
-	 * Remove those earlier copies before they can act as ordering barriers for style rules.
-	 *
-	 * @param array<int,array<string,array>> $sequences Rules in their original cascade order.
-	 * @return void
-	 */
-	private static function remove_shadowed_fallback_rules( &$sequences ) {
-		$seen = array();
-		for ( $index = count( $sequences ) - 1; $index >= 0; --$index ) {
-			foreach ( array_reverse( $sequences[ $index ], true ) as $key => $rule ) {
-				if ( '.frm_form_fields_error_style' !== $rule['selector'] && '.frm_form_submit_style' !== $rule['selector'] ) {
-					continue;
-				}
-
-				$identity = implode( "\x01", $rule['context'] ) . "\x02" . $rule['selector'] . '{' . $rule['body'];
-				if ( isset( $seen[ $identity ] ) ) {
-					unset( $sequences[ $index ][ $key ] );
-				} else {
-					$seen[ $identity ] = true;
-				}
-			}
-		}
 	}
 
 	/**
@@ -856,12 +830,16 @@ class FrmStyleCssMerger {
 		$ancestor = '^(\x00\.with_frm_style(?: (?:> )?\.[\w-]+(?::not\(\.[\w-]+\))?)* )';
 		$pattern  = '~' . $ancestor . '(?|(input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
 
+		// Group interaction states only on the same button target and within the original declaration block.
+		$button_state = '~^(\x00\.with_frm_style (?:\.frm-edit-page-btn|input\[type=submit\]|\.frm_submit (?:input\[type=button\]|button)'
+			. '|\.frm_loading_prev \.frm_prev_page|\.frm_loading_form \.frm_button_submit))(:hover|:active|:focus)$~D';
+
 		foreach ( $parts as $index => $part ) {
-			if ( ! preg_match( $pattern, $part, $matches ) ) {
+			if ( ! preg_match( $pattern, $part, $matches ) && ! preg_match( $button_state, $part, $matches ) ) {
 				continue;
 			}
 
-			$template                      = $matches[1] . '%s' . $matches[3];
+			$template                      = $matches[1] . '%s' . ( $matches[3] ?? '' );
 			$groups[ $template ][ $index ] = $matches[2];
 		}
 
