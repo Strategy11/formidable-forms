@@ -769,7 +769,7 @@ function frmFrontFormJS() {
 				return errors;
 			}
 
-			val = jQuery( field ).val(); // eslint-disable-line no-jquery/no-val
+			val = getFieldValue( field );
 
 			if ( val === null ) {
 				val = '';
@@ -1304,7 +1304,7 @@ function frmFrontFormJS() {
 
 				removeSubmitLoading( jQuery( object ) );
 				if ( frm_js.offset != -1 ) {
-					frmFrontForm.scrollMsg( jQuery( object ), false );
+					frmFrontForm.scrollMsg( object, false );
 				}
 
 				const formIdInput = object.querySelector( 'input[name="form_id"]' );
@@ -1349,12 +1349,10 @@ function frmFrontFormJS() {
 				let contSubmit = true;
 				removeAllErrors();
 
-				let $fieldCont = null;
 				const formErrors = {};
 
 				for ( const key of Object.keys( response.errors ) ) {
 					const fieldContEl = object.querySelector( `#frm_field_${ key }_container` );
-					$fieldCont = fieldContEl ? jQuery( fieldContEl ) : jQuery();
 
 					if ( ! fieldContEl && isFormLevelErrorKey( key ) ) {
 						// An error like 'spam' has no field to show on, and a page submit would only lose the message.
@@ -1363,21 +1361,13 @@ function frmFrontFormJS() {
 						continue;
 					}
 
-					if ( $fieldCont.length ) {
-						if ( ! $fieldCont.is( ':visible' ) ) { // eslint-disable-line no-jquery/no-is
-							const inCollapsedSection = $fieldCont.closest( '.frm_toggle_container' ); // eslint-disable-line no-jquery/no-closest, formidable/no-jquery-variable-methods
-							if ( inCollapsedSection.length ) {
-								let frmTrigger = inCollapsedSection.prev();
-								if ( ! frmTrigger.hasClass( 'frm_trigger' ) ) { // eslint-disable-line formidable/no-jquery-variable-methods
-									// If the frmTrigger object is the section description, check to see if the previous element is the trigger
-									frmTrigger = frmTrigger.prev( '.frm_trigger' );
-								}
-								frmTrigger.trigger( 'click' );
-							}
+					if ( fieldContEl ) {
+						if ( ! isVisible( fieldContEl ) ) {
+							openCollapsedSection( fieldContEl );
 						}
 
-						if ( $fieldCont.is( ':visible' ) ) { // eslint-disable-line no-jquery/no-is
-							addFieldError( $fieldCont, key, response.errors );
+						if ( isVisible( fieldContEl ) ) {
+							addFieldError( fieldContEl, key, response.errors );
 							contSubmit = false;
 						}
 					}
@@ -1422,7 +1412,7 @@ function frmFrontFormJS() {
 						const errorSummary = object.querySelector( '[data-frm-error-summary]' );
 
 						if ( errorSummary ) {
-							frmFrontForm.scrollMsg( jQuery( errorSummary ), object, true );
+							frmFrontForm.scrollMsg( errorSummary, object, true );
 						}
 					}
 
@@ -1729,6 +1719,35 @@ function frmFrontFormJS() {
 		container.append( template.content );
 	}
 
+	/**
+	 * Open the collapsed section a field is in, so its error can show.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} fieldCont The field container.
+	 * @return {void}
+	 */
+	function openCollapsedSection( fieldCont ) {
+		const inCollapsedSection = fieldCont.closest( '.frm_toggle_container' );
+		if ( ! inCollapsedSection ) {
+			return;
+		}
+
+		let frmTrigger = inCollapsedSection.previousElementSibling;
+		if ( frmTrigger && ! frmTrigger.classList.contains( 'frm_trigger' ) ) {
+			// If the frmTrigger object is the section description, check to see if the previous element is the trigger
+			frmTrigger = frmTrigger.previousElementSibling;
+			if ( frmTrigger && ! frmTrigger.classList.contains( 'frm_trigger' ) ) {
+				frmTrigger = null;
+			}
+		}
+
+		if ( frmTrigger ) {
+			// Handlers for this click are bound with jQuery, so keep triggering it with jQuery.
+			jQuery( frmTrigger ).trigger( 'click' );
+		}
+	}
+
 	function addFieldError( $fieldCont, key, jsErrors ) {
 		const container = $fieldCont instanceof jQuery ? $fieldCont.get( 0 ) : $fieldCont;
 
@@ -1888,7 +1907,7 @@ function frmFrontFormJS() {
 		}
 		const field = object.querySelector( '.frm_blank_field' );
 		if ( field ) {
-			frmFrontForm.scrollMsg( jQuery( field ), object, true );
+			frmFrontForm.scrollMsg( field, object, true );
 		}
 	}
 
@@ -1976,6 +1995,98 @@ function frmFrontFormJS() {
 	/**********************************************
 	 * General Helpers
 	 *********************************************/
+
+	/**
+	 * Check if an element takes up space on the page, like jQuery's :visible selector.
+	 *
+	 * stripe/js/frmstrp.js has a copy of this function, since this one is not part of the frmFrontForm API.
+	 * Keep the two the same.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} element The element to check.
+	 * @return {boolean} True when the element has a width, a height or a client rect.
+	 */
+	function isVisible( element ) {
+		return !! ( element.offsetWidth || element.offsetHeight || element.getClientRects().length );
+	}
+
+	/**
+	 * Get the value of a form control, like jQuery's .val().
+	 *
+	 * A select skips a selected option that is disabled, or that is in a disabled optgroup.
+	 * A multiple select returns an array of values. Carriage returns are removed from other values.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} field The input, select or textarea.
+	 * @return {string|string[]|null} The value. Null for a single select with no usable selected option.
+	 */
+	function getFieldValue( field ) {
+		if ( field.nodeName.toLowerCase() === 'select' ) {
+			return getSelectValue( field );
+		}
+
+		const { value } = field;
+		if ( typeof value === 'string' ) {
+			return value.replace( /\r/g, '' );
+		}
+
+		return value === null || value === undefined ? '' : value;
+	}
+
+	/**
+	 * Get the value of a select, like jQuery's .val().
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLSelectElement} select The select element.
+	 * @return {string|string[]|null} The selected value, or an array of values for a multiple select.
+	 */
+	function getSelectValue( select ) {
+		const { options, selectedIndex: index } = select;
+		const one = select.type === 'select-one';
+		const values = one ? null : [];
+		const max = one ? index + 1 : options.length;
+		let i;
+
+		if ( index < 0 ) {
+			i = max;
+		} else {
+			i = one ? index : 0;
+		}
+
+		for ( ; i < max; i++ ) {
+			const option = options[ i ];
+			const parent = option.parentNode;
+			const inDisabledGroup = parent.disabled && parent.nodeName.toLowerCase() === 'optgroup';
+
+			if ( ( option.selected || i === index ) && ! option.disabled && ! inDisabledGroup ) {
+				if ( one ) {
+					return option.value;
+				}
+				values.push( option.value );
+			}
+		}
+
+		return values;
+	}
+
+	/**
+	 * Get the distance from the top of the document to an element, like jQuery's .offset().top.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} element The element to measure.
+	 * @return {number} The top offset. 0 when the element is not rendered.
+	 */
+	function getOffsetTop( element ) {
+		if ( ! element.getClientRects().length ) {
+			return 0;
+		}
+
+		return element.getBoundingClientRect().top + element.ownerDocument.defaultView.pageYOffset;
+	}
 
 	function confirmClick() {
 		/*jshint validthis:true */
@@ -3636,37 +3747,49 @@ function frmFrontFormJS() {
 		removeSubmitLoading,
 
 		scrollToID( id ) {
-			const object = jQuery( document.getElementById( id ) );
-			frmFrontForm.scrollMsg( object, false );
+			frmFrontForm.scrollMsg( document.getElementById( id ), false );
 		},
 
+		/**
+		 * Focus an element and scroll to it when it is out of view.
+		 *
+		 * @param {string|number|HTMLElement|jQuery} id      A field id when object is a form, a form id when object is undefined, or the element to scroll to.
+		 * @param {HTMLElement|jQuery|false}         object  The form to find the field in. Undefined to scroll to the form container.
+		 * @param {boolean|undefined}                animate True to animate the scroll.
+		 * @return {false|undefined} False when the page scrolled.
+		 */
 		scrollMsg( id, object, animate ) {
 			let newPos;
 			let screenTop;
 			let screenBottom;
-			let scrollObj = '';
+			let scrollElement;
+			let focusTarget;
 
 			if ( object === undefined ) {
-				scrollObj = jQuery( document.getElementById( `frm_form_${ id }_container` ) );
-				if ( scrollObj.length < 1 ) {
+				scrollElement = document.getElementById( `frm_form_${ id }_container` );
+				if ( ! scrollElement ) {
 					return;
 				}
 			} else if ( typeof id === 'string' ) {
 				const formEl = object instanceof jQuery ? object.get( 0 ) : object;
-				const fieldEl = formEl ? formEl.querySelector( `#frm_field_${ id }_container` ) : null;
-				scrollObj = fieldEl ? jQuery( fieldEl ) : jQuery();
+				scrollElement = formEl ? formEl.querySelector( `#frm_field_${ id }_container` ) : null;
 			} else {
-				scrollObj = id;
+				// This may be a jQuery object from an add-on.
+				scrollElement = id instanceof jQuery ? id.get( 0 ) : id;
+				focusTarget = id;
 			}
 
-			const scrollElement = scrollObj instanceof jQuery ? scrollObj.get( 0 ) : scrollObj;
+			if ( ! scrollElement ) {
+				return;
+			}
+
 			if (
-				! scrollElement?.hasAttribute( 'data-frm-error-summary' ) ||
+				! scrollElement.hasAttribute( 'data-frm-error-summary' ) ||
 				getErrorConfigForForm( scrollElement.closest( '.frm-show-form' ) ).focusErrorSummary
 			) {
-				jQuery( scrollObj ).trigger( 'focus' );
+				jQuery( focusTarget || scrollElement ).trigger( 'focus' );
 			}
-			newPos = scrollObj.offset().top;
+			newPos = getOffsetTop( scrollElement );
 			if ( ! newPos || frm_js.offset === '-1' ) {
 				return;
 			}

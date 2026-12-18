@@ -70,7 +70,8 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 	const intent = { value: '1', getAttribute: () => null };
 	const form = {
 		querySelector: selector => '.frm-card-element' === selector ? card : intent,
-		querySelectorAll: () => [ intent ]
+		// The form has no submit buttons, so disableSubmit() finds nothing to disable.
+		querySelectorAll: selector => selector.includes( 'submit' ) ? [] : [ intent ]
 	};
 	const document = {
 		baseURI: 'https://site.test/shop/',
