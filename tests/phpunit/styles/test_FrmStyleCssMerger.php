@@ -182,6 +182,46 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertStringNotContainsString( '.frm_style_merge-test.with_frm_style .frm_form_field.frm_left_container', $css );
 	}
 
+	public function test_control_styles_share_normal_declarations_and_keep_important_overrides() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array( 'ordinary', 'important' ) as $priority ) {
+			$settings['important_style'] = 'important' === $priority;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => 'control-' . $priority,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selectors = array(
+			'input::placeholder',
+			'input.frm_default',
+			'.frm_pos_right',
+			'.frm_pos_none',
+			'.frm_inline_container.frm_dynamic_select_container .frm_data_container',
+		);
+		foreach ( $selectors as $selector ) {
+			$this->assertSame( 1, substr_count( $css, '.with_frm_style.with_frm_style ' . $selector ) );
+			$this->assertStringNotContainsString( '.frm_style_control-ordinary.with_frm_style ' . $selector, $css );
+		}
+
+		$pattern = '/\.frm_style_control-important\.with_frm_style textarea::placeholder\s*\{\s*color:var\(--text-color-disabled\) !important;/';
+		$this->assertMatchesRegularExpression( $pattern, $css );
+	}
+
 	public function test_theme_css_included_directly_is_not_merged() {
 		$default_style = ( new FrmStyle() )->get_default_style();
 		$this->factory->post->create(

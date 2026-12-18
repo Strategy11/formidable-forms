@@ -761,6 +761,15 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+if ( ! empty( $merge_style_rules ) ) {
+	// Match the specificity of a named style. The controls resolve variables on their own form.
+	$control_style_class = 'with_frm_style.with_frm_style';
+	$control_important   = '';
+	include __DIR__ . '/_shared_control_styles.css.php';
+}
+?>
+
+<?php
 // Only the stylesheet sent to browsers is merged. The PDF add-on includes this file too, and its renderer doesn't support :is().
 $style_css_merger = new FrmStyleCssMerger( ! empty( $merge_style_rules ) );
 

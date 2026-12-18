@@ -144,20 +144,13 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	grid-template-columns: auto <?php echo esc_html( FrmStylesHelper::get_css_var_or_value( $settings, 'width' ) ); ?>;
 }
 
-.<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_data_container,
-.<?php echo esc_html( $style_class ); ?> .frm_inline_container.frm_dynamic_select_container .frm_opt_container{
-	display:inline<?php echo esc_html( $important ); ?>;
+<?php
+if ( empty( $merge_style_rules ) || $important ) {
+	$control_style_class = $style_class;
+	$control_important   = $important;
+	include __DIR__ . '/_shared_control_styles.css.php';
 }
-
-.<?php echo esc_html( $style_class ); ?> .frm_pos_right{
-	display:inline<?php echo esc_html( $important ); ?>;
-	width:var(--width)<?php echo esc_html( $important ); ?>;
-}
-
-.<?php echo esc_html( $style_class ); ?> .frm_none_container .frm_primary_label,
-.<?php echo esc_html( $style_class ); ?> .frm_pos_none{
-	display:none<?php echo esc_html( $important ); ?>;
-}
+?>
 
 <?php if ( $pro_is_installed ) : ?>
 .<?php echo esc_html( $style_class ); ?> .frm_scale label{
@@ -175,23 +168,6 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 	<?php } ?>
 }
 <?php endif; ?>
-
-.<?php echo esc_html( $style_class ); ?> input::placeholder,
-.<?php echo esc_html( $style_class ); ?> textarea::placeholder{
-	color:var(--text-color-disabled)<?php echo esc_html( $important ); ?>;
-}
-
-.<?php echo esc_html( $style_class ); ?> .frm_default,
-.<?php echo esc_html( $style_class ); ?> input.frm_default,
-.<?php echo esc_html( $style_class ); ?> textarea.frm_default,
-.<?php echo esc_html( $style_class ); ?> select.frm_default,
-<?php if ( $use_chosen_js ) { ?>
-.<?php echo esc_html( $style_class ); ?> .chosen-container-multi .chosen-choices li.search-field .default,
-.<?php echo esc_html( $style_class ); ?> .chosen-container-single .chosen-default,
-<?php } ?>
-.<?php echo esc_html( $style_class ); ?> .placeholder {
-	color:var(--text-color-disabled)<?php echo esc_html( $important ); ?>;
-}
 
 .<?php echo esc_html( $style_class ); ?> .form-field input:not([type=file]):not([type=range]):not([readonly]):focus,
 .<?php echo esc_html( $style_class ); ?> select:focus,
