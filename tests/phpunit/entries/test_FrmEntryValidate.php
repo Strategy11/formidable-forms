@@ -423,6 +423,28 @@ class test_FrmEntryValidate extends FrmUnitTest {
 	}
 
 	/**
+	 * A radio button value posted one level too deep is not trimmed into a valid choice.
+	 *
+	 * @covers FrmEntryValidate::validate_field
+	 *
+	 * @return void
+	 */
+	public function test_nested_array_radio_value_is_an_invalid_option() {
+		$form  = $this->factory->form->create_and_get();
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'radio',
+				'options' => array( 'Events', 'Product news' ),
+			)
+		);
+
+		$this->assertSame( array(), $this->get_option_errors( $field, 'Events' ) );
+		$this->assertSame( array(), $this->get_option_errors( $field, array( 'Events' ) ), 'A single value in an array is still trimmed.' );
+		$this->assertArrayHasKey( 'field' . $field->id, $this->get_option_errors( $field, array( array( 'Events' ) ) ) );
+	}
+
+	/**
 	 * Mirrors the Pro frm_field_value_saved callback that renders the option key when use_key is on.
 	 *
 	 * @param array|string $opt     The option.
