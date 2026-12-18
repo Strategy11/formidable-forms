@@ -898,7 +898,8 @@ class FrmStylesController {
 	private static function manage_styles() {
 		global $wpdb;
 
-		$forms = FrmForm::get_published_forms();
+		$forms   = FrmForm::get_published_forms();
+		$updated = false;
 
 		foreach ( $forms as $form ) {
 			if ( ! isset( $_POST['style'] ) || ! isset( $_POST['style'][ $form->id ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -909,7 +910,12 @@ class FrmStylesController {
 
 			$form->options['custom_style'] = $new_style;
 			$wpdb->update( $wpdb->prefix . 'frm_forms', array( 'options' => maybe_serialize( $form->options ) ), array( 'id' => $form->id ) );
+			$updated = true;
 			unset( $form );
+		}
+
+		if ( $updated ) {
+			FrmForm::clear_form_cache();
 		}
 	}
 
