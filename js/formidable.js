@@ -3067,26 +3067,85 @@ function frmFrontFormJS() {
 		price = matches.length ? matches[ matches.length - 1 ] : 0;
 		price = price.trim();
 
-		// Fix issues with parsing Fr.15.00. The regex catches .15.00.
-		// This checks for the leading decimal and removes it.
-		if ( currency.decimal_separator === '.' && 3 === price.split( '.' ).length && price[ 0 ] === '.' ) {
-			price = price.substr( 1 );
+		if ( currency.thousand_separator && currency.thousand_separator !== '.' && currency.thousand_separator !== ',' ) {
+			price = price.split( currency.thousand_separator ).join( '' );
 		}
 
-		if ( price ) {
-			price = maybeUseDecimal( price, currency );
-			price = price.split( currency.thousand_separator ).join( '' ).replace( currency.decimal_separator, '.' );
+		// A leading separator before another separator is a stray symbol character, not a
+		// decimal point (e.g. ".15.00" captured from "Fr.15.00").
+		if ( /^-?[.,](?=[0-9]*[.,])/.test( price ) ) {
+			price = price.replace( /^(-?)[.,]/, '$1' );
 		}
 
-		return price;
+		if ( ! price ) {
+			return price;
+		}
+
+		const decimalPosition = findDecimalPosition( price, currency );
+
+		if ( false === decimalPosition ) {
+			return price.replace( /[.,]/g, '' );
+		}
+
+		const integerPart = price.substring( 0, decimalPosition ).replace( /[.,]/g, '' );
+		const fractionalPart = price.substring( decimalPosition + 1 ).replace( /[.,]/g, '' );
+
+		return `${ integerPart }.${ fractionalPart }`;
 	}
 
 	/**
+	 * Find the position of the price's real decimal separator, or false if it has none.
+	 * Keep in sync with FrmCurrencyHelper::find_decimal_position() so the server's Total
+	 * validation computes the same sum as the browser.
+	 *
+	 * @param {string} price    The price string, containing only digits, '.', ',' and '-'.
+	 * @param {Object} currency The currency object.
+	 * @return {number|false} The position of the decimal separator, or false.
+	 */
+	function findDecimalPosition( price, currency ) {
+		const lastDot = price.lastIndexOf( '.' );
+		const lastComma = price.lastIndexOf( ',' );
+
+		if ( -1 !== lastDot && -1 !== lastComma ) {
+			return Math.max( lastDot, lastComma );
+		}
+
+		if ( -1 === lastDot && -1 === lastComma ) {
+			return false;
+		}
+
+		const present = -1 !== lastDot ? '.' : ',';
+		const position = Math.max( lastDot, lastComma );
+
+		// A separator that repeats with no other separator present can only be thousands grouping.
+		if ( 1 !== price.split( present ).length - 1 ) {
+			return false;
+		}
+
+		if ( present === currency.decimal_separator ) {
+			return position;
+		}
+
+		// A comma in a currency that groups thousands with a comma is never a decimal point.
+		if ( ',' === present && ',' === currency.thousand_separator ) {
+			return false;
+		}
+
+		// Otherwise a 1-2 digit tail reads as a decimal point, a longer tail as thousands grouping.
+		const tailLength = price.length - position - 1;
+
+		return 1 === tailLength || 2 === tailLength ? position : false;
+	}
+
+	/**
+	 * Keep in sync with the pattern in FrmCurrencyHelper::prepare_price(), including the
+	 * leading minus sign, so a negative price keeps its sign on both sides.
+	 *
 	 * @param {Object} currency The currency object.
 	 * @return {RegExp} The regular expression object.
 	 */
 	function getRegexForPrice( currency ) {
-		let regexString = '[0-9,.';
+		let regexString = '[\\-]*[0-9,.';
 
 		if ( currency.thousand_separator !== '.' && currency.thousand_separator !== ',' ) {
 			regexString += currency.thousand_separator;
@@ -3098,26 +3157,6 @@ function frmFrontFormJS() {
 		regexString += ']*\\.?\\,?[0-9]+';
 
 		return new RegExp( regexString, 'g' );
-	}
-
-	/**
-	 * Maybe replace the decimal separator with the currency's decimal separator.
-	 *
-	 * @param {string} price    The price string.
-	 * @param {Object} currency The currency object.
-	 * @return {string}         The modified price string.
-	 */
-	function maybeUseDecimal( price, currency ) {
-		let usedForDecimal;
-		let priceParts;
-		if ( '.' === currency.thousand_separator ) {
-			priceParts = price.split( '.' );
-			usedForDecimal = 2 === priceParts.length && 2 === priceParts[ 1 ].length;
-			if ( usedForDecimal ) {
-				price = price.replace( '.', currency.decimal_separator );
-			}
-		}
-		return price;
 	}
 
 	/**

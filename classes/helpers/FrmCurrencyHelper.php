@@ -99,38 +99,99 @@ class FrmCurrencyHelper {
 			return 0;
 		}
 
-		preg_match_all( '/[\-]*[0-9,.]*\.?\,?[0-9]+/', $price, $matches );
-		$price = $matches ? end( $matches[0] ) : 0;
+		// Match the front end's getRegexForPrice(): a thousand separator other than '.' or ','
+		// (a space or an apostrophe) is part of the number, not a break between two numbers.
+		$extra_separator = in_array( $currency['thousand_separator'], array( '.', ',' ), true ) ? '' : preg_quote( $currency['thousand_separator'], '/' );
+
+		preg_match_all( '/[\-]*[0-9,.' . $extra_separator . ']*\.?\,?[0-9]+/', $price, $matches );
+		$price = $matches[0] ? trim( end( $matches[0] ) ) : 0;
+
+		if ( '' !== $extra_separator ) {
+			$price = str_replace( $currency['thousand_separator'], '', (string) $price );
+		}
+
+		// A leading separator before another separator is a stray symbol character, not a
+		// decimal point (e.g. ".15.00" captured from "Fr.15.00").
+		if ( $price && 1 === preg_match( '/^(-?)[.,](?=[0-9]*[.,])/', $price ) ) {
+			$price = preg_replace( '/^(-?)[.,]/', '$1', $price );
+		}
 
 		if ( ! $price ) {
 			return 0;
 		}
 
-		$price = self::maybe_use_decimal( $price, $currency );
-		return str_replace( $currency['decimal_separator'], '.', str_replace( $currency['thousand_separator'], '', $price ) );
+		$separators       = array( '.', ',' );
+		$decimal_position = self::find_decimal_position( $price, $currency );
+
+		if ( false === $decimal_position ) {
+			return str_replace( $separators, '', $price );
+		}
+
+		$integer_part    = str_replace( $separators, '', substr( $price, 0, $decimal_position ) );
+		$fractional_part = str_replace( $separators, '', substr( $price, $decimal_position + 1 ) );
+
+		return $integer_part . '.' . $fractional_part;
 	}
 
 	/**
-	 * @since 6.30
+	 * Find the position of the price's real decimal separator, or false if it has none (a
+	 * whole-number amount, possibly with thousands grouping).
+	 *
+	 * A user can type an amount in a different locale's format than the form's configured
+	 * currency expects (e.g. US-style "1,030.21" on a form whose currency configures '.' as
+	 * the thousand separator). Trusting the currency's configured separator in that case --
+	 * and blindly replacing every occurrence of it -- is what let this silently truncate:
+	 * when both '.' and ',' appear, or the same character repeats, only the rightmost
+	 * occurrence is ever the real decimal point; everything else is grouping noise.
+	 *
+	 * @since 6.35
 	 *
 	 * @param string $amount
 	 * @param array  $currency
 	 *
-	 * @return string
+	 * @return false|int
 	 */
-	private static function maybe_use_decimal( $amount, $currency ) {
-		if ( $currency['thousand_separator'] !== '.' ) {
-			return $amount;
+	private static function find_decimal_position( $amount, $currency ) {
+		$last_dot   = strrpos( $amount, '.' );
+		$last_comma = strrpos( $amount, ',' );
+
+		if ( false !== $last_dot && false !== $last_comma ) {
+			return max( $last_dot, $last_comma );
 		}
 
-		$amount_parts     = explode( '.', $amount );
-		$used_for_decimal = count( $amount_parts ) === 2 && in_array( strlen( $amount_parts[1] ), array( 1, 2 ), true );
-
-		if ( $used_for_decimal ) {
-			return str_replace( '.', $currency['decimal_separator'], $amount );
+		if ( false !== $last_dot ) {
+			$present  = '.';
+			$position = $last_dot;
+		} elseif ( false !== $last_comma ) {
+			$present  = ',';
+			$position = $last_comma;
+		} else {
+			return false;
 		}
 
-		return $amount;
+		// A separator that repeats with no other separator present ("1.234.567") can only be
+		// thousands grouping: a number has at most one decimal point.
+		if ( 1 !== substr_count( $amount, $present ) ) {
+			return false;
+		}
+
+		if ( $present === $currency['decimal_separator'] ) {
+			return $position;
+		}
+
+		// A comma in a currency that groups thousands with a comma is never a decimal point
+		// (e.g. "1,23" on a GBP form is 123, not 1.23).
+		if ( ',' === $present && ',' === $currency['thousand_separator'] ) {
+			return false;
+		}
+
+		// Otherwise a single separator is ambiguous: a 1-2 digit tail reads as a decimal point
+		// ("20.00" on a EUR form, "12.50" on a JPY form, "12,50" on a ZAR form), while a longer
+		// tail reads as thousands grouping ("1.234" on a EUR form is 1234).
+
+		$tail_length = strlen( $amount ) - $position - 1;
+
+		return in_array( $tail_length, array( 1, 2 ), true ) ? $position : false;
 	}
 
 	/**

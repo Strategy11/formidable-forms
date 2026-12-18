@@ -1,0 +1,275 @@
+[
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1,030.21",
+        "expected": "1030.21"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1.030,21",
+        "expected": "1030.21"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "20.00",
+        "expected": "20.00"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1.5",
+        "expected": "1.5"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1.234",
+        "expected": "1234"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1.234.567",
+        "expected": "1234567"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1,234,567",
+        "expected": "1234567"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1,234.567,89",
+        "expected": "1234567.89"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "12,50",
+        "expected": "12.50"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1030.21",
+        "expected": "1030.21"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "€ 12,5",
+        "expected": "12.5"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "1,234.56",
+        "expected": "1234.56"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "1.234,56",
+        "expected": "1234.56"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "1,23",
+        "expected": "123"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "1.234",
+        "expected": "1.234"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "1.234.567",
+        "expected": "1234567"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "Fr.15.00",
+        "expected": "15.00"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "$1,030.21",
+        "expected": "1030.21"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "12",
+        "expected": "12"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "0.99",
+        "expected": "0.99"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "12.50",
+        "expected": "12.50"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "1.234",
+        "expected": "1234"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "1,234",
+        "expected": "1234"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "1500",
+        "expected": "1500"
+    },
+    {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": "1 234,50",
+        "expected": "1234.50"
+    },
+    {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": "1.234",
+        "expected": "1234"
+    },
+    {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": "12.50",
+        "expected": "12.50"
+    },
+    {
+        "currency": "ZAR",
+        "thousand_separator": " ",
+        "decimal_separator": ".",
+        "price": "R 1 234.50",
+        "expected": "1234.50"
+    },
+    {
+        "currency": "ZAR",
+        "thousand_separator": " ",
+        "decimal_separator": ".",
+        "price": "12,50",
+        "expected": "12.50"
+    },
+    {
+        "currency": "ZAR",
+        "thousand_separator": " ",
+        "decimal_separator": ".",
+        "price": "1,234",
+        "expected": "1234"
+    },
+    {
+        "currency": "CHF",
+        "thousand_separator": "'",
+        "decimal_separator": ".",
+        "price": "1'234.50",
+        "expected": "1234.50"
+    },
+    {
+        "currency": "CHF",
+        "thousand_separator": "'",
+        "decimal_separator": ".",
+        "price": "Fr.15.00",
+        "expected": "15.00"
+    },
+    {
+        "currency": "PKR",
+        "thousand_separator": "",
+        "decimal_separator": ".",
+        "price": "12,50",
+        "expected": "12.50"
+    },
+    {
+        "currency": "PKR",
+        "thousand_separator": "",
+        "decimal_separator": ".",
+        "price": "1,234.56",
+        "expected": "1234.56"
+    },
+    {
+        "currency": "BRL",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1,234,567",
+        "expected": "1234567"
+    },
+    {
+        "currency": "BRL",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "1.234.567,89",
+        "expected": "1234567.89"
+    },
+    {
+        "currency": "USD",
+        "thousand_separator": ",",
+        "decimal_separator": ".",
+        "price": "-5.50",
+        "expected": "-5.50"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "-1,030.21",
+        "expected": "-1030.21"
+    },
+    {
+        "currency": "EUR",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "price": "-1.234,5",
+        "expected": "-1234.5"
+    }
+]
