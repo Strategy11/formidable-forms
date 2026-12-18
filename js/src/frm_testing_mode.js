@@ -1,5 +1,8 @@
 ( function() {
 	const { toggleAddonState } = require( './admin/addon-state' );
+	const { installBootstrap } = require( './admin/bootstrap' );
+
+	installBootstrap();
 
 	function onReady() {
 		jQuery( document ).on( 'click', '#frm_upgrade_modal .frm-install-addon', installAddon );

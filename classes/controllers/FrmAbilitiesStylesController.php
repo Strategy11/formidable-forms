@@ -268,6 +268,10 @@ class FrmAbilitiesStylesController {
 			// other setting alone.
 			$existing                    = is_array( $style_array['post_content'] ) ? $style_array['post_content'] : array();
 			$style_array['post_content'] = array_merge( $existing, self::strip_hex_prefix( $input['post_content'] ) );
+
+			if ( isset( $input['post_content']['single_style_custom_css'] ) ) {
+				$style_array['post_content'] = self::scope_single_style_custom_css( $style_array['post_content'], $style->post_name );
+			}
 		}
 
 		$frm_style = new FrmStyle( $style->ID );
@@ -384,6 +388,36 @@ class FrmAbilitiesStylesController {
 				$post_content[ $key ] = substr( $value, 1 );
 			}
 		}
+
+		return $post_content;
+	}
+
+	/**
+	 * Scope a style's own custom CSS to that style, the way the visual styler does when it saves.
+	 *
+	 * FrmStyle::update() nests the single style custom CSS under the style's frm_style_ class, but the
+	 * style abilities save through FrmStyle::save(), which does not. Unscoped CSS reaches every form on
+	 * the site. The CSS is unnested first, so CSS that is already scoped, like a value read back from
+	 * get-style, is not scoped twice.
+	 *
+	 * Public because Pro's create-style ability scopes the same way.
+	 *
+	 * @since x.x
+	 *
+	 * @param array  $post_content The style settings.
+	 * @param string $post_name    The style's post_name, which names its frm_style_ class.
+	 *
+	 * @return array
+	 */
+	public static function scope_single_style_custom_css( $post_content, $post_name ) {
+		if ( empty( $post_content['single_style_custom_css'] ) || ! is_string( $post_content['single_style_custom_css'] ) ) {
+			return $post_content;
+		}
+
+		$css_scope                               = 'frm_style_' . $post_name;
+		$css_scope_helper                        = new FrmCssScopeHelper();
+		$unscoped_css                            = $css_scope_helper->unnest( $post_content['single_style_custom_css'], $css_scope );
+		$post_content['single_style_custom_css'] = $css_scope_helper->nest( $unscoped_css, $css_scope );
 
 		return $post_content;
 	}

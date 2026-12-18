@@ -2605,9 +2605,7 @@ class FrmAppHelper {
 	 * @return void
 	 */
 	public static function checked( $values, $current ) {
-		if ( self::check_selected( $values, $current ) ) {
-			echo ' checked="checked"';
-		}
+		checked( self::check_selected( $values, $current ) );
 	}
 
 	/**
@@ -4422,8 +4420,6 @@ class FrmAppHelper {
 			return;
 		}
 
-		self::php_version_notice();
-
 		$is_pro = FrmLoadedProHelper::class_exists( 'FrmProDb' );
 
 		if ( ! $is_pro || self::meets_min_pro_version( $min_version ) ) {
@@ -4444,31 +4440,6 @@ class FrmAppHelper {
 	 */
 	public static function meets_min_pro_version( $min_version ) {
 		return ! class_exists( 'FrmProDb' ) || version_compare( FrmProDb::$plug_version, $min_version, '>=' );
-	}
-
-	/**
-	 * Show a message if the PHP version is below the recommendations.
-	 *
-	 * @since 4.0.02
-	 *
-	 * @return void
-	 */
-	private static function php_version_notice() {
-		$message = array();
-
-		if ( version_compare( phpversion(), '7.0', '<' ) ) {
-			$message[] = __( 'The version of PHP on your server is too low. If this is not corrected, you may see issues with Formidable Forms. Please contact your web host and ask to be updated to PHP 7.0+.', 'formidable' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
-		}
-
-		// phpcs:disable Generic.WhiteSpace.ScopeIndent
-		foreach ( $message as $m ) {
-			?>
-			<div class="frm-banner-alert frm_error_style frm_previous_install">
-				<?php echo esc_html( $m ); ?>
-			</div>
-			<?php
-		}
-		// phpcs:enable Generic.WhiteSpace.ScopeIndent
 	}
 
 	/**
@@ -5330,6 +5301,76 @@ class FrmAppHelper {
 		</span>
 		<?php
 		// phpcs:enable Generic.WhiteSpace.ScopeIndent
+	}
+
+	/**
+	 * Prints an icon button that copies a shortcode to the clipboard.
+	 *
+	 * The formidable_admin script handles the click on every Formidable admin screen. It copies
+	 * the shortcode, swaps the copy icon for a check mark, changes the tooltip to the copied label,
+	 * and announces the copied label to screen readers. Print the shortcode itself next to the
+	 * button, for example in a code element, since the button only shows an icon.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $shortcode The text to copy, usually a shortcode like [formidable id=5].
+	 * @param array  $args {
+	 *     Optional. Button settings.
+	 *
+	 *     @type string $label        Accessible name, also shown as the tooltip. Default 'Copy shortcode'.
+	 *     @type string $copied_label Accessible name and tooltip after a successful copy. Default 'Copied!'.
+	 *     @type string $class        Extra classes for the button, separated by spaces. Default empty.
+	 * }
+	 *
+	 * @return void
+	 */
+	public static function copy_shortcode_button( $shortcode, $args = array() ) {
+		$args = wp_parse_args(
+			$args,
+			array(
+				'label'        => __( 'Copy shortcode', 'formidable' ),
+				'copied_label' => __( 'Copied!', 'formidable' ),
+				'class'        => '',
+			)
+		);
+
+		$button_atts = array(
+			'type'              => 'button',
+			'class'             => trim( 'frm-copy-shortcode button-link ' . $args['class'] ),
+			'data-frm-copy'     => $shortcode,
+			'data-copied-label' => $args['copied_label'],
+			'aria-label'        => $args['label'],
+		);
+		// phpcs:disable Generic.WhiteSpace.ScopeIndent
+		?>
+		<button<?php self::array_to_html_params( $button_atts, true ); ?>>
+			<svg class="frmsvg frm_svg14 frm-copy-shortcode-icon frm-copy-shortcode-icon--copy" aria-hidden="true" focusable="false">
+				<use href="#frm_clone_icon"></use>
+			</svg>
+			<svg class="frmsvg frm_svg14 frm-copy-shortcode-icon frm-copy-shortcode-icon--check" aria-hidden="true" focusable="false">
+				<use href="#frm_checkmark_icon"></use>
+			</svg>
+		</button>
+		<?php
+		// phpcs:enable Generic.WhiteSpace.ScopeIndent
+	}
+
+	/**
+	 * Gets the markup of a copy shortcode button instead of printing it.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $shortcode The text to copy.
+	 * @param array  $args      Button settings. See copy_shortcode_button().
+	 *
+	 * @return string
+	 */
+	public static function get_copy_shortcode_button( $shortcode, $args = array() ) {
+		return self::clip(
+			function () use ( $shortcode, $args ) {
+				self::copy_shortcode_button( $shortcode, $args );
+			}
+		);
 	}
 
 	/**
