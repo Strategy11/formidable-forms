@@ -22,6 +22,23 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $css, '.frm_label' ) );
 	}
 
+	public function test_field_alternatives_share_the_style_wrapper() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$prefix = '.frm_style_' . $name . '.with_frm_style .field ';
+			$parts  = array( 'input:not(:focus)', 'select:not(:focus)', '.editor iframe', '.captcha iframe', '.other input:focus' );
+			$css    = $prefix . implode( ',' . $prefix, $parts ) . '{color:red;}';
+			$merger->add_style( 'frm_style_' . $name, $css );
+			if ( 'a' === $name ) {
+				$this->assertStringNotContainsString( ':is(', $merger->get_css() );
+			}
+		}
+
+		$prefix   = ':is(.frm_style_a,.frm_style_b).with_frm_style .field ';
+		$expected = $prefix . ':is(input,select):not(:focus),' . $prefix . ':is(.editor,.captcha) iframe,' . $prefix . ".other input:focus{color:red;}\n";
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
 	public function test_repeated_class_only_matches_siblings_with_the_same_style() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a + .frm_style_a{color:red;}' );
