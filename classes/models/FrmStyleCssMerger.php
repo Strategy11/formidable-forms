@@ -127,9 +127,11 @@ class FrmStyleCssMerger {
 			$sequences[] = self::key_rules( $parsed[ $index ], $block['class'], $index, ! isset( $isolated[ $block['class'] ] ) );
 		}
 
+		FrmCssSelectorHelper::remove_overridden_rules( $sequences );
+
 		$order = self::merge_order( $sequences );
 
-		return self::build_css( $order, $sequences );
+		return self::build_css( $order, $sequences, $classes );
 	}
 
 	/**
@@ -711,10 +713,11 @@ class FrmStyleCssMerger {
 	 *
 	 * @param array<string>                    $order
 	 * @param array<int, array<string, array>> $sequences
+	 * @param array<string>                    $all_classes Every style class in the stylesheet, without the leading dot.
 	 *
 	 * @return string
 	 */
-	private static function build_css( $order, $sequences ) {
+	private static function build_css( $order, $sequences, $all_classes ) {
 		$entries = array();
 
 		foreach ( $order as $key ) {
@@ -740,7 +743,7 @@ class FrmStyleCssMerger {
 			}
 
 			foreach ( $groups as $group ) {
-				$selector  = self::class_selector( $group['selector'], $group['classes'] );
+				$selector  = self::class_selector( $group['selector'], $group['classes'], $all_classes );
 				$entries[] = array(
 					'context' => $group['context'],
 					'rule'    => $selector . '{' . $group['body'] . '}',
@@ -883,12 +886,13 @@ class FrmStyleCssMerger {
 	 *
 	 * @since 7.2
 	 *
-	 * @param string        $selector The selector, with the placeholder standing in for the style class.
-	 * @param array<string> $classes  Style classes with the leading dot.
+	 * @param string        $selector    The selector, with the placeholder standing in for the style class.
+	 * @param array<string> $classes     Style classes with the leading dot.
+	 * @param array<string> $all_classes Every style class in the stylesheet, without the leading dot.
 	 *
 	 * @return string
 	 */
-	private static function class_selector( $selector, $classes ) {
+	private static function class_selector( $selector, $classes, $all_classes ) {
 		// Repeated classes in one selector must all refer to the same style.
 		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
 			$parts = FrmCssSelectorHelper::split_selector_list( $selector );
@@ -907,7 +911,14 @@ class FrmStyleCssMerger {
 			$selector = self::group_field_selectors( $parts, $selector );
 		}
 
-		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
+		if ( 1 === count( $classes ) ) {
+			return str_replace( self::PLACEHOLDER, reset( $classes ), $selector );
+		}
+
+		$replacement = ':is(' . implode( ',', $classes ) . ')';
+		$any_style   = FrmCssSelectorHelper::any_style_selector( $selector, $classes, $all_classes );
+		$replacement = null !== $any_style && strlen( $any_style ) < strlen( $replacement ) ? $any_style : $replacement;
+
 		return str_replace( self::PLACEHOLDER, $replacement, $selector );
 	}
 
