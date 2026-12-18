@@ -105,6 +105,86 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $merger->get_css(), '.frm_total input{font-size:32px;}' ) );
 	}
 
+	public function test_common_variable_declarations_keep_their_exact_style_scope() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--hover-background:var(--button-background, #4488bb);--font:Arial, sans-serif;--content:"x;y";';
+
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{' . $common . '--variant:' . $name . ';}' );
+		}
+
+		$css = $merger->get_css();
+		$this->assertStringContainsString( '.frm_style_a.with_frm_style,.frm_style_b.with_frm_style,.frm_style_c.with_frm_style{' . $common . '}', $css );
+		$this->assertSame( 1, substr_count( $css, '--hover-background:' ) );
+
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$this->assertStringContainsString( '.frm_style_' . $name . '.with_frm_style{--variant:' . $name . ';}', $css );
+		}
+	}
+
+	public function test_variable_group_preserves_missing_values_and_different_priorities() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-color:var(--field-color, #123456);';
+		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style{' . $common . '--label:red !important;--accent:blue;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b.with_frm_style{' . $common . '--label:red;}' );
+
+		$this->assertSame(
+			'.frm_style_a.with_frm_style,.frm_style_b.with_frm_style{' . $common . "}\n"
+			. ".frm_style_a.with_frm_style{--label:red !important;--accent:blue;}\n"
+			. ".frm_style_b.with_frm_style{--label:red;}\n",
+			$merger->get_css()
+		);
+	}
+
+	public function test_variable_fallback_declarations_stay_in_order() {
+		$merger  = new FrmStyleCssMerger();
+		$common  = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-border:1px solid var(--border-color, #cccccc);';
+		$common .= '--shared-shadow:0 1px 2px rgba(0, 0, 0, 0.15);';
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . '.with_frm_style{' . $common . '--color:red !important;--color:blue;--name:' . $name . ';}' );
+		}
+
+		$css = $merger->get_css();
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$this->assertStringContainsString( '.frm_style_' . $name . '.with_frm_style{' . $common . '--color:red !important;--color:blue;--name:' . $name . ';}', $css );
+		}
+		$this->assertStringNotContainsString( ',.frm_style_b.with_frm_style{', $css );
+	}
+
+	public function test_variable_blocks_with_escapes_keep_their_original_form() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-border:1px solid var(--border-color, #cccccc);';
+		$bodies = array();
+
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			// The escaped quote keeps the rest of the block inside one string value.
+			$bodies[ $name ] = '.' . $class . '.with_frm_style{' . $common . '--content:"x\\";--name:' . $name . ';--end:\\"";}';
+			$merger->add_style( $class, $bodies[ $name ] );
+		}
+
+		$css = $merger->get_css();
+
+		foreach ( $bodies as $body ) {
+			$this->assertStringContainsString( $body, $css );
+		}
+	}
+
+	public function test_variable_group_is_skipped_when_it_is_not_shorter() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style{--a:1;--b:x;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b.with_frm_style{--a:1;--b:y;}' );
+
+		$this->assertSame(
+			".frm_style_a.with_frm_style{--a:1;--b:x;}\n.frm_style_b.with_frm_style{--a:1;--b:y;}\n",
+			$merger->get_css()
+		);
+	}
+
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '@media (max-width:600px){.frm_style_a .x{width:100%;}}' );
@@ -544,6 +624,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 	public function test_inline_margin_keeps_the_two_wrapper_patterns_separate() {
 		$merger = new FrmStyleCssMerger();
+
 		foreach ( array( 'a', 'b' ) as $style ) {
 			$class = 'frm_style_' . $style;
 			$first = '.' . $class . '.with_frm_style.frm_inline_form .frm_submit ';
