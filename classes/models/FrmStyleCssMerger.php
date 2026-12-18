@@ -924,8 +924,8 @@ class FrmStyleCssMerger {
 		$original_count = count( $parts );
 		$groups         = array();
 		// Limit the ancestor to a style wrapper and ordinary class selectors used by the field templates.
-		$ancestor = '^(\x00\.with_frm_style(?: (?:> )?\.[\w-]+(?::not\(\.[\w-]+\))?)* )';
-		$pattern  = '~' . $ancestor . '(?|(input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
+		$ancestor = '^(\x00\.with_frm_style(?:\.frm_inline_form)?(?: (?:> )?(?:\.[\w-]+)+(?::not\(\.[\w-]+\))?)* )';
+		$pattern  = '~' . $ancestor . '(?|(button|input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
 
 		foreach ( $parts as $index => $part ) {
 			if ( ! preg_match( $pattern, $part, $matches ) ) {
