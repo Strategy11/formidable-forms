@@ -22,7 +22,8 @@ async function getStripeColor( color, backgrounds = [] ) {
 	const intentInput = { value: '1', getAttribute: () => '' };
 	const form = {
 		querySelector: selector => '.frm-card-element' === selector ? card : intentInput,
-		querySelectorAll: () => [ intentInput ]
+		// The form has no submit buttons, so disableSubmit() finds nothing to disable.
+		querySelectorAll: selector => selector.includes( 'submit' ) ? [] : [ intentInput ]
 	};
 	const document = {
 		getElementsByClassName: () => [ card ],
