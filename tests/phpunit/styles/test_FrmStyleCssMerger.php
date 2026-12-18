@@ -79,6 +79,19 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( 1, substr_count( $merger->get_css(), '.frm_total input{font-size:32px;}' ) );
 	}
 
+	public function test_identical_error_fallback_does_not_separate_style_rules() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b', 'c' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . ',.frm_form_fields_error_style{color:red;}.' . $class . '{color:blue;}' );
+		}
+
+		$css = $merger->get_css();
+		$this->assertStringContainsString( ':is(.frm_style_a,.frm_style_b,.frm_style_c){color:red;}', $css );
+		$this->assertSame( 1, substr_count( $css, '.frm_form_fields_error_style{color:red;}' ) );
+		$this->assertStringEndsWith( ".frm_style_c{color:blue;}\n", $css );
+	}
+
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '@media (max-width:600px){.frm_style_a .x{width:100%;}}' );

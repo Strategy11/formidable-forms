@@ -127,6 +127,7 @@ class FrmStyleCssMerger {
 			$sequences[] = self::key_rules( $parsed[ $index ], $block['class'], $index, ! isset( $isolated[ $block['class'] ] ) );
 		}
 
+		self::remove_shadowed_fallback_rules( $sequences );
 		$order = self::merge_order( $sequences );
 
 		return self::build_css( $order, $sequences );
@@ -390,6 +391,31 @@ class FrmStyleCssMerger {
 		}//end foreach
 
 		return $split;
+	}
+
+	/**
+	 * The later global field-error fallback wins on every element the identical earlier copy matches.
+	 * Remove those earlier copies before they can act as ordering barriers for style rules.
+	 *
+	 * @param array<int,array<string,array>> $sequences Rules in their original cascade order.
+	 * @return void
+	 */
+	private static function remove_shadowed_fallback_rules( &$sequences ) {
+		$seen = array();
+		for ( $index = count( $sequences ) - 1; $index >= 0; --$index ) {
+			foreach ( array_reverse( $sequences[ $index ], true ) as $key => $rule ) {
+				if ( '.frm_form_fields_error_style' !== $rule['selector'] ) {
+					continue;
+				}
+
+				$identity = implode( "\x01", $rule['context'] ) . "\x02" . $rule['selector'] . '{' . $rule['body'];
+				if ( isset( $seen[ $identity ] ) ) {
+					unset( $sequences[ $index ][ $key ] );
+				} else {
+					$seen[ $identity ] = true;
+				}
+			}
+		}
 	}
 
 	/**
