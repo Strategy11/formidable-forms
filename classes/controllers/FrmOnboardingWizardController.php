@@ -715,17 +715,4 @@ class FrmOnboardingWizardController {
 	public static function get_usage_data() {
 		return get_option( self::USAGE_DATA_OPTION, array() );
 	}
-
-	/**
-	 * Validates if the Onboarding Wizard page is being displayed.
-	 *
-	 * @since 6.9
-	 * @deprecated 6.16
-	 *
-	 * @return bool True if the Onboarding Wizard page is displayed, false otherwise.
-	 */
-	public static function is_onboarding_wizard_displayed() {
-		_deprecated_function( __METHOD__, '6.16' );
-		return get_transient( self::TRANSIENT_NAME ) === self::TRANSIENT_VALUE;
-	}
 }
