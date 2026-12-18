@@ -38,8 +38,7 @@ class test_FrmFormActionsController extends FrmUnitTest {
 	}
 
 	/**
-	 * Installed actions show as their own link, never also as a locked upgrade card,
-	 * in both the sectioned My Actions group and a regular group.
+	 * Installed actions show as their own link, never also as a locked upgrade card.
 	 *
 	 * @return void
 	 */
@@ -49,16 +48,11 @@ class test_FrmFormActionsController extends FrmUnitTest {
 
 		$set_groups = static function () {
 			return array(
-				'my_actions' => array(
-					'name'     => 'My Actions',
-					'sections' => array(
-						'active' => array(
-							'name'    => '',
-							'actions' => array( 'email', 'frm_test_locked_in_section' ),
-						),
-					),
+				'crm'  => array(
+					'name'    => 'CRM',
+					'actions' => array( 'email', 'frm_test_locked_in_crm' ),
 				),
-				'misc'       => array(
+				'misc' => array(
 					'name'    => 'Misc',
 					'actions' => array( 'email', 'frm_test_locked_in_group' ),
 				),
@@ -72,9 +66,114 @@ class test_FrmFormActionsController extends FrmUnitTest {
 
 		remove_filter( 'frm_action_groups', $set_groups );
 
-		$this->assertStringContainsString( 'data-actiontype="frm_test_locked_in_section"', $output );
+		$this->assertStringContainsString( 'data-actiontype="frm_test_locked_in_crm"', $output );
 		$this->assertStringContainsString( 'data-actiontype="frm_test_locked_in_group"', $output );
 		$this->assertSame( 2, substr_count( $output, 'data-actiontype="email"' ), 'The installed email action should render once per group, as its own link only.' );
 		$this->assertStringNotContainsString( 'data-medium="settings-email"', $output, 'An installed action should not also get a locked upgrade card.' );
+	}
+
+	/**
+	 * Every registered action lands in exactly one catalog group, so no card shows twice
+	 * in All Actions and no action is left without a card.
+	 *
+	 * @return void
+	 */
+	public function test_every_registered_action_is_in_exactly_one_group() {
+		$action_controls = FrmFormActionsController::get_form_actions();
+		$groups          = FrmFormActionsController::form_action_groups();
+		$args            = array( $action_controls, &$groups );
+		$this->run_private_method( array( 'FrmFormActionsController', 'maybe_add_action_to_group' ), $args );
+
+		$counts = array();
+
+		foreach ( $groups as $group ) {
+			$group_actions = $group['actions'] ?? array();
+
+			foreach ( $group['sections'] ?? array() as $section ) {
+				$group_actions = array_merge( $group_actions, $section['actions'] ?? array() );
+			}
+
+			foreach ( $group_actions as $action_id ) {
+				$counts[ $action_id ] = ( $counts[ $action_id ] ?? 0 ) + 1;
+			}
+		}
+
+		$this->assertNotEmpty( $action_controls );
+
+		foreach ( array_keys( $action_controls ) as $action_id ) {
+			$this->assertSame( 1, $counts[ $action_id ] ?? 0, 'The ' . $action_id . ' action should be in exactly one group.' );
+		}
+	}
+
+	/**
+	 * The payment setup prompt shows only when no payment gateway can take payments yet.
+	 *
+	 * @return void
+	 */
+	public function test_payment_setup_prompt_shows_only_without_a_gateway() {
+		$form_id = $this->factory->form->create();
+		$user    = new WP_User( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		$user->add_cap( 'frm_change_settings' );
+		wp_set_current_user( $user->ID );
+		$this->assertTrue( current_user_can( 'frm_change_settings' ) );
+
+		$this->assertStringContainsString( 'frm-payment-setup', $this->get_email_settings_output( $form_id ), 'The prompt should show when no gateway is set up.' );
+
+		$connected_options = array(
+			'stripe' => $this->run_private_method( array( 'FrmStrpLiteConnectHelper', 'get_stripe_details_submitted_option_name' ), array( 'test' ) ),
+			'square' => $this->run_private_method( array( 'FrmSquareLiteConnectHelper', 'get_merchant_id_option_name' ), array( 'live' ) ),
+			'paypal' => $this->run_private_method( array( 'FrmPayPalLiteConnectHelper', 'get_merchant_id_option_name' ), array( 'test' ) ),
+		);
+
+		foreach ( $connected_options as $gateway => $option_name ) {
+			update_option( $option_name, 'frm_test_connected', false );
+			$output = $this->get_email_settings_output( $form_id );
+			delete_option( $option_name );
+
+			$this->assertStringNotContainsString( 'frm-payment-setup', $output, 'The prompt should be hidden once ' . $gateway . ' is connected.' );
+		}
+
+		$add_gateway = static function ( $gateways ) {
+			$gateways['authnet_aim'] = array(
+				'label' => 'Authorize.net',
+			);
+			return $gateways;
+		};
+		add_filter( 'frm_payment_gateways', $add_gateway );
+		$output = $this->get_email_settings_output( $form_id );
+		remove_filter( 'frm_payment_gateways', $add_gateway );
+
+		$this->assertStringNotContainsString( 'frm-payment-setup', $output, 'The prompt should be hidden when a gateway add-on is active.' );
+		$this->assertStringContainsString( 'frm-payment-setup', $this->get_email_settings_output( $form_id ), 'The prompt should come back once the gateway is gone.' );
+
+		$is_setup = $this->run_private_method(
+			array( 'FrmFormActionsController', 'payment_gateway_is_setup' ),
+			array( array( 'paypal-legacy' => new stdClass() ) )
+		);
+		$this->assertTrue( $is_setup, 'The legacy PayPal add-on should count as a payment gateway.' );
+	}
+
+	/**
+	 * The payment setup prompt links to Global Settings, so it is hidden from users who cannot change settings.
+	 *
+	 * @return void
+	 */
+	public function test_payment_setup_prompt_is_hidden_without_settings_capability() {
+		$form_id = $this->factory->form->create();
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertFalse( current_user_can( 'frm_change_settings' ) );
+
+		$this->assertStringNotContainsString( 'frm-payment-setup', $this->get_email_settings_output( $form_id ) );
+	}
+
+	/**
+	 * @param int $form_id The form to render the action settings for.
+	 *
+	 * @return string
+	 */
+	private function get_email_settings_output( $form_id ) {
+		ob_start();
+		FrmFormActionsController::email_settings( array( 'id' => $form_id ) );
+		return (string) ob_get_clean();
 	}
 }

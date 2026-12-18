@@ -180,12 +180,36 @@ class FrmFormActionsController {
 		self::maybe_add_action_to_group( $action_controls, $groups );
 
 		$allowed            = self::active_actions( $action_controls );
-		$show_payment_setup = current_user_can( 'frm_change_settings' )
-		&& ! FrmStrpLiteConnectHelper::at_least_one_mode_is_setup()
-		&& ! FrmSquareLiteConnectHelper::at_least_one_mode_is_setup()
-		&& ! FrmPayPalLiteConnectHelper::at_least_one_mode_is_setup();
+		$show_payment_setup = current_user_can( 'frm_change_settings' ) && ! self::payment_gateway_is_setup( $action_controls );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-form-actions/settings.php';
+	}
+
+	/**
+	 * Check whether the site can already take payments, so the payment setup prompt can be skipped.
+	 *
+	 * A connected Stripe, Square or PayPal Commerce account counts, and so does any gateway add-on
+	 * that does not use those connections, like Authorize.net or the legacy PayPal add-on.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $action_controls The registered form action controls, keyed by action id.
+	 *
+	 * @return bool
+	 */
+	private static function payment_gateway_is_setup( $action_controls ) {
+		if ( FrmStrpLiteConnectHelper::at_least_one_mode_is_setup() || FrmSquareLiteConnectHelper::at_least_one_mode_is_setup() ) {
+			return true;
+		}
+
+		if ( FrmPayPalLiteConnectHelper::at_least_one_mode_is_setup() || isset( $action_controls['paypal-legacy'] ) ) {
+			return true;
+		}
+
+		// Lite registers stripe, square and paypal itself. Any other key comes from a gateway add-on.
+		$other_gateways = array_diff( array_keys( FrmTransLiteAppHelper::get_gateways() ), array( 'stripe', 'square', 'paypal' ) );
+
+		return ! empty( $other_gateways );
 	}
 
 	/**
@@ -204,17 +228,6 @@ class FrmFormActionsController {
 		foreach ( $groups as $group ) {
 			if ( isset( $group['actions'] ) ) {
 				$grouped = array_merge( $grouped, $group['actions'] );
-			}
-
-			// Also collect actions from sections
-			if ( ! isset( $group['sections'] ) ) {
-				continue;
-			}
-
-			foreach ( $group['sections'] as $section ) {
-				if ( isset( $section['actions'] ) ) {
-					$grouped = array_merge( $grouped, $section['actions'] );
-				}
 			}
 		}
 

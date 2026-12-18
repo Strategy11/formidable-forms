@@ -40,122 +40,6 @@ $single_action_attrs = array(
 	<div id="frm-actions-filter-content" class="frm_hidden" data-group="all" data-active-filter="all">
 		<?php
 		foreach ( $groups as $group_key => $group ) {
-			// Handle my_actions group with sections
-			if ( 'my_actions' === $group_key && isset( $group['sections'] ) ) {
-				?>
-				<div data-group="catalog-sections">
-					<?php
-					foreach ( $group['sections'] as $section_key => $section ) {
-						// Skip section if it has no actions
-						if ( empty( $section['actions'] ) ) {
-							continue;
-						}
-						?>
-						<div data-section="<?php echo esc_attr( $section_key ); ?>">
-							<?php if ( ! empty( $section['name'] ) ) { ?>
-								<h3 class="frm-group-heading"><?php echo esc_html( $section['name'] ); ?></h3>
-							<?php } ?>
-
-							<?php
-							if ( ! isset( $section['actions'] ) ) {
-								$section['actions'] = array();
-							}
-
-							$icon_atts = isset( $group['color'] ) ? array( 'style' => '--primary-700:' . $group['color'] ) : array();
-							?>
-							<ul class="frm_actions_list frm-list-grid-layout frm-m-0">
-								<?php
-								foreach ( $action_controls as $action_control ) {
-									if ( ! in_array( $action_control->id_base, $section['actions'], true ) ) {
-										continue;
-									}
-
-									FrmFormActionsController::show_action_icon_link( $action_control, $allowed );
-								}
-
-								// Build array of installed action IDs to skip in second loop
-								$installed_action_ids = array_column( $action_controls, 'id_base' );
-
-								foreach ( $section['actions'] as $action ) {
-									// Skip if action is already installed (shown in first loop)
-									if ( in_array( $action, $installed_action_ids, true ) ) {
-										continue;
-									}
-
-									$icon_atts = array();
-
-									if ( isset( $group['color'] ) ) {
-										$icon_atts = array(
-											'style' => '--primary-700:' . $group['color'],
-										);
-									}
-
-									$action_icon = $group['icon'] ?? 'frmfont frm_plus_icon';
-
-									$single_action_attrs['data-upgrade'] = sprintf(
-										/* translators: %s: Name of form action */
-										__( '%s form actions', 'formidable' ),
-										$action
-									);
-									$single_action_attrs['data-medium']     = 'settings-' . $action;
-									$single_action_attrs['data-actiontype'] = $action;
-									/* translators: %s: Form action name. */
-									$single_action_attrs['aria-label'] = sprintf( __( 'Upgrade to use %s', 'formidable' ), $action );
-
-									// Set limit for payment actions only if not installed
-									if ( in_array( $action, array( 'paypal', 'stripe', 'square' ), true ) ) {
-										// Check if this action is already installed
-										$action_is_installed = false;
-
-										foreach ( $action_controls as $action_control ) {
-											if ( $action_control->id_base === $action ) {
-												$action_is_installed = true;
-												break;
-											}
-										}
-
-										// Only set limit if action is not installed
-										if ( ! $action_is_installed ) {
-											$single_action_attrs['data-limit'] = 1;
-										}
-									}
-									?>
-										<li class="frm-card-item frm-card-item--outlined frm-action frm-not-installed frm-action-locked frm-group-<?php echo esc_attr( $group_key ); ?>">
-											<div class="frm-h-stack-xs frm-w-full">
-												<span class="frm-border-icon">
-													<?php FrmAppHelper::icon_by_class( $action_icon, $icon_atts ); ?>
-												</span>
-
-												<div class="frm-flex-col frm-min-w-0">
-													<h3 class="frm-h-stack-xs frm-text-md frm-capitalize">
-														<?php FrmAppHelper::icon_by_class( 'frmfont frm_lock_icon frm_svg15', array( 'aria-label' => __( 'Lock icon', 'formidable' ) ) ); ?>
-														<span class="frm-font-medium frm-truncate"><?php echo esc_html( $action ); ?></span>
-														<?php
-														if ( ! empty( $section['new_actions'] ) && in_array( $action, $section['new_actions'], true ) ) {
-															FrmAppHelper::show_pill_text();
-														}
-														?>
-													</h3>
-												</div>
-
-												<a <?php FrmAppHelper::array_to_html_params( $single_action_attrs, true ); ?>>
-													<span><?php esc_html_e( 'Upgrade', 'formidable' ); ?></span>
-												</a>
-											</div>
-										</li>
-									<?php
-								}//end foreach
-								?>
-							</ul>
-						</div>
-						<?php
-					}//end foreach
-					?>
-				</div>
-				<?php
-				continue;
-			}//end if
-
 			if ( empty( $group['actions'] ) ) {
 				continue;
 			}
@@ -274,7 +158,7 @@ $single_action_attrs = array(
 	<?php if ( $show_payment_setup ) { ?>
 		<section class="frm-payment-setup" aria-labelledby="frm-payment-setup-heading">
 			<h3 id="frm-payment-setup-heading"><?php esc_html_e( 'Accept payments with your forms', 'formidable' ); ?></h3>
-			<p><?php esc_html_e( 'Choose a gateway to connect with Formidable Lite. Setup opens in a new tab.', 'formidable' ); ?></p>
+			<p><?php esc_html_e( 'Choose a payment gateway to connect. Setup opens in a new tab.', 'formidable' ); ?></p>
 			<div class="frm-payment-setup-links">
 				<?php
 				$gateways = array(
@@ -282,6 +166,7 @@ $single_action_attrs = array(
 					'square' => 'Square',
 					'paypal' => 'PayPal Commerce',
 				);
+
 				foreach ( $gateways as $gateway => $gateway_name ) {
 					?>
 					<a class="frm-card-item frm-card-item--outlined frm-payment-gateway-link" href="<?php echo esc_url( admin_url( 'admin.php?page=formidable-settings&t=' . $gateway . '_settings' ) ); ?>" target="_blank" rel="noopener">
