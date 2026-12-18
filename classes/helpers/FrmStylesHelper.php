@@ -623,6 +623,7 @@ class FrmStylesHelper {
 
 	/**
 	 * None of these style settings are used as CSS variables, so we want to exclude them to keep the CSS output clean.
+	 * base_font_size is kept, because the Image Editor add-on reads --base-font-size.
 	 *
 	 * @since 6.26.1
 	 *
@@ -645,7 +646,6 @@ class FrmStylesHelper {
 			'change_margin',
 			'repeat_icon',
 			'use_base_font_size',
-			'base_font_size',
 			'position',
 			'line_height',
 			'section_border_loc',

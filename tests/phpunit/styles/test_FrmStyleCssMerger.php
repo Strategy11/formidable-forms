@@ -319,7 +319,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 		$subfield = ' .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) ';
 		$input    = $subfield . 'input:not(:focus)';
-		$this->assertSame( 1, preg_match_all( '/(?:^|})\s*\.with_frm_style' . preg_quote( $input, '/' ) . '/', $css ) );
+		$this->assertSame( 1, preg_match_all( '/(?:^|})\s*\.with_frm_style\.with_frm_style' . preg_quote( $input, '/' ) . '/', $css ) );
 		$this->assertStringNotContainsString( '.frm_style_combo-normal.with_frm_style' . $input, $css );
 		$important = preg_quote( '.frm_style_combo-important.with_frm_style' . $input, '/' );
 		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );
@@ -348,7 +348,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
 		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
 		$this->assertSame( '!important', $matches[1][0] );
-		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+		$this->assertStringContainsString( '.with_frm_style.with_frm_style ' . $selector, $css );
 	}
 
 	public function test_control_styles_share_normal_declarations_and_keep_important_overrides() {
@@ -378,14 +378,19 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 		$shared_rules = array(
 			array(
-				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_data_container,',
-				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_opt_container{',
+				'.with_frm_style.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_data_container,',
+				'.with_frm_style.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_opt_container{',
 				'display:inline;',
 			),
-			array( '.with_frm_style .frm_pos_right{', 'display:inline;', 'width:var(--width);' ),
-			array( '.with_frm_style .frm_none_container .frm_primary_label,', '.with_frm_style .frm_pos_none{', 'display:none;' ),
-			array( '.with_frm_style input::placeholder,', '.with_frm_style textarea::placeholder{', 'color:var(--text-color-disabled);' ),
-			array( '.with_frm_style .frm_default,', '.with_frm_style input.frm_default,', '.with_frm_style textarea.frm_default,', '.with_frm_style select.frm_default,' ),
+			array( '.with_frm_style.with_frm_style .frm_pos_right{', 'display:inline;', 'width:var(--width);' ),
+			array( '.with_frm_style.with_frm_style .frm_none_container .frm_primary_label,', '.with_frm_style.with_frm_style .frm_pos_none{', 'display:none;' ),
+			array( '.with_frm_style.with_frm_style input::placeholder,', '.with_frm_style.with_frm_style textarea::placeholder{', 'color:var(--text-color-disabled);' ),
+			array(
+				'.with_frm_style.with_frm_style .frm_default,',
+				'.with_frm_style.with_frm_style input.frm_default,',
+				'.with_frm_style.with_frm_style textarea.frm_default,',
+				'.with_frm_style.with_frm_style select.frm_default,',
+			),
 		);
 
 		foreach ( $shared_rules as $parts ) {
@@ -398,7 +403,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			$pattern = '/(?:^|\})\s*' . implode( '\s*', $quoted ) . '/';
 			$this->assertSame( 1, preg_match_all( $pattern, $css ), 'Expected one shared rule starting with ' . $parts[0] );
 		}
-		$this->assertSame( 1, preg_match_all( '/,\s*\.with_frm_style \.placeholder\s*\{\s*color:var\(--text-color-disabled\);/', $css ) );
+		$this->assertSame( 1, preg_match_all( '/,\s*\.with_frm_style\.with_frm_style \.placeholder\s*\{\s*color:var\(--text-color-disabled\);/', $css ) );
 
 		$selectors = array(
 			'input::placeholder',
@@ -439,7 +444,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
 		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
 		$this->assertSame( '!important', $matches[1][0] );
-		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+		$this->assertStringContainsString( '.with_frm_style.with_frm_style ' . $selector, $css );
 	}
 
 	public function test_theme_css_included_directly_is_not_merged() {

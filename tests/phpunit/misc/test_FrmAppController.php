@@ -489,8 +489,9 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
-	 * The Bootstrap, Popper and multiselect files are part of formidable_admin now. Their handles stay
-	 * registered without a file, so scripts that list them as dependencies still load, after formidable_admin.
+	 * The Bootstrap, Popper and multiselect files are part of formidable_admin now. The old handles load
+	 * the same code from its own small file, so a screen without formidable_admin, like the application
+	 * taxonomy pages, does not load and initialize the whole admin script.
 	 *
 	 * @covers FrmAppController::admin_js
 	 * @covers FrmAppController::register_bootstrap_handles
@@ -504,11 +505,13 @@ class test_FrmAppController extends FrmUnitTest {
 
 		FrmAppController::admin_js();
 
-		foreach ( array( 'bootstrap_tooltip', 'bootstrap-multiselect' ) as $handle ) {
-			$script = wp_scripts()->registered[ $handle ];
-			$this->assertFalse( $script->src, $handle . ' should not load a file.' );
-			$this->assertSame( array( 'formidable_admin' ), $script->deps );
-		}
+		$tooltip = wp_scripts()->registered['bootstrap_tooltip'];
+		$this->assertStringEndsWith( '/js/formidable-bootstrap.js', $tooltip->src );
+		$this->assertSame( array( 'jquery' ), $tooltip->deps );
+
+		$multiselect = wp_scripts()->registered['bootstrap-multiselect'];
+		$this->assertFalse( $multiselect->src, 'bootstrap-multiselect should not load a file.' );
+		$this->assertSame( array( 'bootstrap_tooltip' ), $multiselect->deps );
 
 		$dependencies = $this->get_script_dependencies( 'formidable_admin' );
 		$this->assertNotContains( 'bootstrap_tooltip', $dependencies );
@@ -518,6 +521,7 @@ class test_FrmAppController extends FrmUnitTest {
 
 	/**
 	 * @covers FrmAppController::maybe_register_popper_handle
+	 * @covers FrmAppController::empty_removed_popper_handle
 	 *
 	 * @return void
 	 */
@@ -542,6 +546,12 @@ class test_FrmAppController extends FrmUnitTest {
 			wp_deregister_script( 'popper' );
 			FrmAppController::maybe_register_popper_handle();
 			$this->assertFalse( wp_script_is( 'popper', 'registered' ) );
+
+			// An older add-on's popper handle for the file this plugin no longer ships loads nothing.
+			wp_register_script( 'popper', FrmAppHelper::plugin_url() . '/js/popper.min.js', array( 'jquery' ), '1.16.0', true );
+			FrmAppController::maybe_register_popper_handle();
+			$this->assertFalse( wp_scripts()->registered['popper']->src );
+			$this->assertSame( array(), wp_scripts()->registered['popper']->deps );
 		} finally {
 			$_GET = $saved_get;
 			wp_deregister_script( 'popper' );
