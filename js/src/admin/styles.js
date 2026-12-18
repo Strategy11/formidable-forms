@@ -290,22 +290,34 @@ class frmStyleOptions {
 			this.copyStatus.textContent = text;
 		};
 
-		if ( ! element || 'undefined' === typeof bootstrap ) {
+		if ( ! element ) {
 			return () => announce( copiedTitle );
 		}
 
 		// Read this before Bootstrap moves it to data-bs-original-title.
 		const defaultTitle = element.getAttribute( 'title' );
 		const options = { container: 'body', placement: 'top', trigger: 'hover focus' };
-		let tooltip = new bootstrap.Tooltip( element, options );
+		let tooltip = null;
 		let showingCopied = false;
+
+		// window.bootstrap comes from formidable_admin, which loads after this script.
+		const createTooltip = () => {
+			if ( window.bootstrap ) {
+				tooltip = new window.bootstrap.Tooltip( element, options );
+			}
+		};
+		if ( 'loading' === document.readyState ) {
+			document.addEventListener( 'DOMContentLoaded', createTooltip );
+		} else {
+			createTooltip();
+		}
 
 		// Bootstrap 5.0 reads the title when the tooltip is built and has no setContent, so the
 		// wording is changed by replacing the instance rather than by updating it in place.
 		const retitle = title => {
 			tooltip.dispose();
 			element.setAttribute( 'title', title );
-			tooltip = new bootstrap.Tooltip( element, options );
+			tooltip = new window.bootstrap.Tooltip( element, options );
 		};
 
 		const reset = () => {
@@ -321,6 +333,10 @@ class frmStyleOptions {
 		element.addEventListener( 'blur', reset );
 
 		return () => {
+			if ( ! tooltip ) {
+				announce( copiedTitle );
+				return;
+			}
 			showingCopied = true;
 			retitle( copiedTitle );
 			tooltip.show();

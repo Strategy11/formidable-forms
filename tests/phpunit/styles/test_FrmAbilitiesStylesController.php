@@ -192,6 +192,74 @@ class test_FrmAbilitiesStylesController extends FrmUnitTest {
 	}
 
 	/**
+	 * The styler scopes a style's own custom CSS to the style when it saves. update-style has to do
+	 * the same, or the CSS reaches every form on the site.
+	 *
+	 * @covers FrmAbilitiesStylesController::execute_update_style
+	 * @covers FrmAbilitiesStylesController::scope_single_style_custom_css
+	 *
+	 * @return void
+	 */
+	public function test_update_style_scopes_the_single_style_custom_css() {
+		$default = $this->execute( 'get-style', array( 'id' => 'default' ) );
+		$this->assertNotWPError( $default );
+
+		$scope   = 'frm_style_' . $default['post_name'];
+		$updated = $this->execute(
+			'update-style',
+			array(
+				'id'           => $default['id'],
+				'post_content' => array( 'single_style_custom_css' => '.frm_repeat_buttons { display:flex; }' ),
+			)
+		);
+
+		$this->assertNotWPError( $updated );
+
+		$css = $updated['post_content']['single_style_custom_css'] ?? '';
+		$this->assertStringContainsString( '.' . $scope . ' .frm_repeat_buttons', $css, 'The custom CSS should be scoped to its style.' );
+		$this->assertDoesNotMatchRegularExpression( '/(^|,)\s*\.frm_repeat_buttons\s*\{/', $css, 'No unscoped selector should be left behind.' );
+
+		// Sending back the scoped value that get-style returns must not scope it twice.
+		$resaved = $this->execute(
+			'update-style',
+			array(
+				'id'           => $default['id'],
+				'post_content' => array( 'single_style_custom_css' => $css ),
+			)
+		);
+
+		$this->assertNotWPError( $resaved );
+		$this->assertSame( $css, $resaved['post_content']['single_style_custom_css'] ?? null, 'Already scoped CSS should be stored unchanged.' );
+		$this->assertStringNotContainsString( '.' . $scope . ' .' . $scope, $resaved['post_content']['single_style_custom_css'] ?? '' );
+	}
+
+	/**
+	 * A comment marker inside a string and a rule after an @import are stored intact.
+	 *
+	 * @return void
+	 */
+	public function test_update_style_keeps_strings_and_rules_after_statement_at_rules() {
+		$default = $this->execute( 'get-style', array( 'id' => 'default' ) );
+		$this->assertNotWPError( $default );
+
+		$scope   = 'frm_style_' . $default['post_name'];
+		$updated = $this->execute(
+			'update-style',
+			array(
+				'id'           => $default['id'],
+				'post_content' => array( 'single_style_custom_css' => '@import url(\'x.css\'); .a { color:red; } .b::before { content: "/* x */"; }' ),
+			)
+		);
+
+		$this->assertNotWPError( $updated );
+
+		$css = $updated['post_content']['single_style_custom_css'] ?? '';
+		$this->assertStringContainsString( '@import url(\'x.css\');', $css );
+		$this->assertStringContainsString( '.a.' . $scope . ' { color:red; }', $css, 'The rule after @import should keep its declarations.' );
+		$this->assertStringContainsString( 'content: "/* x */";', $css, 'A comment marker inside a string should be kept.' );
+	}
+
+	/**
 	 * @return void
 	 */
 	public function test_permission_follows_the_frm_view_forms_and_frm_change_settings_capabilities() {

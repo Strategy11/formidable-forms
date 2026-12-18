@@ -418,6 +418,28 @@ class test_FrmEntryValidate extends FrmUnitTest {
 	}
 
 	/**
+	 * A nested array posted for a checkbox is an invalid option, not a fatal.
+	 *
+	 * @covers FrmEntryValidate::validate_field
+	 *
+	 * @return void
+	 */
+	public function test_nested_array_value_is_an_invalid_option() {
+		$form  = $this->factory->form->create_and_get();
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form->id,
+				'type'    => 'checkbox',
+				'options' => array( 'Events', 'Product news' ),
+			)
+		);
+
+		$this->assertSame( array(), $this->get_option_errors( $field, array( 'Events', 'Product news' ) ) );
+		$this->assertArrayHasKey( 'field' . $field->id, $this->get_option_errors( $field, array( array( 'Events' ) ) ) );
+		$this->assertArrayHasKey( 'field' . $field->id, $this->get_option_errors( $field, array( 'x' => array( 'y' => 'Product news' ) ) ) );
+	}
+
+	/**
 	 * Mirrors the Pro frm_field_value_saved callback that renders the option key when use_key is on.
 	 *
 	 * @param array|string $opt     The option.
@@ -455,9 +477,9 @@ class test_FrmEntryValidate extends FrmUnitTest {
 	}
 
 	/**
-	 * @param stdClass $field    The field to validate.
-	 * @param string   $value    The posted value.
-	 * @param int      $entry_id The entry being edited, or 0 for a new entry.
+	 * @param stdClass     $field    The field to validate.
+	 * @param array|string $value    The posted value.
+	 * @param int          $entry_id The entry being edited, or 0 for a new entry.
 	 *
 	 * @return array
 	 */
