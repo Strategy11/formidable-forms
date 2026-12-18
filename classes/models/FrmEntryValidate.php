@@ -180,6 +180,11 @@ class FrmEntryValidate {
 
 		$should_trim = is_array( $value ) && count( $value ) === 1 && isset( $value[0] ) && $posted_field->type !== 'checkbox';
 
+		// A nested array for a field with options is never a real choice, so keep it for the option check to reject.
+		if ( $should_trim && is_array( $value[0] ) && ! empty( $posted_field->options ) ) {
+			$should_trim = false;
+		}
+
 		if ( $should_trim ) {
 			$value = reset( $value );
 		}

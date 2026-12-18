@@ -215,6 +215,8 @@ class FrmStrpLiteAppController {
 			function ( $html ) use ( $entry_id ) {
 				global $wpdb;
 				$wpdb->update( $wpdb->prefix . 'frm_items', array( 'is_draft' => 1 ), array( 'id' => $entry_id ) );
+				// Cached entry lists, like Pro's Dynamic field options, should no longer include this entry.
+				FrmEntry::clear_cache();
 				return $html;
 			}
 		);
