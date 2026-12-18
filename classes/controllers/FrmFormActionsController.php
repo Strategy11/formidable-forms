@@ -179,9 +179,37 @@ class FrmFormActionsController {
 		$action_controls = self::get_form_actions();
 		self::maybe_add_action_to_group( $action_controls, $groups );
 
-		$allowed = self::active_actions( $action_controls );
+		$allowed            = self::active_actions( $action_controls );
+		$show_payment_setup = current_user_can( 'frm_change_settings' ) && ! self::payment_gateway_is_setup( $action_controls );
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-form-actions/settings.php';
+	}
+
+	/**
+	 * Check whether the site can already take payments, so the payment setup prompt can be skipped.
+	 *
+	 * A connected Stripe, Square or PayPal Commerce account counts, and so does any gateway add-on
+	 * that does not use those connections, like Authorize.net or the legacy PayPal add-on.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $action_controls The registered form action controls, keyed by action id.
+	 *
+	 * @return bool
+	 */
+	private static function payment_gateway_is_setup( $action_controls ) {
+		if ( FrmStrpLiteConnectHelper::at_least_one_mode_is_setup() || FrmSquareLiteConnectHelper::at_least_one_mode_is_setup() ) {
+			return true;
+		}
+
+		if ( FrmPayPalLiteConnectHelper::at_least_one_mode_is_setup() || isset( $action_controls['paypal-legacy'] ) ) {
+			return true;
+		}
+
+		// Lite registers stripe, square and paypal itself. Any other key comes from a gateway add-on.
+		$other_gateways = array_diff( array_keys( FrmTransLiteAppHelper::get_gateways() ), array( 'stripe', 'square', 'paypal' ) );
+
+		return ! empty( $other_gateways );
 	}
 
 	/**
@@ -200,17 +228,6 @@ class FrmFormActionsController {
 		foreach ( $groups as $group ) {
 			if ( isset( $group['actions'] ) ) {
 				$grouped = array_merge( $grouped, $group['actions'] );
-			}
-
-			// Also collect actions from sections
-			if ( ! isset( $group['sections'] ) ) {
-				continue;
-			}
-
-			foreach ( $group['sections'] as $section ) {
-				if ( isset( $section['actions'] ) ) {
-					$grouped = array_merge( $grouped, $section['actions'] );
-				}
 			}
 		}
 
@@ -243,39 +260,16 @@ class FrmFormActionsController {
 		// Get all action controls to check which are active
 		$action_controls = self::get_form_actions();
 
-		// Determine which actions are currently available
-		$available_actions = self::get_available_my_actions( $action_controls );
-
-		// Featured actions are add-ons that are NOT currently available
-		$all_addon_actions = array(
-			'api',
-			'register',
-			'n8n',
-			'quiz',
-			'quiz_outcome',
-			'googlespreadsheet',
-		);
-		$featured_actions  = array_diff( $all_addon_actions, $available_actions );
-
 		$groups = array(
-			'my_actions' => array(
-				'name'     => __( 'My Actions', 'formidable' ),
-				'icon'     => 'frmfont frm_shuffle_icon',
-				'sections' => array(
-					'active'   => array(
-						'name'    => '',
-						'actions' => $available_actions,
-					),
-					'featured' => array(
-						'name'    => __( 'Featured', 'formidable' ),
-						'actions' => array_values( $featured_actions ),
-					),
-				),
-			),
 			'payment'    => array(
-				'name'    => __( 'E-Commerce', 'formidable' ),
+				'name'    => __( 'Payment Gateways', 'formidable' ),
 				'icon'    => 'frmfont frm_credit_card_alt_icon',
 				'actions' => self::get_payment_actions( $action_controls ),
+			),
+			'general'    => array(
+				'name'    => __( 'General', 'formidable' ),
+				'icon'    => 'frmfont frm_shuffle_icon',
+				'actions' => array( 'on_submit', 'email', 'wppost', 'register', 'gated_content' ),
 			),
 			'marketing'  => array(
 				'name'    => __( 'Marketing', 'formidable' ),
@@ -296,81 +290,24 @@ class FrmFormActionsController {
 				'icon'    => 'frmfont frm_address_card_icon',
 				'actions' => self::get_crm_actions(),
 			),
-			'misc'       => array(
-				'name'    => __( 'Misc', 'formidable' ),
+			'automation' => array(
+				'name'    => __( 'Automation & Integrations', 'formidable' ),
 				'icon'    => 'frmfont frm_shuffle_icon',
-				'actions' => self::get_misc_actions( $action_controls ),
+				'actions' => array( 'api', 'n8n', 'googlespreadsheet', 'zapier' ),
+			),
+			'quizzes'    => array(
+				'name'    => __( 'Quizzes', 'formidable' ),
+				'icon'    => 'frmfont frm_shuffle_icon',
+				'actions' => array( 'quiz', 'quiz_outcome' ),
+			),
+			'misc'       => array(
+				'name'    => __( 'Other Actions', 'formidable' ),
+				'icon'    => 'frmfont frm_shuffle_icon',
+				'actions' => array(),
 			),
 		);
 
 		return apply_filters( 'frm_action_groups', $groups );
-	}
-
-	/**
-	 * Get the actions that are currently available (active) for My Actions section.
-	 *
-	 * @since 6.31
-	 *
-	 * @param array $action_controls The registered action controls.
-	 *
-	 * @return array
-	 */
-	private static function get_available_my_actions( $action_controls ) {
-		$available = array(
-			'on_submit',
-			'email',
-			'stripe',
-			'square',
-			'paypal',
-		);
-
-		// Include all actions that are marked as active, including custom actions.
-		// This ensures custom actions appear in "My Actions" when enabled.
-		foreach ( $action_controls as $action_id => $action_control ) {
-			if ( ! in_array( $action_id, $available, true ) && ! empty( $action_control->action_options['active'] ) ) {
-				$available[] = $action_id;
-			}
-		}
-
-		return $available;
-	}
-
-	/**
-	 * Get the actions to include in the Misc section.
-	 *
-	 * @since 6.31
-	 *
-	 * @param array $action_controls The registered action controls.
-	 *
-	 * @return array
-	 */
-	private static function get_misc_actions( $action_controls ) {
-		$misc_actions = array(
-			'on_submit',
-			'email',
-			'wppost',
-			'register',
-			'api',
-			'n8n',
-			'quiz',
-			'quiz_outcome',
-			'googlespreadsheet',
-		);
-
-		// Include all active actions that aren't in specific groups (payment, marketing, crm).
-		// This ensures custom actions appear in "Misc" when enabled.
-		$payment_actions   = self::get_payment_actions( $action_controls );
-		$marketing_actions = array( 'mailchimp', 'activecampaign', 'constantcontact', 'getresponse', 'aweber', 'mailpoet', 'convertkit', 'twilio' );
-
-		$excluded_actions = array_merge( $payment_actions, $marketing_actions, self::get_crm_actions() );
-
-		foreach ( $action_controls as $action_id => $action_control ) {
-			if ( ! in_array( $action_id, $misc_actions, true ) && ! in_array( $action_id, $excluded_actions, true ) && ! empty( $action_control->action_options['active'] ) ) {
-				$misc_actions[] = $action_id;
-			}
-		}
-
-		return $misc_actions;
 	}
 
 	/**
@@ -411,7 +348,6 @@ class FrmFormActionsController {
 		$crm_actions = array(
 			'salesforce',
 			'hubspot',
-			'zapier',
 		);
 
 		// Only include Highrise when the add-on is active.
@@ -601,7 +537,7 @@ class FrmFormActionsController {
 		self::maybe_show_limit_warning( $form->id, $form_actions );
 
 		echo '<p class="frm-mb-lg frm-no-actions-message' . ( $form_actions ? ' frm_hidden' : '' ) . '"> '
-		. esc_html__( 'No actions have been added yet. Select an action above to get started.', 'formidable' )
+		. esc_html__( 'No actions have been added yet.', 'formidable' )
 		. '</p>';
 
 		foreach ( $form_actions as $action ) {

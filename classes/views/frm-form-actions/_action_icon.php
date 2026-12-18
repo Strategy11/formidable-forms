@@ -14,7 +14,8 @@ $single_action_attrs = array_merge(
 	$data,
 	array(
 		'href'            => 'javascript:void(0)',
-		'class'           => $classes . ' button frm-button-secondary frm-button-sm frm-with-icon frm-ml-auto-force frm-fadein-down-short',
+		'role'            => 'button',
+		'class'           => $classes . ' button frm-button-secondary frm-button-sm frm-with-icon frm-ml-auto-force',
 		'data-limit'      => $limit,
 		'data-actiontype' => $action_control->id_base,
 	)
@@ -27,6 +28,10 @@ if ( 'paypal' === $action_control->id_base ) {
 // An action that needs a plan upgrade, as opposed to one this license can install with a single click.
 $is_locked = isset( $data['data-upgrade'] ) && ! isset( $data['data-oneclick'] );
 
+/* translators: %s: Form action name. */
+$action_label                      = $is_locked ? __( 'Upgrade to use %s', 'formidable' ) : __( 'Add %s', 'formidable' );
+$single_action_attrs['aria-label'] = sprintf( $action_label, $action_control->name );
+
 $li_classes = $group_class;
 
 if ( isset( $data['data-upgrade'] ) ) {
@@ -37,7 +42,7 @@ if ( $is_locked ) {
 	$li_classes .= ' frm-action-locked';
 }
 ?>
-<li class="frm-card-item frm-card-item--outlined frm-action<?php echo esc_attr( $li_classes ); ?>" tabindex="0">
+<li class="frm-card-item frm-card-item--outlined frm-action<?php echo esc_attr( $li_classes ); ?>">
 	<div class="frm-h-stack-xs frm-w-full">
 		<span class="frm-border-icon frm-shrink-0">
 			<?php FrmAppHelper::icon_by_class( $action_control->action_options['classes'], FrmFormActionsController::get_action_icon_atts( $action_control ) ); ?>

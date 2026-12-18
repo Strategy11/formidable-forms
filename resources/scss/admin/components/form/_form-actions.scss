@@ -235,10 +235,109 @@
 	}
 }
 
+.frm-payment-setup {
+	margin-top: var(--gap-xs);
+	padding: var(--gap-xs) var(--gap-md) var(--gap-md);
+	border: 1px solid var(--primary-200);
+	border-radius: var(--medium-radius);
+	background: radial-gradient(ellipse at top right, var(--primary-100), transparent 65%), linear-gradient(120deg, #fff, var(--primary-25));
+	box-shadow: var(--box-shadow-sm);
+
+	p {
+		margin: 6px 0 var(--gap-sm);
+		color: var(--grey-600);
+	}
+}
+
+#poststuff #frm-payment-setup-heading {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	font-size: 20px;
+	line-height: 1.4;
+	font-weight: 600;
+	color: var(--grey-900);
+}
+
+.frm-payment-setup-links {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+	gap: var(--gap-xs);
+}
+
+.frm-payment-setup .frm-payment-gateway-link {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px;
+	background: #fff;
+	color: var(--grey-800);
+	font-weight: 600;
+	text-decoration: none;
+	box-shadow: var(--box-shadow-xs);
+
+	&:hover,
+	&:focus-visible {
+		border-color: var(--primary-400);
+		color: var(--primary-700);
+		box-shadow: var(--box-shadow-md);
+	}
+
+	.frm-payment-gateway-logo {
+		width: 26px;
+		height: 26px;
+		flex-shrink: 0;
+		color: var(--grey-900);
+	}
+
+	.frm_stripe_icon {
+		fill: #635bff;
+		border-radius: 5px;
+	}
+
+	.frm-payment-gateway-arrow {
+		width: 16px;
+		height: 16px;
+		margin-inline-start: auto;
+		color: var(--grey-500);
+	}
+}
+
+.frm-add-action-row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--gap-xs);
+	width: 100%;
+	min-height: 48px;
+	font: inherit;
+	font-size: var(--text-md);
+	font-weight: 500;
+	line-height: 1.5;
+	color: var(--grey-500);
+	background: transparent;
+	border: 1px dashed var(--grey-300);
+	border-radius: var(--small-radius);
+	cursor: pointer;
+
+	svg {
+		width: 20px;
+		height: 20px;
+	}
+
+	&:hover,
+	&:focus-visible {
+		color: var(--primary-500);
+		background: var(--primary-25);
+		border-color: currentColor;
+	}
+}
+
 /* Action Cards*/
 .frm_actions_list .frm-card-item.frm-card-item--outlined {
+	position: relative;
 	margin: 0;
-	transition: box-shadow 200ms ease-in-out, background-color 200ms ease-out;
+	transition: box-shadow 200ms ease-in-out, background-color 200ms ease-out, transform 160ms ease-out;
 
 	&:hover {
 		background-color: var(--grey-25);
@@ -257,13 +356,26 @@
 	}
 
 	.frm_single_action {
-		display: none;
+		position: static;
+		display: flex;
+		opacity: 0;
 		align-items: center;
 		gap: var(--gap-2xs);
 		font-size: var(--text-sm) !important;
 		padding: 7px var(--gap-sm) !important;
 
-		&.frm_already_used {
+		&:active {
+			transform: none;
+		}
+
+		&::after {
+			position: absolute;
+			inset: 0;
+			content: "";
+			cursor: pointer;
+		}
+
+		&.frm_already_used:is(:hover, :focus) {
 			opacity: 0.5 !important;
 		}
 
@@ -276,7 +388,20 @@
 
 	&:hover .frm_single_action,
 	&:focus-within .frm_single_action {
-		display: flex;
+		opacity: 1;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.frm_actions_list .frm-action:active,
+	.frm-payment-setup .frm-payment-gateway-link:active,
+	.frm-add-action-row:active {
+		transform: scale(0.985);
+	}
+
+	.frm-payment-setup .frm-payment-gateway-link,
+	.frm-add-action-row {
+		transition: transform 160ms ease-out, box-shadow 160ms ease-out;
 	}
 }
 

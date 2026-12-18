@@ -110,6 +110,11 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 		const $fadeEle = jQuery( fadeEle );
 		const logicRowsContainer = fadeEle?.classList.contains( 'frm_logic_row' ) ? fadeEle.closest( '[id^="frm_logic_row_"]' ) : null;
 		$fadeEle.fadeOut( 300, function() {
+			if ( fadeEle.classList.contains( 'frm_form_action_settings' ) ) {
+				const nextRow = fadeEle.nextElementSibling || fadeEle.previousElementSibling;
+				const focusTarget = nextRow?.querySelector( '.widget-action' ) || document.querySelector( '.js-frm-browse-actions' );
+				focusTarget?.focus();
+			}
 			$fadeEle.remove();
 			fieldUpdated();
 
@@ -294,7 +299,7 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 		};
 
 		// `<a>` icons activate on Enter natively, so only Space needs to be wired up.
-		wrapClass.on( 'keydown', '.frm_form_action_settings .frm_duplicate_form_action, .frm_form_action_settings .frm_remove_form_action', activateOnKey( ' ' ) );
+		wrapClass.on( 'keydown', '.frm_actions_list .frm_single_action, .frm_form_action_settings .frm_duplicate_form_action, .frm_form_action_settings .frm_remove_form_action', activateOnKey( ' ' ) );
 
 		// The post-status toggle's label already handles Space, so only Enter needs to be wired up.
 		wrapClass.on( 'keydown', '.frm_form_action_settings .frm_toggle', activateOnKey( 'Enter' ) );
