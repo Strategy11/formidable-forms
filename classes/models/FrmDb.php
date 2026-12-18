@@ -594,7 +594,7 @@ class FrmDb {
 			return '';
 		}
 
-		$limit = trim( str_replace( 'limit ', '', strtolower( (string) $limit ) ) );
+		$limit = trim( str_replace( 'limit ', '', strtolower( $limit ) ) );
 		$parts = array_map( 'trim', explode( ',', $limit ) );
 
 		if ( count( $parts ) > 2 ) {
