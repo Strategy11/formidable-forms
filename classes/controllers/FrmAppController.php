@@ -1278,6 +1278,8 @@ class FrmAppController {
 	/**
 	 * Register the handles of the scripts formidable_admin replaced, so scripts that still list them as
 	 * dependencies load. Dropdowns, tooltips and multiselect dropdowns are part of formidable_admin now.
+	 * The old handles load them on their own, so a screen without formidable_admin does not load and
+	 * initialize the whole admin script.
 	 *
 	 * @since x.x
 	 *
@@ -1286,13 +1288,8 @@ class FrmAppController {
 	 * @return void
 	 */
 	private static function register_bootstrap_handles( $version ) {
-		wp_register_script( 'bootstrap_tooltip', false, array( 'formidable_admin' ), $version, true );
-		wp_register_script( 'bootstrap-multiselect', false, array( 'formidable_admin' ), $version, true );
-
-		if ( self::is_application_taxonomy_page() ) {
-			// Pro loads formidable_admin here through bootstrap_tooltip, and it needs these strings.
-			FrmAppHelper::localize_script( 'admin' );
-		}
+		wp_register_script( 'bootstrap_tooltip', FrmAppHelper::plugin_url() . '/js/formidable-bootstrap.js', array( 'jquery' ), $version, true );
+		wp_register_script( 'bootstrap-multiselect', false, array( 'bootstrap_tooltip' ), $version, true );
 	}
 
 	/**
@@ -1306,7 +1303,33 @@ class FrmAppController {
 	public static function maybe_register_popper_handle() {
 		if ( self::should_register_popper() && ! wp_script_is( 'popper', 'registered' ) ) {
 			wp_register_script( 'popper', false, array(), FrmAppHelper::plugin_version(), true );
+			return;
 		}
+
+		self::empty_removed_popper_handle();
+	}
+
+	/**
+	 * Older add-ons, like Formidable Logs, register popper from this plugin's js/popper.min.js, which no longer exists.
+	 * Point that handle at no file, so a script that depends on it doesn't request a missing file.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function empty_removed_popper_handle() {
+		$popper = wp_scripts()->registered['popper'] ?? null;
+
+		if ( ! $popper instanceof _WP_Dependency ) {
+			return;
+		}
+
+		if ( ! is_string( $popper->src ) || ! str_starts_with( $popper->src, FrmAppHelper::plugin_url() . '/js/popper' ) ) {
+			return;
+		}
+
+		$popper->src  = false;
+		$popper->deps = array();
 	}
 
 	/**
