@@ -13,6 +13,10 @@
 /**
  * Internal dependencies
  */
+// Dropdowns, tooltips and multiselects come first, so window.bootstrap is there for everything below.
+const { installBootstrap } = require( './bootstrap' );
+installBootstrap();
+
 const { checkActiveAction, isAtLimitForActionType } = require( './formActions' );
 const { validateField } = require( './settings/validateField' );
 const { getRangeSettingsDefaults, validateNumberRangeSetting, validateStepSetting, validateRangeSettings } = require( './settings/validateRangeSettings' );
