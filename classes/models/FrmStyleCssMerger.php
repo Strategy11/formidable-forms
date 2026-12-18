@@ -394,7 +394,7 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * The later global field-error fallback wins on every element the identical earlier copy matches.
+	 * The later global fallback wins on every element the identical earlier copy matches.
 	 * Remove those earlier copies before they can act as ordering barriers for style rules.
 	 *
 	 * @param array<int,array<string,array>> $sequences Rules in their original cascade order.
@@ -404,7 +404,7 @@ class FrmStyleCssMerger {
 		$seen = array();
 		for ( $index = count( $sequences ) - 1; $index >= 0; --$index ) {
 			foreach ( array_reverse( $sequences[ $index ], true ) as $key => $rule ) {
-				if ( '.frm_form_fields_error_style' !== $rule['selector'] ) {
+				if ( '.frm_form_fields_error_style' !== $rule['selector'] && '.frm_form_submit_style' !== $rule['selector'] ) {
 					continue;
 				}
 

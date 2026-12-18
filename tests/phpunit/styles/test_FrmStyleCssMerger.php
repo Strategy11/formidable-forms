@@ -92,6 +92,22 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertStringEndsWith( ".frm_style_c{color:blue;}\n", $css );
 	}
 
+	public function test_submit_fallback_keeps_its_last_value_and_priority() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array(
+			'a' => 'red',
+			'b' => 'blue',
+			'c' => 'red',
+		) as $name => $color ) {
+			$class = 'frm_style_' . $name;
+			$merger->add_style( $class, '.' . $class . ' button,.frm_form_submit_style{color:' . $color . ' !important;}.' . $class . ' button:hover{color:green;}' );
+		}
+
+		$css = $merger->get_css();
+		$this->assertSame( 1, substr_count( $css, '.frm_form_submit_style{color:red !important;}' ) );
+		$this->assertGreaterThan( strpos( $css, '.frm_form_submit_style{color:blue !important;}' ), strpos( $css, '.frm_form_submit_style{color:red !important;}' ) );
+	}
+
 	public function test_rules_in_media_queries_are_merged_inside_the_query() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '@media (max-width:600px){.frm_style_a .x{width:100%;}}' );
