@@ -9,6 +9,23 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmStylesHelper::class )]
 class test_FrmStylesHelper extends FrmUnitTest {
 
+	public function test_style_variables_compare_prepared_shape_values() {
+		$defaults = array(
+			'field_shape_type' => 'circle',
+			'border_radius'    => '5px',
+		);
+		$style    = $defaults;
+
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '', ob_get_clean() );
+
+		$style['field_shape_type'] = 'regular';
+		ob_start();
+		FrmStylesHelper::output_vars( $style, $defaults );
+		$this->assertSame( '--border-radius:0px;', ob_get_clean() );
+	}
+
 	public function test_get_upload_base() {
 		$base = FrmStylesHelper::get_upload_base();
 		$this->assertArrayHasKey( 'baseurl', $base );

@@ -556,28 +556,51 @@ class FrmStylesHelper {
 	 * @return void
 	 */
 	public static function output_vars( $settings, $defaults = array(), $vars = array() ) {
-		if ( ! $vars ) {
+		$values = self::get_css_variable_values( $settings, $vars );
+		if ( $defaults ) {
+			$values = array_diff_assoc( $values, self::get_css_variable_values( $defaults, $vars ) );
+		}
+
+		foreach ( $values as $name => $value ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Values are prepared for CSS output.
+			echo '--' . esc_html( $name ) . ':' . $value . ';';
+		}
+	}
+
+	/**
+	 * Get the declarations that would be printed for a style.
+	 *
+	 * @param array $settings Style settings.
+	 * @param array $vars     Optional subset of setting keys.
+	 * @return array<string,string>
+	 */
+	public static function get_css_variable_values( $settings, $vars = array() ) {
+		$all_vars = ! $vars;
+		if ( $all_vars ) {
 			$vars = self::get_css_vars( array_keys( $settings ) );
 		}
 
-		$vars = array_diff( $vars, self::get_style_keys_to_remove_from_output_vars() );
-
-		foreach ( $vars as $var ) {
+		$values = array();
+		foreach ( array_diff( $vars, self::get_style_keys_to_remove_from_output_vars() ) as $var ) {
 			if ( ! isset( $settings[ $var ] ) || ! self::css_key_is_valid( $var ) ) {
 				continue;
 			}
 
-			if ( ! isset( $defaults[ $var ] ) ) {
-				$defaults[ $var ] = '';
-			}
-
-			$prepared_value = '';
-
-			if ( self::should_add_css_var( $settings, $defaults, $var, $prepared_value ) ) {
-				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				echo '--' . esc_html( self::clean_var_name( str_replace( '_', '-', $var ) ) ) . ':' . $prepared_value . ';';
+			$value = self::css_var_prepare_value( $settings, $var );
+			if ( '' !== $value && self::css_value_is_valid( $value ) ) {
+				$values[ self::clean_var_name( str_replace( '_', '-', $var ) ) ] = $value;
 			}
 		}
+
+		/**
+		 * Filters prepared CSS variable values before they are compared with the default style.
+		 *
+		 * @since x.x
+		 *
+		 * @param array<string,string> $values CSS variable names without leading dashes and CSS-safe values.
+		 * @param array                $settings Style settings.
+		 */
+		return $all_vars ? apply_filters( 'frm_css_variable_values', $values, $settings ) : $values;
 	}
 
 	/**
@@ -614,32 +637,6 @@ class FrmStylesHelper {
 			'single_style_custom_css',
 			'enable_style_custom_css',
 		);
-	}
-
-	/**
-	 * Check if a CSS variable setting is not blank, doesn't match the default, and doesn't include invalid substrings.
-	 *
-	 * @since 6.24
-	 *
-	 * @param array  $settings       Array of setting values.
-	 * @param array  $defaults       Array of default values.
-	 * @param string $var            The setting key name.
-	 * @param string $prepared_value The value from calling css_var_prepare_value. This is set by reference so it can be used after this function is called.
-	 *
-	 * @return bool True if the CSS value should be printed.
-	 */
-	private static function should_add_css_var( $settings, $defaults, $var, &$prepared_value ) {
-		$prepared_value = self::css_var_prepare_value( $settings, $var );
-
-		if ( $prepared_value === '' ) {
-			return false;
-		}
-
-		if ( $defaults && $defaults[ $var ] === $prepared_value ) {
-			return false;
-		}
-
-		return self::css_value_is_valid( $prepared_value );
 	}
 
 	/**
