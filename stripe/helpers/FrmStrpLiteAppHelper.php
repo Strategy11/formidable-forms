@@ -342,14 +342,4 @@ class FrmStrpLiteAppHelper {
 		FrmTransLiteLog::log_message( 'Stripe amount mismatch', 'Payment ' . $payment->id . ' did not match the submitted amount.' );
 		return false;
 	}
-
-	/**
-	 * @deprecated 6.22
-	 *
-	 * @return bool
-	 */
-	public static function is_debug() {
-		_deprecated_function( __METHOD__, '6.22' );
-		return defined( 'WP_DEBUG' ) && WP_DEBUG;
-	}
 }

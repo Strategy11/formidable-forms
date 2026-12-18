@@ -288,6 +288,10 @@ class FrmEntryValidate {
 		$value = (array) $value;
 
 		foreach ( $value as $current_value ) {
+			if ( ! is_scalar( $current_value ) ) {
+				return false;
+			}
+
 			$match = false;
 
 			foreach ( $options as $key => $option ) {
