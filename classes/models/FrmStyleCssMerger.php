@@ -833,14 +833,18 @@ class FrmStyleCssMerger {
 		// The type selector and any interaction state stay outside the equal-specificity attribute alternatives.
 		$input_type = '~' . $ancestor . 'input(\[type=[a-z]+\])((?::(?:focus|hover|active))?)$~D';
 
+		// Group interaction states only on the same button target and within the original declaration block.
+		$button_state = '~^(\x00\.with_frm_style (?:\.frm-edit-page-btn|input\[type=submit\]|\.frm_submit (?:input\[type=button\]|button)'
+		. '|\.frm_loading_prev \.frm_prev_page|\.frm_loading_form \.frm_button_submit))(:hover|:active|:focus)$~D';
+
 		foreach ( $parts as $index => $part ) {
 			if ( preg_match( $input_type, $part, $matches ) ) {
 				$matches[1] .= 'input';
-			} elseif ( ! preg_match( $pattern, $part, $matches ) ) {
+			} elseif ( ! preg_match( $pattern, $part, $matches ) && ! preg_match( $button_state, $part, $matches ) ) {
 				continue;
 			}
 
-			$template                      = $matches[1] . '%s' . $matches[3];
+			$template                      = $matches[1] . '%s' . ( $matches[3] ?? '' );
 			$groups[ $template ][ $index ] = $matches[2];
 		}
 
