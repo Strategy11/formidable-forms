@@ -454,6 +454,10 @@ export default [
 		rules: {
 			...noJqueryAllErrors,
 
+			// Not in the plugin's `all` preset, so enable them explicitly.
+			'no-jquery/no-append-html': 'error',
+			'no-jquery/variable-pattern': 'error',
+
 			// Still needed: jQuery() itself, the ready wrapper, and the events Pro and add-ons listen for with jQuery.
 			'no-jquery/no-jquery-constructor': 'off',
 			'no-jquery/no-other-methods': 'off',
