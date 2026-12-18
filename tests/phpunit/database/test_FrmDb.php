@@ -115,6 +115,33 @@ class test_FrmDb extends FrmUnitTest {
 		}
 	}
 
+	/**
+	 * @covers FrmDb::esc_limit
+	 */
+	public function test_esc_limit() {
+		$limits = array(
+			''                             => '',
+			'10'                           => ' LIMIT 10',
+			10                             => ' LIMIT 10',
+			' LIMIT 10'                    => ' LIMIT 10',
+			'5, 10'                        => ' LIMIT 5,10',
+			'limit 5,10'                   => ' LIMIT 5,10',
+			'1 procedure analyse(1,1)'     => '',
+			'1 into outfile "/tmp/x"'      => '',
+			'1,2 into outfile "/tmp/x"'    => '',
+			'1,2,3'                        => '',
+			'-1'                           => '',
+			'1e5'                          => '',
+			'1.5'                          => '',
+			'5,'                           => '',
+			'abc'                          => '',
+		);
+
+		foreach ( $limits as $start => $expected ) {
+			$this->assertSame( $expected, FrmDb::esc_limit( $start ), 'Failed for: ' . $start );
+		}
+	}
+
 	public function test_db_column_exists() {
 		$this->assertTrue( FrmDb::db_column_exists( 'frm_fields', 'field_key' ) );
 		$this->assertTrue( FrmDb::db_column_exists( 'frm_items', 'is_draft' ) );
