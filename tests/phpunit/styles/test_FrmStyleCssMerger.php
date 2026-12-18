@@ -39,6 +39,18 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( $expected, $merger->get_css() );
 	}
 
+	public function test_input_type_alternatives_keep_focus_and_error_scopes() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $name ) {
+			$class = 'frm_style_' . $name;
+			$scope = '.' . $class . '.with_frm_style .frm_blank_field ';
+			$merger->add_style( $class, $scope . 'input[type=text],' . $scope . 'input[type=url],' . $scope . 'input[type=email]:focus{color:red;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_blank_field ';
+		$this->assertSame( $scope . 'input:is([type=text],[type=url]),' . $scope . "input[type=email]:focus{color:red;}\n", $merger->get_css() );
+	}
+
 	public function test_loading_button_keeps_its_plain_branch_and_groups_only_states() {
 		$merger = new FrmStyleCssMerger();
 		foreach ( array( 'a', 'b' ) as $name ) {
