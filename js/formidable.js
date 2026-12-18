@@ -1296,18 +1296,18 @@ function frmFrontFormJS() {
 				const formIdInput = object.querySelector( 'input[name="form_id"]' );
 				const formID = formIdInput ? formIdInput.value : '';
 				response.content = response.content.replace( / frm_pro_form /g, ' frm_pro_form frm_no_hide ' );
-				const replaceContent = jQuery( object ).closest( '.frm_forms' ); // eslint-disable-line no-jquery/no-closest
-				removeAddedScripts( replaceContent, formID );
-				const delay = maybeSlideOut( replaceContent, response.content );
+				const $replaceContent = jQuery( object ).closest( '.frm_forms' ); // eslint-disable-line no-jquery/no-closest
+				removeAddedScripts( $replaceContent, formID );
+				const delay = maybeSlideOut( $replaceContent, response.content );
 
 				setTimeout(
 					function() {
 						afterFormSubmittedBeforeReplace( object, response );
 
 						// Keep the field scripts returned with AJAX pages so their settings and libraries load.
-						const insertedContent = jQuery( jQuery.parseHTML( response.content, document, true ) );
-						replaceContent.replaceWith( insertedContent );
-						focusFormMessage( insertedContent );
+						const $insertedContent = jQuery( jQuery.parseHTML( response.content, document, true ) ); // eslint-disable-line no-jquery/no-parse-html
+						$replaceContent.replaceWith( $insertedContent );
+						focusFormMessage( $insertedContent );
 
 						addUrlParam( response );
 
