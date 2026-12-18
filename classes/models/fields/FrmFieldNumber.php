@@ -67,6 +67,44 @@ class FrmFieldNumber extends FrmFieldType {
 	 */
 	protected function add_extra_html_atts( $args, &$input_html ) {
 		$this->add_min_max( $args, $input_html );
+
+		if ( ! $this->uses_default_invalid_message() ) {
+			return;
+		}
+
+		$input_html .= ' data-minmsg="' . esc_attr( $this->get_min_error_message() ) . '"';
+		$input_html .= ' data-maxmsg="' . esc_attr( $this->get_max_error_message() ) . '"';
+	}
+
+	/**
+	 * A custom invalid message keeps showing for a value outside the range in JS validation.
+	 * The generic "[field_name] is invalid" message counts as a default, because fields created before 7.0 stored it.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool
+	 */
+	private function uses_default_invalid_message() {
+		$invalid = FrmField::get_option( $this->field, 'invalid' );
+		return in_array( $invalid, array( '', FrmFieldsHelper::default_invalid_msg( $this->field ), FrmFieldsHelper::default_invalid_msg() ), true );
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private function get_min_error_message() {
+		return __( 'Please select a higher number', 'formidable' );
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @return string
+	 */
+	private function get_max_error_message() {
+		return __( 'Please select a lower number', 'formidable' );
 	}
 
 	/**
@@ -91,9 +129,9 @@ class FrmFieldNumber extends FrmFieldType {
 		$maxnum = FrmField::get_option( $this->field, 'maxnum' );
 
 		if ( $minnum !== '' && $value < $minnum ) {
-			$errors[ 'field' . $args['id'] ] = __( 'Please select a higher number', 'formidable' );
+			$errors[ 'field' . $args['id'] ] = $this->get_min_error_message();
 		} elseif ( $maxnum !== '' && $value > $maxnum ) {
-			$errors[ 'field' . $args['id'] ] = __( 'Please select a lower number', 'formidable' );
+			$errors[ 'field' . $args['id'] ] = $this->get_max_error_message();
 		}
 
 		$this->validate_step( $errors, $args );

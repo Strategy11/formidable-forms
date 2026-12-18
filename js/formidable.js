@@ -263,7 +263,8 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function checkValidity( field, errors ) {
-		if ( 'object' !== typeof field.validity || false !== field.validity.valid ) {
+		// A disabled field is not submitted, but the browser still reports its range and step errors.
+		if ( field.disabled || 'object' !== typeof field.validity || false !== field.validity.valid ) {
 			return;
 		}
 
@@ -988,14 +989,29 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function checkNumberField( field, errors ) {
-		let fieldID;
 		const number = field.value;
 
-		if ( number !== '' && isNaN( number / 1 ) !== false ) {
-			fieldID = getFieldId( field, true );
-			if ( ! ( fieldID in errors ) ) {
-				errors[ fieldID ] = getFieldValidationMessage( field, 'data-invmsg' );
-			}
+		// A disabled field is not submitted, so its value cannot block the form.
+		if ( number === '' || field.disabled ) {
+			return;
+		}
+
+		let messageType = '';
+		if ( isNaN( number / 1 ) !== false ) {
+			messageType = 'data-invmsg';
+		} else if ( field.validity?.rangeUnderflow ) {
+			messageType = 'data-minmsg';
+		} else if ( field.validity?.rangeOverflow ) {
+			messageType = 'data-maxmsg';
+		}
+
+		if ( ! messageType ) {
+			return;
+		}
+
+		const fieldID = getFieldId( field, true );
+		if ( ! ( fieldID in errors ) ) {
+			errors[ fieldID ] = getFieldValidationMessage( field, messageType ) || getFieldValidationMessage( field, 'data-invmsg' );
 		}
 	}
 
