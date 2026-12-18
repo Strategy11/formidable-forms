@@ -293,18 +293,16 @@ class test_FrmAppController extends FrmUnitTest {
 	/**
 	 * @covers FrmAppController::get_admin_js_dependencies
 	 * @covers FrmAppController::page_has_embed_modal
-	 * @covers FrmAppController::page_uses_multiselect
 	 *
 	 * @dataProvider admin_js_dependency_cases
 	 *
 	 * @param string $admin_file          The admin file being loaded.
 	 * @param array  $query               The query string parameters.
 	 * @param bool   $expect_embed        True if the embed modal script should load.
-	 * @param bool   $expect_multiselect  True if the multiselect script should load.
 	 * @param bool   $expect_autocomplete True if jQuery UI autocomplete should load, directly or through the embed modal script.
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'admin_js_dependency_cases' )]
-	public function test_get_admin_js_dependencies( $admin_file, $query, $expect_embed, $expect_multiselect, $expect_autocomplete ) {
+	public function test_get_admin_js_dependencies( $admin_file, $query, $expect_embed, $expect_autocomplete ) {
 		global $pagenow;
 		$saved_pagenow = $pagenow;
 		$saved_get     = $_GET;
@@ -323,18 +321,17 @@ class test_FrmAppController extends FrmUnitTest {
 		}
 
 		$this->assertSame( $expect_embed, in_array( 'formidable_embed', $dependencies, true ), 'The embed modal script was loaded on the wrong screen.' );
-		$this->assertSame( $expect_multiselect, in_array( 'bootstrap-multiselect', $dependencies, true ), 'The multiselect script was loaded on the wrong screen.' );
 
 		$has_autocomplete = in_array( 'jquery-ui-autocomplete', $dependencies, true ) || in_array( 'formidable_embed', $dependencies, true );
 		$this->assertSame( $expect_autocomplete, $has_autocomplete, 'jQuery UI autocomplete was loaded on the wrong screen.' );
 	}
 
 	/**
-	 * @return array<string, array{string, array, bool, bool, bool}>
+	 * @return array<string, array{string, array, bool, bool}>
 	 */
 	public static function admin_js_dependency_cases() {
 		return array(
-			'forms list'      => array( 'admin.php', array( 'page' => 'formidable' ), true, true, true ),
+			'forms list'      => array( 'admin.php', array( 'page' => 'formidable' ), true, true ),
 			'form builder'    => array(
 				'admin.php',
 				array(
@@ -343,17 +340,16 @@ class test_FrmAppController extends FrmUnitTest {
 				),
 				true,
 				true,
-				true,
 			),
-			'style editor'    => array( 'admin.php', array( 'page' => 'formidable-styles' ), true, false, true ),
-			'views list'      => array( 'edit.php', array( 'post_type' => 'frm_display' ), true, true, true ),
-			'form templates'  => array( 'admin.php', array( 'page' => 'formidable-form-templates' ), false, true, true ),
-			'entries'         => array( 'admin.php', array( 'page' => 'formidable-entries' ), false, false, false ),
-			'global settings' => array( 'admin.php', array( 'page' => 'formidable-settings' ), false, true, false ),
-			'import export'   => array( 'admin.php', array( 'page' => 'formidable-import' ), false, true, false ),
-			'add-ons'         => array( 'admin.php', array( 'page' => 'formidable-addons' ), false, false, false ),
-			'dashboard'       => array( 'admin.php', array( 'page' => 'formidable-dashboard' ), false, false, false ),
-			'unknown page'    => array( 'admin.php', array( 'page' => 'formidable-something-new' ), false, true, false ),
+			'style editor'    => array( 'admin.php', array( 'page' => 'formidable-styles' ), true, true ),
+			'views list'      => array( 'edit.php', array( 'post_type' => 'frm_display' ), true, true ),
+			'form templates'  => array( 'admin.php', array( 'page' => 'formidable-form-templates' ), false, true ),
+			'entries'         => array( 'admin.php', array( 'page' => 'formidable-entries' ), false, false ),
+			'global settings' => array( 'admin.php', array( 'page' => 'formidable-settings' ), false, false ),
+			'import export'   => array( 'admin.php', array( 'page' => 'formidable-import' ), false, false ),
+			'add-ons'         => array( 'admin.php', array( 'page' => 'formidable-addons' ), false, false ),
+			'dashboard'       => array( 'admin.php', array( 'page' => 'formidable-dashboard' ), false, false ),
+			'unknown page'    => array( 'admin.php', array( 'page' => 'formidable-something-new' ), false, false ),
 		);
 	}
 
@@ -492,6 +488,66 @@ class test_FrmAppController extends FrmUnitTest {
 	}
 
 	/**
+	 * The Bootstrap, Popper and multiselect files are part of formidable_admin now. Their handles stay
+	 * registered without a file, so scripts that list them as dependencies still load, after formidable_admin.
+	 *
+	 * @covers FrmAppController::admin_js
+	 * @covers FrmAppController::register_bootstrap_handles
+	 *
+	 * @return void
+	 */
+	public function test_admin_js_registers_bootstrap_handles_for_formidable_admin() {
+		$this->set_admin_screen();
+		wp_deregister_script( 'bootstrap_tooltip' );
+		wp_deregister_script( 'bootstrap-multiselect' );
+
+		FrmAppController::admin_js();
+
+		foreach ( array( 'bootstrap_tooltip', 'bootstrap-multiselect' ) as $handle ) {
+			$script = wp_scripts()->registered[ $handle ];
+			$this->assertFalse( $script->src, $handle . ' should not load a file.' );
+			$this->assertSame( array( 'formidable_admin' ), $script->deps );
+		}
+
+		$dependencies = $this->get_script_dependencies( 'formidable_admin' );
+		$this->assertNotContains( 'bootstrap_tooltip', $dependencies );
+		$this->assertNotContains( 'bootstrap-multiselect', $dependencies );
+		$this->assertNotContains( 'popper', $dependencies );
+	}
+
+	/**
+	 * @covers FrmAppController::maybe_register_popper_handle
+	 *
+	 * @return void
+	 */
+	public function test_maybe_register_popper_handle() {
+		$saved_get = $_GET;
+
+		try {
+			$_GET = array( 'page' => 'formidable' );
+			wp_deregister_script( 'popper' );
+			FrmAppController::maybe_register_popper_handle();
+			$this->assertTrue( wp_script_is( 'popper', 'registered' ) );
+			$this->assertFalse( wp_scripts()->registered['popper']->src, 'The popper handle should not load a file.' );
+
+			// Another plugin's popper is left alone.
+			wp_deregister_script( 'popper' );
+			wp_register_script( 'popper', 'https://example.com/popper.js', array(), '1.0', true );
+			FrmAppController::maybe_register_popper_handle();
+			$this->assertSame( 'https://example.com/popper.js', wp_scripts()->registered['popper']->src );
+
+			// Other admin pages get nothing.
+			$_GET = array( 'page' => 'another-plugin' );
+			wp_deregister_script( 'popper' );
+			FrmAppController::maybe_register_popper_handle();
+			$this->assertFalse( wp_script_is( 'popper', 'registered' ) );
+		} finally {
+			$_GET = $saved_get;
+			wp_deregister_script( 'popper' );
+		}
+	}
+
+	/**
 	 * @covers FrmAppController::enqueue_dialog_assets
 	 *
 	 * @return void
@@ -527,7 +583,6 @@ class test_FrmAppController extends FrmUnitTest {
 		$this->assertNotContains( 'jquery-ui-dialog', $dependencies );
 
 		wp_dequeue_script( 'formidable_dom' );
-		wp_dequeue_script( 'bootstrap-multiselect' );
 	}
 
 	/**
