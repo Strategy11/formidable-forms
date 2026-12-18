@@ -59,7 +59,7 @@ function loadTooltip( element, show = false ) {
 }
 
 /**
- * Resolve every tooltip in the page wrap and load each one on its first hover.
+ * Resolve every tooltip in the page wrap and load each one on its first hover or keyboard focus.
  *
  * @param {jQuery} wrapClass The page wrap.
  * @return {void}
@@ -71,9 +71,11 @@ function initTooltips( wrapClass ) {
 		resolveDeferredTooltip( this );
 	} );
 
-	wrapClass.on( 'mouseenter.frm', '.frm_bstooltip, .frm_help', function() {
-		jQuery( this ).off( 'mouseenter.frm' );
-		loadTooltip( this, true );
+	wrapClass.on( 'mouseenter.frm focusin.frm', '.frm_bstooltip, .frm_help', function() {
+		// Once loaded, the tooltip shows and hides itself.
+		if ( ! bootstrap.Tooltip.getInstance( this ) ) {
+			loadTooltip( this, true );
+		}
 	} );
 }
 
