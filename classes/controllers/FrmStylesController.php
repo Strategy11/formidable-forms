@@ -1175,11 +1175,6 @@ class FrmStylesController {
 	 * @return array|false
 	 */
 	private static function enqueue_codemirror( $id = 'frm_codemirror_box', $placeholder = '' ) {
-		if ( ! function_exists( 'wp_enqueue_code_editor' ) ) {
-			// The WordPress version is likely older than 4.9.
-			return false;
-		}
-
 		$settings = wp_enqueue_code_editor(
 			array(
 				'type'       => 'text/css',
@@ -1894,14 +1889,5 @@ class FrmStylesController {
 		}
 
 		FrmStylesPreviewHelper::disable_conflicting_wp_admin_css( $styles );
-	}
-
-	/**
-	 * @deprecated 6.1 Saving custom CSS has been moved into Global Settings.
-	 *
-	 * @return void
-	 */
-	public static function save_css() {
-		_deprecated_function( __METHOD__, '6.1' );
 	}
 }

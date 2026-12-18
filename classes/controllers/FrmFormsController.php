@@ -755,7 +755,7 @@ class FrmFormsController {
 		// Match common classic theme containers and the content width of block themes.
 		$attributes = array( 'class' => 'container entry-content' );
 
-		if ( function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ) {
+		if ( wp_is_block_theme() ) {
 			$attributes['class'] .= ' is-layout-constrained';
 			add_filter( 'body_class', 'FrmFormsController::preview_block_theme_body_classnames' );
 		}
@@ -4197,18 +4197,6 @@ class FrmFormsController {
 		}
 
 		include FrmAppHelper::plugin_path() . '/classes/views/frm-forms/forms-list-settings.php';
-	}
-
-	/**
-	 * @deprecated 4.0
-	 *
-	 * @param array $values
-	 *
-	 * @return void
-	 */
-	public static function create( $values = array() ) {
-		_deprecated_function( __METHOD__, '4.0', 'FrmFormsController::update' );
-		self::update( $values );
 	}
 
 	/**
