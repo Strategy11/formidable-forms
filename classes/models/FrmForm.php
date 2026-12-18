@@ -157,6 +157,7 @@ class FrmForm {
 		if ( $new_opts != $values['options'] ) {
 			global $wpdb;
 			$wpdb->update( $wpdb->prefix . 'frm_forms', array( 'options' => maybe_serialize( $new_opts ) ), array( 'id' => $form_id ) );
+			self::clear_form_cache();
 		}
 
 		self::switch_field_ids_in_fields( $form_id );
@@ -1512,5 +1513,38 @@ class FrmForm {
 		);
 
 		return FrmDb::get_count( 'frm_forms', $args );
+	}
+
+	/**
+	 * Kept for older add-on versions that still call it: API before 1.14, Registration before 2.02.01
+	 * and WooCommerce before 1.08.
+	 *
+	 * @deprecated 2.03.05
+	 *
+	 * @codeCoverageIgnore
+	 *
+	 * @param string $key The form key.
+	 *
+	 * @return int form id
+	 */
+	public static function getIdByKey( $key ) {
+		_deprecated_function( __METHOD__, '2.03.05', 'FrmForm::get_id_by_key' );
+		return self::get_id_by_key( $key );
+	}
+
+	/**
+	 * Kept for older add-on versions that still call it, like the API add-on before 1.14.
+	 *
+	 * @deprecated 2.03.05
+	 *
+	 * @codeCoverageIgnore
+	 *
+	 * @param int|string $id The form ID.
+	 *
+	 * @return string
+	 */
+	public static function getKeyById( $id ) {
+		_deprecated_function( __METHOD__, '2.03.05', 'FrmForm::get_key_by_id' );
+		return self::get_key_by_id( $id );
 	}
 }
