@@ -84,11 +84,13 @@ class FrmLoadedProHelper {
 	 * @return bool
 	 */
 	public static function is_turned_off_by_license() {
-		if ( ! FrmAppHelper::pro_is_included() ) {
+		if ( ! FrmAppHelper::pro_is_included() || FrmAppHelper::pro_is_installed() ) {
 			return false;
 		}
 
-		return ! FrmAppHelper::pro_is_installed();
+		// Pro registers its autoloader before it checks the license. Without it, Pro did not load for
+		// another reason, like needing a newer version of Lite, and shows its own notice for that.
+		return class_exists( 'FrmProHooksController' );
 	}
 
 	/**
@@ -149,15 +151,11 @@ class FrmLoadedProHelper {
 		// Repeater fields are saved in a child form, so include them.
 		$fields      = FrmField::get_all_for_form( $form_id, '', 'exclude', 'include' );
 		$field_types = array_unique( wp_list_pluck( $fields, 'type' ) );
+		$pro_fields  = FrmField::pro_field_selection();
 
-		foreach ( $field_types as $field_type ) {
-			$lite_field_type = FrmFieldsController::change_type( $field_type );
+		// Lite shows these itself. Old Lite types, like website and image, are left out too, since they still work.
+		FrmField::remove_moved_field_types_from_pro( $pro_fields );
 
-			if ( $lite_field_type !== $field_type ) {
-				return true;
-			}
-		}
-
-		return false;
+		return (bool) array_intersect( $field_types, array_keys( $pro_fields ) );
 	}
 }
