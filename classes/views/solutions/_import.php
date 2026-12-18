@@ -34,7 +34,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					echo esc_attr( $disabled );
 
 					if ( ! $selected && ! $disabled ) {
-						echo ' checked="checked"';
+						checked( true );
 						$selected = $info['form'];
 					}
 					?>

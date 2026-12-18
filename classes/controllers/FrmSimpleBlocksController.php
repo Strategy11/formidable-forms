@@ -65,9 +65,7 @@ class FrmSimpleBlocksController {
 
 		wp_localize_script( 'formidable-form-selector', 'formidable_form_selector', $script_vars );
 
-		if ( function_exists( 'wp_set_script_translations' ) ) {
-			wp_set_script_translations( 'formidable-form-selector', 'formidable' );
-		}
+		wp_set_script_translations( 'formidable-form-selector', 'formidable' );
 	}
 
 	/**
@@ -154,10 +152,6 @@ class FrmSimpleBlocksController {
 	 * @return void
 	 */
 	public static function register_simple_form_block() {
-		if ( ! is_callable( 'register_block_type' ) ) {
-			return;
-		}
-
 		if ( is_admin() ) {
 			FrmStylesController::enqueue_css( 'register', true );
 		}
@@ -244,7 +238,7 @@ class FrmSimpleBlocksController {
 	 * @return string
 	 */
 	private static function maybe_remove_fade_on_load_for_block_preview( $form ) {
-		if ( is_callable( 'wp_is_json_request' ) && wp_is_json_request() ) {
+		if ( wp_is_json_request() ) {
 			return str_replace( ' frm_logic_form ', ' ', $form );
 		}
 		return $form;
