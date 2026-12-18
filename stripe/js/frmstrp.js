@@ -48,7 +48,7 @@
 	 */
 	function validateForm( e ) {
 		thisForm = this;
-		formID = jQuery( thisForm ).find( 'input[name="form_id"]' ).val();
+		formID = thisForm.querySelector( 'input[name="form_id"]' )?.value;
 
 		if ( shouldProcessForm() ) {
 			e.preventDefault();
@@ -78,12 +78,23 @@
 			return false;
 		}
 
-		const ccField = jQuery( getCardElement( thisForm ) );
-		if ( ccField.length && ! ccField.is( ':hidden' ) ) {
-			return true;
-		}
+		const ccField = getCardElement( thisForm );
+		return !! ccField && isVisible( ccField );
+	}
 
-		return false;
+	/**
+	 * Check if an element takes up space on the page, like jQuery's :visible selector.
+	 *
+	 * This is a copy of isVisible() in js/formidable.js. That one is private to frmFrontFormJS() and
+	 * not part of the frmFrontForm API, so it is copied here. Keep the two the same.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} element The element to check.
+	 * @return {boolean} True when the element has a width, a height or a client rect.
+	 */
+	function isVisible( element ) {
+		return !! ( element.offsetWidth || element.offsetHeight || element.getClientRects().length );
 	}
 
 	/**
@@ -201,7 +212,7 @@
 	 * @return {boolean} True if current action type should be processed.
 	 */
 	function currentActionTypeShouldBeProcessed() {
-		const action = jQuery( thisForm ).find( 'input[name="frm_action"]' ).val();
+		const action = thisForm.querySelector( 'input[name="frm_action"]' )?.value;
 
 		if ( 'object' !== typeof window.frmProForm || 'function' !== typeof window.frmProForm.currentActionTypeShouldBeProcessed ) {
 			return 'create' === action;
@@ -314,8 +325,7 @@
 		function handleConfirmPaymentError( error ) {
 			running--;
 
-			const fieldset = jQuery( object ).find( '.frm_form_field' );
-			fieldset.removeClass( 'frm_doing_ajax' );
+			object.querySelectorAll( '.frm_form_field' ).forEach( field => field.classList.remove( 'frm_doing_ajax' ) );
 
 			// Don't show validation_error here as those are added automatically to the email and postal code fields, etc.
 			if ( 'card_error' === error.type || 'invalid_request_error' === error.type || 'form_submit_error' === error.type ) {
@@ -922,7 +932,7 @@
 		}
 
 		thisForm.classList.add( 'frm_loading_form' );
-		frmFrontForm.removeSubmitLoading( jQuery( thisForm ), 'enable', 0 );
+		frmFrontForm.removeSubmitLoading( thisForm, 'enable', 0 );
 
 		triggerCustomEvent( document, 'frmStripeLiteEnableSubmit', { form: thisForm } );
 	}
@@ -1218,7 +1228,13 @@
 			return;
 		}
 
-		jQuery( form ).find( 'input[type="submit"],input[type="button"],button[type="submit"]' ).not( '.frm_prev_page' ).attr( 'disabled', 'disabled' );
+		if ( form ) {
+			form.querySelectorAll( 'input[type="submit"],input[type="button"],button[type="submit"]' ).forEach( button => {
+				if ( ! button.classList.contains( 'frm_prev_page' ) ) {
+					button.setAttribute( 'disabled', 'disabled' );
+				}
+			} );
+		}
 		triggerCustomEvent( document, 'frmStripeLiteDisableSubmit', { form } );
 	}
 
