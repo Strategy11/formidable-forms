@@ -761,6 +761,14 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+$share_combo_field_rule = ! empty( $merge_style_rules );
+if ( $share_combo_field_rule ) {
+	// Match the specificity of a named style wrapper. Each subfield gets its colors and borders from its own form.
+	$combo_style_class = 'with_frm_style.with_frm_style';
+	$combo_important   = '';
+	include __DIR__ . '/_combo_field_validation.css.php';
+}
+
 // Only the stylesheet sent to browsers is merged. The PDF add-on includes this file too, and its renderer doesn't support :is().
 $style_css_merger = new FrmStyleCssMerger( ! empty( $merge_style_rules ) );
 

@@ -165,6 +165,42 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertStringNotContainsString( '.frm_style_merge-test.with_frm_style .frm_form_field.frm_left_container', $css );
 	}
 
+	public function test_combo_validation_shares_normal_css_and_scopes_important_css() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array(
+			'combo-normal'    => 0,
+			'combo-important' => 1,
+		) as $name => $important ) {
+			$settings['important_style'] = $important;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => $name,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$subfield = ' .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) ';
+		$input    = $subfield . 'input:not(:focus)';
+		$this->assertSame( 1, substr_count( $css, '.with_frm_style.with_frm_style' . $input ) );
+		$this->assertStringNotContainsString( '.frm_style_combo-normal.with_frm_style' . $input, $css );
+		$important = preg_quote( '.frm_style_combo-important.with_frm_style' . $input, '/' );
+		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );
+	}
+
 	public function test_theme_css_included_directly_is_not_merged() {
 		$default_style = ( new FrmStyle() )->get_default_style();
 		$this->factory->post->create(
