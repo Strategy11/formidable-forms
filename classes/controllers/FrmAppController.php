@@ -1320,7 +1320,11 @@ class FrmAppController {
 	private static function empty_removed_popper_handle() {
 		$popper = wp_scripts()->registered['popper'] ?? null;
 
-		if ( ! $popper || ! is_string( $popper->src ) || ! str_starts_with( $popper->src, FrmAppHelper::plugin_url() . '/js/popper' ) ) {
+		if ( ! $popper instanceof _WP_Dependency ) {
+			return;
+		}
+
+		if ( ! is_string( $popper->src ) || ! str_starts_with( $popper->src, FrmAppHelper::plugin_url() . '/js/popper' ) ) {
 			return;
 		}
 
