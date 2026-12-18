@@ -68,6 +68,7 @@ const entries = {
     'formidable-import-export': './js/src/admin/import-export.js',
     formidable_admin: './js/src/admin/admin.js',
     formidable_admin_pro_compat: './js/src/admin/pro-compat/index.js',
+    'formidable-bootstrap': './js/src/formidable-bootstrap.js',
     frm_testing_mode: './js/src/frm_testing_mode.js',
     'formidable-settings-components': './js/src/settings-components/index.js',
     'formidable-web-components': './js/src/web-components/index.js',

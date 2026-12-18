@@ -21,6 +21,32 @@ const compat = new FlatCompat( {
 	resolvePluginsRelativeTo: __dirname,
 } );
 
+// jQuery methods banned on variables in frontend scripts.
+// The rule guesses jQuery from method chains, so add only names that native DOM and Array methods do not share.
+const frontendJqueryMethods = [
+	'find', 'show', 'hide', 'toggle',
+	'slideDown', 'slideUp', 'slideToggle',
+	'css', 'each', 'append', 'html',
+	'animate', 'prop', 'filter',
+	'data', 'removeData', 'parents', 'parent',
+	'val', 'serialize', 'serializeArray',
+	'addClass', 'removeClass', 'toggleClass', 'hasClass',
+	'closest', 'ajax',
+	'fadeIn', 'fadeOut', 'fadeTo', 'fadeToggle',
+	'attr', 'removeAttr', 'text', 'empty',
+	'children', 'siblings', 'next', 'prev',
+	'nextAll', 'prevAll', 'parentsUntil', 'is', 'not', 'eq', 'first', 'last',
+	'width', 'height', 'innerWidth', 'innerHeight', 'outerWidth', 'outerHeight',
+	'offset', 'position', 'scrollTop', 'scrollLeft',
+	'appendTo', 'prependTo', 'insertAfter', 'detach', 'clone',
+	'wrap', 'unwrap', 'stop', 'delay',
+];
+
+// Every current no-jquery rule as an error, for scripts that should not gain new jQuery.
+const noJqueryAllErrors = Object.fromEntries(
+	Object.keys( noJqueryPlugin.configs?.all?.rules ?? {} ).map( ( rule ) => [ rule, 'error' ] )
+);
+
 export default [
 	// Global ignores (replaces .eslintignore)
 	{
@@ -423,42 +449,39 @@ export default [
 		},
 	},
 
-	// Override for js/formidable.js
+	// Frontend scripts: every no-jquery rule is an error, except the jQuery APIs they still need on purpose.
 	{
-		files: ['js/formidable.js'],
+		files: [ 'js/formidable.js', 'stripe/js/frmstrp.js' ],
 		rules: {
-			'no-jquery/no-find': 'error',
-			'no-jquery/no-visibility': 'error',
-			'no-jquery/no-slide': 'error',
-			'no-jquery/no-css': 'error',
-			'no-jquery/no-each': 'error',
+			...noJqueryAllErrors,
+
+			// Not in the plugin's `all` preset, so enable them explicitly.
 			'no-jquery/no-append-html': 'error',
-			'no-jquery/no-animate': 'error',
-			'no-jquery/no-prop': 'error',
-			'no-jquery/no-filter': 'error',
-			'no-jquery/no-data': 'error',
-			'no-jquery/no-parents': 'error',
-			'no-jquery/no-val': 'error',
-			'no-jquery/no-serialize': 'error',
-			'no-jquery/no-class': 'error',
-			'no-jquery/no-closest': 'error',
-			'no-jquery/no-ajax': 'error',
-			'no-jquery/no-fade': 'error',
-			'no-jquery/no-is': 'error',
+			'no-jquery/variable-pattern': 'error',
+
+			// Still needed: jQuery() itself, the ready wrapper, and the events Pro and add-ons listen for with jQuery.
+			'no-jquery/no-jquery-constructor': 'off',
+			'no-jquery/no-other-methods': 'off',
+			'no-jquery/no-trigger': 'off',
+			'no-jquery/no-ready': 'off',
+			'no-jquery/no-ready-shorthand': 'off',
 
 			// Catch jQuery methods on variables (complements no-jquery plugin which only catches direct jQuery() chains).
 			'formidable/no-jquery-variable-methods': [ 'error', {
-				methods: [
-					'find', 'show', 'hide', 'toggle',
-					'slideDown', 'slideUp', 'slideToggle',
-					'css', 'each', 'append', 'html',
-					'animate', 'prop', 'filter',
-					'data', 'parents', 'parent',
-					'val', 'serialize', 'serializeArray',
-					'addClass', 'removeClass', 'toggleClass', 'hasClass',
-					'closest', 'ajax',
-					'fadeIn', 'fadeOut', 'fadeTo', 'fadeToggle',
-				],
+				methods: frontendJqueryMethods,
+			} ],
+		},
+	},
+
+	// Stripe Lite still uses a few jQuery DOM helpers.
+	{
+		files: [ 'stripe/js/frmstrp.js' ],
+		rules: {
+			'no-jquery/no-class': 'off',
+			'no-jquery/no-closest': 'off',
+			'no-jquery/variable-pattern': 'off',
+			'formidable/no-jquery-variable-methods': [ 'error', {
+				methods: frontendJqueryMethods.filter( ( method ) => ! [ 'addClass', 'find', 'val', 'serializeArray' ].includes( method ) ),
 			} ],
 		},
 	},
