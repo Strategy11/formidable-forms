@@ -30,20 +30,10 @@ $frm_gc_shortcodes = FrmGatedContentAction::get_shortcodes( $frm_gc_action_id );
 				<div class="frm_gc_shortcode_row frm_grid_container">
 					<div class="frm6">
 						<code><?php echo esc_html( $frm_gc_shortcode['code'] ); ?></code>
-						<button
-							type="button"
-							class="frm_gc_copy_shortcode button-link"
-							data-frm-copy="<?php echo esc_attr( $frm_gc_shortcode['code'] ); ?>"
-							data-copied-label="<?php esc_attr_e( 'Copied!', 'formidable' ); ?>"
-							aria-label="<?php esc_attr_e( 'Copy shortcode', 'formidable' ); ?>"
-						>
-							<svg class="frmsvg frm_svg14 frm-gc-icon frm-gc-icon--copy" aria-hidden="true" focusable="false">
-								<use href="#frm_clone_icon"></use>
-							</svg>
-							<svg class="frmsvg frm_svg14 frm-gc-icon frm-gc-icon--check" aria-hidden="true" focusable="false">
-								<use href="#frm_checkmark_icon"></use>
-							</svg>
-						</button>
+						<?php
+						// Keep the original class for add-ons that style or select it.
+						FrmAppHelper::copy_shortcode_button( $frm_gc_shortcode['code'], array( 'class' => 'frm_gc_copy_shortcode' ) );
+						?>
 					</div>
 					<div class="frm6"><?php echo esc_html( $frm_gc_shortcode['output'] ); ?></div>
 				</div>
