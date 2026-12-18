@@ -64,6 +64,8 @@ describe( 'Invisible reCAPTCHA submit button state', () => {
 
 		cy.visit( '/wp-admin/admin.php?page=formidable-settings&t=captcha_settings' );
 		cy.get( '#frm-recaptcha-tab' ).should( 'be.visible' ).click();
+		// The key settings start collapsed once both keys are saved.
+		cy.get( '#recaptcha_settings details.frm-spam-disclosure > summary' ).click();
 		cy.get( '#frm_pubkey' ).should( 'be.visible' ).clear();
 		cy.get( '#frm_privkey' ).clear();
 		cy.get( '#frm_re_type' ).select( '' );
