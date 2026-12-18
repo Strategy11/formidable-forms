@@ -45,7 +45,7 @@ class FrmStrpLiteAppController {
 		);
 
 		$modes            = array( 'test', 'live' );
-		$option_name_keys = array( 'account_id', 'client_password', 'server_password', 'details_submitted', 'last_processed_event_id' );
+		$option_name_keys = array( 'account_id', 'client_password', 'server_password', 'details_submitted', 'site_url', 'last_processed_event_id' );
 
 		foreach ( $modes as $mode ) {
 			foreach ( $option_name_keys as $key ) {

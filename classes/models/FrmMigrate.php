@@ -573,6 +573,17 @@ class FrmMigrate {
 	}
 
 	/**
+	 * Save the site URL for Stripe connections made before it was tracked, so a copied database can be detected.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private function migrate_to_109() {
+		FrmStrpLiteConnectHelper::save_missing_connected_site_urls();
+	}
+
+	/**
 	 * Add new wp_options row for custom setting.
 	 *
 	 * @since 6.26
