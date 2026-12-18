@@ -95,6 +95,20 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		}
 	}
 
+	public function test_variable_group_preserves_missing_values_and_different_priorities() {
+		$merger = new FrmStyleCssMerger();
+		$common = '--shared-font-family:system-ui,Helvetica,Arial,sans-serif;--shared-color:var(--field-color, #123456);';
+		$merger->add_style( 'frm_style_a', '.frm_style_a.with_frm_style{' . $common . '--label:red !important;--accent:blue;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b.with_frm_style{' . $common . '--label:red;}' );
+
+		$this->assertSame(
+			'.frm_style_a.with_frm_style,.frm_style_b.with_frm_style{' . $common . "}\n"
+			. ".frm_style_a.with_frm_style{--label:red !important;--accent:blue;}\n"
+			. ".frm_style_b.with_frm_style{--label:red;}\n",
+			$merger->get_css()
+		);
+	}
+
 	public function test_variable_fallback_declarations_stay_in_order() {
 		$merger = new FrmStyleCssMerger();
 		foreach ( array( 'a', 'b' ) as $name ) {
