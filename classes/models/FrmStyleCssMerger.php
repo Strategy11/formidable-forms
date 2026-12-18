@@ -794,7 +794,8 @@ class FrmStyleCssMerger {
 	private static function class_selector( $selector, $classes ) {
 		// Repeated classes in one selector must all refer to the same style.
 		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
-			foreach ( FrmCssSelectorHelper::split_selector_list( $selector ) as $part ) {
+			$parts = FrmCssSelectorHelper::split_selector_list( $selector );
+			foreach ( $parts as $part ) {
 				if ( substr_count( $part, self::PLACEHOLDER ) > 1 ) {
 					$selectors = array();
 
@@ -805,10 +806,51 @@ class FrmStyleCssMerger {
 					return implode( ',', $selectors );
 				}
 			}
+
+			$selector = self::group_field_selectors( $parts, $selector );
 		}
 
 		$replacement = 1 === count( $classes ) ? reset( $classes ) : ':is(' . implode( ',', $classes ) . ')';
 		return str_replace( self::PLACEHOLDER, $replacement, $selector );
+	}
+
+	/**
+	 * Share a styled ancestor across field selectors that differ by one type or class.
+	 * Each alternative contributes the same specificity. Keep the descendant combinator
+	 * outside :is() so a field cannot match through an ancestor outside the form.
+	 *
+	 * @param array<string> $parts Top-level selectors containing the style placeholder.
+	 * @param string        $selector Original selector list.
+	 * @return string
+	 */
+	private static function group_field_selectors( $parts, $selector ) {
+		$original_count = count( $parts );
+		$groups         = array();
+		// Limit the ancestor to a style wrapper and ordinary class selectors used by the field templates.
+		$ancestor = '^(\x00\.with_frm_style(?: (?:> )?\.[\w-]+(?::not\(\.[\w-]+\))?)* )';
+		$pattern  = '~' . $ancestor . '(?|(input|select|textarea)((?::not\(:focus\))?)|(\.[a-zA-Z_][\w-]*)( iframe))$~D';
+
+		foreach ( $parts as $index => $part ) {
+			if ( ! preg_match( $pattern, $part, $matches ) ) {
+				continue;
+			}
+
+			$template                      = $matches[1] . '%s' . $matches[3];
+			$groups[ $template ][ $index ] = $matches[2];
+		}
+
+		foreach ( $groups as $template => $choices ) {
+			if ( count( $choices ) < 2 ) {
+				continue;
+			}
+
+			$first           = key( $choices );
+			$parts[ $first ] = sprintf( $template, ':is(' . implode( ',', $choices ) . ')' );
+			unset( $choices[ $first ] );
+			$parts = array_diff_key( $parts, $choices );
+		}
+
+		return count( $parts ) === $original_count ? $selector : implode( ',', $parts );
 	}
 
 	/**
