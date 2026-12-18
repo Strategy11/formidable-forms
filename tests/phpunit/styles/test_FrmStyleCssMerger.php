@@ -214,7 +214,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			'.frm_inline_container.frm_dynamic_select_container .frm_data_container',
 		);
 		foreach ( $selectors as $selector ) {
-			$this->assertSame( 1, substr_count( $css, '.with_frm_style.with_frm_style ' . $selector ) );
+			$this->assertMatchesRegularExpression( '/(?:^|}|,)\s*\.with_frm_style ' . preg_quote( $selector, '/' ) . '/', $css );
 			$this->assertStringNotContainsString( '.frm_style_control-ordinary.with_frm_style ' . $selector, $css );
 		}
 

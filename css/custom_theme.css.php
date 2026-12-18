@@ -762,8 +762,7 @@ legend.frm_hidden{
 
 <?php
 if ( ! empty( $merge_style_rules ) ) {
-	// Match the specificity of a named style. The controls resolve variables on their own form.
-	$control_style_class = 'with_frm_style.with_frm_style';
+	$control_style_class = 'with_frm_style';
 	$control_important   = '';
 	include __DIR__ . '/_shared_control_styles.css.php';
 }
