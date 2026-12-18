@@ -78,6 +78,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</ul>
 
 	<?php
+	$builder_context = FrmFormsHelper::get_builder_context( $values['fields'] ?? array() );
+	wp_print_inline_script_tag(
+		wp_json_encode( $builder_context, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ),
+		array(
+			'id'   => 'frm-builder-context',
+			'type' => 'application/json',
+		)
+	);
+
 	if ( isset( $values['preview_manifest'] ) ) {
 		FrmBuilderPreviewHelper::print_manifest( $values['preview_manifest'] );
 	}
