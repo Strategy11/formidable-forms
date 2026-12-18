@@ -183,8 +183,7 @@ function createFieldTemplate( strings ) {
 		'data-toggle': 'dropdown',
 		'data-container': 'body',
 		'data-trigger': 'hover',
-		'aria-expanded': 'false',
-		'data-bs-display': 'static'
+		'aria-expanded': 'false'
 	} );
 
 	const dropdownMenu = tag( 'ul', { className: `frm-dropdown-menu frm-p-1 ${ strings.dropdownAlign }` } );
