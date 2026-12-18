@@ -145,7 +145,7 @@ if ( '' === $field_height || 'auto' === $field_height ) {
 }
 
 <?php
-if ( empty( $merge_style_rules ) || $important ) {
+if ( empty( $merge_style_rules ) || $important !== $shared_important ) {
 	$control_style_class = $style_class;
 	$control_important   = $important;
 	include __DIR__ . '/_shared_control_styles.css.php';
