@@ -182,6 +182,67 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertStringNotContainsString( '.frm_style_merge-test.with_frm_style .frm_form_field.frm_left_container', $css );
 	}
 
+	public function test_combo_validation_shares_normal_css_and_scopes_important_css() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array(
+			'combo-normal'    => 0,
+			'combo-important' => 1,
+		) as $name => $important ) {
+			$settings['important_style'] = $important;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => $name,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$subfield = ' .frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) ';
+		$input    = $subfield . 'input:not(:focus)';
+		$this->assertSame( 1, preg_match_all( '/(?:^|})\s*\.with_frm_style' . preg_quote( $input, '/' ) . '/', $css ) );
+		$this->assertStringNotContainsString( '.frm_style_combo-normal.with_frm_style' . $input, $css );
+		$important = preg_quote( '.frm_style_combo-important.with_frm_style' . $input, '/' );
+		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );
+	}
+
+	public function test_combo_validation_use_one_important_rule_when_all_styles_are_important() {
+		$frm_style                   = $this->getMockBuilder( FrmStyle::class )->onlyMethods( array( 'get_all' ) )->getMock();
+		$default                     = ( new FrmStyle() )->get_default_style();
+		$settings                    = $default->post_content;
+		$settings['important_style'] = 1;
+		$default->post_content       = $settings;
+		$other                       = clone $default;
+		$other->menu_order           = 0;
+		$other->post_name            = 'also-important';
+		$frm_style->method( 'get_all' )->willReturn( array( $default, $other ) );
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selector = '.frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) select:not(:focus)';
+		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
+		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
+		$this->assertSame( '!important', $matches[1][0] );
+		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+	}
+
 	public function test_control_styles_share_normal_declarations_and_keep_important_overrides() {
 		$frm_style = new FrmStyle();
 		$settings  = $frm_style->get_default_style()->post_content;
