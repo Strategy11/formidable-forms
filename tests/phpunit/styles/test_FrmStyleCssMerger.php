@@ -16,7 +16,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 		$css = $merger->get_css();
 
-		$this->assertStringContainsString( ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_label{color:var(--color);}', $css );
+		$this->assertStringContainsString( '[class*=frm_style_].with_frm_style .frm_label{color:var(--color);}', $css );
 		$this->assertStringContainsString( '.frm_style_a.with_frm_style{--color:red;}', $css );
 		$this->assertStringContainsString( '.frm_style_b.with_frm_style{--color:blue;}', $css );
 		$this->assertSame( 1, substr_count( $css, '.frm_label' ) );
@@ -36,7 +36,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			}
 		}
 
-		$prefix   = ':is(.frm_style_a,.frm_style_b).with_frm_style .field ';
+		$prefix   = '[class*=frm_style_].with_frm_style .field ';
 		$expected = $prefix . ':is(input,select):not(:focus),' . $prefix . ':is(.editor,.captcha) iframe,' . $prefix . ".other input:focus{color:red;}\n";
 		$this->assertSame( $expected, $merger->get_css() );
 	}
@@ -49,7 +49,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			$merger->add_style( $class, $scope . 'input[type=text],' . $scope . 'input[type=url],' . $scope . 'input[type=email]:focus{color:red;}' );
 		}
 
-		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_blank_field ';
+		$scope = '[class*=frm_style_].with_frm_style .frm_blank_field ';
 		$this->assertSame( $scope . 'input:is([type=text],[type=url]),' . $scope . "input[type=email]:focus{color:red;}\n", $merger->get_css() );
 	}
 
@@ -61,7 +61,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			$merger->add_style( $class, $scope . ',' . $scope . ':hover,' . $scope . ':active,' . $scope . ':focus{color:transparent !important;}' );
 		}
 
-		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style .frm_loading_form .frm_button_submit';
+		$scope = '[class*=frm_style_].with_frm_style .frm_loading_form .frm_button_submit';
 		$this->assertSame( $scope . ',' . $scope . ":is(:hover,:active,:focus){color:transparent !important;}\n", $merger->get_css() );
 	}
 
@@ -282,7 +282,8 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			remove_filter( 'frm_pro_installed', '__return_true' );
 		}
 
-		$both_styles = ':is(.frm_style_' . $default_style->post_name . ',.frm_style_merge-test).with_frm_style';
+		// The rule is shared by both styles, so it uses the short selector that matches any style.
+		$both_styles = '[class*=frm_style_].with_frm_style';
 
 		$this->assertStringContainsString( $both_styles . ' .frm_form_field.frm_left_container{', $css );
 		$this->assertStringNotContainsString( '.frm_style_merge-test.with_frm_style .frm_form_field.frm_left_container', $css );
@@ -633,11 +634,84 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 			$merger->add_style( $class, $first . 'input,' . $first . 'button,' . $other . 'input,' . $other . 'button{margin:0 !important;}' );
 		}
 
-		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style';
+		$scope = '[class*=frm_style_].with_frm_style';
 		$this->assertSame(
 			$scope . '.frm_inline_form .frm_submit :is(input,button),' . $scope . " .frm_submit.frm_inline_submit :is(input,button){margin:0 !important;}\n",
 			$merger->get_css()
 		);
+	}
+
+	public function test_rule_shared_by_most_styles_leaves_out_the_others() {
+		$merger = new FrmStyleCssMerger();
+
+		foreach ( array( 'alpha-style', 'beta-style', 'gamma-style', 'delta-style' ) as $name ) {
+			$color = 'delta-style' === $name ? 'blue' : 'red';
+			$merger->add_style( 'frm_style_' . $name, '.frm_style_' . $name . '.with_frm_style .x{color:' . $color . ';}' );
+		}
+
+		// Naming the one style left out is shorter than listing the three that share the rule.
+		// :not(:where()) adds no specificity, so the rule keeps the specificity of one class.
+		$expected  = "[class*=frm_style_]:not(:where(.frm_style_delta-style)).with_frm_style .x{color:red;}\n";
+		$expected .= ".frm_style_delta-style.with_frm_style .x{color:blue;}\n";
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	public function test_short_style_selector_is_only_used_with_the_style_wrapper_class() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_style_a .x, .frm_style_a.with_frm_style .y{color:red;}' );
+		$merger->add_style( 'frm_style_b', '.frm_style_b .x, .frm_style_b.with_frm_style .y{color:red;}' );
+
+		// Other elements could have a class that starts with frm_style_, so .x keeps the style list.
+		$this->assertSame( ":is(.frm_style_a,.frm_style_b) .x, :is(.frm_style_a,.frm_style_b).with_frm_style .y{color:red;}\n", $merger->get_css() );
+	}
+
+	public function test_global_rule_overridden_by_a_later_copy_does_not_block_merging() {
+		$merger = new FrmStyleCssMerger();
+
+		$fallbacks = array(
+			'a' => '#111',
+			'b' => '#222',
+			'c' => '#333',
+		);
+
+		foreach ( $fallbacks as $name => $fallback ) {
+			$class  = '.frm_style_' . $name . '.with_frm_style';
+			$global = '.frm_form_submit_style{color:var(--c,' . $fallback . ');}';
+			$merger->add_style( 'frm_style_' . $name, $class . ' .p{color:var(--c);} ' . $global . ' ' . $class . ' .q{color:var(--c);}' );
+		}
+
+		// Only style c's copy of the global rule takes effect, so the earlier copies are dropped
+		// and the style rules after them are shared by every style.
+		$expected  = "[class*=frm_style_].with_frm_style .p{color:var(--c);}\n";
+		$expected .= ".frm_form_submit_style{color:var(--c,#333);}\n";
+		$expected .= "[class*=frm_style_].with_frm_style .q{color:var(--c);}\n";
+
+		$this->assertSame( $expected, $merger->get_css() );
+	}
+
+	public function test_global_rule_is_kept_when_a_later_copy_does_not_override_it() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_form_submit_style{color:var(--c,#111) !important;width:var(--w,100%);}' );
+		$merger->add_style( 'frm_style_b', '.frm_form_submit_style{color:var(--c,#222);width:var(--w,50%);}' );
+		$merger->add_style( 'frm_style_c', '.frm_form_submit_style{color:var(--c,#333);}' );
+
+		$css = $merger->get_css();
+
+		// Style a's important color still wins over the later normal colors.
+		$this->assertStringContainsString( '.frm_form_submit_style{color:var(--c,#111) !important;width:var(--w,100%);}', $css );
+		// Style b's width is not set again by style c.
+		$this->assertStringContainsString( '.frm_form_submit_style{color:var(--c,#222);width:var(--w,50%);}', $css );
+		$this->assertStringContainsString( '.frm_form_submit_style{color:var(--c,#333);}', $css );
+	}
+
+	public function test_global_rule_is_kept_when_a_later_copy_has_another_value_form() {
+		$merger = new FrmStyleCssMerger();
+		$merger->add_style( 'frm_style_a', '.frm_form_fields_active_style{box-shadow:0 0 5px rgba(1,2,3,0.6);}' );
+		$merger->add_style( 'frm_style_b', '.frm_form_fields_active_style{box-shadow:0 0 5px color-mix(in sRGB, var(--c) 60%, transparent);}' );
+
+		// A browser that can't read color-mix() drops the later copy and still uses the earlier one.
+		$this->assertSame( 2, substr_count( $merger->get_css(), '.frm_form_fields_active_style{' ) );
 	}
 
 	public function test_merging_can_be_turned_off() {
