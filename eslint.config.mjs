@@ -448,7 +448,7 @@ export default [
 		},
 	},
 
-	// Frontend scripts: every no-jquery rule is an error, except the jQuery APIs they still need on purpose.
+	// Frontend scripts: every no-jquery rule is an error.
 	{
 		files: [ 'js/formidable.js', 'stripe/js/frmstrp.js' ],
 		rules: {
@@ -458,13 +458,6 @@ export default [
 			'no-jquery/no-append-html': 'error',
 			'no-jquery/variable-pattern': 'error',
 
-			// Still needed: jQuery() itself, the ready wrapper, and the events Pro and add-ons listen for with jQuery.
-			'no-jquery/no-jquery-constructor': 'off',
-			'no-jquery/no-other-methods': 'off',
-			'no-jquery/no-trigger': 'off',
-			'no-jquery/no-ready': 'off',
-			'no-jquery/no-ready-shorthand': 'off',
-
 			// Catch jQuery methods on variables (complements no-jquery plugin which only catches direct jQuery() chains).
 			'formidable/no-jquery-variable-methods': [ 'error', {
 				methods: frontendJqueryMethods,
@@ -472,10 +465,34 @@ export default [
 		},
 	},
 
-	// Stripe Lite still uses a few jQuery DOM helpers.
+	// formidable.js does not use jQuery at all. js/frm-jquery-compat.js connects its events to jQuery when jQuery is on the page.
+	{
+		files: [ 'js/formidable.js' ],
+		rules: {
+			'no-restricted-globals': [ 'error',
+				{ name: 'jQuery', message: 'formidable.js does not use jQuery. Use the frmFrontForm helpers, or js/frm-jquery-compat.js for jQuery compatibility.' },
+				{ name: '$', message: 'formidable.js does not use jQuery. Use the frmFrontForm helpers, or js/frm-jquery-compat.js for jQuery compatibility.' },
+			],
+		},
+	},
+
+	// Connects formidable.js events to jQuery, so it uses jQuery on purpose.
+	{
+		files: [ 'js/frm-jquery-compat.js' ],
+		rules: {
+			'no-jquery/no-other-utils': 'off',
+		},
+	},
+
+	// Stripe Lite still uses jQuery: jQuery() itself, the ready wrapper, events, and a few DOM helpers.
 	{
 		files: [ 'stripe/js/frmstrp.js' ],
 		rules: {
+			'no-jquery/no-jquery-constructor': 'off',
+			'no-jquery/no-other-methods': 'off',
+			'no-jquery/no-trigger': 'off',
+			'no-jquery/no-ready': 'off',
+			'no-jquery/no-ready-shorthand': 'off',
 			'no-jquery/no-class': 'off',
 			'no-jquery/no-closest': 'off',
 			'no-jquery/variable-pattern': 'off',
