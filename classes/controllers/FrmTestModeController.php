@@ -375,16 +375,11 @@ class FrmTestModeController {
 	 */
 	private static function register_and_enqueue_multiselect_dropdown_requirements() {
 		// Enqueue multiselect dropdown requirements.
-		$plugin_url = FrmAppHelper::plugin_url();
-		$version    = FrmAppHelper::plugin_version();
-
-		wp_register_script( 'popper', FrmAppHelper::plugin_url() . '/js/popper.min.js', array(), '2.11.8', true );
-		wp_register_script( 'bootstrap_tooltip', $plugin_url . '/js/bootstrap.min.js', array( 'jquery', 'popper' ), '5.0.2', true );
-		wp_register_script( 'bootstrap-multiselect', $plugin_url . '/js/bootstrap-multiselect.js', array( 'jquery', 'bootstrap_tooltip', 'popper' ), '2.0', true );
+		// The multiselect itself is part of frm_testing_mode.js.
 		FrmAppController::register_dialog_script();
-		wp_register_script( 'formidable_dom', $plugin_url . '/js/admin/dom.js', array( 'jquery', 'formidable_dialog', 'wp-i18n' ), $version, true );
+		$dom_url = FrmAppHelper::plugin_url() . '/js/admin/dom.js';
+		wp_register_script( 'formidable_dom', $dom_url, array( 'jquery', 'formidable_dialog', 'wp-i18n' ), FrmAppHelper::plugin_version(), true );
 
-		wp_enqueue_script( 'bootstrap-multiselect' );
 		wp_enqueue_script( 'formidable_dom' );
 	}
 }
