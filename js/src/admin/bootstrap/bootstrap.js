@@ -6,48 +6,56 @@
  */
 
 /**
- * Only the Dropdown and Tooltip components are kept, with the options and methods Formidable and its
- * add-ons use. They add the same classes, attributes and inline styles, and fire the same jQuery and
- * native show/shown/hide/hidden events, as Bootstrap 5.0.2. Not kept: the other components, the html,
- * sanitize, selector, template, boundary and popperConfig tooltip options, and the dropdown
- * popperConfig and boundary options.
+ * Only what Formidable and its add-ons use is kept. Dropdowns: the data-bs-toggle="dropdown" data API,
+ * data-bs-display="static", the --bs-position: end menu alignment and the show/shown/hide/hidden
+ * events. Tooltips: the placement, container, title and trigger options, and the show, hide and
+ * dispose methods. Both keep getInstance, getOrCreateInstance and their jQuery plugin. They add the
+ * same classes, attributes and inline styles as Bootstrap 5.0.2.
+ *
+ * Added for keyboard users: Enter and Space open a dropdown toggle that is not a button, Home and End
+ * move to the first and last menu item, and Escape closes an open tooltip.
  */
 
 const { createPopper } = require( './popper' );
 
-const VERSION = '5.0.2';
 const CLASS_NAME_SHOW = 'show';
 const CLASS_NAME_FADE = 'fade';
 const SELECTOR_DATA_TOGGLE = '[data-bs-toggle="dropdown"]';
 const SELECTOR_MENU = '.dropdown-menu';
 const SELECTOR_VISIBLE_ITEMS = '.dropdown-menu .dropdown-item:not(.disabled):not(:disabled)';
+// Not text fields, which keep the arrow keys for themselves.
+const SELECTOR_FOCUSABLE_ITEM = 'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])';
 const ESCAPE_KEY = 'Escape';
-const SPACE_KEY = 'Space';
 const TAB_KEY = 'Tab';
 const ARROW_UP_KEY = 'ArrowUp';
 const ARROW_DOWN_KEY = 'ArrowDown';
+const HOME_KEY = 'Home';
+const END_KEY = 'End';
 const RIGHT_MOUSE_BUTTON = 2;
 const MAX_UID = 1000000;
 const TRANSITION_PADDING = 5;
+const TOOLTIP_TEMPLATE = '<div class="tooltip" role="tooltip"><div class="tooltip-arrow"></div><div class="tooltip-inner"></div></div>';
+const TOOLTIP_FALLBACK_PLACEMENTS = [ 'top', 'right', 'bottom', 'left' ];
 
 const isRTL = () => document.documentElement.dir === 'rtl';
 
 const getjQuery = () => window.jQuery && ! document.body.hasAttribute( 'data-bs-no-jquery' ) ? window.jQuery : null;
-
-const isElement = obj => !! obj && 'object' === typeof obj && undefined !== ( obj.jquery ? obj[ 0 ] : obj ).nodeType;
 
 /**
  * @param {Element|jQuery|string} obj An element, a jQuery object or a selector.
  * @return {Element|null} The element.
  */
 function getElement( obj ) {
-	if ( isElement( obj ) ) {
-		return obj.jquery ? obj[ 0 ] : obj;
+	if ( obj?.jquery ) {
+		return obj[ 0 ] || null;
+	}
+	if ( obj?.nodeType ) {
+		return obj;
 	}
 	return 'string' === typeof obj && obj.length > 0 ? document.querySelector( obj ) : null;
 }
 
-const isVisible = element => isElement( element ) && element.getClientRects().length > 0 && 'visible' === getComputedStyle( element ).getPropertyValue( 'visibility' );
+const isVisible = element => element.getClientRects().length > 0 && 'visible' === getComputedStyle( element ).getPropertyValue( 'visibility' );
 
 function isDisabled( element ) {
 	if ( ! element || element.nodeType !== Node.ELEMENT_NODE || element.classList.contains( 'disabled' ) ) {
@@ -68,44 +76,13 @@ function toggleTouchListeners( add ) {
 	}
 }
 
-function normalizeData( value ) {
-	if ( 'true' === value ) {
-		return true;
-	}
-	if ( 'false' === value ) {
-		return false;
-	}
-	if ( value === Number( value ).toString() ) {
-		return Number( value );
-	}
-	if ( '' === value || 'null' === value ) {
-		return null;
-	}
-	return value;
-}
-
-/**
- * Options from data-bs-* attributes, with data-bs-original-title read as originalTitle.
- *
- * @param {HTMLElement} element
- * @return {Object} The options.
- */
-function getDataAttributes( element ) {
-	const attributes = {};
-	Object.keys( element.dataset ).filter( key => key.startsWith( 'bs' ) ).forEach( key => {
-		const pureKey = key.replace( /^bs/, '' );
-		attributes[ pureKey.charAt( 0 ).toLowerCase() + pureKey.slice( 1 ) ] = normalizeData( element.dataset[ key ] );
-	} );
-	return attributes;
-}
-
 /**
  * Fire a namespaced event the way Bootstrap does: as a jQuery event first, when jQuery is loaded,
  * then as a native event unless a jQuery handler stopped it.
  *
  * @param {Element} element
  * @param {string}  event   The namespaced name, like show.bs.dropdown.
- * @param {Object}  [args]  Extra event properties, like relatedTarget.
+ * @param {Object}  args    Extra event properties, like relatedTarget.
  * @return {Event} The native event.
  */
 function trigger( element, event, args ) {
@@ -126,7 +103,7 @@ function trigger( element, event, args ) {
 	}
 
 	const evt = new CustomEvent( event, { bubbles, cancelable: true } );
-	Object.keys( args || {} ).forEach( key => {
+	Object.keys( args ).forEach( key => {
 		Object.defineProperty( evt, key, {
 			get() {
 				return args[ key ];
@@ -159,13 +136,11 @@ function trigger( element, event, args ) {
 function delegate( type, selector, handler ) {
 	document.addEventListener(
 		type,
-		function( event ) {
-			for ( let { target } = event; target && target !== this; target = target.parentNode ) {
-				if ( target.matches?.( selector ) ) {
-					event.delegateTarget = target;
-					handler.call( target, event );
-					return;
-				}
+		event => {
+			const target = event.target.closest?.( selector );
+			if ( target ) {
+				event.delegateTarget = target;
+				handler.call( target, event );
 			}
 		},
 		true
@@ -181,19 +156,13 @@ function getTransitionDuration( element ) {
 }
 
 /**
- * Run a callback once the element's CSS transition ends, or right away when it is not animated.
+ * Run a callback once the element's CSS transition ends, or after its duration if that event never comes.
  *
  * @param {Function}    callback
  * @param {HTMLElement} element
- * @param {boolean}     isAnimated
  * @return {void}
  */
-function afterTransition( callback, element, isAnimated ) {
-	if ( ! isAnimated ) {
-		callback();
-		return;
-	}
-
+function afterTransition( callback, element ) {
 	let called = false;
 	const handler = ( { target } ) => {
 		if ( target !== element ) {
@@ -215,35 +184,16 @@ function afterTransition( callback, element, isAnimated ) {
 // Bootstrap keeps one component instance per element.
 const instances = new WeakMap();
 
-const Data = {
-	set( element, key, instance ) {
-		const instanceMap = instances.get( element ) || new Map();
-		if ( ! instanceMap.has( key ) && instanceMap.size ) {
-			console.error( `Bootstrap doesn't allow more than one instance per element. Bound instance: ${ [ ...instanceMap.keys() ][ 0 ] }.` );
-			return;
-		}
-		instanceMap.set( key, instance );
-		instances.set( element, instanceMap );
-	},
-	get( element, key ) {
-		return instances.get( element )?.get( key ) || null;
-	},
-	remove( element, key ) {
-		const instanceMap = instances.get( element );
-		instanceMap?.delete( key );
-		if ( instanceMap && ! instanceMap.size ) {
-			instances.delete( element );
-		}
-	},
-};
-
 class BaseComponent {
 	constructor( element ) {
 		this._element = getElement( element );
 		this._listeners = [];
-		if ( this._element ) {
-			Data.set( this._element, this.constructor.DATA_KEY, this );
+		const instanceMap = instances.get( this._element ) || new Map();
+		if ( instanceMap.size && ! instanceMap.has( this.constructor.NAME ) ) {
+			console.error( `Bootstrap doesn't allow more than one instance per element. Bound instance: bs.${ [ ...instanceMap.keys() ][ 0 ] }.` );
+			return;
 		}
+		instances.set( this._element, instanceMap.set( this.constructor.NAME, this ) );
 	}
 
 	_on( type, handler ) {
@@ -252,7 +202,11 @@ class BaseComponent {
 	}
 
 	dispose() {
-		Data.remove( this._element, this.constructor.DATA_KEY );
+		const instanceMap = instances.get( this._element );
+		instanceMap?.delete( this.constructor.NAME );
+		if ( instanceMap && ! instanceMap.size ) {
+			instances.delete( this._element );
+		}
 		this._listeners.forEach( ( [ type, handler ] ) => this._element.removeEventListener( type, handler ) );
 		Object.getOwnPropertyNames( this ).forEach( propertyName => {
 			this[ propertyName ] = null;
@@ -260,58 +214,32 @@ class BaseComponent {
 	}
 
 	static getInstance( element ) {
-		return Data.get( element, this.DATA_KEY );
+		return instances.get( getElement( element ) )?.get( this.NAME ) || null;
 	}
 
-	static getOrCreateInstance( element, config = {} ) {
+	static getOrCreateInstance( element, config ) {
 		return this.getInstance( element ) || new this( element, 'object' === typeof config ? config : null );
-	}
-
-	static get VERSION() {
-		return VERSION;
-	}
-
-	static get DATA_KEY() {
-		return `bs.${ this.NAME }`;
-	}
-
-	static get EVENT_KEY() {
-		return `.${ this.DATA_KEY }`;
 	}
 }
 
-const DROPDOWN_DEFAULTS = {
-	offset: [ 0, 2 ],
-	reference: 'toggle',
-	display: 'dynamic',
-	autoClose: true,
-};
+// The open menus, so a click does not have to look through every toggle on the page.
+const openDropdowns = new Set();
 
 class Dropdown extends BaseComponent {
+	static NAME = 'dropdown';
+
 	constructor( element, config ) {
 		super( element );
 		this._popper = null;
-		this._config = { ...DROPDOWN_DEFAULTS, ...getDataAttributes( this._element ), ...config };
+		this._display = config?.display || this._element.dataset.bsDisplay || 'dynamic';
 		this._menu = this._getMenuElement();
-		this._inNavbar = null !== this._element.closest( '.navbar' );
 		this._on( 'click', event => {
 			event.preventDefault();
 			this.toggle();
 		} );
 	}
 
-	static get NAME() {
-		return 'dropdown';
-	}
-
-	static get Default() {
-		return DROPDOWN_DEFAULTS;
-	}
-
 	toggle() {
-		if ( isDisabled( this._element ) ) {
-			return;
-		}
 		if ( this._element.classList.contains( CLASS_NAME_SHOW ) ) {
 			this.hide();
 			return;
@@ -324,39 +252,26 @@ class Dropdown extends BaseComponent {
 			return;
 		}
 
-		const parent = this._element.parentNode;
 		const relatedTarget = { relatedTarget: this._element };
-
 		if ( trigger( this._element, 'show.bs.dropdown', relatedTarget ).defaultPrevented ) {
 			return;
 		}
 
-		if ( this._inNavbar ) {
-			this._menu.setAttribute( 'data-bs-popper', 'none' );
-		} else if ( 'static' === this._config.display ) {
-			// Bootstrap still runs Popper here, with its style writes turned off, so it changes nothing.
+		if ( 'static' === this._display ) {
 			this._menu.setAttribute( 'data-bs-popper', 'static' );
 		} else {
-			let referenceElement = this._element;
-			if ( 'parent' === this._config.reference ) {
-				referenceElement = parent;
-			} else if ( isElement( this._config.reference ) ) {
-				referenceElement = getElement( this._config.reference );
-			}
-			this._popper = createPopper( referenceElement, this._menu, {
+			this._popper = createPopper( this._element, this._menu, {
 				placement: this._getPlacement(),
-				offset: this._getOffset(),
+				offset: [ 0, 2 ],
 			} );
 		}
 
-		if ( ! parent.closest( '.navbar-nav' ) ) {
-			toggleTouchListeners( true );
-		}
-
+		toggleTouchListeners( true );
 		this._element.focus();
 		this._element.setAttribute( 'aria-expanded', true );
 		this._menu.classList.toggle( CLASS_NAME_SHOW );
 		this._element.classList.toggle( CLASS_NAME_SHOW );
+		openDropdowns.add( this );
 		trigger( this._element, 'shown.bs.dropdown', relatedTarget );
 	}
 
@@ -368,13 +283,9 @@ class Dropdown extends BaseComponent {
 	}
 
 	dispose() {
+		openDropdowns.delete( this );
 		this._popper?.destroy();
 		super.dispose();
-	}
-
-	update() {
-		this._inNavbar = null !== this._element.closest( '.navbar' );
-		this._popper?.update();
 	}
 
 	_completeHide( relatedTarget ) {
@@ -382,6 +293,7 @@ class Dropdown extends BaseComponent {
 			return;
 		}
 
+		openDropdowns.delete( this );
 		toggleTouchListeners( false );
 		this._popper?.destroy();
 		this._menu.classList.remove( CLASS_NAME_SHOW );
@@ -397,40 +309,33 @@ class Dropdown extends BaseComponent {
 				return sibling;
 			}
 		}
+		return null;
 	}
 
+	// Menus open below their toggle, lined up with its start, or with its end when the CSS sets --bs-position: end.
 	_getPlacement() {
-		const { classList } = this._element.parentNode;
-		const start = isRTL() ? 'end' : 'start';
-		const end = isRTL() ? 'start' : 'end';
-
-		if ( classList.contains( 'dropend' ) ) {
-			return isRTL() ? 'left-start' : 'right-start';
-		}
-		if ( classList.contains( 'dropstart' ) ) {
-			return isRTL() ? 'right-start' : 'left-start';
-		}
-
 		// Trimmed because custom properties can include spaces.
 		const isEnd = 'end' === getComputedStyle( this._menu ).getPropertyValue( '--bs-position' ).trim();
-		const base = classList.contains( 'dropup' ) ? 'top' : 'bottom';
-		return `${ base }-${ isEnd ? end : start }`;
-	}
-
-	_getOffset() {
-		const { offset } = this._config;
-		return 'string' === typeof offset ? offset.split( ',' ).map( value => Number.parseInt( value, 10 ) ) : offset;
+		return isEnd === isRTL() ? 'bottom-start' : 'bottom-end';
 	}
 
 	_selectMenuItem( { key, target } ) {
-		const items = [ ...this._menu.querySelectorAll( SELECTOR_VISIBLE_ITEMS ) ].filter( isVisible );
+		// Formidable's menu items are often a div around the link or button, so that is what gets focus.
+		const items = [ ...this._menu.querySelectorAll( SELECTOR_VISIBLE_ITEMS ) ]
+			.filter( isVisible )
+			.map( item => item.matches( SELECTOR_FOCUSABLE_ITEM ) ? item : item.querySelector( SELECTOR_FOCUSABLE_ITEM ) )
+			.filter( Boolean );
 		if ( ! items.length ) {
 			return;
 		}
 
-		// When the target is not an item, like when the menu just opened, Arrow Up goes to the last item.
 		let index = items.indexOf( target );
-		if ( -1 === index ) {
+		if ( HOME_KEY === key ) {
+			index = 0;
+		} else if ( END_KEY === key ) {
+			index = items.length - 1;
+		} else if ( -1 === index ) {
+			// When the target is not an item, like when the menu just opened, Arrow Up goes to the last item.
 			index = ARROW_DOWN_KEY === key ? 0 : items.length - 1;
 		} else {
 			index += ARROW_DOWN_KEY === key ? 1 : -1;
@@ -445,31 +350,27 @@ class Dropdown extends BaseComponent {
 	 * @return {void}
 	 */
 	static clearMenus( event ) {
-		if ( event && ( RIGHT_MOUSE_BUTTON === event.button || ( 'keyup' === event.type && TAB_KEY !== event.key ) ) ) {
+		if ( ! openDropdowns.size || ( event && ( RIGHT_MOUSE_BUTTON === event.button || ( 'keyup' === event.type && TAB_KEY !== event.key ) ) ) ) {
 			return;
 		}
 
-		document.querySelectorAll( SELECTOR_DATA_TOGGLE ).forEach( toggle => {
-			const context = Dropdown.getInstance( toggle );
-			if ( ! context || false === context._config.autoClose || ! context._element.classList.contains( CLASS_NAME_SHOW ) ) {
+		const composedPath = event?.composedPath();
+		[ ...openDropdowns ].forEach( context => {
+			// Bootstrap only closes menus whose toggle is still in the page.
+			if ( ! context._element.isConnected ) {
+				openDropdowns.delete( context );
 				return;
 			}
 
 			const relatedTarget = { relatedTarget: context._element };
 
 			if ( event ) {
-				const composedPath = event.composedPath();
-				const isMenuTarget = composedPath.includes( context._menu );
-				if (
-					composedPath.includes( context._element ) ||
-					( 'inside' === context._config.autoClose && ! isMenuTarget ) ||
-					( 'outside' === context._config.autoClose && isMenuTarget )
-				) {
+				if ( composedPath.includes( context._element ) ) {
 					return;
 				}
 
 				// Tabbing through the menu, or using a field in it, keeps it open.
-				if ( context._menu.contains( event.target ) && ( ( 'keyup' === event.type && TAB_KEY === event.key ) || /input|select|option|textarea|form/i.test( event.target.tagName ) ) ) {
+				if ( context._menu.contains( event.target ) && ( 'keyup' === event.type || /input|select|option|textarea|form/i.test( event.target.tagName ) ) ) {
 					return;
 				}
 
@@ -483,20 +384,30 @@ class Dropdown extends BaseComponent {
 	}
 
 	/**
-	 * Arrow keys move through the menu items and Escape closes the menu. Called with the toggle or the menu as this.
+	 * Enter and Space open a toggle that is not a button. Arrow keys, Home and End move through the
+	 * menu items, and Escape closes the menu. Called with the toggle or the menu as this.
 	 *
 	 * @param {KeyboardEvent} event
 	 * @return {void}
 	 */
 	static dataApiKeydownHandler( event ) {
-		const isTextInput = /input|textarea/i.test( event.target.tagName );
-		const isArrowKey = ARROW_UP_KEY === event.key || ARROW_DOWN_KEY === event.key;
-		if ( isTextInput ? SPACE_KEY === event.key || ( ESCAPE_KEY !== event.key && ( ! isArrowKey || event.target.closest( SELECTOR_MENU ) ) ) : ! isArrowKey && ESCAPE_KEY !== event.key ) {
+		const { key, target } = event;
+
+		// The browser already clicks a button on Enter and Space, and a link on Enter.
+		if ( ( ' ' === key || 'Enter' === key ) && this.matches( SELECTOR_DATA_TOGGLE ) && ! /^(button|input|select|textarea)$/i.test( target.tagName ) && ! ( 'Enter' === key && target.closest( 'a[href]' ) ) ) {
+			event.preventDefault();
+			this.click();
 			return;
 		}
 
 		const isActive = this.classList.contains( CLASS_NAME_SHOW );
-		if ( ! isActive && ESCAPE_KEY === event.key ) {
+		const isArrowKey = ARROW_UP_KEY === key || ARROW_DOWN_KEY === key;
+		const isEdgeKey = HOME_KEY === key || END_KEY === key;
+		if ( /input|textarea/i.test( target.tagName ) ? ESCAPE_KEY !== key && ( ! isArrowKey || target.closest( SELECTOR_MENU ) ) : ! isArrowKey && ESCAPE_KEY !== key && ! ( isEdgeKey && isActive ) ) {
+			return;
+		}
+
+		if ( ! isActive && ESCAPE_KEY === key ) {
 			return;
 		}
 
@@ -507,106 +418,56 @@ class Dropdown extends BaseComponent {
 			return;
 		}
 
-		const getToggleButton = () => {
-			if ( this.matches( SELECTOR_DATA_TOGGLE ) ) {
-				return this;
-			}
-			for ( let sibling = this.previousElementSibling; sibling; sibling = sibling.previousElementSibling ) {
-				if ( sibling.matches( SELECTOR_DATA_TOGGLE ) ) {
-					return sibling;
-				}
-			}
-		};
+		let toggle = this;
+		while ( toggle && ! toggle.matches( SELECTOR_DATA_TOGGLE ) ) {
+			toggle = toggle.previousElementSibling;
+		}
 
-		if ( ESCAPE_KEY === event.key ) {
-			getToggleButton().focus();
+		if ( ESCAPE_KEY === key ) {
+			toggle.focus();
 			Dropdown.clearMenus();
 			return;
 		}
 
 		if ( ! isActive ) {
-			getToggleButton().click();
+			toggle.click();
 		}
-		Dropdown.getInstance( getToggleButton() )._selectMenuItem( event );
+		Dropdown.getInstance( toggle )._selectMenuItem( event );
 	}
 }
 
-const TOOLTIP_DEFAULTS = {
-	animation: true,
-	template: '<div class="tooltip" role="tooltip"><div class="tooltip-arrow"></div><div class="tooltip-inner"></div></div>',
-	trigger: 'hover focus',
-	title: '',
-	delay: 0,
-	placement: 'top',
-	offset: [ 0, 0 ],
-	container: false,
-	fallbackPlacements: [ 'top', 'right', 'bottom', 'left' ],
-	customClass: '',
-};
-
 const HOVER_STATE_SHOW = 'show';
 const HOVER_STATE_OUT = 'out';
+
+// The tooltips on screen, so Escape can close them.
+const shownTooltips = new Set();
 
 // Bootstrap's mouseenter and mouseleave: mouseover and mouseout that ignore moves between children.
 const isEnterOrLeave = ( event, element ) => ! event.relatedTarget || ( event.relatedTarget !== element && ! element.contains( event.relatedTarget ) );
 
 class Tooltip extends BaseComponent {
+	static NAME = 'tooltip';
+
 	constructor( element, config ) {
 		super( element );
-		this._isEnabled = true;
-		this._timeout = 0;
+		const { dataset } = this._element;
 		this._hoverState = '';
 		this._activeTrigger = {};
 		this._popper = null;
-		this._config = this._getConfig( config );
+		this._config = {
+			placement: dataset.bsPlacement || 'top',
+			title: dataset.bsTitle || '',
+			trigger: dataset.bsTrigger || 'hover focus',
+			container: dataset.bsContainer || false,
+			...config,
+		};
+		this._config.container = false === this._config.container ? document.body : getElement( this._config.container );
 		this.tip = null;
 		this._setListeners();
 	}
 
-	static get NAME() {
-		return 'tooltip';
-	}
-
-	static get Default() {
-		return TOOLTIP_DEFAULTS;
-	}
-
-	enable() {
-		this._isEnabled = true;
-	}
-
-	disable() {
-		this._isEnabled = false;
-	}
-
-	toggleEnabled() {
-		this._isEnabled = ! this._isEnabled;
-	}
-
-	toggle( event ) {
-		if ( ! this._isEnabled ) {
-			return;
-		}
-
-		if ( event ) {
-			this._activeTrigger.click = ! this._activeTrigger.click;
-			if ( this._isWithActiveTrigger() ) {
-				this._enter();
-			} else {
-				this._leave();
-			}
-			return;
-		}
-
-		if ( this.getTipElement().classList.contains( CLASS_NAME_SHOW ) ) {
-			this._leave();
-			return;
-		}
-		this._enter();
-	}
-
 	dispose() {
-		clearTimeout( this._timeout );
+		shownTooltips.delete( this );
 		this.tip?.remove();
 		this._popper?.destroy();
 		super.dispose();
@@ -617,15 +478,8 @@ class Tooltip extends BaseComponent {
 			throw new Error( 'Please use show on visible elements' );
 		}
 
-		if ( ! ( this.isWithContent() && this._isEnabled ) ) {
-			return;
-		}
-
-		const showEvent = trigger( this._element, 'show.bs.tooltip' );
-		const root = this._element.getRootNode();
-		const isInTheDom = root instanceof ShadowRoot ? root.contains( this._element ) : this._element.ownerDocument.documentElement.contains( this._element );
-
-		if ( showEvent.defaultPrevented || ! isInTheDom ) {
+		const title = this.getTitle();
+		if ( ! title || ! this._element.isConnected ) {
 			return;
 		}
 
@@ -639,30 +493,25 @@ class Tooltip extends BaseComponent {
 
 		tip.setAttribute( 'id', tipId );
 		this._element.setAttribute( 'aria-describedby', tipId );
-		this.setContent();
+		tip.querySelector( '.tooltip-inner' ).textContent = title;
+		// Removed first so the class order is the same as Bootstrap leaves it when a tip is shown again.
+		tip.classList.remove( CLASS_NAME_FADE, CLASS_NAME_SHOW );
+		tip.classList.add( CLASS_NAME_FADE );
 
-		if ( this._config.animation ) {
-			tip.classList.add( CLASS_NAME_FADE );
-		}
+		const placement = this._getAttachment( this._config.placement );
+		this._addAttachmentClass( placement );
 
-		const placement = 'function' === typeof this._config.placement ? this._config.placement.call( this, tip, this._element ) : this._config.placement;
-		const attachment = this._getAttachment( placement );
-		this._addAttachmentClass( attachment );
-
-		Data.set( tip, this.constructor.DATA_KEY, this );
-
-		if ( ! this._element.ownerDocument.documentElement.contains( this.tip ) ) {
+		if ( ! tip.isConnected ) {
 			this._config.container.append( tip );
-			trigger( this._element, 'inserted.bs.tooltip' );
 		}
 
 		if ( this._popper ) {
 			this._popper.update();
 		} else {
 			this._popper = createPopper( this._element, tip, {
-				placement: attachment,
-				offset: this._getOffset(),
-				fallbackPlacements: this._config.fallbackPlacements,
+				placement,
+				offset: [ 0, 0 ],
+				fallbackPlacements: TOOLTIP_FALLBACK_PLACEMENTS,
 				arrow: '.tooltip-arrow',
 				onUpdate: state => this._handlePopperPlacementChange( state ),
 				onFirstUpdate: state => {
@@ -674,24 +523,16 @@ class Tooltip extends BaseComponent {
 		}
 
 		tip.classList.add( CLASS_NAME_SHOW );
-
-		const customClass = 'function' === typeof this._config.customClass ? this._config.customClass() : this._config.customClass;
-		if ( customClass ) {
-			tip.classList.add( ...customClass.split( ' ' ) );
-		}
-
+		shownTooltips.add( this );
 		toggleTouchListeners( true );
 
-		const complete = () => {
+		afterTransition( () => {
 			const prevHoverState = this._hoverState;
 			this._hoverState = null;
-			trigger( this._element, 'shown.bs.tooltip' );
 			if ( HOVER_STATE_OUT === prevHoverState ) {
 				this._leave();
 			}
-		};
-
-		afterTransition( complete, this.tip, this.tip.classList.contains( CLASS_NAME_FADE ) );
+		}, tip );
 	}
 
 	hide() {
@@ -700,7 +541,11 @@ class Tooltip extends BaseComponent {
 		}
 
 		const tip = this.getTipElement();
-		const complete = () => {
+		tip.classList.remove( CLASS_NAME_SHOW );
+		shownTooltips.delete( this );
+		toggleTouchListeners( false );
+		this._activeTrigger = {};
+		afterTransition( () => {
 			if ( this._isWithActiveTrigger() ) {
 				return;
 			}
@@ -709,94 +554,40 @@ class Tooltip extends BaseComponent {
 			}
 			this._cleanTipClass();
 			this._element.removeAttribute( 'aria-describedby' );
-			trigger( this._element, 'hidden.bs.tooltip' );
-			if ( this._popper ) {
-				this._popper.destroy();
-				this._popper = null;
-			}
-		};
-
-		if ( trigger( this._element, 'hide.bs.tooltip' ).defaultPrevented ) {
-			return;
-		}
-
-		tip.classList.remove( CLASS_NAME_SHOW );
-		toggleTouchListeners( false );
-		this._activeTrigger.click = false;
-		this._activeTrigger.focus = false;
-		this._activeTrigger.hover = false;
-		afterTransition( complete, this.tip, this.tip.classList.contains( CLASS_NAME_FADE ) );
+			this._popper?.destroy();
+			this._popper = null;
+		}, tip );
 		this._hoverState = '';
-	}
-
-	update() {
-		this._popper?.update();
-	}
-
-	isWithContent() {
-		return Boolean( this.getTitle() );
 	}
 
 	getTipElement() {
 		if ( ! this.tip ) {
 			const element = document.createElement( 'div' );
-			element.innerHTML = this._config.template;
+			element.innerHTML = TOOLTIP_TEMPLATE;
 			this.tip = element.firstElementChild;
 		}
 		return this.tip;
 	}
 
-	setContent() {
-		const tip = this.getTipElement();
-		const inner = tip.querySelector( '.tooltip-inner' );
-		if ( inner ) {
-			inner.textContent = this.getTitle();
-		}
-		tip.classList.remove( CLASS_NAME_FADE, CLASS_NAME_SHOW );
-	}
-
 	getTitle() {
-		const title = this._element.getAttribute( 'data-bs-original-title' );
-		if ( title ) {
-			return title;
-		}
-		return 'function' === typeof this._config.title ? this._config.title.call( this._element ) : this._config.title;
+		return this._element.getAttribute( 'data-bs-original-title' ) || this._config.title;
 	}
 
-	updateAttachment( attachment ) {
-		if ( 'right' === attachment ) {
-			return 'end';
-		}
-		if ( 'left' === attachment ) {
-			return 'start';
-		}
-		return attachment;
-	}
-
-	_getOffset() {
-		const { offset } = this._config;
-		return 'string' === typeof offset ? offset.split( ',' ).map( value => Number.parseInt( value, 10 ) ) : offset;
-	}
-
+	// Bootstrap names the classes for the left and right sides by start and end.
 	_addAttachmentClass( attachment ) {
-		this.getTipElement().classList.add( `bs-tooltip-${ this.updateAttachment( attachment ) }` );
+		this.getTipElement().classList.add( `bs-tooltip-${ { right: 'end', left: 'start' }[ attachment ] || attachment }` );
 	}
 
 	_getAttachment( placement ) {
-		if ( 'right' === placement ) {
-			return isRTL() ? 'left' : 'right';
-		}
-		if ( 'left' === placement ) {
-			return isRTL() ? 'right' : 'left';
+		if ( isRTL() && ( 'right' === placement || 'left' === placement ) ) {
+			return 'right' === placement ? 'left' : 'right';
 		}
 		return placement;
 	}
 
 	_setListeners() {
 		this._config.trigger.split( ' ' ).forEach( triggerName => {
-			if ( 'click' === triggerName ) {
-				this._on( 'click', event => this.toggle( event ) );
-			} else if ( 'hover' === triggerName ) {
+			if ( 'hover' === triggerName ) {
 				this._on( 'mouseover', event => isEnterOrLeave( event, this._element ) && this._enter( event ) );
 				this._on( 'mouseout', event => isEnterOrLeave( event, this._element ) && this._leave( event ) );
 			} else if ( 'focus' === triggerName ) {
@@ -824,24 +615,11 @@ class Tooltip extends BaseComponent {
 			this._activeTrigger[ 'focusin' === event.type ? 'focus' : 'hover' ] = true;
 		}
 
-		if ( this.getTipElement().classList.contains( CLASS_NAME_SHOW ) || HOVER_STATE_SHOW === this._hoverState ) {
-			this._hoverState = HOVER_STATE_SHOW;
-			return;
-		}
-
-		clearTimeout( this._timeout );
+		const isShown = this.getTipElement().classList.contains( CLASS_NAME_SHOW ) || HOVER_STATE_SHOW === this._hoverState;
 		this._hoverState = HOVER_STATE_SHOW;
-
-		if ( ! this._config.delay.show ) {
+		if ( ! isShown ) {
 			this.show();
-			return;
 		}
-
-		this._timeout = setTimeout( () => {
-			if ( HOVER_STATE_SHOW === this._hoverState ) {
-				this.show();
-			}
-		}, this._config.delay.show );
 	}
 
 	_leave( event ) {
@@ -849,48 +627,14 @@ class Tooltip extends BaseComponent {
 			this._activeTrigger[ 'focusout' === event.type ? 'focus' : 'hover' ] = this._element.contains( event.relatedTarget );
 		}
 
-		if ( this._isWithActiveTrigger() ) {
-			return;
-		}
-
-		clearTimeout( this._timeout );
-		this._hoverState = HOVER_STATE_OUT;
-
-		if ( ! this._config.delay.hide ) {
+		if ( ! this._isWithActiveTrigger() ) {
+			this._hoverState = HOVER_STATE_OUT;
 			this.hide();
-			return;
 		}
-
-		this._timeout = setTimeout( () => {
-			if ( HOVER_STATE_OUT === this._hoverState ) {
-				this.hide();
-			}
-		}, this._config.delay.hide );
 	}
 
 	_isWithActiveTrigger() {
 		return Object.values( this._activeTrigger ).some( Boolean );
-	}
-
-	_getConfig( config ) {
-		const merged = {
-			...TOOLTIP_DEFAULTS,
-			...getDataAttributes( this._element ),
-			... 'object' === typeof config && config ? config : {},
-		};
-
-		merged.container = false === merged.container ? document.body : getElement( merged.container );
-
-		if ( 'number' === typeof merged.delay ) {
-			merged.delay = { show: merged.delay, hide: merged.delay };
-		}
-		merged.delay = merged.delay || {};
-
-		if ( 'number' === typeof merged.title ) {
-			merged.title = merged.title.toString();
-		}
-
-		return merged;
 	}
 
 	_cleanTipClass() {
@@ -899,14 +643,13 @@ class Tooltip extends BaseComponent {
 	}
 
 	_handlePopperPlacementChange( state ) {
-		this.tip = state.elements.popper;
 		this._cleanTipClass();
 		this._addAttachmentClass( this._getAttachment( state.placement ) );
 	}
 }
 
 /**
- * The jQuery plugin for a component: $( el ).tooltip( 'show' ) or $( el ).dropdown( options ).
+ * The jQuery plugin for a component: $( el ).tooltip( 'show' ) or $( el ).dropdown( 'toggle' ).
  *
  * @param {Function} Component Dropdown or Tooltip.
  * @return {Function} The plugin, called with a jQuery collection as this.
@@ -915,7 +658,7 @@ const createJQueryInterface = Component => function( config ) {
 	return this.each( function() {
 		const data = Component.getOrCreateInstance( this, config );
 		if ( 'string' === typeof config ) {
-			if ( undefined === data[ config ] ) {
+			if ( 'function' !== typeof data[ config ] ) {
 				throw new TypeError( `No method named "${ config }"` );
 			}
 			data[ config ]();
@@ -923,22 +666,25 @@ const createJQueryInterface = Component => function( config ) {
 	} );
 };
 
-Dropdown.jQueryInterface = createJQueryInterface( Dropdown );
-Tooltip.jQueryInterface = createJQueryInterface( Tooltip );
-
 /**
- * Start listening for dropdown toggles, and add $.fn.dropdown and $.fn.tooltip once the page loads.
+ * Start listening for dropdown toggles and Escape, and add $.fn.dropdown and $.fn.tooltip once the page loads.
  *
  * @return {void}
  */
 function initDataApi() {
-	delegate( 'keydown', SELECTOR_DATA_TOGGLE, Dropdown.dataApiKeydownHandler );
-	delegate( 'keydown', SELECTOR_MENU, Dropdown.dataApiKeydownHandler );
-	document.addEventListener( 'click', Dropdown.clearMenus );
-	document.addEventListener( 'keyup', Dropdown.clearMenus );
+	delegate( 'keydown', `${ SELECTOR_DATA_TOGGLE }, ${ SELECTOR_MENU }`, Dropdown.dataApiKeydownHandler );
 	delegate( 'click', SELECTOR_DATA_TOGGLE, function( event ) {
 		event.preventDefault();
 		Dropdown.getOrCreateInstance( this );
+	} );
+	document.addEventListener( 'click', Dropdown.clearMenus );
+	document.addEventListener( 'keyup', Dropdown.clearMenus );
+
+	// Escape closes any tooltip, so it can be dismissed without moving the pointer or focus.
+	document.addEventListener( 'keydown', event => {
+		if ( ESCAPE_KEY === event.key ) {
+			shownTooltips.forEach( tooltip => tooltip.hide() );
+		}
 	} );
 
 	const addJQueryPlugins = () => {
@@ -947,14 +693,8 @@ function initDataApi() {
 			return;
 		}
 		[ Dropdown, Tooltip ].forEach( Component => {
-			const name = Component.NAME;
-			const previous = $.fn[ name ];
-			$.fn[ name ] = Component.jQueryInterface;
-			$.fn[ name ].Constructor = Component;
-			$.fn[ name ].noConflict = () => {
-				$.fn[ name ] = previous;
-				return Component.jQueryInterface;
-			};
+			$.fn[ Component.NAME ] = createJQueryInterface( Component );
+			$.fn[ Component.NAME ].Constructor = Component;
 		} );
 	};
 

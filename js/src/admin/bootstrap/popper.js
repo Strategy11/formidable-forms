@@ -8,9 +8,10 @@
 /**
  * Only what Bootstrap's tooltip and dropdown ask of Popper is kept: absolute positioning, the default
  * modifiers in their default order, and the offset, fallbackPlacements and arrow options. Each update
- * writes the same inline styles and data-popper-* attributes, in the same order, as Popper does, so the
- * markup does not change. Not kept: the modifier API, virtual elements, the fixed strategy, the auto
- * placement, padding and the other modifier options.
+ * writes the same inline styles and data-popper-placement attribute, in the same order, as Popper does.
+ * Not kept: the modifier API, virtual elements, the fixed strategy, the auto placement, padding, the
+ * other modifier options and the hide modifier, whose data-popper-reference-hidden and
+ * data-popper-escaped attributes nothing reads.
  */
 
 const TOP = 'top';
@@ -387,33 +388,28 @@ function computeOffsets( reference, element, placement ) {
 }
 
 /**
- * How far each side of the popper, or of the reference, is outside its clipping area.
- * Positive means overflowing.
+ * How far each side of the popper is outside its clipping area, at a placement. Positive means overflowing.
  *
- * @param {Object}  state
- * @param {Object}  options
- * @param {string}  [options.placement]
- * @param {string}  [options.elementContext] 'popper' or 'reference'.
- * @param {boolean} [options.altBoundary]    Measure against the other element's clipping area.
+ * @param {Object} state
+ * @param {string} [placement]
  * @return {Object} The overflow of each side.
  */
-function detectOverflow( state, { placement = state.placement, elementContext = 'popper', altBoundary = false } = {} ) {
-	const altContext = 'popper' === elementContext ? 'reference' : 'popper';
+function detectOverflow( state, placement = state.placement ) {
 	const popperRect = state.rects.popper;
-	const clippingClientRect = getClippingRect( state.elements[ altBoundary ? altContext : elementContext ] );
-	const referenceClientRect = getBoundingClientRect( state.elements.reference );
-	const popperClientRect = rectToClientRect( { ...popperRect, ...computeOffsets( referenceClientRect, popperRect, placement ) } );
-	const elementClientRect = 'popper' === elementContext ? popperClientRect : referenceClientRect;
+	// The page does not change during an update, so both rects are measured once for every placement tried.
+	state.clippingRect ??= getClippingRect( state.elements.popper );
+	state.referenceClientRect ??= getBoundingClientRect( state.elements.reference );
+	const { clippingRect } = state;
+	const popperClientRect = rectToClientRect( { ...popperRect, ...computeOffsets( state.referenceClientRect, popperRect, placement ) } );
 	const overflowOffsets = {
-		top: clippingClientRect.top - elementClientRect.top,
-		bottom: elementClientRect.bottom - clippingClientRect.bottom,
-		left: clippingClientRect.left - elementClientRect.left,
-		right: elementClientRect.right - clippingClientRect.right,
+		top: clippingRect.top - popperClientRect.top,
+		bottom: popperClientRect.bottom - clippingRect.bottom,
+		left: clippingRect.left - popperClientRect.left,
+		right: popperClientRect.right - clippingRect.right,
 	};
 
-	// Offsets only apply to the popper.
 	const offsetData = state.modifiersData.offset;
-	if ( 'popper' === elementContext && offsetData ) {
+	if ( offsetData ) {
 		const offset = offsetData( placement );
 		Object.keys( overflowOffsets ).forEach( key => {
 			const multiply = [ RIGHT, BOTTOM ].includes( key ) ? 1 : -1;
@@ -474,7 +470,7 @@ function flip( state ) {
 		const isStartVariation = getVariation( placement ) === START;
 		const isVertical = [ TOP, BOTTOM ].includes( basePlacement );
 		const len = isVertical ? 'width' : 'height';
-		const overflow = detectOverflow( state, { placement } );
+		const overflow = detectOverflow( state, placement );
 		let mainVariationSide;
 		if ( isVertical ) {
 			mainVariationSide = isStartVariation ? RIGHT : LEFT;
@@ -548,10 +544,7 @@ function preventOverflow( state ) {
 	const offsetModifierValue = state.modifiersData.offset?.( state.placement )[ mainAxis ] ?? 0;
 	const tetherMin = offset + minOffset - offsetModifierValue - clientOffset;
 	const tetherMax = offset + maxOffset - offsetModifierValue;
-	const preventedOffset = within( min( offset + overflow[ mainSide ], tetherMin ), offset, max( offset - overflow[ altSide ], tetherMax ) );
-
-	offsets[ mainAxis ] = preventedOffset;
-	state.modifiersData.preventOverflow = { x: 0, y: 0, [ mainAxis ]: preventedOffset - offset };
+	offsets[ mainAxis ] = within( min( offset + overflow[ mainSide ], tetherMin ), offset, max( offset - overflow[ altSide ], tetherMax ) );
 }
 
 function arrow( state ) {
@@ -577,28 +570,6 @@ function arrow( state ) {
 	const offset = within( 0, center, clientSize - arrowRect[ len ] );
 
 	state.modifiersData.arrow = { [ axis ]: offset, centerOffset: offset - center };
-}
-
-const NO_OFFSETS = { x: 0, y: 0 };
-
-const getSideOffsets = ( overflow, rect, preventedOffsets = NO_OFFSETS ) => ( {
-	top: overflow.top - rect.height - preventedOffsets.y,
-	right: overflow.right - rect.width + preventedOffsets.x,
-	bottom: overflow.bottom - rect.height + preventedOffsets.y,
-	left: overflow.left - rect.width - preventedOffsets.x,
-} );
-
-const isAnySideFullyClipped = overflow => [ TOP, RIGHT, BOTTOM, LEFT ].some( side => overflow[ side ] >= 0 );
-
-function hide( state ) {
-	const referenceOverflow = detectOverflow( state, { elementContext: 'reference' } );
-	const popperAltOverflow = detectOverflow( state, { altBoundary: true } );
-
-	state.attributes.popper = {
-		...state.attributes.popper,
-		'data-popper-reference-hidden': isAnySideFullyClipped( getSideOffsets( referenceOverflow, state.rects.reference ) ),
-		'data-popper-escaped': isAnySideFullyClipped( getSideOffsets( popperAltOverflow, state.rects.popper, state.modifiersData.preventOverflow ) ),
-	};
 }
 
 /**
@@ -705,7 +676,7 @@ function applyStyles( state ) {
 }
 
 // Same order as Popper's default modifiers once they are sorted into their phases.
-const MODIFIERS = [ popperOffsets, offsetModifier, flip, preventOverflow, arrow, hide, computeStyles, applyStyles ];
+const MODIFIERS = [ popperOffsets, offsetModifier, flip, preventOverflow, arrow, computeStyles, applyStyles ];
 
 /**
  * Position an element next to a reference element and keep it there while the page scrolls or resizes.
@@ -719,7 +690,7 @@ const MODIFIERS = [ popperOffsets, offsetModifier, flip, preventOverflow, arrow,
  * @param {string}      [options.arrow]              A selector for an arrow inside the popper.
  * @param {Function}    [options.onUpdate]           Called with the state after each update writes to the DOM.
  * @param {Function}    [options.onFirstUpdate]      Called with the state after the first update.
- * @return {Object} The instance, with update(), forceUpdate() and destroy().
+ * @return {Object} The instance, with update() and destroy().
  */
 function createPopper( reference, popper, options ) {
 	const state = {
@@ -751,7 +722,8 @@ function createPopper( reference, popper, options ) {
 	}
 
 	const forceUpdate = () => {
-		if ( isDestroyed ) {
+		// A tip taken out of the page is measured again when it is shown.
+		if ( isDestroyed || ! popper.isConnected ) {
 			return;
 		}
 
@@ -760,6 +732,8 @@ function createPopper( reference, popper, options ) {
 			popper: getLayoutRect( popper ),
 		};
 		state.reset = false;
+		state.clippingRect = null;
+		state.referenceClientRect = null;
 		state.placement = options.placement;
 		state.modifiersData = { flip: { _skip: false } };
 
@@ -824,7 +798,7 @@ function createPopper( reference, popper, options ) {
 		}
 	} );
 
-	return { state, update, forceUpdate, destroy };
+	return { state, update, destroy };
 }
 
 module.exports = {

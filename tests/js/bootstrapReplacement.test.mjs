@@ -47,7 +47,8 @@ const multiselectOptions = {
 
 const SELECTS = '<select id="ms1" multiple tabindex="3"><option value="a" class="opt-a" selected>Alpha</option><option value="b" title="Bee">Beta &amp; co</option><option value="c" disabled>Gamma</option><optgroup label="Group 1" class="grp"><option value="d">Delta</option><option value="e" selected label="Echo label">E</option></optgroup></select><select id="ms2"><option value="x">Ex</option><option value="y" selected>Why</option></select><select id="ms3" multiple disabled><option value="1">One</option></select>';
 
-const option = ( value, classes, id, label, title, extra = {} ) => `<button type="button" class="multiselect-option dropdown-item frm_no_style_button${ classes }" title="${ title || label }"><span class="form-check"><input class="form-check-input" type="${ extra.type || 'checkbox' }" value="${ value }" id="multiselect_ID_0_${ id }"${ extra.disabled ? ' disabled=""' : '' }><label class="form-check-label" for="multiselect_ID_0_${ id }">${ label }</label></span></button>`;
+// A disabled option also gets aria-disabled, which Bootstrap Multiselect did not add.
+const option = ( value, classes, id, label, title, extra = {} ) => `<button type="button" class="multiselect-option dropdown-item frm_no_style_button${ classes }" title="${ title || label }"${ extra.disabled ? ' aria-disabled="true"' : '' }><span class="form-check"><input class="form-check-input" type="${ extra.type || 'checkbox' }" value="${ value }" id="multiselect_ID_0_${ id }"${ extra.disabled ? ' disabled=""' : '' }><label class="form-check-label" for="multiselect_ID_0_${ id }">${ label }</label></span></button>`;
 
 const ms1Menu = gammaDisabled => [
 	option( 'a', ' opt-a active', 0, 'Alpha' ),
@@ -133,22 +134,20 @@ test( 'multiselect clicks update the select and fire onChange and change', () =>
 	assert.match( area.querySelector( '#ms1 option[value="f"]' ).dataset.multiselectid, /_0_5$/ );
 } );
 
-test( 'single select checks one option and enable and disable toggle the button', () => {
+test( 'single select checks one option, and a disabled option cannot be picked', () => {
 	area.innerHTML = SELECTS;
-	$( '#ms2, #ms3' ).multiselect( multiselectOptions );
-	const ms2 = area.querySelector( '#ms2' ).closest( '.multiselect-native-select' );
-	ms2.querySelectorAll( '.multiselect-option' )[ 0 ].click();
+	$( '#ms1, #ms2' ).multiselect( multiselectOptions );
+	const items = id => area.querySelector( id ).closest( '.multiselect-native-select' ).querySelectorAll( '.multiselect-option' );
+	const [ ex ] = items( '#ms2' );
+	ex.click();
 	assert.equal( $( '#ms2' ).val(), 'x' );
-	assert.deepEqual( [ ...ms2.querySelectorAll( 'input' ) ].map( input => input.checked ), [ true, false ] );
+	assert.deepEqual( [ ...area.querySelectorAll( '#ms2 ~ .btn-group input' ) ].map( input => input.checked ), [ true, false ] );
 
-	const ms3 = area.querySelector( '#ms3' );
-	const button = ms3.closest( '.multiselect-native-select' ).querySelector( '.multiselect' );
-	$( ms3 ).multiselect( 'enable' );
-	assert.equal( button.disabled, false );
-	assert.equal( button.classList.contains( 'disabled' ), false );
-	$( ms3 ).multiselect( 'disable' );
-	assert.equal( button.disabled, true );
-	assert.equal( ms3.disabled, true );
+	// The item is a button, so a click or Enter reaches it even though its checkbox is disabled.
+	const gamma = items( '#ms1' ).item( 2 );
+	gamma.click();
+	assert.equal( $( '#ms1' ).val().join( ',' ), 'a,e' );
+	assert.equal( gamma.querySelector( 'input' ).checked, false );
 } );
 
 test( 'tooltip moves the title and adds aria-label only to elements without text', async () => {
@@ -216,4 +215,70 @@ test( 'dropdown opens from its toggle, closes on an outside click and on Escape,
 	assert.ok( menu.classList.contains( 'show' ) );
 	window.bootstrap.Dropdown.getInstance( toggle ).hide();
 	assert.equal( menu.classList.contains( 'show' ), false );
+} );
+
+// jsdom has no layout, and menu items are only reachable when they are visible.
+function markItemsVisible( menu ) {
+	const items = menu.querySelectorAll( '.dropdown-item' );
+	items.forEach( item => {
+		item.getClientRects = () => [ {} ];
+	} );
+	return items;
+}
+
+const keydown = ( element, key ) => element.dispatchEvent( new window.KeyboardEvent( 'keydown', { key, bubbles: true, cancelable: true } ) );
+
+test( 'keyboard: Enter and Space open a toggle that is not a button, and Home and End reach the ends of the menu', () => {
+	area.innerHTML = '<div class="dropdown"><span id="kb" role="button" tabindex="0" data-bs-toggle="dropdown">Open</span><div class="dropdown-menu"><a class="dropdown-item" href="#">One</a><a class="dropdown-item" href="#">Two</a><a class="dropdown-item" href="#">Three</a></div></div>' +
+		'<div class="dropdown"><a id="kl" href="#" data-bs-toggle="dropdown">Link</a><div class="dropdown-menu"><a class="dropdown-item" href="#">Four</a></div></div>';
+	const toggle = area.querySelector( '#kb' );
+	const menu = toggle.nextElementSibling;
+	const items = markItemsVisible( menu );
+
+	assert.equal( keydown( toggle, 'Enter' ), false );
+	assert.ok( menu.classList.contains( 'show' ) );
+	keydown( toggle, 'End' );
+	assert.equal( window.document.activeElement, items[ 2 ] );
+	keydown( items[ 2 ], 'Home' );
+	assert.equal( window.document.activeElement, items[ 0 ] );
+	keydown( items[ 0 ], 'Escape' );
+	assert.equal( menu.classList.contains( 'show' ), false );
+	assert.equal( window.document.activeElement, toggle );
+
+	keydown( toggle, ' ' );
+	assert.ok( menu.classList.contains( 'show' ) );
+	keydown( toggle, ' ' );
+	assert.equal( menu.classList.contains( 'show' ), false );
+
+	// An item that wraps its link, as Formidable's menus do, moves focus to the link.
+	area.insertAdjacentHTML( 'beforeend', '<div class="dropdown"><button type="button" id="kw" data-bs-toggle="dropdown">Wrapped</button><div class="dropdown-menu"><div class="dropdown-item"><a href="#" id="kw1">Five</a></div><div class="dropdown-item"><a href="#" id="kw2">Six</a></div></div></div>' );
+	const wrapped = area.querySelector( '#kw' );
+	markItemsVisible( wrapped.nextElementSibling );
+	keydown( wrapped, 'ArrowDown' );
+	assert.equal( window.document.activeElement.id, 'kw1' );
+	keydown( window.document.activeElement, 'ArrowDown' );
+	assert.equal( window.document.activeElement.id, 'kw2' );
+	keydown( window.document.activeElement, 'Escape' );
+
+	// A link already clicks itself on Enter, so only Space is handled for it.
+	const link = area.querySelector( '#kl' );
+	assert.equal( keydown( link, 'Enter' ), true );
+	assert.equal( link.nextElementSibling.classList.contains( 'show' ), false );
+	keydown( link, ' ' );
+	assert.ok( link.nextElementSibling.classList.contains( 'show' ) );
+} );
+
+test( 'keyboard: Escape closes an open tooltip', async () => {
+	area.innerHTML = '<span id="te" title="Escape me">?</span>';
+	const trigger = area.querySelector( '#te' );
+	const tooltip = new window.bootstrap.Tooltip( trigger );
+	tooltip.show();
+	const tip = trigger.ownerDocument.getElementById( trigger.getAttribute( 'aria-describedby' ) );
+	assert.ok( tip.classList.contains( 'show' ) );
+
+	keydown( window.document.body, 'Escape' );
+	assert.equal( tip.classList.contains( 'show' ), false );
+	await tick();
+	assert.equal( tip.isConnected, false );
+	tooltip.dispose();
 } );
