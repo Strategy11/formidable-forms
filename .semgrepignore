@@ -12,6 +12,3 @@ js/onboarding-wizard.js
 js/addons-page.js
 js/web-components.js
 js/formidable.min.js
-js/popper.min.js
-js/bootstrap.min.js
-js/bootstrap-multiselect.js

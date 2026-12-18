@@ -147,8 +147,7 @@ module.exports = function createFieldLayout( { UNRENDERED_FIELD_SELECTOR, adminS
 			{
 				title: __( 'More Options', 'formidable' ),
 				'data-bs-toggle': 'dropdown',
-				'data-bs-container': 'body',
-				'data-bs-display': 'static'
+				'data-bs-container': 'body'
 			}
 		);
 		makeTabbable( trigger, __( 'More Options', 'formidable' ) );

@@ -13,7 +13,7 @@ extend-glob = ["*.map"]
 check-file = false
 
 [type.js]
-extend-glob = ["*/bootstrap-multiselect.js","*.min.js"]
+extend-glob = ["*.min.js"]
 check-file = false
 
 [type.xml]

@@ -15,8 +15,7 @@ class FrmCssScopeHelper {
 	 * @return string
 	 */
 	public function nest( $css, $class_name ) {
-		// Remove CSS comments but preserve newlines
-		$css = preg_replace( '/\/\*.*?\*\//s', '', $css );
+		$css = $this->remove_comments( $css );
 
 		$output = array();
 		$css    = trim( $css );
@@ -28,11 +27,20 @@ class FrmCssScopeHelper {
 			$char = $css[ $i ];
 
 			if ( '@' === $char ) {
-				$brace_pos = strpos( $css, '{', $i );
+				$brace_pos = $this->find_at_rule_end( $css, $i );
 
 				if ( false === $brace_pos ) {
 					$buffer .= $char;
 					++$i;
+
+					continue;
+				}
+
+				// A statement at-rule like "@import url(x.css);" has no block. Keep it and go on to the next rule.
+				if ( ';' === $css[ $brace_pos ] ) {
+					$output[] = "\n" . substr( $css, $i, $brace_pos - $i + 1 ) . "\n";
+					$i        = $brace_pos + 1;
+					$buffer   = '';
 
 					continue;
 				}
@@ -97,8 +105,7 @@ class FrmCssScopeHelper {
 	 * @return string
 	 */
 	public function unnest( $css, $class_name ) {
-		// Remove CSS comments but preserve newlines
-		$css = preg_replace( '/\/\*.*?\*\//s', '', $css );
+		$css = $this->remove_comments( $css );
 
 		$output        = array();
 		$css           = trim( $css );
@@ -112,11 +119,20 @@ class FrmCssScopeHelper {
 			$char = $css[ $i ];
 
 			if ( '@' === $char ) {
-				$brace_pos = strpos( $css, '{', $i );
+				$brace_pos = $this->find_at_rule_end( $css, $i );
 
 				if ( false === $brace_pos ) {
 					$buffer .= $char;
 					++$i;
+
+					continue;
+				}
+
+				// A statement at-rule like "@import url(x.css);" has no block. Keep it and go on to the next rule.
+				if ( ';' === $css[ $brace_pos ] ) {
+					$output[] = "\n" . substr( $css, $i, $brace_pos - $i + 1 ) . "\n";
+					$i        = $brace_pos + 1;
+					$buffer   = '';
 
 					continue;
 				}
@@ -166,6 +182,68 @@ class FrmCssScopeHelper {
 		}//end while
 
 		return implode( '', $output );
+	}
+
+	/**
+	 * Remove CSS comments. A comment marker inside a quoted string, as in a "content" value, is part of the string and is kept.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $css The CSS.
+	 *
+	 * @return string
+	 */
+	private function remove_comments( $css ) {
+		return (string) preg_replace( '/("(?:\\\\.|[^"\\\\])*+"|\'(?:\\\\.|[^\'\\\\])*+\')|\/\*.*?\*\//s', '$1', $css );
+	}
+
+	/**
+	 * Find where an at-rule prelude ends: the "{" that opens its block, or the ";" that ends a statement
+	 * at-rule like "@import url(x.css);". Characters inside quotes or parentheses are skipped.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $css   The CSS.
+	 * @param int    $start The position of the "@".
+	 *
+	 * @return false|int The position of the "{" or ";", or false when there is neither.
+	 */
+	private function find_at_rule_end( $css, $start ) {
+		$depth  = 0;
+		$quote  = '';
+		$length = strlen( $css );
+
+		for ( $i = $start; $i < $length; $i++ ) {
+			$char = $css[ $i ];
+
+			if ( '\\' === $char ) {
+				++$i;
+				continue;
+			}
+
+			if ( '' !== $quote ) {
+				if ( $char === $quote ) {
+					$quote = '';
+				}
+
+				continue;
+			}
+
+			if ( '"' === $char || "'" === $char ) {
+				$quote = $char;
+				continue;
+			}
+
+			if ( '(' === $char ) {
+				++$depth;
+			} elseif ( ')' === $char ) {
+				--$depth;
+			} elseif ( 0 >= $depth && ( '{' === $char || ';' === $char ) ) {
+				return $i;
+			}
+		}//end for
+
+		return false;
 	}
 
 	/**
