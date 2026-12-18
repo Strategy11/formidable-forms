@@ -24,11 +24,13 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 	public function test_field_alternatives_share_the_style_wrapper() {
 		$merger = new FrmStyleCssMerger();
+
 		foreach ( array( 'a', 'b' ) as $name ) {
 			$prefix = '.frm_style_' . $name . '.with_frm_style .field ';
 			$parts  = array( 'input:not(:focus)', 'select:not(:focus)', '.editor iframe', '.captcha iframe', '.other input:focus' );
 			$css    = $prefix . implode( ',' . $prefix, $parts ) . '{color:red;}';
 			$merger->add_style( 'frm_style_' . $name, $css );
+
 			if ( 'a' === $name ) {
 				$this->assertStringNotContainsString( ':is(', $merger->get_css() );
 			}
@@ -251,9 +253,10 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$other                       = clone $default;
 		$other->menu_order           = 0;
 		$other->post_name            = 'also-important';
-		$frm_style->method( 'get_all' )->willReturn( array( $default, $other ) );
+		$frm_style->expects( $this->atLeastOnce() )->method( 'get_all' )->willReturn( array( $default, $other ) );
 
 		add_filter( 'frm_pro_installed', '__return_true' );
+
 		try {
 			$css = FrmStyleCssCache::compile( $frm_style );
 		} finally {
@@ -261,6 +264,97 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		}
 
 		$selector = '.frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) select:not(:focus)';
+		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
+		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
+		$this->assertSame( '!important', $matches[1][0] );
+		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+	}
+
+	public function test_control_styles_share_normal_declarations_and_keep_important_overrides() {
+		$frm_style = new FrmStyle();
+		$settings  = $frm_style->get_default_style()->post_content;
+
+		foreach ( array( 'ordinary', 'important' ) as $priority ) {
+			$settings['important_style'] = 'important' === $priority;
+			$this->factory->post->create(
+				array(
+					'post_type'    => FrmStylesController::$post_type,
+					'post_status'  => 'publish',
+					'post_name'    => 'control-' . $priority,
+					'post_content' => FrmAppHelper::prepare_and_encode( $settings ),
+				)
+			);
+		}
+
+		wp_cache_flush();
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$shared_rules = array(
+			array(
+				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_data_container,',
+				'.with_frm_style .frm_inline_container.frm_dynamic_select_container .frm_opt_container{',
+				'display:inline;',
+			),
+			array( '.with_frm_style .frm_pos_right{', 'display:inline;', 'width:var(--width);' ),
+			array( '.with_frm_style .frm_none_container .frm_primary_label,', '.with_frm_style .frm_pos_none{', 'display:none;' ),
+			array( '.with_frm_style input::placeholder,', '.with_frm_style textarea::placeholder{', 'color:var(--text-color-disabled);' ),
+			array( '.with_frm_style .frm_default,', '.with_frm_style input.frm_default,', '.with_frm_style textarea.frm_default,', '.with_frm_style select.frm_default,' ),
+		);
+
+		foreach ( $shared_rules as $parts ) {
+			$quoted  = array_map(
+				static function ( $part ) {
+					return str_replace( '\\{', '\\s*\\{', preg_quote( $part, '/' ) );
+				},
+				$parts
+			);
+			$pattern = '/(?:^|\})\s*' . implode( '\s*', $quoted ) . '/';
+			$this->assertSame( 1, preg_match_all( $pattern, $css ), 'Expected one shared rule starting with ' . $parts[0] );
+		}
+		$this->assertSame( 1, preg_match_all( '/,\s*\.with_frm_style \.placeholder\s*\{\s*color:var\(--text-color-disabled\);/', $css ) );
+
+		$selectors = array(
+			'input::placeholder',
+			'input.frm_default',
+			'.frm_pos_right',
+			'.frm_pos_none',
+			'.frm_inline_container.frm_dynamic_select_container .frm_data_container',
+		);
+
+		foreach ( $selectors as $selector ) {
+			$this->assertStringNotContainsString( '.frm_style_control-ordinary.with_frm_style ' . $selector, $css );
+		}
+
+		$pattern = '/\.frm_style_control-important\.with_frm_style textarea::placeholder\s*\{\s*color:var\(--text-color-disabled\) !important;/';
+		$this->assertMatchesRegularExpression( $pattern, $css );
+	}
+
+	public function test_control_styles_use_one_important_rule_when_all_styles_are_important() {
+		$frm_style                   = $this->getMockBuilder( FrmStyle::class )->onlyMethods( array( 'get_all' ) )->getMock();
+		$default                     = ( new FrmStyle() )->get_default_style();
+		$settings                    = $default->post_content;
+		$settings['important_style'] = 1;
+		$default->post_content       = $settings;
+		$other                       = clone $default;
+		$other->menu_order           = 0;
+		$other->post_name            = 'also-important';
+		$frm_style->expects( $this->atLeastOnce() )->method( 'get_all' )->willReturn( array( $default, $other ) );
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selector = 'textarea::placeholder';
 		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
 		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
 		$this->assertSame( '!important', $matches[1][0] );

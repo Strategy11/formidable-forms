@@ -32,6 +32,7 @@ $use_chosen_js = FrmStylesHelper::use_chosen_js();
 
 // A shared important declaration would also win on normal styles. Use it only when all rendered styles opt in.
 $shared_important = $important;
+
 if ( $shared_important && ! empty( $merge_style_rules ) ) {
 	foreach ( $styles as $saved_style ) {
 		if ( empty( $saved_style->post_content['important_style'] ) ) {
@@ -772,7 +773,14 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+if ( ! empty( $merge_style_rules ) ) {
+	$control_style_class = 'with_frm_style';
+	$control_important   = $shared_important;
+	include __DIR__ . '/_shared_control_styles.css.php';
+}
+
 $share_combo_field_rule = ! empty( $merge_style_rules );
+
 if ( $share_combo_field_rule ) {
 	$combo_style_class = 'with_frm_style';
 	$combo_important   = $shared_important;
