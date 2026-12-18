@@ -690,6 +690,7 @@ class FrmAppController {
 			// Don't continue during ajax calls
 			self::admin_js();
 			self::maybe_remove_command_palette();
+			self::maybe_remove_unused_core_styles();
 		}
 
 		self::trigger_page_load_hooks();
@@ -768,6 +769,47 @@ class FrmAppController {
 		}
 
 		remove_action( 'admin_enqueue_scripts', 'wp_enqueue_command_palette_assets' );
+	}
+
+	/**
+	 * Skip the WordPress admin stylesheets that no Formidable admin page uses.
+	 *
+	 * WordPress loads one bundle of admin stylesheets on every admin page. Some of them only
+	 * style core screens, like revisions, themes, menus, media and the About page. This removes
+	 * them from the bundle on Formidable pages. A stylesheet that another plugin enqueues
+	 * directly, or lists as a dependency, still loads as usual.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_remove_unused_core_styles() {
+		if ( ! FrmAppHelper::simple_get( 'page', 'sanitize_title' ) || ! FrmAppHelper::is_formidable_admin() ) {
+			return;
+		}
+
+		$wp_admin_style = wp_styles()->query( 'wp-admin', 'registered' );
+
+		if ( ! $wp_admin_style instanceof _WP_Dependency ) {
+			return;
+		}
+
+		/**
+		 * Filters the WordPress admin stylesheets to skip on Formidable admin pages.
+		 *
+		 * Return an empty array to load every core admin stylesheet.
+		 *
+		 * @since x.x
+		 *
+		 * @param array<string> $handles Style handles to remove from the core wp-admin style bundle.
+		 */
+		$handles = apply_filters( 'frm_unused_core_admin_styles', array( 'about', 'dashboard', 'media', 'nav-menus', 'revisions', 'site-icon', 'themes' ) );
+
+		if ( ! is_array( $handles ) || ! $handles ) {
+			return;
+		}
+
+		$wp_admin_style->deps = array_values( array_diff( $wp_admin_style->deps, $handles ) );
 	}
 
 	/**
@@ -1237,6 +1279,8 @@ class FrmAppController {
 	/**
 	 * Register the handles of the scripts formidable_admin replaced, so scripts that still list them as
 	 * dependencies load. Dropdowns, tooltips and multiselect dropdowns are part of formidable_admin now.
+	 * The old handles load them on their own, so a screen without formidable_admin does not load and
+	 * initialize the whole admin script.
 	 *
 	 * @since x.x
 	 *
@@ -1245,13 +1289,8 @@ class FrmAppController {
 	 * @return void
 	 */
 	private static function register_bootstrap_handles( $version ) {
-		wp_register_script( 'bootstrap_tooltip', false, array( 'formidable_admin' ), $version, true );
-		wp_register_script( 'bootstrap-multiselect', false, array( 'formidable_admin' ), $version, true );
-
-		if ( self::is_application_taxonomy_page() ) {
-			// Pro loads formidable_admin here through bootstrap_tooltip, and it needs these strings.
-			FrmAppHelper::localize_script( 'admin' );
-		}
+		wp_register_script( 'bootstrap_tooltip', FrmAppHelper::plugin_url() . '/js/formidable-bootstrap.js', array( 'jquery' ), $version, true );
+		wp_register_script( 'bootstrap-multiselect', false, array( 'bootstrap_tooltip' ), $version, true );
 	}
 
 	/**
@@ -1265,7 +1304,33 @@ class FrmAppController {
 	public static function maybe_register_popper_handle() {
 		if ( self::should_register_popper() && ! wp_script_is( 'popper', 'registered' ) ) {
 			wp_register_script( 'popper', false, array(), FrmAppHelper::plugin_version(), true );
+			return;
 		}
+
+		self::empty_removed_popper_handle();
+	}
+
+	/**
+	 * Older add-ons, like Formidable Logs, register popper from this plugin's js/popper.min.js, which no longer exists.
+	 * Point that handle at no file, so a script that depends on it doesn't request a missing file.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function empty_removed_popper_handle() {
+		$popper = wp_scripts()->registered['popper'] ?? null;
+
+		if ( ! $popper instanceof _WP_Dependency ) {
+			return;
+		}
+
+		if ( ! is_string( $popper->src ) || ! str_starts_with( $popper->src, FrmAppHelper::plugin_url() . '/js/popper' ) ) {
+			return;
+		}
+
+		$popper->src  = false;
+		$popper->deps = array();
 	}
 
 	/**
