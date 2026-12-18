@@ -30,6 +30,17 @@ $defaults      = FrmStylesHelper::get_settings_for_output( $default_style, $save
 $important     = ! empty( $defaults['important_style'] ) ? ' !important' : '';
 $use_chosen_js = FrmStylesHelper::use_chosen_js();
 
+// A shared important declaration would also win on normal styles. Use it only when all rendered styles opt in.
+$shared_important = $important;
+if ( $shared_important && ! empty( $merge_style_rules ) ) {
+	foreach ( $styles as $saved_style ) {
+		if ( empty( $saved_style->post_content['important_style'] ) ) {
+			$shared_important = '';
+			break;
+		}
+	}
+}
+
 ?>
 .with_frm_style{
 <?php FrmStylesHelper::output_vars( $defaults ); ?>
@@ -764,7 +775,7 @@ legend.frm_hidden{
 $share_combo_field_rule = ! empty( $merge_style_rules );
 if ( $share_combo_field_rule ) {
 	$combo_style_class = 'with_frm_style';
-	$combo_important   = '';
+	$combo_important   = $shared_important;
 	include __DIR__ . '/_combo_field_validation.css.php';
 }
 

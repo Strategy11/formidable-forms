@@ -201,6 +201,31 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertMatchesRegularExpression( '/' . $important . '[^{]*\{\s*color:var\(--text-color\) !important;/', $css );
 	}
 
+	public function test_combo_validation_use_one_important_rule_when_all_styles_are_important() {
+		$frm_style                   = $this->getMockBuilder( FrmStyle::class )->onlyMethods( array( 'get_all' ) )->getMock();
+		$default                     = ( new FrmStyle() )->get_default_style();
+		$settings                    = $default->post_content;
+		$settings['important_style'] = 1;
+		$default->post_content       = $settings;
+		$other                       = clone $default;
+		$other->menu_order           = 0;
+		$other->post_name            = 'also-important';
+		$frm_style->method( 'get_all' )->willReturn( array( $default, $other ) );
+
+		add_filter( 'frm_pro_installed', '__return_true' );
+		try {
+			$css = FrmStyleCssCache::compile( $frm_style );
+		} finally {
+			remove_filter( 'frm_pro_installed', '__return_true' );
+		}
+
+		$selector = '.frm_blank_field .frm_combo_inputs_container > .frm_form_field:not(.frm_blank_field) select:not(:focus)';
+		$pattern  = '/' . preg_quote( $selector, '/' ) . '[^{]*\{\s*color:var\([^)]+\)\s*(!important)?;/';
+		$this->assertSame( 1, preg_match_all( $pattern, $css, $matches ) );
+		$this->assertSame( '!important', $matches[1][0] );
+		$this->assertStringContainsString( '.with_frm_style ' . $selector, $css );
+	}
+
 	public function test_theme_css_included_directly_is_not_merged() {
 		$default_style = ( new FrmStyle() )->get_default_style();
 		$this->factory->post->create(

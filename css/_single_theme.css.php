@@ -437,7 +437,7 @@ endif;
 
 <?php
 // A standalone preview or PDF needs its own rule. Important styles must also override important error declarations.
-if ( empty( $share_combo_field_rule ) || $important ) {
+if ( empty( $share_combo_field_rule ) || $important !== $shared_important ) {
 	$combo_style_class = $style_class;
 	$combo_important   = $important;
 	include __DIR__ . '/_combo_field_validation.css.php';
