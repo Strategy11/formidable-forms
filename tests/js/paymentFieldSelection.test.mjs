@@ -41,7 +41,11 @@ class FakeElement {
 		this.style = { display: '' };
 		this.parentElement = null;
 		this.children = children;
-		this.classList = { add: name => this.classes.add( name ) };
+		this.attributes = {};
+		this.classList = {
+			add: name => this.classes.add( name ),
+			contains: name => this.classes.has( name )
+		};
 		children.forEach( child => {
 			child.parentElement = this;
 		} );
@@ -82,6 +86,31 @@ class FakeElement {
 	}
 
 	/**
+	 * @param {string} selector The submit button selector disableSubmit() uses.
+	 * @return {Array<FakeElement>} The button descendants.
+	 */
+	querySelectorAll( selector ) {
+		assert.equal( selector, 'input[type="submit"],input[type="button"],button[type="submit"]' );
+		return this.descendants().filter( element => 'button' === element.tag );
+	}
+
+	/**
+	 * @param {string} name  The attribute name.
+	 * @param {string} value The attribute value.
+	 */
+	setAttribute( name, value ) {
+		this.attributes[ name ] = String( value );
+	}
+
+	/**
+	 * @param {string} name The attribute name.
+	 * @return {string|null} The attribute value.
+	 */
+	getAttribute( name ) {
+		return name in this.attributes ? this.attributes[ name ] : null;
+	}
+
+	/**
 	 * @param {string} selector One simple selector, or an ancestor and a descendant selector.
 	 * @return {FakeElement|null} The first matching descendant.
 	 */
@@ -96,7 +125,7 @@ class FakeElement {
  *
  * @param {number} firstFieldId  ID of the Payment field placed first in the form.
  * @param {number} secondFieldId ID of the Payment field placed second in the form.
- * @return {Object} The document, form, and card element of each field.
+ * @return {Object} The document, form, submit button, and card element of each field.
  */
 function buildForm( firstFieldId, secondFieldId ) {
 	const cards = {};
@@ -104,9 +133,11 @@ function buildForm( firstFieldId, secondFieldId ) {
 		cards[ fieldId ] = new FakeElement( 'div', { classes: [ 'frm-card-element' ] } );
 		return new FakeElement( 'div', { id: `frm_field_${ fieldId }_container`, classes: [ 'frm_form_field' ] }, [ cards[ fieldId ] ] );
 	} );
-	const form = new FakeElement( 'form', {}, fields );
+	const submit = new FakeElement( 'button' );
+	const previous = new FakeElement( 'button', { classes: [ 'frm_prev_page' ] } );
+	const form = new FakeElement( 'form', {}, [ ...fields, previous, submit ] );
 	const document = new FakeElement( '#document', {}, [ form ] );
-	return { document, form, cards };
+	return { document, form, submit, previous, cards };
 }
 
 const stripeFunctions = readFunctions( '../../stripe/js/frmstrp.js', [
@@ -131,22 +162,13 @@ const stripeFunctions = readFunctions( '../../stripe/js/frmstrp.js', [
  * @return {Object} The loaded functions and what they did to the submit button.
  */
 function loadStripe( settings, proDisablesIt = false ) {
-	const state = { enabled: 0, disabled: 0, observers: [] };
-	const selection = {
-		find: () => selection,
-		not: () => selection,
-		attr: () => {
-			state.disabled++;
-			return selection;
-		}
-	};
+	const state = { enabled: 0, observers: [] };
 	const context = {
 		window: {
 			frmProForm: { submitButtonIsConditionallyDisabled: () => proDisablesIt }
 		},
 		document: {},
 		frm_stripe_vars: { settings },
-		jQuery: () => selection,
 		frmFrontForm: {
 			removeSubmitLoading: () => state.enabled++
 		},
@@ -202,16 +224,17 @@ test( 'Stripe falls back to the first Payment field when its action has none set
 } );
 
 test( 'Stripe does not disable submit while its Payment field is hidden', () => {
-	const { form, cards } = buildForm( 6, 5 );
+	const { form, submit, previous, cards } = buildForm( 6, 5 );
 	const stripe = loadStripe( stripeAndPayPal );
 
 	cards[ 5 ].parentElement.style.display = 'none';
 	stripe.disableSubmit( form );
-	assert.equal( stripe.state.disabled, 0 );
+	assert.equal( submit.getAttribute( 'disabled' ), null );
 
 	cards[ 5 ].parentElement.style.display = '';
 	stripe.disableSubmit( form );
-	assert.equal( stripe.state.disabled, 1 );
+	assert.equal( submit.getAttribute( 'disabled' ), 'disabled' );
+	assert.equal( previous.getAttribute( 'disabled' ), null );
 } );
 
 test( 'Stripe treats its Payment field as hidden when its section is hidden', () => {
