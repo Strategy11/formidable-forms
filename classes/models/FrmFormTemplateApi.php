@@ -92,33 +92,4 @@ class FrmFormTemplateApi extends FrmFormApi {
 	public static function get_free_license_code() {
 		return get_option( self::$code_option_name );
 	}
-
-	/**
-	 * AJAX Hook for signing free users up for a template API key
-	 *
-	 * @return void
-	 */
-	public static function signup() {
-		_deprecated_function( __METHOD__, '6.20' );
-	}
-
-	/**
-	 * @return string
-	 */
-	public function get_free_license() {
-		_deprecated_function( __METHOD__, '6.20' );
-		return '';
-	}
-
-	/**
-	 * Check to make sure the free code is being used.
-	 *
-	 * @since 4.09.02
-	 *
-	 * @return bool
-	 */
-	public function has_free_access() {
-		_deprecated_function( __METHOD__, '6.20' );
-		return true;
-	}
 }
