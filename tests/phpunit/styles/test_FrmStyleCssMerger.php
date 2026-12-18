@@ -424,6 +424,23 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 		$this->assertSame( $expected, $merger->get_css(), 'The unscoped rule from style b should be printed after the style a rule it competes with.' );
 	}
 
+	public function test_inline_margin_keeps_the_two_wrapper_patterns_separate() {
+		$merger = new FrmStyleCssMerger();
+		foreach ( array( 'a', 'b' ) as $style ) {
+			$class = 'frm_style_' . $style;
+			$first = '.' . $class . '.with_frm_style.frm_inline_form .frm_submit ';
+			$other = '.' . $class . '.with_frm_style .frm_submit.frm_inline_submit ';
+			// The inline-submit class is on the submit container in the second pair.
+			$merger->add_style( $class, $first . 'input,' . $first . 'button,' . $other . 'input,' . $other . 'button{margin:0 !important;}' );
+		}
+
+		$scope = ':is(.frm_style_a,.frm_style_b).with_frm_style';
+		$this->assertSame(
+			$scope . '.frm_inline_form .frm_submit :is(input,button),' . $scope . " .frm_submit.frm_inline_submit :is(input,button){margin:0 !important;}\n",
+			$merger->get_css()
+		);
+	}
+
 	public function test_merging_can_be_turned_off() {
 		$merger = new FrmStyleCssMerger();
 		$merger->add_style( 'frm_style_a', '.frm_style_a .x{color:red;}' );
