@@ -130,3 +130,25 @@
 		}
 	}
 }
+
+// The Advanced Settings box of the Views 4.x editor.
+#frm_advanced {
+
+	.inside h3 {
+		border-top: 1px solid #eee;
+		border-bottom: none;
+		margin: 15px -15px 0;
+		padding: 8px 15px;
+		font-size: var(--text-sm);
+	}
+
+	td.frm_left_label {
+		width: 20%;
+		padding-right: 2px;
+	}
+}
+
+#postbox-container-2 #frm_advanced .inside h3 {
+	margin: 15px -25px;
+	font-weight: 600;
+}
