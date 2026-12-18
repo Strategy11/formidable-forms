@@ -129,15 +129,4 @@ class FrmRecaptchaSettings extends FrmFieldCaptchaSettings {
 	public function get_class_prefix( $allow_multiple ) {
 		return $allow_multiple ? 'frm-' : '';
 	}
-
-	/**
-	 * @since 6.8.4
-	 * @deprecated 6.11.1
-	 *
-	 * @return string
-	 */
-	public function getName() {
-		_deprecated_function( __METHOD__, '6.11.1' );
-		return $this->get_name();
-	}
 }

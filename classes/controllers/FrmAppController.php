@@ -1475,7 +1475,6 @@ class FrmAppController {
 
 	/**
 	 * Make sure WP_Site_Health has been included because it is required when calling rest_do_request.
-	 * Check first that the file exists because WP_Site_Health was only introduced in WordPress 5.2.
 	 *
 	 * @return void
 	 */
@@ -1484,11 +1483,7 @@ class FrmAppController {
 			return;
 		}
 
-		$wp_site_health_path = ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
-
-		if ( file_exists( $wp_site_health_path ) ) {
-			require_once $wp_site_health_path;
-		}
+		require_once ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
 	}
 
 	/**
@@ -1729,9 +1724,7 @@ class FrmAppController {
 		// Enqueue the config script.
 		wp_enqueue_script( 's11-floating-links-config', $plugin_url . '/js/packages/floating-links/config.js', array( 'wp-i18n' ), $version, true );
 
-		if ( function_exists( 'wp_set_script_translations' ) ) {
-			wp_set_script_translations( 's11-floating-links-config', 's11-' );
-		}
+		wp_set_script_translations( 's11-floating-links-config', 's11-' );
 
 		$upgrade_utm         = array(
 			'campaign' => 'floating-links',
