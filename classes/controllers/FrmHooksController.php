@@ -111,6 +111,8 @@ class FrmHooksController {
 		add_filter( 'frm_get_style_opts', 'FrmStylesController::get_style_opts' );
 		add_filter( 'frm_add_form_style_class', 'FrmStylesController::get_form_style_class', 10, 2 );
 		add_filter( 'frm_show_entry_styles', 'FrmStylesController::show_entry_styles' );
+		// A scheduled changeset is published from wp-cron.php, where the AJAX hooks are not loaded.
+		add_action( 'customize_save_after', 'FrmStylesThemeFilesHelper::clear_discovery_cache' );
 
 		// Simple Blocks Controller.
 		add_action( 'init', 'FrmSimpleBlocksController::register_simple_form_block' );
@@ -347,6 +349,7 @@ class FrmHooksController {
 		add_action( 'wp_ajax_frmpro_css', 'FrmStylesController::load_saved_css' );
 		add_action( 'wp_ajax_nopriv_frmpro_css', 'FrmStylesController::load_saved_css' );
 		add_action( 'wp_ajax_frm_rename_style', 'FrmStylesController::rename_style' );
+		add_action( 'wp_ajax_frm_styler_theme_css', 'FrmStylesController::load_preview_theme_css' );
 
 		// XML Controller.
 		add_action( 'wp_ajax_frm_install_template', 'FrmXMLController::install_template' );

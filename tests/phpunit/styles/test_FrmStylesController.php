@@ -230,8 +230,8 @@ class test_FrmStylesController extends FrmUnitTest {
 	}
 
 	/**
-	 * The styler loads the CSS for every style from admin-ajax.php. Version it by the last style
-	 * update so a style save changes the URL.
+	 * The styler loads the CSS for every style from admin-ajax.php. Version it by the plugin version,
+	 * the last style update and a hash of the global custom CSS, so a style save changes the URL.
 	 *
 	 * @covers FrmStylesController::admin_init
 	 */
@@ -251,7 +251,7 @@ class test_FrmStylesController extends FrmUnitTest {
 		$pagenow = $original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		$this->assertNotNull( $registered, 'The saved CSS was not enqueued in the styler.' );
-		$this->assertSame( '20260102030405', $registered->ver );
+		$this->assertMatchesRegularExpression( '/^' . preg_quote( FrmAppHelper::plugin_version(), '/' ) . '-20260102030405-[0-9a-f]{12}$/', $registered->ver );
 	}
 
 	/**
@@ -293,8 +293,8 @@ class test_FrmStylesController extends FrmUnitTest {
 
 		$this->assertNotNull( $registered, 'The saved CSS should still be registered after the save.' );
 		$this->assertTrue( $queued, 'The saved CSS should still be enqueued after the save.' );
-		$this->assertNotSame( '20260102030405', $registered->ver, 'The saved CSS was left on the version from before the save.' );
-		$this->assertSame( get_option( 'frm_last_style_update' ), $registered->ver );
+		$this->assertStringNotContainsString( '-20260102030405-', $registered->ver, 'The saved CSS was left on the version from before the save.' );
+		$this->assertStringContainsString( '-' . get_option( 'frm_last_style_update' ) . '-', $registered->ver );
 	}
 
 	/**
