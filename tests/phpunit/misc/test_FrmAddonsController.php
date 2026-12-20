@@ -404,6 +404,128 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * A Connect link made within the hour keeps the saved token, and an older one gets a new token.
+	 *
+	 * @covers FrmAddonsController::connect_link
+	 *
+	 * @return void
+	 */
+	public function test_connect_link_replaces_a_token_that_expired() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$first = $this->get_connect_token_from_link();
+			$this->assertSame( 128, strlen( $first ), 'The token was not made.' );
+			$this->assertEqualsWithDelta( time(), (int) get_option( 'frm_connect_time' ), 5, 'The token needs a creation time.' );
+			$this->assertSame( $first, $this->get_connect_token_from_link(), 'A token under an hour old should be reused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS - 5, false );
+			$second = $this->get_connect_token_from_link();
+
+			$this->assertNotSame( $first, $second, 'A token over an hour old should be replaced.' );
+			$this->assertSame( $second, get_option( 'frm_connect_token' ) );
+			$this->assertEqualsWithDelta( time(), (int) get_option( 'frm_connect_time' ), 5 );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * A token saved before tokens had a creation time cannot be used, and a Connect link replaces it.
+	 *
+	 * @covers FrmAddonsController::can_install_addon_api
+	 * @covers FrmAddonsController::connect_link
+	 *
+	 * @return void
+	 */
+	public function test_token_without_a_creation_time_is_not_accepted() {
+		$admin = $this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+		update_option( 'frm_connect_token', 'legacy-token', false );
+		update_option( 'frm_connect_user', $admin->ID, false );
+
+		try {
+			$this->assertFalse( $this->can_install_with_token( 'legacy-token' ) );
+			$this->assertFalse( get_option( 'frm_connect_token' ), 'The stale token should be deleted.' );
+
+			update_option( 'frm_connect_token', 'legacy-token', false );
+			update_option( 'frm_connect_user', $admin->ID, false );
+			$this->assertNotSame( 'legacy-token', $this->get_connect_token_from_link() );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * The REST permission check accepts the token for an hour and not after.
+	 *
+	 * @covers FrmAddonsController::can_install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_token_is_only_accepted_for_an_hour() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$token = $this->get_connect_token_from_link();
+
+			$this->assertFalse( $this->can_install_with_token( 'not-the-token' ) );
+			$this->assertTrue( $this->can_install_with_token( $token ), 'A new token was refused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS + 60, false );
+			$this->assertTrue( $this->can_install_with_token( $token ), 'A token with time left was refused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS - 5, false );
+			$this->assertFalse( $this->can_install_with_token( $token ), 'An expired token was accepted.' );
+			$this->assertFalse( get_option( 'frm_connect_token' ), 'The expired token should be deleted.' );
+			$this->assertFalse( get_option( 'frm_connect_user' ) );
+			$this->assertFalse( get_option( 'frm_connect_time' ) );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * Log in as an administrator who can start a Connect.
+	 *
+	 * @return WP_User
+	 */
+	private function set_connect_admin() {
+		$admin = $this->get_user_by_role( 'administrator' );
+		wp_set_current_user( $admin->ID );
+		return $admin;
+	}
+
+	/**
+	 * @return string The token in the Connect link.
+	 */
+	private function get_connect_token_from_link() {
+		$link = FrmAddonsController::connect_link();
+		$this->assertNotSame( '', $link, 'The Connect link was not made.' );
+
+		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $args );
+		return $args['token'];
+	}
+
+	/**
+	 * @param string $token
+	 *
+	 * @return bool
+	 */
+	private function can_install_with_token( $token ) {
+		$_REQUEST['token']    = $token;
+		$_REQUEST['file_url'] = 'https://downloads.formidableforms.com/fixture.zip';
+
+		try {
+			return FrmAddonsController::can_install_addon_api();
+		} finally {
+			unset( $_REQUEST['token'], $_REQUEST['file_url'] );
+		}
+	}
+
+	/**
 	 * Forget the add-on list prepared by an earlier call, so each test starts from the API list.
 	 *
 	 * @return void
