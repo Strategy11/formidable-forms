@@ -1800,7 +1800,7 @@ class FrmAddonsController {
 
 		$auth = get_option( 'frm_connect_token' );
 
-		if ( ! $auth || self::connect_token_expired() || ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
+		if ( ! $auth || self::connect_token_expired( self::CONNECT_TOKEN_LIFETIME / 2 ) || ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
 			$auth = hash( 'sha512', wp_generate_password( 64, true, true ) );
 			update_option( 'frm_connect_token', $auth, false );
 			update_option( 'frm_connect_user', $user_id, false );
@@ -1829,11 +1829,13 @@ class FrmAddonsController {
 	 *
 	 * @since x.x
 	 *
+	 * @param int $min_time_left Seconds the token must have left to count as usable. Default 0.
+	 *
 	 * @return bool
 	 */
-	private static function connect_token_expired() {
+	private static function connect_token_expired( $min_time_left = 0 ) {
 		$created = (int) get_option( 'frm_connect_time' );
-		return ! $created || time() - $created > self::CONNECT_TOKEN_LIFETIME;
+		return ! $created || time() - $created > self::CONNECT_TOKEN_LIFETIME - $min_time_left;
 	}
 
 	/**

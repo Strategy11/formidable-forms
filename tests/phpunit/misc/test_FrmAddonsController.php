@@ -432,6 +432,35 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * A Connect link with less than half the token lifetime left gets a new token, but the install check still accepts the old one.
+	 *
+	 * @covers FrmAddonsController::connect_link
+	 * @covers FrmAddonsController::can_install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_connect_link_replaces_a_token_that_is_nearly_expired() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$first = $this->get_connect_token_from_link();
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS / 2 + 60, false );
+			$this->assertSame( $first, $this->get_connect_token_from_link(), 'A token with more than half its life left should be reused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS + 10, false );
+			$this->assertTrue( $this->can_install_with_token( $first ), 'The install check still allows the full hour.' );
+			$this->assertSame( $first, get_option( 'frm_connect_token' ) );
+
+			$second = $this->get_connect_token_from_link();
+			$this->assertNotSame( $first, $second, 'A token with 10 seconds left should be replaced when the link is shown.' );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
 	 * A token saved before tokens had a creation time cannot be used, and a Connect link replaces it.
 	 *
 	 * @covers FrmAddonsController::can_install_addon_api
