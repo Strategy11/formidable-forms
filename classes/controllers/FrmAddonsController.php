@@ -1833,7 +1833,6 @@ class FrmAddonsController {
 	 */
 	private static function connect_token_expired() {
 		$created = (int) get_option( 'frm_connect_time' );
-
 		return ! $created || time() - $created > self::CONNECT_TOKEN_LIFETIME;
 	}
 

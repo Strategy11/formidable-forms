@@ -542,10 +542,7 @@ class FrmMigrate {
 	}
 
 	/**
-	 * Delete the Connect token saved on the site.
-	 *
-	 * Tokens used to be kept until a Connect finished, so old ones were still saved.
-	 * A new one is made, with an expiry, the next time the Connect link is shown.
+	 * Delete the saved Connect token. It had no expiry, so a new one is made when needed.
 	 *
 	 * @since x.x
 	 *
