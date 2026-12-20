@@ -17,7 +17,7 @@ class FrmAddonsController {
 	 *
 	 * @var int
 	 */
-	const CONNECT_TOKEN_LIFETIME = HOUR_IN_SECONDS;
+	const CONNECT_TOKEN_LIFETIME = 3600;
 
 	/**
 	 * @var array
