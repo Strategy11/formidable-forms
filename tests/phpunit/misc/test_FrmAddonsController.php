@@ -135,6 +135,61 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * @covers FrmAddonsController::install_addon
+	 */
+	public function test_installer_receives_the_listed_signature() {
+		$base     = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Signature=';
+		$api      = $this->set_api_download_urls( '', array( $base . 'listed' ) );
+		$previous = $this->get_private_property( 'FrmAddonsController', 'plugin' );
+		$stop     = new RuntimeException( 'Stop before downloading.' );
+		$capture  = function ( $reply, $package ) use ( $base, $stop ) {
+			$this->assertSame( $base . 'listed', $package, 'The installer should use the current signature.' );
+			throw $stop;
+		};
+
+		add_filter( 'upgrader_pre_download', $capture, 10, 2 );
+
+		try {
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $base . 'posted' );
+			$this->run_private_method( array( 'FrmAddonsController', 'install_addon' ) );
+			$this->fail( 'The installer should attempt a download.' );
+		} catch ( RuntimeException $exception ) {
+			$this->assertSame( $stop, $exception, 'The download should stop at the filter.' );
+		} finally {
+			remove_filter( 'upgrader_pre_download', $capture, 10 );
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $previous );
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * @covers FrmFormApi::get_connect_addons
+	 */
+	public function test_connect_lookup_does_not_store_a_license_option() {
+		$api          = new FrmFormApi( 'TEST-ONE-TIME-KEY' );
+		$previous_key = $this->get_private_property( 'FrmAddonsController', 'connect_license' );
+		$base         = $this->set_api_download_urls( '', array() );
+		$url          = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip';
+		$request      = static function () use ( $url ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( array( 'url' => $url ) ) ),
+			);
+		};
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', 'TEST-ONE-TIME-KEY' );
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $url ), 'The Connect feed should supply the package.' );
+			$this->assertFalse( get_site_option( $api->get_cache_key() ), 'A temporary key should leave no cache option.' );
+		} finally {
+			remove_filter( 'pre_http_request', $request );
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', $previous_key );
+			$base->reset_cached();
+		}
+	}
+
+	/**
 	 * A package in the update_plugins transient is the current version WordPress would update to, so it is allowed.
 	 *
 	 * @covers FrmAddonsController::get_current_download_urls

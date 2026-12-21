@@ -147,6 +147,18 @@ class FrmFormApi {
 	}
 
 	/**
+	 * Read a Connect license's feed without storing a new option for a one-time key.
+	 *
+	 * @since x.x
+	 *
+	 * @return array
+	 */
+	public function get_connect_addons() {
+		$cached = $this->get_cached();
+		return is_array( $cached ) ? $cached : $this->request_addons( $this->get_request_url( $this->license ) );
+	}
+
+	/**
 	 * Get an add-on's API data, including the changelog that is left out of the cached data.
 	 *
 	 * The changelog is requested without the license, so every site requests the same URL

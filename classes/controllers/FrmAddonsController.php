@@ -1633,7 +1633,8 @@ class FrmAddonsController {
 	 * @return string[]
 	 */
 	private static function get_current_download_urls() {
-		$licenses = array_unique( array_filter( array( self::get_pro_license(), self::$connect_license ) ) );
+		$saved    = self::get_pro_license();
+		$licenses = array_unique( array_filter( array( $saved, self::$connect_license ) ) );
 		$apis     = array( new FrmFormApi() );
 
 		foreach ( $licenses as $license ) {
@@ -1643,7 +1644,10 @@ class FrmAddonsController {
 		$urls = array();
 
 		foreach ( $apis as $api ) {
-			foreach ( $api->get_api_info() as $addon ) {
+			$is_connect = self::$connect_license && self::$connect_license !== $saved && $api->get_license() === self::$connect_license;
+			$addons     = $is_connect ? $api->get_connect_addons() : $api->get_api_info();
+
+			foreach ( $addons as $addon ) {
 				if ( is_array( $addon ) && ! empty( $addon['url'] ) && is_string( $addon['url'] ) ) {
 					$urls[] = $addon['url'];
 				}
