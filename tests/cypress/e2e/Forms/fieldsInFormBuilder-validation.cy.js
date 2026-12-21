@@ -38,7 +38,7 @@ describe( 'Fields in the form builder', () => {
 			// .scrollIntoView() first reliably clears it.
 			cy.get( `li[data-ftype="${ fieldId }"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons`, { timeout: 10000 } )
 				.revealFieldActions()
-				.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+				.find( '.dropdown > .frm-dropdown-toggle' )
 				.first()
 				.scrollIntoView()
 				.should( 'be.visible' )
@@ -125,7 +125,7 @@ describe( 'Fields in the form builder', () => {
 		// this file.
 		cy.get( `li[data-ftype="text"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons`, { timeout: 10000 } )
 			.revealFieldActions()
-			.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+			.find( '.dropdown > .frm-dropdown-toggle' )
 			.first()
 			.should( 'be.visible' )
 			.click();
@@ -212,7 +212,7 @@ describe( 'Fields in the form builder', () => {
 		// Same field-row "more options" toggle as the required-field test above.
 		cy.get( 'li[data-ftype="url"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons', { timeout: 10000 } )
 			.revealFieldActions()
-			.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+			.find( '.dropdown > .frm-dropdown-toggle' )
 			.first()
 			.scrollIntoView()
 			.should( 'be.visible' )

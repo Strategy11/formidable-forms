@@ -13,7 +13,7 @@ describe( 'Submit press while fixing a field error', () => {
 		// Same field-row "more options" reveal as fieldsInFormBuilder-validation.cy.js.
 		cy.get( 'li[data-ftype="text"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons', { timeout: 10000 } )
 			.revealFieldActions()
-			.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+			.find( '.dropdown > .frm-dropdown-toggle' )
 			.first()
 			.should( 'be.visible' )
 			.click();

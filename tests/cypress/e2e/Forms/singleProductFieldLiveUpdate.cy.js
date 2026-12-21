@@ -39,7 +39,7 @@ describe( 'Single Product field live update in the form builder', () => {
 		cy.get( 'li[id="product"] a[title="Product"]' ).click( { force: true } );
 
 		return cy.get( 'li[data-ftype="product"]' ).invoke( 'attr', 'data-fid' ).then( fieldId => {
-			cy.get( `li[data-ftype="product"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons > .dropdown > .frm_bstooltip > .frmsvg > use`, { timeout: 10000 } ).first().click( { force: true } );
+			cy.get( `li[data-ftype="product"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons > .dropdown > .frm-dropdown-toggle`, { timeout: 10000 } ).first().click( { force: true } );
 			cy.get( 'li[data-ftype="product"] .frm_select_field > span' ).should( 'contain', 'Field Settings' ).click( { force: true } );
 			cy.get( `select[name="field_options[data_type_${ fieldId }]"]`, { timeout: 10000 } ).select( 'single' );
 

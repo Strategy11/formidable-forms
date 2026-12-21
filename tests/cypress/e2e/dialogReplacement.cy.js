@@ -25,7 +25,12 @@ describe( 'Formidable modals without the jQuery UI dialog', () => {
 		} );
 		getDialog().should( 'have.attr', 'aria-modal', 'true' );
 		getDialog().find( '.ui-dialog-titlebar' ).should( 'have.class', 'frm_hidden' );
-		cy.get( '.ui-widget-overlay' ).should( 'be.visible' );
+		// The dialog covers the overlay's centre. Check the exposed right edge instead.
+		cy.get( '.ui-widget-overlay' ).should( $overlay => {
+			const doc = $overlay[ 0 ].ownerDocument;
+			const { clientWidth, clientHeight } = doc.documentElement;
+			expect( doc.elementFromPoint( clientWidth - 2, clientHeight / 2 ) ).to.equal( $overlay[ 0 ] );
+		} );
 		cy.get( '#wpwrap' ).should( 'have.class', 'frm_overlay' );
 		cy.focused().should( $focused => {
 			expect( $focused.closest( '.ui-dialog' ), 'focus moves into the modal' ).to.have.length( 1 );
