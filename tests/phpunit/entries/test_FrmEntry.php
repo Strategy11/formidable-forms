@@ -32,9 +32,50 @@ class test_FrmEntry extends FrmUnitTest {
 			$this->assertSame( ' ORDER BY ' . $order, $method->invoke( null, 'ORDER BY ' . strtoupper( $order ) ), 'Preserve ' . $order . '.' );
 		}
 
-		foreach ( array( 'id desc extra', 'id, unknown', 'field(it.id,1,x)', 'meta_4+2', 'id asc,' ) as $order ) {
+		$invalid = array(
+			'id desc extra',
+			'id, unknown',
+			'field(it.id,1,x)',
+			'meta_4+2',
+			'id asc,',
+			'it.id, (SELECT SLEEP(1))',
+			'it.id /* comment */ desc',
+			'it.id desc; DROP TABLE wp_frm_items',
+		);
+
+		foreach ( $invalid as $order ) {
 			$this->assertSame( '', $method->invoke( null, ' ORDER BY ' . $order ), 'Discard the entire invalid sort.' );
 		}
+	}
+
+	public function test_getAll_discards_invalid_order() {
+		$form       = $this->factory->form->get_object_by_id( $this->contact_form_key );
+		$entry_data = $this->factory->field->generate_entry_array( $form );
+		$this->factory->entry->create_many( 3, $entry_data );
+
+		$where   = array( 'it.form_id' => $form->id );
+		$queries = array();
+		$capture = static function ( $query ) use ( &$queries ) {
+			if ( str_contains( $query, 'frm_items it' ) ) {
+				$queries[] = $query;
+			}
+			return $query;
+		};
+
+		add_filter( 'query', $capture );
+
+		wp_cache_flush();
+		FrmEntry::getAll( $where, ' ORDER BY it.id, (SELECT SLEEP(1))' );
+
+		wp_cache_flush();
+		FrmEntry::getAll( $where, ' ORDER BY it.created_at DESC, it.id DESC' );
+
+		remove_filter( 'query', $capture );
+
+		$this->assertCount( 2, $queries, 'Each getAll() call should run one entries query.' );
+		$this->assertStringNotContainsString( 'SLEEP', $queries[0], 'An injected sort must not reach the query.' );
+		$this->assertStringNotContainsString( 'ORDER BY', $queries[0], 'An invalid sort is dropped entirely.' );
+		$this->assertStringContainsString( 'ORDER BY it.created_at desc, it.id desc', $queries[1], 'A valid compound sort is kept.' );
 	}
 
 	public function test_is_duplicate() {
