@@ -69,11 +69,14 @@ class test_FrmAddonsController extends FrmUnitTest {
 
 		remove_all_actions( 'frm_allowed_external_urls' );
 		$allowed_download_urls = $this->run_private_method( array( 'FrmAddonsController', 'allowed_external_urls' ) );
-		array_push( $allowed_download_urls, 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip' );
 
 		$disallowed_download_urls = array(
 			'https://unsafeurl.com?empty_my_whole_wallet&something_to_bypass_this_check=https://downloads.wordpress.org/plugin',
 			'https://downloads.wordpress.org/plugin/dangerous_script.py',
+			// A wordpress.org URL with a version downloads that older release, so only the URL without a version is allowed.
+			'https://downloads.wordpress.org/plugin/wp-mail-smtp.4.0.0.zip',
+			'https://downloads.wordpress.org/plugin/formidable-gravity-forms-importer.1.0.zip',
+			'https://downloads.wordpress.org/plugin/wp-mail-smtp.zip?version=4.0.0',
 		);
 
 		foreach ( $allowed_download_urls as $download_url ) {
@@ -83,8 +86,137 @@ class test_FrmAddonsController extends FrmUnitTest {
 
 		foreach ( $disallowed_download_urls as $download_url ) {
 			$allowed = FrmAddonsController::url_is_allowed( $download_url );
-			$this->assertFalse( $allowed );
+			$this->assertFalse( $allowed, $download_url . ' should not be allowed.' );
 		}
+	}
+
+	/**
+	 * A zip in our bucket is only allowed when it is the current version listed in the API data,
+	 * and the listed URL is the one downloaded.
+	 *
+	 * @covers FrmAddonsController::url_is_allowed
+	 * @covers FrmAddonsController::get_allowed_download_url
+	 *
+	 * @return void
+	 */
+	public function test_only_the_current_version_in_the_api_data_is_allowed() {
+		$listed_url = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Expires=21600&X-Amz-Signature=listed';
+		$api        = $this->set_api_download_urls( '', array( $listed_url ) );
+
+		try {
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $listed_url ) );
+
+			// The page may hold a URL signed before the API data was refreshed. The file is the same, so the listed URL is used.
+			$this->assertSame(
+				$listed_url,
+				$this->run_private_method(
+					array( 'FrmAddonsController', 'get_allowed_download_url' ),
+					array( 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Signature=older' )
+				)
+			);
+
+			$disallowed_download_urls = array(
+				// An older version, which is still in the bucket.
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip',
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip?X-Amz-Signature=listed',
+				// An add-on that is not in the API data.
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/other/formidable-other-1.0.zip',
+				// The listed file, but outside our bucket.
+				'https://example.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip',
+				'',
+			);
+
+			foreach ( $disallowed_download_urls as $download_url ) {
+				$this->assertFalse( FrmAddonsController::url_is_allowed( $download_url ), $download_url . ' should not be allowed.' );
+			}
+		} finally {
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * A package in the update_plugins transient is the current version WordPress would update to, so it is allowed.
+	 *
+	 * @covers FrmAddonsController::get_current_download_urls
+	 *
+	 * @return void
+	 */
+	public function test_update_package_is_allowed() {
+		$package  = 'https://s3.amazonaws.com/fp.strategy11.com/releases/dates/formidable-dates-3.0.zip?X-Amz-Signature=update';
+		$api      = $this->set_api_download_urls( '', array() );
+		$previous = get_site_transient( 'update_plugins' );
+		$updates  = new stdClass();
+
+		$updates->response = array(
+			'formidable-dates/formidable-dates.php' => (object) array( 'package' => $package ),
+		);
+		set_site_transient( 'update_plugins', $updates );
+
+		try {
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $package ) );
+			$this->assertFalse( FrmAddonsController::url_is_allowed( 'https://s3.amazonaws.com/fp.strategy11.com/releases/dates/formidable-dates-2.0.zip' ) );
+		} finally {
+			set_site_transient( 'update_plugins', $previous );
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * A Connect install sends the license before it is saved, and the Pro download is looked up with it.
+	 *
+	 * @covers FrmAddonsController::get_current_download_urls
+	 *
+	 * @return void
+	 */
+	public function test_connect_license_is_used_to_find_the_pro_download() {
+		$pro_url      = 'https://s3.amazonaws.com/fp.strategy11.com/releases/formidable-pro/formidable-pro-7.2.zip?X-Amz-Signature=pro';
+		$unlicensed   = $this->set_api_download_urls( '', array() );
+		$licensed     = $this->set_api_download_urls( 'TEST-CONNECT-LICENSE', array( $pro_url ) );
+		$previous_key = $this->get_private_property( 'FrmAddonsController', 'connect_license' );
+
+		try {
+			$this->assertFalse( FrmAddonsController::url_is_allowed( $pro_url ) );
+
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', 'TEST-CONNECT-LICENSE' );
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $pro_url ) );
+		} finally {
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', $previous_key );
+			$unlicensed->reset_cached();
+			$licensed->reset_cached();
+		}
+	}
+
+	/**
+	 * Save add-on API data that lists the given download URLs.
+	 *
+	 * @param string   $license The license the data is cached for. Empty for the data without a license.
+	 * @param string[] $urls    The download URLs to list.
+	 *
+	 * @return FrmFormApi The API whose cache was set, to reset after the test.
+	 */
+	private function set_api_download_urls( $license, $urls ) {
+		$api    = new FrmFormApi( $license );
+		$addons = array();
+
+		foreach ( $urls as $index => $url ) {
+			$addons[ 1000 + $index ] = array(
+				'title'   => 'Test add-on ' . $index,
+				'url'     => $url,
+				'version' => '1.0',
+			);
+		}
+
+		update_option(
+			$api->get_cache_key(),
+			array(
+				'timeout' => time() + HOUR_IN_SECONDS,
+				'value'   => wp_json_encode( $addons ),
+				'version' => FrmAppHelper::plugin_version(),
+			),
+			false
+		);
+
+		return $api;
 	}
 
 	/**

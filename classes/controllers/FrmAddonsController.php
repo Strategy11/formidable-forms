@@ -30,6 +30,15 @@ class FrmAddonsController {
 	protected static $plugin;
 
 	/**
+	 * A license key sent with a Connect install, used to look up the Pro download before the license is saved.
+	 *
+	 * @since x.x
+	 *
+	 * @var string
+	 */
+	private static $connect_license = '';
+
+	/**
 	 * The last list prepared by get_prepared_api_addons(), with the state it was built from.
 	 *
 	 * @since 7.2
@@ -1564,13 +1573,107 @@ class FrmAddonsController {
 	 * Checks if an addon download url is allowed.
 	 *
 	 * @since 6.2
+	 * @since x.x A zip in our bucket is only allowed when it is the current version in our API or update data.
 	 *
 	 * @param string $download_url
 	 *
 	 * @return bool
 	 */
 	public static function url_is_allowed( $download_url ) {
-		return FrmAppHelper::validate_url_is_in_s3_bucket( $download_url, 'zip' ) || in_array( $download_url, self::allowed_external_urls(), true );
+		return '' !== self::get_allowed_download_url( $download_url );
+	}
+
+	/**
+	 * Get the URL to download in place of a requested add-on URL.
+	 *
+	 * A wordpress.org URL must exactly match one in the allowed list. Those URLs have no
+	 * version, so they always download the current stable release. A zip in our bucket
+	 * has the version in its file name, so it is only allowed when the same file is listed
+	 * in the add-on API data or the plugin update data. The listed URL is returned, so the
+	 * download uses the signed URL from our own data and not the one that was posted.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $download_url The requested download URL.
+	 *
+	 * @return string The URL to download, or an empty string if the download is not allowed.
+	 */
+	private static function get_allowed_download_url( $download_url ) {
+		if ( ! is_string( $download_url ) || '' === $download_url ) {
+			return '';
+		}
+
+		if ( in_array( $download_url, self::allowed_external_urls(), true ) ) {
+			return $download_url;
+		}
+
+		if ( ! FrmAppHelper::validate_url_is_in_s3_bucket( $download_url, 'zip' ) ) {
+			return '';
+		}
+
+		$requested_file = self::remove_query_from_url( $download_url );
+
+		foreach ( self::get_current_download_urls() as $current_url ) {
+			if ( self::remove_query_from_url( $current_url ) === $requested_file ) {
+				return $current_url;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get the download URLs of the current Pro and add-on versions.
+	 *
+	 * These come from the add-on API data, for the saved license and any license sent
+	 * with a Connect install, and from the packages in the update_plugins transient.
+	 *
+	 * @since x.x
+	 *
+	 * @return string[]
+	 */
+	private static function get_current_download_urls() {
+		$licenses = array_unique( array_filter( array( self::get_pro_license(), self::$connect_license ) ) );
+		$apis     = array( new FrmFormApi() );
+
+		foreach ( $licenses as $license ) {
+			$apis[] = new FrmFormApi( $license );
+		}
+
+		$urls = array();
+
+		foreach ( $apis as $api ) {
+			foreach ( $api->get_api_info() as $addon ) {
+				if ( is_array( $addon ) && ! empty( $addon['url'] ) && is_string( $addon['url'] ) ) {
+					$urls[] = $addon['url'];
+				}
+			}
+		}
+
+		$update_plugins = get_site_transient( 'update_plugins' );
+
+		if ( is_object( $update_plugins ) && ! empty( $update_plugins->response ) && is_array( $update_plugins->response ) ) {
+			foreach ( $update_plugins->response as $plugin_update ) {
+				if ( is_object( $plugin_update ) && ! empty( $plugin_update->package ) && is_string( $plugin_update->package ) ) {
+					$urls[] = $plugin_update->package;
+				}
+			}
+		}
+
+		return array_unique( $urls );
+	}
+
+	/**
+	 * Remove the query string and fragment from a URL, leaving the file it points to.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string
+	 */
+	private static function remove_query_from_url( $url ) {
+		return strtok( strtok( $url, '?' ), '#' );
 	}
 
 	/**
@@ -1584,9 +1687,9 @@ class FrmAddonsController {
 	protected static function install_addon() {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
-		$download_url = self::get_current_plugin();
+		$download_url = self::get_allowed_download_url( self::get_current_plugin() );
 
-		if ( ! self::url_is_allowed( $download_url ) ) {
+		if ( ! $download_url ) {
 			return array(
 				'message' => 'Plugin URL is not valid',
 				'success' => false,
@@ -1912,8 +2015,9 @@ class FrmAddonsController {
 	 * @return array
 	 */
 	public static function install_addon_api() {
-		self::$plugin        = FrmAppHelper::get_param( 'file_url', '', 'request', 'esc_url_raw' );
-		$can_install_plugins = user_can( (int) get_option( 'frm_connect_user' ), 'install_plugins' );
+		self::$plugin          = FrmAppHelper::get_param( 'file_url', '', 'request', 'esc_url_raw' );
+		self::$connect_license = stripslashes( FrmAppHelper::get_param( 'key', '', 'request', 'sanitize_text_field' ) );
+		$can_install_plugins   = user_can( (int) get_option( 'frm_connect_user' ), 'install_plugins' );
 
 		// Delete so cannot replay.
 		self::delete_connect_token();
