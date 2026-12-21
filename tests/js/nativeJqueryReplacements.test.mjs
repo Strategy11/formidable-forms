@@ -57,12 +57,18 @@ function readStripeFunctions( names ) {
 }
 
 /**
- * A minimal jQuery stand-in that records triggered events, and that instanceof can recognize.
+ * Elements focus() was called on, in order. loadFrontForm() empties it.
  *
- * @param {Array<Array>} triggered The list each trigger call is pushed to as [ elements, event ].
+ * @type {Array<Object>}
+ */
+const focused = [];
+
+/**
+ * A minimal jQuery stand-in: an array-like collection, as Pro and add-ons pass to the frmFrontForm API.
+ *
  * @return {Function} The fake jQuery.
  */
-function fakeJQuery( triggered ) {
+function fakeJQuery() {
 	class FakeCollection {
 		/**
 		 * @param {Object|Array<Object>|FakeCollection|null} value The elements to wrap.
@@ -76,6 +82,7 @@ function fakeJQuery( triggered ) {
 				this.items = value ? [ value ] : [];
 			}
 			this.length = this.items.length;
+			Object.assign( this, this.items );
 		}
 
 		/**
@@ -84,27 +91,6 @@ function fakeJQuery( triggered ) {
 		 */
 		get( index ) {
 			return this.items[ index ];
-		}
-
-		/**
-		 * @param {string} event The event name.
-		 * @return {FakeCollection} This collection.
-		 */
-		trigger( event ) {
-			triggered.push( [ this.items, event ] );
-			return this;
-		}
-
-		ready() {
-			return this;
-		}
-
-		on() {
-			return this;
-		}
-
-		off() {
-			return this;
 		}
 	}
 
@@ -126,6 +112,7 @@ function fakeElement( props = {} ) {
 	const classes = new Set( props.classes || [] );
 	const attributes = { ...props.attributes };
 	const element = {
+		nodeType: 1,
 		nodeName: 'DIV',
 		offsetWidth: 0,
 		offsetHeight: 0,
@@ -147,6 +134,9 @@ function fakeElement( props = {} ) {
 			attributes[ name ] = String( value );
 		},
 		getAttribute: name => name in attributes ? attributes[ name ] : null,
+		focus() {
+			focused.push( element );
+		},
 		closest( selector ) {
 			const className = selector.replace( '.', '' );
 			if ( classes.has( className ) ) {
@@ -205,7 +195,7 @@ const formidableHelpers = readFormidableFunctions( [
  */
 function loadFormidableHelpers() {
 	const triggered = [];
-	const context = { jQuery: fakeJQuery( triggered ) };
+	const context = { triggerEvent: ( element, event ) => triggered.push( [ element, event ] ) };
 	runInNewContext(
 		`${ formidableHelpers }\nthis.helpers = { isVisible, getFieldValue, getOffsetTop, openCollapsedSection };`,
 		context
@@ -298,7 +288,7 @@ test( 'openCollapsedSection clicks the section trigger before the toggle contain
 
 	openCollapsedSection( fakeElement( { parentElements: [ container ] } ) );
 
-	assert.deepEqual( triggered, [ [ [ trigger ], 'click' ] ] );
+	assert.deepEqual( triggered, [ [ trigger, 'click' ] ] );
 } );
 
 test( 'openCollapsedSection skips a section description to reach the trigger', () => {
@@ -309,7 +299,7 @@ test( 'openCollapsedSection skips a section description to reach the trigger', (
 
 	openCollapsedSection( fakeElement( { parentElements: [ container ] } ) );
 
-	assert.deepEqual( triggered, [ [ [ trigger ], 'click' ] ] );
+	assert.deepEqual( triggered, [ [ trigger, 'click' ] ] );
 } );
 
 test( 'openCollapsedSection does nothing without a trigger', () => {
@@ -335,13 +325,14 @@ test( 'openCollapsedSection does nothing without a trigger', () => {
  * Load the real formidable.js on a page, to call frmFrontForm.scrollMsg() and scrollToID().
  *
  * @param {Object} elements Elements by id.
- * @return {Object} The frmFrontForm API, the fake jQuery, the triggered events and the document.
+ * @return {Object} The frmFrontForm API, the fake jQuery, the focused elements and the document.
  */
 function loadFrontForm( elements ) {
-	const triggered = [];
-	const jQuery = fakeJQuery( triggered );
+	focused.length = 0;
+	const jQuery = fakeJQuery();
 	const documentElement = { scrollTop: 0 };
 	const document = {
+		readyState: 'loading',
 		documentElement,
 		body: { scrollTop: 0, classList: { contains: () => false } },
 		getElementById: id => elements[ id ] || null,
@@ -351,7 +342,6 @@ function loadFrontForm( elements ) {
 	};
 	const context = {
 		document,
-		jQuery,
 		frm_js: { offset: 4 },
 		innerHeight: 800,
 		getComputedStyle: () => ( { marginTop: '0px' } ),
@@ -359,7 +349,7 @@ function loadFrontForm( elements ) {
 	};
 	context.window = context;
 	runInNewContext( FORMIDABLE_SOURCE, context );
-	return { frmFrontForm: context.window.frmFrontForm, jQuery, triggered, documentElement };
+	return { frmFrontForm: context.window.frmFrontForm, jQuery, documentElement };
 }
 
 /**
@@ -374,34 +364,34 @@ function renderedElement( top ) {
 
 test( 'scrollToID focuses the element and scrolls to it', () => {
 	const target = renderedElement( 1500 );
-	const { frmFrontForm, triggered, documentElement } = loadFrontForm( { target } );
+	const { frmFrontForm, documentElement } = loadFrontForm( { target } );
 
 	frmFrontForm.scrollToID( 'target' );
 
-	assert.deepEqual( triggered, [ [ [ target ], 'focus' ] ] );
+	assert.deepEqual( focused, [ target ] );
 	assert.equal( documentElement.scrollTop, 1496 );
 } );
 
 test( 'scrollMsg still accepts a jQuery object, and focuses every element in it', () => {
 	const first = renderedElement( 1500 );
 	const second = renderedElement( 2000 );
-	const { frmFrontForm, jQuery, triggered, documentElement } = loadFrontForm( {} );
+	const { frmFrontForm, jQuery, documentElement } = loadFrontForm( {} );
 
 	frmFrontForm.scrollMsg( jQuery( [ first, second ] ), {} );
 
-	assert.deepEqual( triggered, [ [ [ first, second ], 'focus' ] ] );
+	assert.deepEqual( focused, [ first, second ] );
 	// The position comes from the first element, as jQuery .offset() does.
 	assert.equal( documentElement.scrollTop, 1496 );
 } );
 
 test( 'scrollMsg finds a field container by id inside the form', () => {
 	const field = renderedElement( 1500 );
-	const form = { querySelector: selector => '#frm_field_7_container' === selector ? field : null };
-	const { frmFrontForm, triggered, documentElement } = loadFrontForm( {} );
+	const form = { nodeType: 1, querySelector: selector => '#frm_field_7_container' === selector ? field : null };
+	const { frmFrontForm, documentElement } = loadFrontForm( {} );
 
 	frmFrontForm.scrollMsg( '7', form );
 
-	assert.deepEqual( triggered, [ [ [ field ], 'focus' ] ] );
+	assert.deepEqual( focused, [ field ] );
 	assert.equal( documentElement.scrollTop, 1496 );
 } );
 
@@ -424,7 +414,7 @@ test( 'scrollMsg does not scroll to an element that is not rendered', () => {
 } );
 
 test( 'scrollMsg returns quietly when there is nothing to scroll to', () => {
-	const { frmFrontForm, jQuery, triggered, documentElement } = loadFrontForm( {} );
+	const { frmFrontForm, jQuery, documentElement } = loadFrontForm( {} );
 	const form = { querySelector: () => null };
 
 	// Each of these threw a TypeError from .offset() on an empty jQuery object before.
@@ -433,7 +423,7 @@ test( 'scrollMsg returns quietly when there is nothing to scroll to', () => {
 	assert.doesNotThrow( () => frmFrontForm.scrollMsg( jQuery(), form ) );
 	assert.doesNotThrow( () => frmFrontForm.scrollMsg( 99 ) );
 
-	assert.deepEqual( triggered, [] );
+	assert.deepEqual( focused, [] );
 	assert.equal( documentElement.scrollTop, 0 );
 } );
 
