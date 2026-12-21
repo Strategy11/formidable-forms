@@ -93,7 +93,8 @@ const entries = {
  */
 const sharedConfig = {
   mode: isDevelopment ? 'development' : 'production',
-  devtool: isDevelopment ? 'source-map' : undefined,
+  // Never write source maps, so no .map file or sourceMappingURL comment ends up in the plugin.
+  devtool: false,
   // Keep build results on disk so a rebuild only reprocesses the files that changed.
   // Editing this file, .babelrc, .browserslistrc or package.json throws the cache away. Pass --no-cache for a clean build.
   cache: {
@@ -227,7 +228,7 @@ const cssConfig = {
             loader: 'css-loader',
             options: {
               url: false,
-              sourceMap: isDevelopment
+              sourceMap: false
             }
           },
           'css-unicode-loader', // Handle unicode escape sequences in CSS
