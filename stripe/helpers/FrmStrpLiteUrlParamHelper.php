@@ -73,19 +73,7 @@ class FrmStrpLiteUrlParamHelper {
 			return;
 		}
 
-		$charge_id   = FrmAppHelper::simple_get( 'charge' );
-		$has_charge  = (bool) $charge_id;
-		$frm_payment = new FrmTransLitePayment();
-
-		if ( $has_charge && self::charge_belongs_to_intent( $charge_id, $intent ) ) {
-			// Stripe link payments use charge id.
-			$payment = $frm_payment->get_one_by( $charge_id, 'receipt_id' );
-		}
-
-		if ( ! isset( $payment ) || ! is_object( $payment ) ) {
-			// 3D secure payments use intent id.
-			$payment = $frm_payment->get_one_by( $intent_id, 'receipt_id' );
-		}
+		$payment = self::get_payment_for_return( $intent, FrmAppHelper::simple_get( 'charge' ) );
 
 		if ( ! is_object( $payment ) ) {
 			return;
@@ -102,6 +90,31 @@ class FrmStrpLiteUrlParamHelper {
 			'intent'  => $intent,
 			'payment' => $payment,
 		);
+	}
+
+	/**
+	 * Look up a Stripe Link charge only when it belongs to the verified intent.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $intent    The verified Stripe intent.
+	 * @param string $charge_id The charge ID from the return URL.
+	 *
+	 * @return object|null
+	 */
+	private static function get_payment_for_return( $intent, $charge_id ) {
+		$payments = new FrmTransLitePayment();
+
+		if ( $charge_id && self::charge_belongs_to_intent( $charge_id, $intent ) ) {
+			$payment = $payments->get_one_by( $charge_id, 'receipt_id' );
+
+			if ( is_object( $payment ) ) {
+				return $payment;
+			}
+		}
+
+		// 3D Secure payments use the intent ID.
+		return $payments->get_one_by( $intent->id, 'receipt_id' );
 	}
 
 	/**

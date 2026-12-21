@@ -2,6 +2,37 @@
 
 class test_FrmStrpLiteReturnValidation extends FrmUnitTest {
 
+	/**
+	 * @covers FrmStrpLiteUrlParamHelper::get_payment_for_return
+	 */
+	public function test_payment_lookup_ignores_a_foreign_charge() {
+		( new FrmTransLiteDb() )->upgrade();
+		$payments = new FrmTransLitePayment();
+		$method   = array( 'FrmStrpLiteUrlParamHelper', 'get_payment_for_return' );
+		$intent   = (object) array(
+			'id'            => 'pi_return',
+			'latest_charge' => 'ch_return',
+		);
+
+		foreach ( array( 'pi_return', 'ch_return', 'ch_foreign' ) as $receipt ) {
+			$id = $payments->create(
+				array(
+					'item_id'    => 0,
+					'action_id'  => 0,
+					'amount'     => '10.00',
+					'paysys'     => 'stripe',
+					'receipt_id' => $receipt,
+					'status'     => 'pending',
+				)
+			);
+			$this->assertGreaterThan( 0, $id );
+		}
+
+		$this->assertSame( 'pi_return', $this->run_private_method( $method, array( $intent, 'ch_foreign' ) )->receipt_id );
+		$this->assertSame( 'ch_return', $this->run_private_method( $method, array( $intent, 'ch_return' ) )->receipt_id );
+		$this->assertSame( 'pi_return', $this->run_private_method( $method, array( $intent, '' ) )->receipt_id );
+	}
+
 	public function test_charge_must_belong_to_intent() {
 		$method = array( 'FrmStrpLiteUrlParamHelper', 'charge_belongs_to_intent' );
 		$intent = (object) array(
@@ -34,7 +65,7 @@ class test_FrmStrpLiteReturnValidation extends FrmUnitTest {
 		}
 	}
 
-	public function test_message_url_validates_saved_and_header_referers() {
+	public function test_message_url_validates_saved_and_header_referrers() {
 		global $wpdb;
 		$form   = $this->factory->form->create_and_get();
 		$entry  = $this->factory->entry->create( $this->factory->field->generate_entry_array( $form ) );
