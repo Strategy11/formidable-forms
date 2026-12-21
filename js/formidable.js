@@ -28,6 +28,464 @@ function frmFrontFormJS() {
 		el.dispatchEvent( event );
 	}
 
+	/**********************************************
+	 * jQuery replacements
+	 *
+	 * These helpers do what formidable.js used jQuery for. The event helpers
+	 * follow jQuery's rules (delegation, namespaces, extra handler arguments,
+	 * `return false`), so handlers written for jQuery keep working.
+	 *
+	 * When jQuery is on the page, js/frm-jquery-compat.js passes an adapter to
+	 * setEventAdapter(). Events then go through jQuery, so handlers that Pro and
+	 * add-ons bind with jQuery get the same arguments as before, and Lite's
+	 * handlers still run for events triggered with jQuery.
+	 *********************************************/
+
+	/**
+	 * Listeners added by onEvent() without an adapter, so offEvent() can remove them.
+	 *
+	 * @type {Array<Object>}
+	 */
+	let eventListeners = [];
+
+	/**
+	 * Extra handler arguments for events dispatched by triggerEvent().
+	 *
+	 * @type {WeakMap<Event, Array>}
+	 */
+	const eventArgs = new WeakMap();
+
+	/**
+	 * Routes onEvent(), offEvent() and triggerEvent() through another event system, like jQuery.
+	 *
+	 * @type {Object|null}
+	 */
+	let eventAdapter = null;
+
+	// Events jQuery triggers by calling the element's own method, so the browser runs its default action.
+	const METHOD_EVENTS = [ 'click', 'focus', 'blur' ];
+
+	// Delegated focus and blur listen to the events that bubble, as jQuery does.
+	const DELEGATED_EVENT_TYPES = {
+		focus: 'focusin',
+		blur: 'focusout'
+	};
+
+	/**
+	 * Get the elements in an element, a jQuery object, an array, a NodeList or a selector.
+	 *
+	 * Pro and add-ons pass jQuery objects to the frmFrontForm API, so the API accepts any of these.
+	 *
+	 * @since x.x
+	 *
+	 * @param {*} value The element, collection or selector.
+	 * @return {Array<HTMLElement|Document|Window>} The elements. Empty when there are none.
+	 */
+	function getElements( value ) {
+		if ( ! value ) {
+			return [];
+		}
+
+		if ( 'string' === typeof value ) {
+			try {
+				return Array.from( document.querySelectorAll( value ) );
+			} catch ( e ) {
+				return [];
+			}
+		}
+
+		if ( value.nodeType || value === window ) {
+			return [ value ];
+		}
+
+		if ( 'number' === typeof value.length ) {
+			return Array.from( value ).filter( Boolean );
+		}
+
+		return [];
+	}
+
+	/**
+	 * Get the first element in an element, a jQuery object, an array, a NodeList or a selector.
+	 *
+	 * @since x.x
+	 *
+	 * @param {*} value The element, collection or selector.
+	 * @return {HTMLElement|undefined} The first element.
+	 */
+	function getElement( value ) {
+		return getElements( value )[ 0 ];
+	}
+
+	/**
+	 * Split an event string like 'submit.formidable change' into types and namespaces.
+	 *
+	 * @param {string} events Space separated event names, each with optional dot separated namespaces.
+	 * @return {Array<Object>} Objects with a type and a namespaces array.
+	 */
+	function parseEventNames( events ) {
+		return events.trim().split( /\s+/ ).filter( Boolean ).map( name => {
+			const [ type, ...namespaces ] = name.split( '.' );
+			return {
+				type,
+				namespaces: namespaces.filter( Boolean )
+			};
+		} );
+	}
+
+	/**
+	 * Run a handler with jQuery's conventions: `this` is the element, extra arguments follow
+	 * the event, and returning false prevents the default action and stops propagation.
+	 *
+	 * @param {Function}    handler The handler.
+	 * @param {HTMLElement} element The element `this` should be.
+	 * @param {Event}       event   The event.
+	 * @return {void}
+	 */
+	function callEventHandler( handler, element, event ) {
+		const result = handler.call( element, event, ...eventArgs.get( event ) || [] );
+		if ( false === result ) {
+			event.preventDefault();
+			event.stopPropagation();
+		}
+	}
+
+	/**
+	 * Get the elements between the event target and the delegate element that match a selector,
+	 * from the innermost out, as jQuery's delegated handlers do.
+	 *
+	 * @param {Event}       event    The event.
+	 * @param {HTMLElement} root     The element the listener is on.
+	 * @param {string}      selector The delegate selector.
+	 * @return {Array<HTMLElement>} The matching elements.
+	 */
+	function getDelegateTargets( event, root, selector ) {
+		const matches = [];
+
+		// jQuery skips delegated clicks from buttons other than the main one, and clicks on disabled elements.
+		if ( 'click' === event.type && event.button >= 1 ) {
+			return matches;
+		}
+
+		for ( let current = event.target; current && current !== root; current = current.parentNode ) {
+			if ( 1 !== current.nodeType || ( 'click' === event.type && true === current.disabled ) ) {
+				continue;
+			}
+
+			if ( current.matches( selector ) ) {
+				matches.push( current );
+			}
+		}
+
+		return matches;
+	}
+
+	/**
+	 * Add an event handler, like jQuery( element ).on( events, selector, handler ).
+	 *
+	 * Supports space separated events, namespaces ('submit.formidable'), delegation with a selector,
+	 * extra arguments passed to triggerEvent(), and returning false from the handler.
+	 *
+	 * @since x.x
+	 *
+	 * @param {*}               target   The element(s) to listen on. Anything getElements() accepts.
+	 * @param {string}          events   Space separated event names, each with optional namespaces.
+	 * @param {string|Function} selector The delegate selector. Or the handler when there is no selector.
+	 * @param {Function}        handler  The handler. `this` is the matched element.
+	 * @return {void}
+	 */
+	function onEvent( target, events, selector, handler ) {
+		if ( 'function' === typeof selector ) {
+			handler = selector;
+			selector = '';
+		}
+
+		const elements = getElements( target );
+
+		if ( eventAdapter ) {
+			eventAdapter.on( elements, events, selector, handler );
+			return;
+		}
+
+		elements.forEach( element => {
+			parseEventNames( events ).forEach( ( { type, namespaces } ) => {
+				addNativeListener( { element, type, namespaces, selector, handler } );
+			} );
+		} );
+	}
+
+	/**
+	 * Add a native listener for onEvent() and remember it for offEvent().
+	 *
+	 * @param {Object} entry The element, type, namespaces, selector and handler.
+	 * @return {void}
+	 */
+	function addNativeListener( entry ) {
+		const { element, selector, handler } = entry;
+		const listenType = selector && DELEGATED_EVENT_TYPES[ entry.type ] ? DELEGATED_EVENT_TYPES[ entry.type ] : entry.type;
+
+		entry.listenType = listenType;
+		entry.listener = function( event ) {
+			if ( ! selector ) {
+				callEventHandler( handler, element, event );
+				return;
+			}
+
+			for ( const match of getDelegateTargets( event, element, selector ) ) {
+				callEventHandler( handler, match, event );
+				if ( event.cancelBubble ) {
+					break;
+				}
+			}
+		};
+
+		element.addEventListener( listenType, entry.listener );
+		eventListeners.push( entry );
+	}
+
+	/**
+	 * Remove event handlers, like jQuery( element ).off( events, selector, handler ).
+	 *
+	 * @since x.x
+	 *
+	 * @param {*}               target   The element(s) the handlers are on.
+	 * @param {string}          events   Space separated event names and/or namespaces, like 'submit.formidable' or '.formidable'.
+	 * @param {string|Function} selector The delegate selector the handlers were added with. Omit to match any.
+	 * @param {Function}        handler  The handler to remove. Omit to remove every matching handler.
+	 * @return {void}
+	 */
+	function offEvent( target, events, selector, handler ) {
+		if ( 'function' === typeof selector ) {
+			handler = selector;
+			selector = undefined;
+		}
+
+		const elements = getElements( target );
+
+		if ( eventAdapter ) {
+			eventAdapter.off( elements, events, selector, handler );
+			return;
+		}
+
+		const names = parseEventNames( events );
+		eventListeners = eventListeners.filter( entry => {
+			const matches = elements.includes( entry.element ) &&
+				( undefined === selector || entry.selector === selector ) &&
+				( ! handler || entry.handler === handler ) &&
+				names.some( ( { type, namespaces } ) => ( ! type || type === entry.type ) && namespaces.every( namespace => entry.namespaces.includes( namespace ) ) );
+
+			if ( matches ) {
+				entry.element.removeEventListener( entry.listenType, entry.listener );
+			}
+
+			return ! matches;
+		} );
+	}
+
+	/**
+	 * Trigger an event, like jQuery( element ).trigger( type, args ).
+	 *
+	 * Handlers added with onEvent() get each item in args as an extra argument, as jQuery handlers do.
+	 * Native listeners get args as event.detail. Properties in props are set on the event, like
+	 * jQuery( element ).trigger( { type, selfTriggered: true } ).
+	 *
+	 * Click, focus and blur call the element's own method, as jQuery does, so the browser runs the default action.
+	 *
+	 * @since x.x
+	 *
+	 * @param {*}      target The element(s) to trigger the event on. Anything getElements() accepts.
+	 * @param {string} type   The event type.
+	 * @param {Array}  args   Extra arguments for the handlers.
+	 * @param {Object} props  Properties to set on the event.
+	 * @return {void}
+	 */
+	function triggerEvent( target, type, args = [], props = {} ) {
+		getElements( target ).forEach( element => {
+			if ( eventAdapter ) {
+				eventAdapter.trigger( element, type, args, props );
+				return;
+			}
+
+			if ( METHOD_EVENTS.includes( type ) && 'function' === typeof element[ type ] ) {
+				element[ type ]();
+				return;
+			}
+
+			dispatchNativeEvent( element, type, args, props );
+		} );
+	}
+
+	/**
+	 * Dispatch a bubbling, cancelable event with extra handler arguments and properties.
+	 *
+	 * The jQuery adapter uses this too, so native listeners get events triggered through jQuery.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement|Document|Window} element The element to dispatch the event on.
+	 * @param {string}                      type    The event type.
+	 * @param {Array}                       args    Extra arguments for the handlers. Also set as event.detail.
+	 * @param {Object}                      props   Properties to set on the event.
+	 * @return {Event} The dispatched event.
+	 */
+	function dispatchNativeEvent( element, type, args = [], props = {} ) {
+		const event = new CustomEvent( type, {
+			bubbles: true,
+			cancelable: true,
+			detail: args
+		} );
+
+		Object.keys( props ).forEach( key => {
+			if ( ! ( key in event ) ) {
+				event[ key ] = props[ key ];
+			}
+		} );
+
+		eventArgs.set( event, args );
+		element.dispatchEvent( event );
+
+		return event;
+	}
+
+	/**
+	 * Route the event helpers through another event system, like jQuery.
+	 *
+	 * Handlers already added natively move to the adapter, so the order they were added in does not matter.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Object|null} adapter An object with on( elements, events, selector, handler ),
+	 *                              off( elements, events, selector, handler ) and
+	 *                              trigger( element, type, args, props ) methods. Null to go back to native events.
+	 * @return {void}
+	 */
+	function setEventAdapter( adapter ) {
+		const existing = eventListeners;
+
+		eventListeners = [];
+		existing.forEach( entry => entry.element.removeEventListener( entry.listenType, entry.listener ) );
+
+		eventAdapter = adapter;
+
+		existing.forEach( entry => {
+			const events = [ entry.type, ...entry.namespaces ].join( '.' );
+			onEvent( entry.element, events, entry.selector, entry.handler );
+		} );
+	}
+
+	/**
+	 * Run a function once the DOM is ready, like jQuery( document ).ready().
+	 *
+	 * The function runs asynchronously when the DOM is already ready, as with jQuery 3.
+	 *
+	 * @since x.x
+	 *
+	 * @param {Function} callback The function to run.
+	 * @return {void}
+	 */
+	function onReady( callback ) {
+		if ( 'loading' === document.readyState ) {
+			document.addEventListener( 'DOMContentLoaded', () => callback(), { once: true } );
+			return;
+		}
+
+		setTimeout( callback );
+	}
+
+	/**
+	 * Fade an element in, like jQuery( element ).fadeIn( 'slow' ).
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} element  The element to show.
+	 * @param {number}      duration The animation length in milliseconds. jQuery's 'slow' is 600.
+	 * @return {void}
+	 */
+	function fadeIn( element, duration = 600 ) {
+		if ( 'none' === getComputedStyle( element ).display ) {
+			element.style.display = '';
+
+			if ( 'none' === getComputedStyle( element ).display ) {
+				// Hidden by a stylesheet, so set a display that shows it.
+				element.style.display = 'block';
+			}
+		}
+
+		if ( 'function' === typeof element.animate ) {
+			element.animate( [ { opacity: 0 }, { opacity: 1 } ], { duration, easing: 'ease-in-out' } );
+		}
+	}
+
+	// Script types the browser runs, as jQuery's rscriptType.
+	const RUNNABLE_SCRIPT_TYPE = /^$|^module$|\/(?:java|ecma)script/i;
+
+	// The comment or CDATA wrapper some inline scripts have, which jQuery strips before running them.
+	const SCRIPT_WRAPPER = /^\s*<!(?:\[CDATA\[|--)|(?:\]\]|--)>\s*$/g;
+
+	/**
+	 * Replace an element with HTML and run the scripts in it, like
+	 * jQuery( element ).replaceWith( jQuery.parseHTML( html, document, true ) ).
+	 *
+	 * Scripts run in order. An inline script after an external one waits for it to load, as with
+	 * jQuery, which loaded external scripts synchronously.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} element The element to replace.
+	 * @param {string}      html    The new markup.
+	 * @return {Promise<Array<Node>>} The inserted top level nodes, once every script has run.
+	 */
+	async function replaceWithHtml( element, html ) {
+		const template = document.createElement( 'template' );
+		template.innerHTML = html;
+
+		const nodes = Array.from( template.content.childNodes );
+		const scripts = Array.from( template.content.querySelectorAll( 'script' ) );
+
+		element.replaceWith( template.content );
+
+		for ( const script of scripts ) {
+			if ( script.isConnected && RUNNABLE_SCRIPT_TYPE.test( script.type || '' ) ) {
+				// Scripts run in order, like the page would run them.
+				await runScript( script );
+			}
+		}
+
+		return nodes;
+	}
+
+	/**
+	 * Run a script that was inserted as markup, which the browser does not run on its own.
+	 *
+	 * @param {HTMLScriptElement} script The inert script element.
+	 * @return {Promise<void>} Resolves when the script has run, or failed to load.
+	 */
+	function runScript( script ) {
+		return new Promise( resolve => {
+			const runnable = document.createElement( 'script' );
+
+			for ( const { name, value } of script.attributes ) {
+				runnable.setAttribute( name, value );
+			}
+
+			if ( script.src ) {
+				// Go on in a new task, since some environments skip a script added while another one's load event runs.
+				const next = () => setTimeout( resolve );
+				runnable.async = false;
+				runnable.addEventListener( 'load', next );
+				runnable.addEventListener( 'error', next );
+			} else {
+				runnable.textContent = script.textContent.replace( SCRIPT_WRAPPER, '' );
+			}
+
+			script.replaceWith( runnable );
+
+			if ( ! script.src ) {
+				resolve();
+			}
+		} );
+	}
+
 	/**
 	 * Get the ID of the field that changed.
 	 *
@@ -41,9 +499,7 @@ function frmFrontFormJS() {
 		let isRepeating = false;
 		let fieldName = '';
 
-		if ( field instanceof jQuery ) {
-			field = field.get( 0 );
-		}
+		field = getElement( field );
 
 		fieldName = field.name;
 
@@ -122,14 +578,14 @@ function frmFrontFormJS() {
 	}
 
 	/**
-	 * Disable the submit button for a given jQuery form object
+	 * Disable the submit button for a given form.
 	 *
 	 * @since 2.03.02
 	 *
-	 * @param {Object} $form
+	 * @param {HTMLElement|Object} object The form. This might be a jQuery object.
 	 */
-	function disableSubmitButton( $form ) {
-		const form = $form instanceof jQuery ? $form.get( 0 ) : $form;
+	function disableSubmitButton( object ) {
+		const form = getElement( object );
 		if ( ! form ) {
 			return;
 		}
@@ -139,7 +595,7 @@ function frmFrontFormJS() {
 	}
 
 	/**
-	 * Enable the submit button for a given jQuery form object
+	 * Enable the submit button for a given form.
 	 *
 	 * @since 2.03.02
 	 *
@@ -154,14 +610,14 @@ function frmFrontFormJS() {
 	}
 
 	/**
-	 * Disable the save draft link for a given jQuery form object
+	 * Disable the save draft link for a given form.
 	 *
 	 * @since 4.04.03
 	 *
-	 * @param {Object} $form
+	 * @param {HTMLElement|Object} object The form. This might be a jQuery object.
 	 */
-	function disableSaveDraft( $form ) {
-		const form = $form instanceof jQuery ? $form.get( 0 ) : $form;
+	function disableSaveDraft( object ) {
+		const form = getElement( object );
 		if ( ! form ) {
 			return;
 		}
@@ -175,10 +631,10 @@ function frmFrontFormJS() {
 	 *
 	 * @since 4.04.03
 	 *
-	 * @param {jQuery|HTMLElement} $form
+	 * @param {HTMLElement|Object} object The form. This might be a jQuery object.
 	 */
-	function enableSaveDraft( $form ) {
-		const form = $form instanceof jQuery ? $form.get( 0 ) : $form;
+	function enableSaveDraft( object ) {
+		const form = getElement( object );
 		if ( ! form ) {
 			return;
 		}
@@ -197,7 +653,7 @@ function frmFrontFormJS() {
 	function validateForm( object ) {
 		let errors = [];
 
-		const vanillaJsObject = 'function' === typeof object.get ? object.get( 0 ) : object;
+		const vanillaJsObject = getElement( object );
 
 		// Required field validation.
 		vanillaJsObject?.querySelectorAll( '.frm_required_field' ).forEach(
@@ -1071,7 +1527,7 @@ function frmFrontFormJS() {
 			return false;
 		}
 
-		const form = object instanceof jQuery ? object.get( 0 ) : object;
+		const form = getElement( object );
 		if ( ! form ) {
 			return false;
 		}
@@ -1110,7 +1566,7 @@ function frmFrontFormJS() {
 	}
 
 	function validateRecaptcha( form, errors ) {
-		const formEl = form instanceof jQuery ? form.get( 0 ) : form;
+		const formEl = getElement( form );
 		if ( ! formEl ) {
 			return errors;
 		}
@@ -1201,10 +1657,8 @@ function frmFrontFormJS() {
 	 * @return {boolean} True if validation is enabled and we are not saving a draft or going to a previous page.
 	 */
 	function shouldJSValidate( object ) {
-		if ( 'function' === typeof object.get ) {
-			// Get the HTMLElement from a jQuery object.
-			object = object.get( 0 );
-		}
+		// Get the HTMLElement from a jQuery object.
+		object = getElement( object );
 		let validate = hasClass( object, 'frm_js_validate' );
 		if ( validate && typeof frmProForm !== 'undefined' && ( frmProForm.savingDraft( object ) || frmProForm.goingToPreviousPage( object ) ) ) {
 			validate = false;
@@ -1222,11 +1676,20 @@ function frmFrontFormJS() {
 		const fieldsets = object.querySelectorAll( '.frm_form_field' );
 		fieldsets.forEach( field => field.classList.add( 'frm_doing_ajax' ) );
 
-		const data = `${ jQuery( object ).serialize() }&action=frm_entries_${ action }&nonce=${ frm_js.nonce }`; // eslint-disable-line no-jquery/no-serialize
+		const data = new URLSearchParams();
+		for ( const [ name, value ] of new FormData( object ) ) {
+			// Keep uploads out of this URL-encoded request and preserve textarea line endings.
+			if ( typeof value === 'string' ) {
+				data.append( name, value.replace( /\r?\n/g, '\r\n' ) );
+			}
+		}
+		data.append( 'action', `frm_entries_${ action }` );
+		data.append( 'nonce', frm_js.nonce );
+
 		const shouldTriggerEvent = object.classList.contains( 'frm_trigger_event_on_submit' );
 
 		const doRedirect = response => {
-			jQuery( document ).trigger( 'frmBeforeFormRedirect', [ object, response ] );
+			triggerEvent( document, 'frmBeforeFormRedirect', [ object, response ] );
 
 			if ( ! response.openInNewTab ) {
 				// We return here because we're redirecting there is no need to update content.
@@ -1242,24 +1705,7 @@ function frmFrontFormJS() {
 		};
 
 		const success = function( response ) {
-			const defaultResponse = {
-				content: '',
-				errors: {},
-				pass: false
-			};
-
-			if ( response === null ) {
-				response = defaultResponse;
-			} else {
-				// Response is a string. Convert it to an object.
-				// eslint-disable-next-line sonarjs/super-linear-regex -- regex kept as-is, not refactored
-				response = response.replace( /^\s+|\s+$/g, '' );
-				if ( response.indexOf( '{' ) === 0 ) {
-					response = JSON.parse( response );
-				} else {
-					response = defaultResponse;
-				}
-			}
+			response = response || {};
 
 			let willRedirect = false;
 
@@ -1288,7 +1734,7 @@ function frmFrontFormJS() {
 					return;
 				}
 
-				removeSubmitLoading( jQuery( object ) );
+				removeSubmitLoading( object );
 				if ( frm_js.offset != -1 ) {
 					frmFrontForm.scrollMsg( object, false );
 				}
@@ -1296,18 +1742,17 @@ function frmFrontFormJS() {
 				const formIdInput = object.querySelector( 'input[name="form_id"]' );
 				const formID = formIdInput ? formIdInput.value : '';
 				response.content = response.content.replace( / frm_pro_form /g, ' frm_pro_form frm_no_hide ' );
-				const $replaceContent = jQuery( object ).closest( '.frm_forms' ); // eslint-disable-line no-jquery/no-closest
-				removeAddedScripts( $replaceContent, formID );
-				const delay = maybeSlideOut( $replaceContent, response.content );
+				const replaceContent = object.closest( '.frm_forms' );
+				removeAddedScripts( replaceContent, formID );
+				const delay = maybeSlideOut( replaceContent, response.content );
 
 				setTimeout(
-					function() {
+					async function() {
 						afterFormSubmittedBeforeReplace( object, response );
 
 						// Keep the field scripts returned with AJAX pages so their settings and libraries load.
-						const $insertedContent = jQuery( jQuery.parseHTML( response.content, document, true ) ); // eslint-disable-line no-jquery/no-parse-html
-						$replaceContent.replaceWith( $insertedContent );
-						focusFormMessage( $insertedContent );
+						const insertedContent = replaceContent ? await replaceWithHtml( replaceContent, response.content ) : [];
+						focusFormMessage( insertedContent );
 
 						addUrlParam( response );
 
@@ -1327,7 +1772,7 @@ function frmFrontFormJS() {
 				);
 			} else if ( response.errors !== undefined && Object.keys( response.errors ).length ) {
 				// errors were returned
-				removeSubmitLoading( jQuery( object ), 'enable' );
+				removeSubmitLoading( object, 'enable' );
 
 				//show errors
 				let contSubmit = true;
@@ -1379,7 +1824,7 @@ function frmFrontFormJS() {
 					);
 				}
 
-				jQuery( document ).trigger( 'frmFormErrors', [ object, response ] );
+				triggerEvent( document, 'frmFormErrors', [ object, response ] );
 
 				fieldsets.forEach( field => field.classList.remove( 'frm_doing_ajax' ) );
 				scrollToFirstField( object );
@@ -1450,7 +1895,7 @@ function frmFrontFormJS() {
 		} );
 	}
 
-	function postToAjaxUrl( form, data, success, error ) {
+	async function postToAjaxUrl( form, data, success, error ) {
 		let ajaxUrl = frm_js.ajax_url;
 		const action = form.getAttribute( 'action' );
 
@@ -1458,18 +1903,24 @@ function frmFrontFormJS() {
 			ajaxUrl = action.split( '?action=frm_forms_preview' )[ 0 ];
 		}
 
-		const ajaxParams = {
-			type: 'POST',
-			url: ajaxUrl,
-			data,
-			success
-		};
+		let result;
+		try {
+			const headers = { Accept: 'application/json' };
+			if ( new URL( ajaxUrl, document.baseURI ).origin === window.location.origin ) {
+				headers[ 'X-Requested-With' ] = 'XMLHttpRequest';
+			}
 
-		if ( 'function' === typeof error ) {
-			ajaxParams.error = error;
+			const response = await fetch( ajaxUrl, { method: 'POST', headers, body: data } );
+			if ( ! response.ok ) {
+				throw new Error( `HTTP ${ response.status }` );
+			}
+			result = await response.json();
+		} catch {
+			error();
+			return;
 		}
 
-		jQuery.ajax( ajaxParams ); // eslint-disable-line no-jquery/no-ajax
+		success( result );
 	}
 
 	/**
@@ -1480,12 +1931,12 @@ function frmFrontFormJS() {
 	 *
 	 * @since 7.0
 	 *
-	 * @param {jQuery} insertedContent The markup that just replaced the form.
+	 * @param {Array<Node>} insertedContent The top level nodes of the markup that just replaced the form.
 	 * @return {void}
 	 */
 	function focusFormMessage( insertedContent ) {
 		let message;
-		for ( const node of insertedContent.get() ) {
+		for ( const node of insertedContent ) {
 			if ( node.nodeType !== 1 ) {
 				continue;
 			}
@@ -1504,9 +1955,9 @@ function frmFrontFormJS() {
 		tempDiv.innerHTML = response.content;
 		const formCompleted = tempDiv.querySelector( '.frm_message' );
 		if ( formCompleted ) {
-			jQuery( document ).trigger( 'frmFormComplete', [ object, response ] );
+			triggerEvent( document, 'frmFormComplete', [ object, response ] );
 		} else {
-			jQuery( document ).trigger( 'frmPageChanged', [ object, response ] );
+			triggerEvent( document, 'frmPageChanged', [ object, response ] );
 		}
 	}
 
@@ -1528,24 +1979,50 @@ function frmFrontFormJS() {
 		}
 	}
 
+	/**
+	 * Remove the elements between the form container and the AJAX end marker, like the scripts added after the form.
+	 *
+	 * @param {HTMLElement|null} formContainer The .frm_forms container.
+	 * @param {string}           formID        The form ID.
+	 * @return {void}
+	 */
 	function removeAddedScripts( formContainer, formID ) {
-		const endReplace = document.querySelectorAll( `.frm_end_ajax_${ formID }` );
-		if ( endReplace.length ) {
-			formContainer.nextUntil( `.frm_end_ajax_${ formID }` ).remove();
-			endReplace.forEach( el => el.remove() );
+		const endSelector = `.frm_end_ajax_${ formID }`;
+		const endReplace = document.querySelectorAll( endSelector );
+		if ( ! endReplace.length ) {
+			return;
 		}
+
+		let next = formContainer ? formContainer.nextElementSibling : null;
+		while ( next && ! next.matches( endSelector ) ) {
+			const after = next.nextElementSibling;
+			next.remove();
+			next = after;
+		}
+
+		endReplace.forEach( el => el.remove() );
 	}
 
+	/**
+	 * Start the slide out animation when the new content slides in.
+	 *
+	 * @param {HTMLElement|null} oldContent The .frm_forms container being replaced.
+	 * @param {string}           newContent The new markup.
+	 * @return {number} How long to wait before replacing the content, in milliseconds.
+	 */
 	function maybeSlideOut( oldContent, newContent ) {
-		let c;
 		let newClass = 'frm_slideout';
 		if ( newContent.includes( ' frm_slide' ) ) {
-			c = oldContent.children();
 			if ( newContent.includes( ' frm_going_back' ) ) {
 				newClass += ' frm_going_back';
 			}
-			c.removeClass( 'frm_going_back' );
-			c.addClass( newClass );
+
+			if ( oldContent ) {
+				Array.from( oldContent.children ).forEach( child => {
+					child.classList.remove( 'frm_going_back' );
+					child.classList.add( ...newClass.split( ' ' ) );
+				} );
+			}
 			return 300;
 		}
 		return 0;
@@ -1664,13 +2141,13 @@ function frmFrontFormJS() {
 		}
 
 		if ( frmTrigger ) {
-			// Handlers for this click are bound with jQuery, so keep triggering it with jQuery.
-			jQuery( frmTrigger ).trigger( 'click' );
+			// Pro binds the section toggle with jQuery, so trigger it the way jQuery handlers receive it.
+			triggerEvent( frmTrigger, 'click' );
 		}
 	}
 
-	function addFieldError( $fieldCont, key, jsErrors ) {
-		const container = $fieldCont instanceof jQuery ? $fieldCont.get( 0 ) : $fieldCont;
+	function addFieldError( fieldCont, key, jsErrors ) {
+		const container = getElement( fieldCont );
 
 		if ( ! container || container.offsetParent === null ) {
 			return;
@@ -1729,7 +2206,7 @@ function frmFrontFormJS() {
 			}
 		} );
 
-		jQuery( document ).trigger( 'frmAddFieldError', [ jQuery( container ), key, jsErrors ] );
+		triggerEvent( document, 'frmAddFieldError', [ container, key, jsErrors ] );
 	}
 
 	/**
@@ -1755,7 +2232,7 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function removeFieldError( fieldCont ) {
-		const container = fieldCont instanceof jQuery ? fieldCont.get( 0 ) : fieldCont;
+		const container = getElement( fieldCont );
 		if ( ! container ) {
 			return;
 		}
@@ -1822,55 +2299,63 @@ function frmFrontFormJS() {
 	 * @return {void}
 	 */
 	function scrollToFirstField( object ) {
-		if ( 'function' === typeof object.get ) {
-			// Get the HTMLElement from a jQuery object.
-			object = object.get( 0 );
-		}
+		// Get the HTMLElement from a jQuery object.
+		object = getElement( object );
 		const field = object.querySelector( '.frm_blank_field' );
 		if ( field ) {
 			frmFrontForm.scrollMsg( field, object, true );
 		}
 	}
 
-	function showSubmitLoading( $object ) {
-		showLoadingIndicator( $object );
-		disableSubmitButton( $object );
-		disableSaveDraft( $object );
+	function showSubmitLoading( object ) {
+		showLoadingIndicator( object );
+		disableSubmitButton( object );
+		disableSaveDraft( object );
 	}
 
-	function showLoadingIndicator( $object ) {
-		if ( ! $object.hasClass( 'frm_loading_form' ) && ! $object.hasClass( 'frm_loading_prev' ) ) { // eslint-disable-line no-jquery/no-class, formidable/no-jquery-variable-methods
-			addLoadingClass( $object );
-			$object.trigger( 'frmStartFormLoading' );
-		}
+	/**
+	 * @param {HTMLElement|Object} object The form. This might be a jQuery object.
+	 * @return {void}
+	 */
+	function showLoadingIndicator( object ) {
+		getElements( object ).forEach( form => {
+			if ( ! form.classList.contains( 'frm_loading_form' ) && ! form.classList.contains( 'frm_loading_prev' ) ) {
+				addLoadingClass( form );
+				triggerEvent( form, 'frmStartFormLoading' );
+			}
+		} );
 	}
 
-	function addLoadingClass( $object ) {
-		const loadingClass = isGoingToPrevPage( $object ) ? 'frm_loading_prev' : 'frm_loading_form';
+	/**
+	 * @param {HTMLElement} form The form.
+	 * @return {void}
+	 */
+	function addLoadingClass( form ) {
+		const loadingClass = isGoingToPrevPage( form ) ? 'frm_loading_prev' : 'frm_loading_form';
 
-		$object.addClass( loadingClass ); // eslint-disable-line no-jquery/no-class, formidable/no-jquery-variable-methods
+		form.classList.add( loadingClass );
 	}
 
-	function isGoingToPrevPage( $object ) {
-		return typeof frmProForm !== 'undefined' && frmProForm.goingToPreviousPage( $object );
+	function isGoingToPrevPage( object ) {
+		return typeof frmProForm !== 'undefined' && frmProForm.goingToPreviousPage( object );
 	}
 
 	/**
 	 * Stop the loading state of a form.
 	 *
-	 * @param {jQuery|HTMLElement|undefined} $form            The form to stop loading. Every loading form on the page when empty.
+	 * @param {HTMLElement|Object|undefined} object           The form to stop loading. Every loading form on the page when empty.
 	 * @param {string|undefined}             enable           Pass 'enable' to enable the submit and save draft buttons.
 	 * @param {number|undefined}             processesRunning The number of processes still running. Nothing changes while above 0.
 	 * @return {void}
 	 */
-	function removeSubmitLoading( $form, enable, processesRunning ) {
+	function removeSubmitLoading( object, enable, processesRunning ) {
 		if ( processesRunning > 0 ) {
 			return;
 		}
 
-		getLoadingForms( $form ).forEach( function( form ) {
+		getLoadingForms( object ).forEach( function( form ) {
 			form.classList.remove( 'frm_loading_form', 'frm_loading_prev' );
-			jQuery( form ).trigger( 'frmEndFormLoading' );
+			triggerEvent( form, 'frmEndFormLoading' );
 
 			if ( enable === 'enable' ) {
 				enableSubmitButton( form );
@@ -1884,12 +2369,12 @@ function frmFrontFormJS() {
 	 *
 	 * @since 7.2
 	 *
-	 * @param {jQuery|HTMLElement|undefined} $form The form that finished loading.
+	 * @param {HTMLElement|Object|undefined} object The form that finished loading.
 	 * @return {HTMLElement[]} The passed form when it is loading, or every loading form when no form is passed.
 	 */
-	function getLoadingForms( $form ) {
+	function getLoadingForms( object ) {
 		const selector = '.frm_loading_form, .frm_loading_prev';
-		const forms = $form ? jQuery( $form ).toArray() : [];
+		const forms = getElements( object );
 
 		if ( ! forms.length ) {
 			return Array.from( document.querySelectorAll( selector ) );
@@ -1908,7 +2393,7 @@ function frmFrontFormJS() {
 		const fileval = fileInput ? fileInput.value : '';
 		if ( fileval !== '' ) {
 			setTimeout( function() {
-				jQuery( loading ).fadeIn( 'slow' ); // eslint-disable-line no-jquery/no-fade
+				fadeIn( loading );
 			}, 2000 );
 		}
 	}
@@ -2426,9 +2911,7 @@ function frmFrontFormJS() {
 
 		runOnLoad( true );
 
-		jQuery( document ).on( 'frmPageChanged', function( event ) {
-			runOnLoad();
-		} );
+		onEvent( document, 'frmPageChanged', () => runOnLoad() );
 
 		document.addEventListener( 'frm_after_start_over', function( event ) {
 			runOnLoad();
@@ -2798,7 +3281,10 @@ function frmFrontFormJS() {
 			fieldKey = 'dependent';
 		}
 
-		jQuery( input ).trigger( { type: 'change', selfTriggered: true, frmTriggered: fieldKey } );
+		triggerEvent( input, 'change', [], {
+			selfTriggered: true,
+			frmTriggered: fieldKey
+		} );
 	}
 
 	/**
@@ -3202,16 +3688,16 @@ function frmFrontFormJS() {
 
 	return {
 		init() {
-			jQuery( document ).off( 'submit.formidable', '.frm-show-form' );
-			jQuery( document ).on( 'submit.formidable', '.frm-show-form', frmFrontForm.submitForm );
+			offEvent( document, 'submit.formidable', '.frm-show-form' );
+			onEvent( document, 'submit.formidable', '.frm-show-form', frmFrontForm.submitForm );
 
-			jQuery( document ).on( 'change', '.frm-show-form input[name^="item_meta"], .frm-show-form select[name^="item_meta"], .frm-show-form textarea[name^="item_meta"]', frmFrontForm.fieldValueChanged );
+			onEvent( document, 'change', '.frm-show-form input[name^="item_meta"], .frm-show-form select[name^="item_meta"], .frm-show-form textarea[name^="item_meta"]', frmFrontForm.fieldValueChanged );
 
-			jQuery( document ).on( 'change', '.frm_verify[id^=field_]', onHoneypotFieldChange );
+			onEvent( document, 'change', '.frm_verify[id^=field_]', onHoneypotFieldChange );
 
 			document.addEventListener( 'mousedown', onSubmitMouseDown, true );
 
-			jQuery( document ).on( 'click', 'a[data-frmconfirm]', confirmClick );
+			onEvent( document, 'click', 'a[data-frmconfirm]', confirmClick );
 
 			checkForErrorsAndMaybeSetFocus();
 
@@ -3225,24 +3711,21 @@ function frmFrontFormJS() {
 			initInlineSubmitAlignment();
 			maybeShowNewTabFallbackMessage();
 
-			jQuery( document ).on( 'frmAfterAddRow', setCustomValidityMessage );
+			onEvent( document, 'frmAfterAddRow', setCustomValidityMessage );
 			setCustomValidityMessage();
-			jQuery( document ).on( 'frmFieldChanged', maybeClearCustomValidityMessage );
+			onEvent( document, 'frmFieldChanged', maybeClearCustomValidityMessage );
 
 			setSelectPlaceholderColor();
 
 			// Elementor popup show event. Fix Elementor Popup && FF Captcha field conflicts
-			jQuery( document ).on( 'elementor/popup/show', frmRecaptcha );
+			onEvent( document, 'elementor/popup/show', frmRecaptcha );
 
 			enableSubmitButtonOnBackButtonPress();
-			jQuery( document ).on(
-				'frmPageChanged',
-				destroyhCaptcha
-			);
+			onEvent( document, 'frmPageChanged', destroyhCaptcha );
 
-			jQuery( document ).on( 'frmAfterAddRow frmAfterRemoveRow', calcProductsTotal );
-			jQuery( document ).on( 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select', onProductFieldChange );
-			jQuery( document ).on( 'keyup change', '[data-frmproduct],[type="text"][data-frmprice]', calcProductsTotal );
+			onEvent( document, 'frmAfterAddRow frmAfterRemoveRow', calcProductsTotal );
+			onEvent( document, 'change', '[type="checkbox"][data-frmprice],[type="radio"][data-frmprice],[type="hidden"][data-frmprice],select', onProductFieldChange );
+			onEvent( document, 'keyup change', '[data-frmproduct],[type="text"][data-frmprice]', calcProductsTotal );
 			calcProductsTotal();
 		},
 
@@ -3329,10 +3812,10 @@ function frmFrontFormJS() {
 			const invisibleRecaptcha = hasInvisibleRecaptcha( object );
 
 			if ( invisibleRecaptcha ) {
-				showLoadingIndicator( jQuery( object ) );
+				showLoadingIndicator( object );
 				executeInvisibleRecaptcha( invisibleRecaptcha );
 			} else {
-				showSubmitLoading( jQuery( object ) );
+				showSubmitLoading( object );
 
 				frmFrontForm.submitFormNow( object );
 			}
@@ -3380,7 +3863,7 @@ function frmFrontFormJS() {
 		 * @return {Array} List of errors.
 		 */
 		validateFormSubmit( object ) {
-			const form = object instanceof jQuery ? object.get( 0 ) : object;
+			const form = getElement( object );
 			if ( typeof tinyMCE !== 'undefined' && form?.querySelector( '.wp-editor-wrap' ) ) {
 				tinyMCE.triggerSave();
 			}
@@ -3405,7 +3888,7 @@ function frmFrontFormJS() {
 		getAjaxFormErrors( object ) {
 			let customErrors;
 			let key;
-			const form = object instanceof jQuery ? object.get( 0 ) : object;
+			const form = getElement( object );
 
 			jsErrors = validateForm( object );
 			if ( typeof frmThemeOverride_jsErrors === 'function' ) { // eslint-disable-line camelcase
@@ -3433,7 +3916,7 @@ function frmFrontFormJS() {
 		 */
 		addAjaxFormErrors( object ) {
 			let key;
-			const form = object instanceof jQuery ? object.get( 0 ) : object;
+			const form = getElement( object );
 			removeAllErrors();
 
 			for ( key of Object.keys( jsErrors ) ) {
@@ -3481,11 +3964,11 @@ function frmFrontFormJS() {
 					return;
 				}
 			} else if ( typeof id === 'string' ) {
-				const formEl = object instanceof jQuery ? object.get( 0 ) : object;
+				const formEl = getElement( object );
 				scrollElement = formEl ? formEl.querySelector( `#frm_field_${ id }_container` ) : null;
 			} else {
 				// This may be a jQuery object from an add-on.
-				scrollElement = id instanceof jQuery ? id.get( 0 ) : id;
+				scrollElement = getElement( id );
 				focusTarget = id;
 			}
 
@@ -3497,7 +3980,7 @@ function frmFrontFormJS() {
 				! scrollElement.hasAttribute( 'data-frm-error-summary' ) ||
 				getErrorConfigForForm( scrollElement.closest( '.frm-show-form' ) ).focusErrorSummary
 			) {
-				jQuery( focusTarget || scrollElement ).trigger( 'focus' );
+				triggerEvent( focusTarget || scrollElement, 'focus' );
 			}
 			newPos = getOffsetTop( scrollElement );
 			if ( ! newPos || frm_js.offset === '-1' ) {
@@ -3539,7 +4022,7 @@ function frmFrontFormJS() {
 				return;
 			}
 
-			jQuery( document ).trigger( 'frmFieldChanged', [ this, fieldId, e ] );
+			triggerEvent( document, 'frmFieldChanged', [ this, fieldId, e ] );
 
 			if ( e.selfTriggered !== true ) {
 				maybeValidateChange( this );
@@ -3557,13 +4040,25 @@ function frmFrontFormJS() {
 		},
 
 		triggerCustomEvent,
-		documentOn
+		documentOn,
+
+		// jQuery replacements. Add-ons can use these to stop depending on jQuery.
+		getElement,
+		getElements,
+		on: onEvent,
+		off: offEvent,
+		trigger: triggerEvent,
+		dispatchNativeEvent,
+		setEventAdapter,
+		ready: onReady,
+		fadeIn,
+		replaceWithHtml
 	};
 }
 
 window.frmFrontForm = frmFrontFormJS();
 
-jQuery( document ).ready( function() {
+window.frmFrontForm.ready( function() {
 	frmFrontForm.init();
 } );
 

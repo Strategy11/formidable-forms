@@ -21,16 +21,20 @@ function submitForm( widgetClass, widgetId, getResponse, proForm ) {
 		dataset: { rid: widgetId }
 	};
 	const form = {
-		classList: { contains: () => false },
-		querySelector: selector => selector.includes( `.${ widgetClass }[data-size="invisible"]` ) ? widget : null
+		nodeType: 1,
+		classList: { contains: () => false, add() {} },
+		querySelector: selector => selector.includes( `.${ widgetClass }[data-size="invisible"]` ) ? widget : null,
+		querySelectorAll: () => [],
+		dispatchEvent() {}
 	};
-	function jQuery() {
-		return { ready() {}, hasClass: () => true, querySelectorAll: () => [] };
-	}
 	const context = {
 		window: {},
-		document: { body: { classList: { contains: () => false } } },
-		jQuery,
+		document: {
+			readyState: 'loading',
+			addEventListener() {},
+			body: { classList: { contains: () => false } }
+		},
+		CustomEvent,
 		grecaptcha: getResponse && {
 			getResponse: id => {
 				calls.push( [ 'getResponse', id ] );

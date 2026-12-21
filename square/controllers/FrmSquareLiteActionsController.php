@@ -513,7 +513,7 @@ class FrmSquareLiteActionsController extends FrmTransLiteActionsController {
 			false
 		);
 
-		$dependencies = array( 'square', 'formidable' );
+		$dependencies = array( 'square', 'formidable', 'jquery' );
 		$script_url   = FrmSquareLiteAppHelper::plugin_url() . 'js/frontend.js';
 
 		wp_enqueue_script(
