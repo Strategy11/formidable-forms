@@ -87,6 +87,8 @@
 		modal.classList.add( 'frm_common_modal' );
 		modal.classList.remove( 'frm-on-page-2' );
 
+		addCopyStatus();
+
 		const $modal = jQuery( modal );
 		offsetModalY( $modal, '50px' );
 		$modal.parent().addClass( 'frm-embed-modal-wrapper' );
@@ -525,21 +527,33 @@
 		return copySuccess;
 	}
 
-	function handleCopySuccess() {
-		speak( __( 'Successfully copied embed example', 'formidable' ) );
+	/**
+	 * Add the live region that announces a copy, once per modal.
+	 * The modal hides the rest of the page from screen readers, so a region outside it is not
+	 * read. It sits outside the modal content, which is replaced on every step, and has to be
+	 * in the document before its text changes for the change to be announced.
+	 *
+	 * @since x.x
+	 *
+	 * @return {void}
+	 */
+	function addCopyStatus() {
+		const postbox = modal.querySelector( '.postbox' );
+		if ( postbox.querySelector( '.frm-embed-copy-status' ) ) {
+			return;
+		}
+
+		const status = div( { className: 'screen-reader-text frm-embed-copy-status' } );
+		status.setAttribute( 'role', 'status' );
+		postbox.append( status );
 	}
 
-	function speak( message ) {
-		const element = document.createElement( 'div' );
-		const id = `speak-${ getAutoId() }`;
+	function handleCopySuccess() {
+		const status = modal.querySelector( '.frm-embed-copy-status' );
+		const message = __( 'Successfully copied embed example', 'formidable' );
 
-		element.setAttribute( 'aria-live', 'assertive' );
-		element.setAttribute( 'id', id );
-		element.className = 'frm_screen_reader frm_hidden';
-		element.textContent = message;
-		document.body.append( element );
-
-		setTimeout( () => element.remove(), 1000 );
+		// A live region doesn't repeat unchanged text, so a second copy adds an invisible space.
+		status.textContent = status.textContent === message ? `${ message }\u00A0` : message;
 	}
 
 	/**

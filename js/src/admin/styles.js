@@ -41,7 +41,6 @@ class frmStyleOptions {
 	 */
 	init() {
 		this.initControlLabels();
-		this.initCopyStatus();
 		this.initColorPickerDependentUpdaterComponents();
 		this.initStyleClassRename();
 		this.toggleVisibilityOfCustomCSSEditor();
@@ -75,20 +74,6 @@ class frmStyleOptions {
 				control.setAttribute( 'aria-label', control.id === targetId ? name : `${ name } ${ label }` );
 			} );
 		} );
-	}
-
-	/**
-	 * Creates the live region that announces a copy.
-	 * The tooltip is drawn with a pseudo element, which screen readers don't read, and the region
-	 * has to be in the document before its text changes for the change to be announced.
-	 *
-	 * @return {void}
-	 */
-	initCopyStatus() {
-		this.copyStatus = document.createElement( 'span' );
-		this.copyStatus.className = 'screen-reader-text';
-		this.copyStatus.setAttribute( 'role', 'status' );
-		document.body.append( this.copyStatus );
 	}
 
 	/**
@@ -286,12 +271,11 @@ class frmStyleOptions {
 	 */
 	initCopyTooltip( element ) {
 		const copiedTitle = element?.dataset.frmCopiedTip || '';
-		const announce = text => {
-			this.copyStatus.textContent = text;
-		};
+		// Screen readers don't read the tooltip, so the copy is announced as well.
+		const announce = () => wp.a11y.speak( copiedTitle );
 
 		if ( ! element ) {
-			return () => announce( copiedTitle );
+			return announce;
 		}
 
 		// Read this before Bootstrap moves it to data-bs-original-title.
@@ -326,7 +310,6 @@ class frmStyleOptions {
 			}
 			showingCopied = false;
 			retitle( defaultTitle );
-			announce( '' );
 		};
 
 		element.addEventListener( 'mouseleave', reset );
@@ -334,13 +317,13 @@ class frmStyleOptions {
 
 		return () => {
 			if ( ! tooltip ) {
-				announce( copiedTitle );
+				announce();
 				return;
 			}
 			showingCopied = true;
 			retitle( copiedTitle );
 			tooltip.show();
-			announce( copiedTitle );
+			announce();
 		};
 	}
 

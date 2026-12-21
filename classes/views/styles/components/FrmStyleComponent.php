@@ -81,7 +81,7 @@ class FrmStyleComponent {
 	 */
 	public static function register_assets() {
 		$version = FrmAppHelper::plugin_version();
-		wp_register_script( self::ASSETS_SLUG, FrmAppHelper::plugin_url() . '/js/formidable_styles.js', array( 'formidable_admin' ), $version, true );
+		wp_register_script( self::ASSETS_SLUG, FrmAppHelper::plugin_url() . '/js/formidable_styles.js', array( 'formidable_admin', 'wp-a11y' ), $version, true );
 	}
 
 	/**
