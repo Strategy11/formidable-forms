@@ -15,7 +15,6 @@ test( 'Only a priced dropdown runs the product total calculation', () => {
 			observe() {}
 		},
 		document: {
-			readyState: 'loading',
 			body: { classList: { contains: () => false } },
 			addEventListener() {},
 			querySelector: () => null,
@@ -27,20 +26,19 @@ test( 'Only a priced dropdown runs the product total calculation', () => {
 				return [];
 			}
 		},
+		jQuery: () => ( {
+			off() {},
+			on( event, selector, callback ) {
+				if ( 'change' === event && typeof selector === 'string' && selector.includes( 'data-frmprice' ) ) {
+					handler = callback;
+				}
+			},
+			ready() {}
+		} ),
 		__FRMCURR: {}
 	};
 	runInNewContext( source, context );
 	context.frmFrontForm = context.window.frmFrontForm;
-	// Record the handlers init() adds, through the same adapter the jQuery compatibility script uses.
-	context.frmFrontForm.setEventAdapter( {
-		off() {},
-		on( elements, event, selector, callback ) {
-			if ( 'change' === event && typeof selector === 'string' && selector.includes( 'data-frmprice' ) ) {
-				handler = callback;
-			}
-		},
-		trigger() {}
-	} );
 	context.frmFrontForm.init();
 
 	assert.equal( typeof handler, 'function' );

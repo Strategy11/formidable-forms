@@ -593,7 +593,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 		);
 
 		$suffix       = FrmAppHelper::js_suffix();
-		$dependencies = array( 'stripe', 'formidable', 'jquery' );
+		$dependencies = array( 'stripe', 'formidable' );
 
 		if ( '.min' === $suffix && is_readable( FrmAppHelper::plugin_path() . '/js/frmstrp.min.js' ) ) {
 			// Use the combined file if it is available.

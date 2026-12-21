@@ -14,7 +14,7 @@
 		"test:js": "node --test tests/js/*.test.mjs",
 		"package-plugin": "./bin/build-plugin.sh formidable",
 		"set-version": "./bin/set-version.sh formidable formidable classes/helpers/FrmAppHelper",
-		"minimize": "terser js/formidable.js -o js/formidable.min.js && terser js/frm-jquery-compat.js -o js/frm-jquery-compat.min.js && terser stripe/js/frmstrp.js -o stripe/js/frmstrp.min.js",
+		"minimize": "terser js/formidable.js -o js/formidable.min.js && terser stripe/js/frmstrp.js -o stripe/js/frmstrp.min.js",
 		"zip": "./bin/zip-plugin.sh formidable",
 		"makepot": "wp i18n make-pot . languages/formidable.pot --skip-audit",
 		"php-cs-fixer": "./vendor/bin/php-cs-fixer fix ./ --allow-risky=yes",

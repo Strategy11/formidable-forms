@@ -26,10 +26,6 @@ function fakeForm( id, classes ) {
 			remove: ( ...names ) => names.forEach( name => classSet.delete( name ) )
 		},
 		matches: () => LOADING_CLASSES.some( name => classSet.has( name ) ),
-		dispatchEvent( event ) {
-			this.dispatched.push( event.type );
-		},
-		dispatched: [],
 		isLoading() {
 			return LOADING_CLASSES.some( name => classSet.has( name ) );
 		}
@@ -43,27 +39,33 @@ function fakeForm( id, classes ) {
  * @return {Object} The frmFrontForm API and the forms that fired frmEndFormLoading.
  */
 function loadPage( forms ) {
+	const ended = [];
+	function jQuery( value ) {
+		let items = [];
+		if ( Array.isArray( value?.items ) ) {
+			( { items } = value );
+		} else if ( value?.nodeType ) {
+			items = [ value ];
+		}
+		return {
+			items,
+			ready() {},
+			on() {},
+			toArray: () => [ ...items ],
+			trigger( event ) {
+				items.forEach( item => ended.push( [ event, item.id ] ) );
+			}
+		};
+	}
 	const context = {
 		window: {},
 		document: {
-			readyState: 'loading',
-			addEventListener() {},
 			body: { classList: { contains: () => false } },
 			querySelectorAll: () => forms.filter( form => form.isLoading() )
 		},
-		CustomEvent
+		jQuery
 	};
 	runInNewContext( source, context );
-
-	const ended = () => forms.flatMap( form => form.dispatched.map( type => [ type, form.id ] ) );
-
-	/**
-	 * Wrap elements like a jQuery object does, since Pro and add-ons still pass those.
-	 *
-	 * @param {...Object} items The elements.
-	 * @return {Object} An array-like jQuery stand-in.
-	 */
-	const jQuery = ( ...items ) => ( { ...items, length: items.length, jquery: '3.7.1' } );
 
 	return { frmFrontForm: context.window.frmFrontForm, jQuery, ended };
 }
@@ -79,7 +81,7 @@ test( 'removeSubmitLoading only stops the form it is given', () => {
 	assert.equal( submitted.isLoading(), false );
 	assert.equal( otherPrev.isLoading(), true );
 	assert.equal( otherLoading.isLoading(), true );
-	assert.deepEqual( ended(), [ [ 'frmEndFormLoading', 'submitted' ] ] );
+	assert.deepEqual( ended, [ [ 'frmEndFormLoading', 'submitted' ] ] );
 } );
 
 test( 'removeSubmitLoading without a form stops every loading form', () => {
@@ -91,7 +93,7 @@ test( 'removeSubmitLoading without a form stops every loading form', () => {
 
 	assert.equal( first.isLoading(), false );
 	assert.equal( second.isLoading(), false );
-	assert.deepEqual( ended(), [ [ 'frmEndFormLoading', 'first' ], [ 'frmEndFormLoading', 'second' ] ] );
+	assert.deepEqual( ended, [ [ 'frmEndFormLoading', 'first' ], [ 'frmEndFormLoading', 'second' ] ] );
 } );
 
 test( 'removeSubmitLoading waits while other processes are still running', () => {
@@ -101,5 +103,5 @@ test( 'removeSubmitLoading waits while other processes are still running', () =>
 	frmFrontForm.removeSubmitLoading( jQuery( form ), 'enable', 1 );
 
 	assert.equal( form.isLoading(), true );
-	assert.deepEqual( ended(), [] );
+	assert.deepEqual( ended, [] );
 } );
