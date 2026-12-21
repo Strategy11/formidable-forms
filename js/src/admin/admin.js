@@ -109,7 +109,7 @@ window.frmAdminBuildJS = function() {
 		purifyHtml,
 		showingLabelWithImage,
 		usingSeparateValues,
-	} = require( './fieldChoices' )( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } );
+	} = require( './fieldChoices' )( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, moveFieldSettings, prepareLoadedFieldMarkup, renderDropdownPreview } );
 	const {
 		initModal,
 		initUpgradeModal,

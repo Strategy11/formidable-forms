@@ -1,4 +1,4 @@
-module.exports = function createFieldChoices( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } ) {
+module.exports = function createFieldChoices( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, moveFieldSettings, prepareLoadedFieldMarkup, renderDropdownPreview } ) {
 	const { div, img, tag } = frmDom;
 
 	/**
@@ -20,40 +20,53 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		return { newValue: expectedOption, newLabel: expectedOption };
 	}
 
-	function adjustConditionalLogicOptionOrders( fieldId, type ) {
+	function adjustConditionalLogicOptionOrders( fieldId, type, replaceLogicOptions = false ) {
 		if ( builderScreen ) {
 			// Logic that uses this field may be in settings that haven't loaded. Reorder it once they have.
-			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type ) );
+			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions ) );
 			return;
 		}
-		reorderConditionalLogicOptions( fieldId, type );
+		reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions );
 	}
 
 	/**
 	 * Match the order of the values offered in the conditional logic that uses a field to its choices.
 	 *
-	 * @param {number} fieldId The field whose choices changed.
-	 * @param {string} type    The field type, passed to the frm_conditional_logic_field_options filter.
+	 * @param {number}  fieldId             The field whose choices changed.
+	 * @param {string}  type                The field type, passed to the frm_conditional_logic_field_options filter.
+	 * @param {boolean} replaceLogicOptions Whether the choices were replaced in bulk.
 	 * @return {void}
 	 */
-	function reorderConditionalLogicOptions( fieldId, type ) {
+	function reorderConditionalLogicOptions( fieldId, type, replaceLogicOptions ) {
 		builderScreen?.materializeAllFieldSettings( prepareLoadedFieldMarkup );
 		const rows = builderPage.querySelectorAll( '.frm_logic_row' );
 		const rowLength = rows.length;
 
-		const fieldOptions = wp.hooks.applyFilters( 'frm_conditional_logic_field_options', getFieldOptions( fieldId ), { type, fieldId } );
+		const fieldOptions = wp.hooks.applyFilters( 'frm_conditional_logic_field_options', getFieldOptions( fieldId ), { type, fieldId, replaceLogicOptions } );
+		const updateValueSelect = wp.hooks.applyFilters( 'frm_logic_value_select_updater', null, { fieldId, type, fieldOptions, replaceLogicOptions } );
 		const optionLength = fieldOptions.length;
 
 		for ( let rowIndex = 0; rowIndex < rowLength; rowIndex++ ) {
 			const row = rows[ rowIndex ];
 			const opts = row.querySelector( '.frm_logic_field_opts' );
 
-			if ( opts.value != fieldId ) {
+			if ( opts?.value != fieldId ) {
 				continue;
 			}
 
 			const logicId = row.id.split( '_' )[ 2 ];
 			const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
+
+			if ( ! valueSelect ) {
+				continue;
+			}
+
+			if ( updateValueSelect ) {
+				updateValueSelect( valueSelect );
+				// A panel beside its preview is outside the save form, so move it in to save the updated value.
+				moveFieldSettings( row.closest( '.frm-single-settings' ) );
+				continue;
+			}
 
 			for ( let optionIndex = optionLength - 1; optionIndex >= 0; optionIndex-- ) {
 				const expectedOption = fieldOptions[ optionIndex ];
