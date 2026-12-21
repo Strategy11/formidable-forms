@@ -43,7 +43,7 @@ FrmHtmlHelper::echo_dropdown_option(
 if ( 'text' === $field_type ) {
 	FrmHtmlHelper::echo_dropdown_option(
 		__( 'Custom', 'formidable' ),
-		$format && ! FrmCurrencyHelper::is_currency_format( $format ),
+		FrmFieldsHelper::has_custom_input_mask( $field ),
 		array(
 			'value'           => 'custom',
 			'data-dependency' => '#frm-field-format-custom-' . $field_id,

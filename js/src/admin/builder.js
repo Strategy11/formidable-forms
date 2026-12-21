@@ -1,3 +1,4 @@
+const { setupBuilderSettingDependencies } = require( '../core/builderSettingDependencies' );
 const { setupOptionGroups, refreshOptionGroups } = require( './optionGroups' );
 const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
@@ -86,6 +87,7 @@ function createBuilder( shared ) {
 	return {
 
 		buildInit() {
+			setupBuilderSettingDependencies();
 			// Listen on the list rather than on the rows. Most of a form's fields arrive over ajax
 			// after this runs, and binding to the rows that happen to be here now left those later
 			// fields without their drag and save icons for good.
@@ -196,8 +198,8 @@ function createBuilder( shared ) {
 			frmDom.util.documentOn( 'change', '.frm-single-settings select[id^="address_type_"]', function() {
 				updateAddressPreview( this, builder.fieldOptions.liveChanges );
 			} );
-			$builderForm.on( 'click', 'input.frm_req_field', builder.fieldOptions.markRequired );
-			$builderForm.on( 'click', '.frm_mark_unique', builder.fieldOptions.markUnique );
+			$builderForm.on( 'change', 'input.frm_req_field', builder.fieldOptions.markRequired );
+			$builderForm.on( 'change', 'input.frm_mark_unique', builder.fieldOptions.markUnique );
 
 			$builderForm.on( 'change', '.frm_repeat_format', builder.fieldPreview.toggleRepeatButtons );
 			$builderForm.on( 'change', '.frm_repeat_limit', builder.fieldPreview.checkRepeatLimit );

@@ -16,7 +16,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $field_id = $field['id'];
-$format   = FrmField::get_option( $field, 'format' );
 ?>
 <p class="frm6 frm6_followed frm_form_field frm-phone-type">
 	<label for="phone_type_<?php echo esc_attr( $field_id ); ?>">
@@ -33,7 +32,7 @@ $format   = FrmField::get_option( $field, 'format' );
 			<?php esc_html_e( 'None', 'formidable' ); ?>
 		</option>
 		<?php $this->print_international_option(); ?>
-		<option value="custom" data-dependency="#frm-field-format-custom-<?php echo esc_attr( $field_id ); ?>" <?php selected( $format && 'international' !== $format, true ); ?>>
+		<option value="custom" data-dependency="#frm-field-format-custom-<?php echo esc_attr( $field_id ); ?>" <?php selected( $custom_format ); ?>>
 			<?php esc_html_e( 'Custom', 'formidable' ); ?>
 		</option>
 	</select>

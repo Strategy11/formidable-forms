@@ -1,3 +1,5 @@
+const { outsideEntryFields } = require( './events' );
+
 /**
  * Install and activate buttons for add-ons (.frm-install-addon, .frm-activate-addon, .frm-solution-multiple).
  */
@@ -26,9 +28,9 @@ function addonClickHandler( action ) {
  * @return {void}
  */
 function initAddonButtons() {
-	jQuery( document ).on( 'click', '.frm-install-addon', addonClickHandler( 'frm_install_addon' ) );
-	jQuery( document ).on( 'click', '.frm-activate-addon', addonClickHandler( 'frm_activate_addon' ) );
-	jQuery( document ).on( 'click', '.frm-solution-multiple', addonClickHandler( 'frm_multiple_addons' ) );
+	jQuery( document ).on( 'click', '.frm-install-addon', outsideEntryFields( addonClickHandler( 'frm_install_addon' ) ) );
+	jQuery( document ).on( 'click', '.frm-activate-addon', outsideEntryFields( addonClickHandler( 'frm_activate_addon' ) ) );
+	jQuery( document ).on( 'click', '.frm-solution-multiple', outsideEntryFields( addonClickHandler( 'frm_multiple_addons' ) ) );
 }
 
 module.exports = {

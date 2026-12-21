@@ -114,21 +114,22 @@ function uncheckToggleOnElementRemoval( hideSelector ) {
 }
 
 function toggleFormOpts() {
-	/*jshint validthis:true */
-	const changedOpt = jQuery( this );
-	let val = changedOpt.val();
-	if ( changedOpt.attr( 'type' ) === 'checkbox' ) {
-		if ( this.checked === false ) {
-			val = '';
-		}
+	if ( this.hasAttribute( 'data-frmshow' ) || this.hasAttribute( 'data-frmhide' ) ) {
+		return;
 	}
 
-	const toggleClass = changedOpt.data( 'toggleclass' );
-	if ( val === '' ) {
-		jQuery( `.${ toggleClass }` ).hide();
-	} else {
-		jQuery( `.${ toggleClass }` ).show();
-		jQuery( `.hide_${ toggleClass }_${ val }` ).hide();
+	const root = this.closest( '.frm-single-settings' ) || document;
+	const toggleClass = this.dataset.toggleclass;
+	const val = this.type === 'checkbox' && ! this.checked ? '' : this.value;
+	if ( ! toggleClass || /\s/.test( toggleClass ) ) {
+		return;
+	}
+
+	// Work with literal class names, including when the option value contains punctuation.
+	const targets = root.getElementsByClassName( toggleClass );
+	for ( const target of targets ) {
+		const visible = val !== '' && ! target.classList.contains( `hide_${ toggleClass }_${ val }` );
+		jQuery( target ).toggle( visible );
 	}
 }
 

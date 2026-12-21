@@ -30,7 +30,7 @@ const { maybeCollapseSettings } = require( './collapsibleSettings' );
 const { toggleAddonState, initAddonButtons } = require( './shared/addons' );
 const { convertBootstrapMarkup } = require( './shared/bootstrapCompat' );
 const { initCopyShortcodeButtons } = require( './shared/copyShortcode' );
-const { removeWPUnload, stopPropagation, triggerChange, triggerEvent, triggerSubmit } = require( './shared/events' );
+const { outsideEntryFields, removeWPUnload, stopPropagation, triggerChange, triggerEvent, triggerSubmit } = require( './shared/events' );
 const { createFieldDeletion, getFieldIdsToDelete, renumberPageBreaks } = require( './shared/fieldDeletion' );
 const { getChoiceNewValueAndLabel, isProductField } = require( './shared/fields' );
 const { createFieldSelection, makeTabbable, prepareLoadedFieldMarkup } = require( './shared/fieldSelection' );
@@ -164,13 +164,15 @@ window.frmAdminBuildJS = function() {
 		jQuery( confirmModal ).on( 'click', '[data-removeid]', removeThisTag );
 		jQuery( confirmModal ).on( 'click', '[data-trashtemplate]', trashTemplate );
 
-		wrapClass.on( 'click', '.frm_remove_tag, .frm_remove_form_action', removeThisTag );
-		wrapClass.on( 'click', 'a[data-frmverify]', confirmClick );
-		wrapClass.on( 'click', 'a[data-frmtoggle]', toggleItem );
-		wrapClass.on( 'click', 'a[data-frmhide], a[data-frmshow]', hideShowItem );
-		wrapClass.on( 'change', 'input[data-frmhide], input[data-frmshow]', hideShowItem );
-		wrapClass.on( 'click', '.widget-top,a.widget-action', clickWidget );
-		bindFormActionsKeyboardHandlers( wrapClass );
+		wrapClass.on( 'click', '.frm_remove_tag, .frm_remove_form_action', outsideEntryFields( removeThisTag ) );
+		wrapClass.on( 'click', 'a[data-frmverify]', outsideEntryFields( confirmClick ) );
+		wrapClass.on( 'click', 'a[data-frmtoggle]', outsideEntryFields( toggleItem ) );
+		wrapClass.on( 'click', 'a[data-frmhide], a[data-frmshow]', outsideEntryFields( hideShowItem ) );
+		wrapClass.on( 'change', 'input[data-frmhide], input[data-frmshow]', outsideEntryFields( hideShowItem ) );
+		wrapClass.on( 'click', '.widget-top,a.widget-action', outsideEntryFields( clickWidget ) );
+		if ( ! document.querySelector( '#form_entries_page.frm_single_entry_page' ) ) {
+			bindFormActionsKeyboardHandlers( wrapClass );
+		}
 
 		initTooltips( wrapClass );
 		initBulkDeleteConfirm();
@@ -343,7 +345,7 @@ window.frmAdminBuildJS = function() {
 				} );
 			}
 
-			jQuery( document ).on( 'change', 'select[data-toggleclass], input[data-toggleclass]', toggleFormOpts );
+			jQuery( document ).on( 'change', 'select[data-toggleclass], input[data-toggleclass]', outsideEntryFields( toggleFormOpts ) );
 			initSelectDependencies();
 
 			const $advInfo = jQuery( document.getElementById( 'frm_adv_info' ) );

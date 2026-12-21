@@ -24,6 +24,11 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	die( 'You are not allowed to call this page directly.' );
 }
+$validation_field = array(
+	'id'       => $field['id'],
+	'required' => ! empty( $field['required'] ) || ! empty( $display['readonly_required'] ),
+	'unique'   => ! empty( $field['unique'] ),
+);
 ?>
 <div class="frm-single-settings frm_hidden frm-fields frm-type-<?php echo esc_attr( $field['type'] ); ?>" id="frm-single-settings-<?php echo esc_attr( $field['id'] ); ?>" data-fid="<?php echo esc_attr( $field['id'] ); ?>">
 	<input type="hidden" name="frm_fields_submitted[]" value="<?php echo esc_attr( $field['id'] ); ?>" />
@@ -166,7 +171,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 		if ( $display['format'] ) {
 			include FrmAppHelper::plugin_path() . '/classes/views/frm-fields/back-end/format-dropdown.php';
-			FrmFieldsController::show_format_option( $field, true );
+			FrmFieldsController::show_format_option( $field, ! FrmFieldsHelper::has_custom_input_mask( $field ) );
 		}
 		?>
 
@@ -432,7 +437,7 @@ do_action( 'frm_before_field_options', $field, compact( 'field_obj', 'display', 
 		<?php do_action( 'frm_field_options', compact( 'field', 'display', 'values' ) ); ?>
 
 		<?php if ( $display['required'] ) { ?>
-			<p class="frm6 frm_form_field frm_required_details<?php echo esc_attr( $field['id'] . ( $field['required'] ? '' : ' frm_hidden' ) ); ?>">
+			<p <?php FrmFieldsHelper::echo_dependent_setting_attributes( $validation_field, 'required', array( 'class' => 'frm6 frm_form_field frm_required_details' . $field['id'] ) ); ?>>
 				<label for="field_options_required_indicator_<?php echo esc_attr( $field['id'] ); ?>">
 					<?php esc_html_e( 'Required Field Indicator', 'formidable' ); ?>
 				</label>
@@ -523,7 +528,11 @@ do_action( 'frm_before_field_options', $field, compact( 'field_obj', 'display', 
 	<?php if ( $display['required'] || $display['invalid'] || $display['unique'] || $display['conf_field'] ) { ?>
 		<?php
 		$hidden_invalid = FrmField::is_field_type( $field, 'text' ) && ! FrmField::is_option_true( $field, 'format' ) && FrmField::is_option_empty( $field, 'max' );
-		$has_validation = ( $display['invalid'] && ! $hidden_invalid ) || $field['required'] || FrmField::is_option_true( $field, 'unique' ) || FrmField::is_option_true( $field, 'conf_field' );
+		$has_validation = ( $display['invalid'] && ! $hidden_invalid )
+			|| ( $display['required'] && $validation_field['required'] )
+			|| ( $display['unique'] && FrmField::is_option_true( $field, 'unique' ) )
+			|| ( $display['conf_field'] && FrmField::is_option_true( $field, 'conf_field' ) )
+			|| ( ! empty( $display['choice_limit'] ) && FrmField::is_option_true( $field, 'set_choices_limit' ) );
 		?>
 		<div class="frm_validation_msg <?php echo esc_attr( $has_validation ? '' : 'frm_hidden' ); ?>">
 			<h3 class="frm-collapsed" aria-expanded="false" tabindex="0" role="button" aria-label="<?php esc_attr_e( 'Collapsible Validation Messages Settings', 'formidable' ); ?>" aria-controls="collapsible-section">
@@ -535,7 +544,7 @@ do_action( 'frm_before_field_options', $field, compact( 'field_obj', 'display', 
 
 			<div class="frm_validation_box frm-collapse-me" role="group">
 				<?php if ( $display['required'] ) { ?>
-					<p class="frm_required_details<?php echo esc_attr( $field['id'] . ( $field['required'] ? '' : ' frm_hidden' ) ); ?>">
+					<p <?php FrmFieldsHelper::echo_dependent_setting_attributes( $validation_field, 'required', array( 'class' => 'frm_required_details' . $field['id'] ) ); ?>>
 						<label for="field_options_blank_<?php echo esc_attr( $field['id'] ); ?>">
 							<?php esc_html_e( 'Required', 'formidable' ); ?>
 						</label>
@@ -555,7 +564,7 @@ do_action( 'frm_before_field_options', $field, compact( 'field_obj', 'display', 
 
 				if ( $display['unique'] ) {
 					?>
-					<p class="frm_unique_details<?php echo esc_attr( $field['id'] . ( $field['unique'] ? '' : ' frm_hidden' ) ); ?>">
+					<p <?php FrmFieldsHelper::echo_dependent_setting_attributes( $validation_field, 'unique', array( 'class' => 'frm_unique_details' . $field['id'] ) ); ?>>
 						<label for="field_options_unique_msg_<?php echo esc_attr( $field['id'] ); ?>">
 							<?php esc_html_e( 'Unique', 'formidable' ); ?>
 						</label>
@@ -566,7 +575,7 @@ do_action( 'frm_before_field_options', $field, compact( 'field_obj', 'display', 
 
 				if ( $display['conf_field'] ) {
 					?>
-					<p class="frm_conf_details<?php echo esc_attr( $field['id'] . ( $field['conf_field'] ? '' : ' frm_hidden' ) ); ?>">
+					<p <?php FrmFieldsHelper::echo_dependent_setting_attributes( $field, 'conf_field', array( 'class' => 'frm_conf_details' . $field['id'] ), null ); ?>>
 						<label for="field_options_conf_msg_<?php echo esc_attr( $field['id'] ); ?>">
 							<?php esc_html_e( 'Confirmation', 'formidable' ); ?>
 						</label>

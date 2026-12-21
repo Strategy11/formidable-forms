@@ -38,7 +38,11 @@ const DATA_ATTRIBUTES = {
  * @return {void}
  */
 function initToggleGroupComponents() {
-	applyInitialState();
+	const builder = document.getElementById( 'frm_builder_page' );
+	if ( ! builder ) {
+		return;
+	}
+	applyInitialState( builder );
 	addEventListeners();
 	wp.hooks.addAction( 'frm_field_settings_loaded', 'formidable-toggle-group', applyInitialState );
 	wp.hooks.addAction( 'frmShowedFieldSettings', 'formidable-toggle-group', ( field, settings ) => applyInitialState( settings ) );
@@ -76,7 +80,7 @@ function applyInitialState( container = document ) {
  * @return {void}
  */
 function addEventListeners() {
-	documentOn( 'change', `.${ CLASS_NAMES.GROUP_TOGGLE } [${ DATA_ATTRIBUTES.GROUP_NAME }]`, handleToggleClick );
+	documentOn( 'change', `#frm_builder_page .${ SINGLE_SETTINGS_CLASS } .${ CLASS_NAMES.GROUP_TOGGLE } [${ DATA_ATTRIBUTES.GROUP_NAME }]`, handleToggleClick );
 }
 
 /**
@@ -107,22 +111,25 @@ function handleToggleClick( event ) {
  * @return {void}
  */
 function applyToggleState( toggleButton, toggleGroup ) {
-	const fieldId = toggleGroup.closest( `.${ SINGLE_SETTINGS_CLASS }` )?.dataset.fid ||
-		toggleGroup.dataset.fid;
+	const panel = toggleGroup.closest( `.${ SINGLE_SETTINGS_CLASS }` );
+	if ( ! panel ) {
+		return;
+	}
+	const fieldId = panel.dataset.fid || toggleGroup.dataset.fid;
 
 	const isChecked = toggleButton.checked;
 
 	// Handle show/hide elements
 	const showSelectors = toggleButton.getAttribute( DATA_ATTRIBUTES.SHOW );
 	if ( showSelectors ) {
-		document.querySelectorAll( normalizeSelector( showSelectors, fieldId ) )
+		panel.querySelectorAll( normalizeSelector( showSelectors, fieldId ) )
 			.forEach( element => element.classList.toggle( HIDDEN_CLASS, ! isChecked ) );
 	}
 
 	// Handle disable elements
 	const disableSelectors = toggleButton.getAttribute( DATA_ATTRIBUTES.DISABLE );
 	if ( disableSelectors ) {
-		document.querySelectorAll( normalizeSelector( disableSelectors, fieldId ) )
+		panel.querySelectorAll( normalizeSelector( disableSelectors, fieldId ) )
 			.forEach( element => {
 				element.classList.toggle( DISABLED_CLASS, isChecked );
 				element.querySelectorAll( 'input, select, textarea' ).forEach(
@@ -137,7 +144,7 @@ function applyToggleState( toggleButton, toggleGroup ) {
 	// Handle enable elements
 	const enableSelectors = toggleButton.getAttribute( DATA_ATTRIBUTES.ENABLE );
 	if ( enableSelectors ) {
-		document.querySelectorAll( normalizeSelector( enableSelectors, fieldId ) )
+		panel.querySelectorAll( normalizeSelector( enableSelectors, fieldId ) )
 			.forEach( element => element.classList.toggle( DISABLED_CLASS, ! isChecked ) );
 	}
 

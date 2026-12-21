@@ -31,6 +31,21 @@ function stopPropagation( e ) {
 }
 
 /**
+ * Entry fields can contain form-author CSS classes. Keep admin command handlers
+ * outside the editable form content, while allowing the entry sidebar and header.
+ *
+ * @param {Function} handler Admin control handler.
+ * @return {Function} Delegated event handler.
+ */
+function outsideEntryFields( handler ) {
+	return function( event ) {
+		if ( ! event.target.closest( '#form_entries_page .frm-fields' ) ) {
+			return handler.call( this, event );
+		}
+	};
+}
+
+/**
  * Remove the WordPress "leave site?" prompts before a Formidable form is submitted.
  *
  * @return {void}
@@ -43,6 +58,7 @@ function removeWPUnload() {
 }
 
 module.exports = {
+	outsideEntryFields,
 	removeWPUnload,
 	stopPropagation,
 	triggerChange,
