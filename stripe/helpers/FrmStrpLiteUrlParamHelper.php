@@ -77,7 +77,7 @@ class FrmStrpLiteUrlParamHelper {
 		$has_charge  = (bool) $charge_id;
 		$frm_payment = new FrmTransLitePayment();
 
-		if ( $has_charge ) {
+		if ( $has_charge && self::charge_belongs_to_intent( $charge_id, $intent ) ) {
 			// Stripe link payments use charge id.
 			$payment = $frm_payment->get_one_by( $charge_id, 'receipt_id' );
 		}
@@ -102,6 +102,59 @@ class FrmStrpLiteUrlParamHelper {
 			'intent'  => $intent,
 			'payment' => $payment,
 		);
+	}
+
+	/**
+	 * Sign a charge ID together with the intent it was made for.
+	 * The signature goes in the return URL, so the charge param cannot be swapped for another payment's ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $intent_id The ID of the payment intent or setup intent.
+	 * @param string $charge_id The ID of the charge.
+	 *
+	 * @return string
+	 */
+	public static function get_charge_signature( $intent_id, $charge_id ) {
+		return wp_hash( 'frm_strp_charge|' . $intent_id . '|' . $charge_id );
+	}
+
+	/**
+	 * Check that the charge in the URL was made for the verified intent.
+	 * Knowing the client secret of one intent must not give access to the payment of another.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $charge_id The charge ID from the URL.
+	 * @param object $intent    The verified payment intent or setup intent.
+	 *
+	 * @return bool
+	 */
+	private static function charge_belongs_to_intent( $charge_id, $intent ) {
+		if ( ! is_string( $charge_id ) || empty( $intent->id ) ) {
+			return false;
+		}
+
+		$intent_charge_ids = array();
+
+		if ( ! empty( $intent->latest_charge ) ) {
+			$intent_charge_ids[] = is_object( $intent->latest_charge ) ? ( $intent->latest_charge->id ?? '' ) : $intent->latest_charge;
+		}
+
+		if ( ! empty( $intent->charges->data ) && is_array( $intent->charges->data ) ) {
+			foreach ( $intent->charges->data as $charge ) {
+				$intent_charge_ids[] = $charge->id ?? '';
+			}
+		}
+
+		if ( in_array( $charge_id, $intent_charge_ids, true ) ) {
+			return true;
+		}
+
+		// A setup intent does not list the charge of the subscription it started, so the return URL is signed.
+		$signature = FrmAppHelper::simple_get( 'charge_sig' );
+
+		return is_string( $signature ) && hash_equals( self::get_charge_signature( $intent->id, $charge_id ), $signature );
 	}
 
 	/**
