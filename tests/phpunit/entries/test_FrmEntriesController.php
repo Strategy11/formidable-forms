@@ -96,13 +96,51 @@ class test_FrmEntriesController extends FrmUnitTest {
 	}
 
 	/**
+	 * A form limited to logged-in users, or to a role, only accepts a front-end entry from a visitor
+	 * allowed to see it.
+	 *
+	 * @covers FrmEntriesController::process_entry
+	 * @covers FrmFormsController::form_accepts_front_end_entries
+	 */
+	public function test_process_entry_skips_forms_hidden_from_the_user() {
+		$logged_in_only = array(
+			'logged_in' => 1,
+			'options'   => array( 'logged_in_role' => '' ),
+		);
+		$admin_only     = array(
+			'logged_in' => 1,
+			'options'   => array( 'logged_in_role' => array( 'administrator' ) ),
+		);
+
+		wp_set_current_user( 0 );
+		$this->assertFalse( $this->submit_entry_to_form( $logged_in_only ), 'A logged-in only form should not accept an entry from a logged-out visitor.' );
+		$this->assertFalse( $this->submit_entry_to_form( $admin_only ), 'An administrator only form should not accept an entry from a logged-out visitor.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertTrue( $this->submit_entry_to_form( $logged_in_only ), 'A logged-in only form should accept an entry from a subscriber.' );
+		$this->assertFalse( $this->submit_entry_to_form( $admin_only ), 'An administrator only form should not accept an entry from a subscriber.' );
+
+		$this->set_current_user_to_1();
+		$this->assertTrue( $this->submit_entry_to_form( $admin_only ), 'An administrator only form should accept an entry from an administrator.' );
+	}
+
+	/**
 	 * @param string $status The form status.
 	 *
 	 * @return bool True when the posted entry was saved.
 	 */
 	private function submit_entry_to_form_with_status( $status ) {
-		$form              = $this->factory->form->create_and_get( array( 'status' => $status ) );
-		$entry_key         = 'status' . $status . $form->id;
+		return $this->submit_entry_to_form( array( 'status' => $status ) );
+	}
+
+	/**
+	 * @param array $form_args The arguments used to create the form.
+	 *
+	 * @return bool True when the posted entry was saved.
+	 */
+	private function submit_entry_to_form( $form_args ) {
+		$form              = $this->factory->form->create_and_get( $form_args );
+		$entry_key         = 'entry' . $form->id . 'user' . get_current_user_id();
 		$_POST             = $this->factory->field->generate_entry_array( $form );
 		$_POST['item_key'] = $entry_key;
 		$_POST['action']   = 'create';
