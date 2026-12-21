@@ -67,6 +67,7 @@ const entries = {
     formidable_builder: './js/src/admin/builder.js',
     'formidable-import-export': './js/src/admin/import-export.js',
     formidable_admin: './js/src/admin/admin.js',
+    'formidable-bootstrap': './js/src/formidable-bootstrap.js',
     frm_testing_mode: './js/src/frm_testing_mode.js',
     'formidable-settings-components': './js/src/settings-components/index.js',
     'formidable-web-components': './js/src/web-components/index.js',
@@ -91,7 +92,8 @@ const entries = {
  */
 const sharedConfig = {
   mode: isDevelopment ? 'development' : 'production',
-  devtool: isDevelopment ? 'source-map' : undefined,
+  // Never write source maps, so no .map file or sourceMappingURL comment ends up in the plugin.
+  devtool: false,
   // Keep build results on disk so a rebuild only reprocesses the files that changed.
   // Editing this file, .babelrc, .browserslistrc or package.json throws the cache away. Pass --no-cache for a clean build.
   cache: {
@@ -225,7 +227,7 @@ const cssConfig = {
             loader: 'css-loader',
             options: {
               url: false,
-              sourceMap: isDevelopment
+              sourceMap: false
             }
           },
           'css-unicode-loader', // Handle unicode escape sequences in CSS

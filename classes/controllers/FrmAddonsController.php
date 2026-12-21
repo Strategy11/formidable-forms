@@ -11,6 +11,15 @@ class FrmAddonsController {
 	const SCRIPT_HANDLE = 'frm-addons-page';
 
 	/**
+	 * How long, in seconds, a Connect token can be used after it is made.
+	 *
+	 * @since x.x
+	 *
+	 * @var int
+	 */
+	const CONNECT_TOKEN_LIFETIME = 3600;
+
+	/**
 	 * @var array
 	 */
 	private static $categories = array();
@@ -1791,10 +1800,11 @@ class FrmAddonsController {
 
 		$auth = get_option( 'frm_connect_token' );
 
-		if ( ! $auth || ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
+		if ( ! $auth || self::connect_token_expired( self::CONNECT_TOKEN_LIFETIME / 2 ) || ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
 			$auth = hash( 'sha512', wp_generate_password( 64, true, true ) );
 			update_option( 'frm_connect_token', $auth, false );
 			update_option( 'frm_connect_user', $user_id, false );
+			update_option( 'frm_connect_time', time(), false );
 		}
 
 		$page = FrmAppHelper::simple_get( 'page', 'sanitize_title', 'formidable-settings' );
@@ -1810,6 +1820,35 @@ class FrmAddonsController {
 		);
 
 		return add_query_arg( $args, $link );
+	}
+
+	/**
+	 * Check whether the saved Connect token is older than its lifetime.
+	 *
+	 * A token saved without a creation time (one from before it expired) counts as expired.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $min_time_left Seconds the token must have left to count as usable. Default 0.
+	 *
+	 * @return bool
+	 */
+	private static function connect_token_expired( $min_time_left = 0 ) {
+		$created = (int) get_option( 'frm_connect_time' );
+		return ! $created || time() - $created > self::CONNECT_TOKEN_LIFETIME - $min_time_left;
+	}
+
+	/**
+	 * Remove the saved Connect token and the details stored with it.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	public static function delete_connect_token() {
+		delete_option( 'frm_connect_token' );
+		delete_option( 'frm_connect_user' );
+		delete_option( 'frm_connect_time' );
 	}
 
 	/**
@@ -1854,6 +1893,12 @@ class FrmAddonsController {
 			return false;
 		}
 
+		if ( self::connect_token_expired() ) {
+			// Do not leave an expired token behind. The next Connect link makes a new one.
+			self::delete_connect_token();
+			return false;
+		}
+
 		// Verify auth.
 		$auth = get_option( 'frm_connect_token' );
 		return $auth && hash_equals( $auth, $post_auth );
@@ -1871,8 +1916,7 @@ class FrmAddonsController {
 		$can_install_plugins = user_can( (int) get_option( 'frm_connect_user' ), 'install_plugins' );
 
 		// Delete so cannot replay.
-		delete_option( 'frm_connect_token' );
-		delete_option( 'frm_connect_user' );
+		self::delete_connect_token();
 
 		// It's already installed and active.
 		$active = self::activate_plugin( 'formidable-pro/formidable-pro.php', false, false, true );

@@ -10,7 +10,7 @@ class FrmAppHelper {
 	 *
 	 * @var int
 	 */
-	public static $db_version = 108;
+	public static $db_version = 109;
 
 	/**
 	 * Used by the API add-on.
@@ -1621,6 +1621,26 @@ class FrmAppHelper {
 		// Use readfile instead of include_once because of a default security rule in Snuffleupagus.
 		readfile( self::plugin_path() . '/images/icons.svg' );
 		self::$included_svg = true;
+	}
+
+	/**
+	 * Make sure the icons are on the page for markup that uses them, like the copy shortcode button,
+	 * on a screen that did not include them. They are printed in the footer, once.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function maybe_include_svg_in_footer() {
+		if ( self::$included_svg || wp_doing_ajax() ) {
+			return;
+		}
+
+		$hook = is_admin() ? 'admin_footer' : 'wp_footer';
+
+		if ( ! did_action( $hook ) && ! has_action( $hook, array( __CLASS__, 'include_svg' ) ) ) {
+			add_action( $hook, array( __CLASS__, 'include_svg' ) );
+		}
 	}
 
 	/**
@@ -5341,6 +5361,7 @@ class FrmAppHelper {
 			'data-copied-label' => $args['copied_label'],
 			'aria-label'        => $args['label'],
 		);
+		self::maybe_include_svg_in_footer();
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
 		<button<?php self::array_to_html_params( $button_atts, true ); ?>>
