@@ -4,21 +4,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Combines the per style CSS blocks in the generated stylesheet.
+ * Combines matching browser stylesheet rules with :is() to preserve class specificity.
+ * PDF output stays separate because the renderer lacks :is() support.
  *
- * Every style is printed from the same template, so most of its rules only differ from
- * another style's rules by the style class. Rules with identical declarations are printed
- * once with :is() listing the style classes, which keeps the specificity of a single class.
- * Only the stylesheet sent to browsers is merged. Other output, like the CSS the PDF add-on
- * renders, which does not support :is(), is printed unchanged.
- *
- * Each style keeps the original order of its own rules, so the cascade inside a style does not
- * change. A rule that is not scoped to its style, like `.frm_form_submit_style` or a style's
- * custom CSS such as `.frm_forms .frm_primary_label`, can apply to forms with any style, so no
- * later rule that could compete with it in the cascade (same specificity and importance, and a
- * related property) is moved ahead of it. Only the last copy of a rule that is printed more than
- * once is kept. When a style's CSS has a rule for another style's class, none of that other
- * style's rules are combined, so they keep their order with that rule.
+ * Preserve each style's rule order and keep the last copy of duplicate rules.
+ * If another style targets a style's class, leave that style's rules unmerged.
  *
  * @since 7.2
  */
@@ -395,14 +385,9 @@ class FrmStyleCssMerger {
 	}
 
 	/**
-	 * Builds one rule order that keeps the original order of every style's rules.
-	 *
-	 * Each style is lined up with the order built from the styles before it. A rule that
-	 * would have to move to share a position is renamed so it stays with its own style.
-	 * No rule is placed ahead of an earlier rule that is not scoped to its own style, like
-	 * custom CSS or `.frm_form_submit_style`, when the two could compete in the cascade.
-	 * A rule that is not scoped to its own style is also never placed ahead of a rule from
-	 * an earlier style that it could compete with, since it applies to that style's forms too.
+	 * Align each style with earlier styles, renaming keys when sharing a position would reorder rules.
+	 * Unscoped rules like .frm_form_submit_style can affect every form. Keep them in their
+	 * original order relative to competing rules from both earlier and later styles.
 	 *
 	 * @since 7.2
 	 *
@@ -759,10 +744,12 @@ class FrmStyleCssMerger {
 	 * Small batches bound the selector list and keep local similarities between styles.
 	 *
 	 * @param array $groups Groups with the same selector template and at-rule context.
+	 *
 	 * @return array
 	 */
 	private static function share_variable_declarations( $groups ) {
 		$result = array();
+
 		foreach ( array_chunk( $groups, 4 ) as $batch ) {
 			array_push( $result, ...self::compact_variable_batch( $batch ) );
 		}
@@ -772,6 +759,7 @@ class FrmStyleCssMerger {
 
 	/**
 	 * @param array $batch Consecutive style groups.
+	 *
 	 * @return array
 	 */
 	private static function compact_variable_batch( $batch ) {
@@ -781,12 +769,14 @@ class FrmStyleCssMerger {
 
 		$variables = array();
 		$selectors = array();
+
 		foreach ( $batch as $group ) {
 			if ( 1 !== count( $group['classes'] ) || ! preg_match( '/^\.[a-zA-Z_][\w-]*$/D', $group['classes'][0] ) ) {
 				return $batch;
 			}
 
 			$values = self::get_variable_declarations( $group['body'] );
+
 			if ( ! $values ) {
 				return $batch;
 			}
@@ -796,6 +786,7 @@ class FrmStyleCssMerger {
 		}
 
 		$common = array_intersect_assoc( ...$variables );
+
 		if ( ! $common ) {
 			return $batch;
 		}
@@ -808,6 +799,7 @@ class FrmStyleCssMerger {
 
 		foreach ( $batch as $index => $group ) {
 			$group['body'] = implode( '', array_diff_key( $variables[ $index ], $common ) );
+
 			if ( '' === $group['body'] ) {
 				$saved += strlen( $selectors[ $index ] ) + 3;
 			} else {
@@ -823,6 +815,7 @@ class FrmStyleCssMerger {
 	 * Repeated names, escapes and mixed declaration blocks retain their original CSS.
 	 *
 	 * @param string $body CSS declarations.
+	 *
 	 * @return array<string,string>
 	 */
 	private static function get_variable_declarations( $body ) {
@@ -832,6 +825,7 @@ class FrmStyleCssMerger {
 
 		$variables    = array();
 		$declarations = FrmCssSelectorHelper::split_declarations( $body );
+
 		if ( '' !== array_pop( $declarations ) ) {
 			return array();
 		}
@@ -896,6 +890,7 @@ class FrmStyleCssMerger {
 		// Repeated classes in one selector must all refer to the same style.
 		if ( count( $classes ) > 1 && substr_count( $selector, self::PLACEHOLDER ) > 1 ) {
 			$parts = FrmCssSelectorHelper::split_selector_list( $selector );
+
 			foreach ( $parts as $part ) {
 				if ( substr_count( $part, self::PLACEHOLDER ) > 1 ) {
 					$selectors = array();
@@ -929,6 +924,7 @@ class FrmStyleCssMerger {
 	 *
 	 * @param array<string> $parts Top-level selectors containing the style placeholder.
 	 * @param string        $selector Original selector list.
+	 *
 	 * @return string
 	 */
 	private static function group_field_selectors( $parts, $selector ) {
