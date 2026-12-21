@@ -71,7 +71,8 @@ class FrmStrpLiteLinkRedirectHelper {
 		);
 
 		if ( $charge_id ) {
-			$args['charge'] = $charge_id;
+			$args['charge']     = $charge_id;
+			$args['charge_sig'] = FrmStrpLiteUrlParamHelper::get_charge_signature( $this->stripe_id, $charge_id );
 		}
 
 		$this->add_intent_info_and_redirect(
@@ -115,7 +116,7 @@ class FrmStrpLiteLinkRedirectHelper {
 		}
 
 		if ( $charge_id ) {
-			$redirect .= '&charge=' . $charge_id;
+			$redirect .= '&charge=' . $charge_id . '&charge_sig=' . FrmStrpLiteUrlParamHelper::get_charge_signature( $this->stripe_id, $charge_id );
 		}
 
 		$this->add_intent_info_and_redirect( $redirect );
