@@ -3890,17 +3890,11 @@ class FrmFormsController {
 		$version = FrmAppHelper::plugin_version();
 		$suffix  = FrmAppHelper::js_suffix();
 
-		// The formidable script does not use jQuery. FrmJqueryCompatHelper loads it for the scripts that still need it.
-		$use_combo_file = $suffix && self::has_combo_js_file();
-		$deps           = FrmJqueryCompatHelper::get_formidable_script_deps( $use_combo_file );
-
-		if ( $use_combo_file ) {
-			wp_register_script( 'formidable', FrmAppHelper::plugin_url() . '/js/frm.min.js', $deps, $version, true );
+		if ( $suffix && self::has_combo_js_file() ) {
+			wp_register_script( 'formidable', FrmAppHelper::plugin_url() . '/js/frm.min.js', array( 'jquery' ), $version, true );
 		} else {
-			wp_register_script( 'formidable', FrmAppHelper::plugin_url() . "/js/formidable{$suffix}.js", $deps, $version, true );
+			wp_register_script( 'formidable', FrmAppHelper::plugin_url() . "/js/formidable{$suffix}.js", array( 'jquery' ), $version, true );
 		}
-
-		FrmJqueryCompatHelper::register( $version, $suffix );
 
 		add_filter( 'script_loader_tag', 'FrmFormsController::defer_script_loading', 10, 2 );
 

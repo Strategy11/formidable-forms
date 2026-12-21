@@ -1549,7 +1549,7 @@ class FrmPayPalLiteActionsController extends FrmTransLiteActionsController {
 			FrmAppHelper::plugin_version()
 		);
 
-		$dependencies = array( 'paypal-sdk', 'formidable', 'jquery' );
+		$dependencies = array( 'paypal-sdk', 'formidable' );
 
 		if ( $include_apple_pay ) {
 			$dependencies[] = 'apple-pay-sdk';
