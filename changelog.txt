@@ -1,4 +1,31 @@
 == Changelog ==
+= 7.3 =
+* Security: Additional checks have been added to payment processing.
+* Security: Permissions and input validation have been tightened.
+* New: List Settings now replaces Screen Options on the Forms page and includes a Description Excerpt toggle.
+* New: You can now adjust color opacity in the style editor with Lite.
+* New: You can now install and activate required add-ons before importing a template.
+* New: Gated Content shortcodes now have a Copy shortcode button.
+* New: Screen readers no longer repeat the form title for every input.
+* New: The frm_load_command_palette filter can be used to load the WordPress command palette on Formidable admin pages.
+* Performance: The Forms page now loads style choices only when needed.
+* Performance: Generated stylesheets are smaller and use fewer CSS variables.
+* Performance: Formidable admin pages now load fewer scripts and styles.
+* Fix: Payment amounts could be cut short when decimal and thousands separators differed from the currency settings.
+* Fix: Stripe Link could fail to load in Firefox when using large custom fonts.
+* Fix: Square buyer verification could fail with translated country names.
+* Fix: Negative quantities could be accepted when no minimum was set.
+* Fix: CSV exports would not always follow the sort order on the Entries page.
+* Fix: Custom CSS saved through the update-style ability could affect other styles.
+* Fix: An unchecked GDPR checkbox could show the default error instead of the custom message when Required was off.
+* Fix: Notices could appear twice on the Manage Styles tab.
+* Fix: Some checkboxes and toggles had no accessible label.
+* Fix: The Form and Post columns on the Entries page could include empty or nested links.
+* Breaking: Deprecated code has been removed, including the FrmDefHrsAction class and the FrmFormsController::create and FrmStylesController::save_css methods.
+* Breaking: The frm_form_is_visible filter now also applies when entries are submitted.
+* Breaking: FrmEntry::getAll now ignores unsupported order clauses.
+* Breaking: Admin pages now use built-in replacements for Bootstrap, Popper and jQuery UI Dialog.
+
 = 7.2 =
 * Security: Stripe payment amounts are now checked against the amount Stripe collected before a payment gets marked as complete.
 * Security: More checks have been added when handling Stripe Link and 3D Secure return URLs.

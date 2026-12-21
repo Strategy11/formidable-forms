@@ -29,7 +29,7 @@ class FrmAppHelper {
 	 *
 	 * @var string
 	 */
-	public static $plug_version = '7.2';
+	public static $plug_version = '7.3';
 
 	/**
 	 * @var bool
