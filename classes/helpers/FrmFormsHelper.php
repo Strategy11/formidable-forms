@@ -2618,7 +2618,8 @@ BEFORE_HTML;
 		echo '<script>';
 		echo 'var frmcurrency=' . json_encode( $frm_vars['currency'] ) . ";\n";
 		echo 'if(typeof __FRMCURR == "undefined"){__FRMCURR=frmcurrency;}';
-		echo 'else{__FRMCURR=jQuery.extend(true,{},__FRMCURR,frmcurrency);}';
+		// The settings are keyed by form ID, so a shallow merge adds this page's forms without jQuery, which may not be loaded.
+		echo 'else{__FRMCURR=Object.assign({},__FRMCURR,frmcurrency);}';
 		echo '</script>';
 	}
 
