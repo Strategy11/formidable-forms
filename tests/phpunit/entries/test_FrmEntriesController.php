@@ -124,6 +124,19 @@ class test_FrmEntriesController extends FrmUnitTest {
 		$this->assertTrue( $this->submit_entry_to_form( $admin_only ), 'An administrator only form should accept an entry from an administrator.' );
 	}
 
+	public function test_process_entry_respects_filtered_form_visibility() {
+		wp_set_current_user( 0 );
+		add_filter( 'frm_form_is_visible', '__return_false' );
+
+		try {
+			$this->assertFalse( $this->submit_entry_to_form( array( 'status' => 'published' ) ) );
+		} finally {
+			remove_filter( 'frm_form_is_visible', '__return_false' );
+		}
+
+		$this->assertTrue( $this->submit_entry_to_form( array( 'status' => 'published' ) ) );
+	}
+
 	/**
 	 * @param string $status The form status.
 	 *
