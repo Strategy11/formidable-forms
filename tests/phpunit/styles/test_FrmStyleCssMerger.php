@@ -43,6 +43,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 	public function test_input_type_alternatives_keep_focus_and_error_scopes() {
 		$merger = new FrmStyleCssMerger();
+
 		foreach ( array( 'a', 'b' ) as $name ) {
 			$class = 'frm_style_' . $name;
 			$scope = '.' . $class . '.with_frm_style .frm_blank_field ';
@@ -55,6 +56,7 @@ class test_FrmStyleCssMerger extends FrmUnitTest {
 
 	public function test_loading_button_keeps_its_plain_branch_and_groups_only_states() {
 		$merger = new FrmStyleCssMerger();
+
 		foreach ( array( 'a', 'b' ) as $name ) {
 			$class = 'frm_style_' . $name;
 			$scope = '.' . $class . '.with_frm_style .frm_loading_form .frm_button_submit';
