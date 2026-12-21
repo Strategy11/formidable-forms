@@ -2,14 +2,14 @@
 # This file is distributed under the same license as the Formidable Forms plugin.
 msgid ""
 msgstr ""
-"Project-Id-Version: Formidable Forms 7.2\n"
+"Project-Id-Version: Formidable Forms 7.3\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/formidable\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-10T19:23:39+00:00\n"
+"POT-Creation-Date: 2026-12-21T19:21:16+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: formidable\n"
@@ -387,37 +387,37 @@ msgstr ""
 msgid "Deleted field object."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:384
+#: classes/controllers/FrmAbilitiesFieldsController.php:383
 msgid "Field creation failed."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:428
-#: classes/controllers/FrmAbilitiesFormsController.php:686
+#: classes/controllers/FrmAbilitiesFieldsController.php:427
+#: classes/controllers/FrmAbilitiesFormsController.php:707
 msgid "No data provided to update."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:441
+#: classes/controllers/FrmAbilitiesFieldsController.php:463
 msgid "Field update failed."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:480
+#: classes/controllers/FrmAbilitiesFieldsController.php:507
 msgid "That field does not belong to that form."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:524
+#: classes/controllers/FrmAbilitiesFieldsController.php:569
 msgid "A field type is required."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:531
+#: classes/controllers/FrmAbilitiesFieldsController.php:576
 #: classes/controllers/FrmFieldsController.php:206
 msgid "This field type cannot be placed in this section or repeater."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:708
+#: classes/controllers/FrmAbilitiesFieldsController.php:758
 msgid "Repeater and embedded form fields need field_options.form_select set to an existing child form ID. Formidable Pro creates that child form automatically."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFieldsController.php:893
+#: classes/controllers/FrmAbilitiesFieldsController.php:943
 msgid "Invalid field ID."
 msgstr ""
 
@@ -726,7 +726,7 @@ msgid "Form object or rendered HTML."
 msgstr ""
 
 #: classes/controllers/FrmAbilitiesFormsController.php:169
-#: classes/helpers/FrmFormsHelper.php:2046
+#: classes/helpers/FrmFormsHelper.php:2089
 msgid "Create Form"
 msgstr ""
 
@@ -866,15 +866,15 @@ msgstr ""
 msgid "Form creation failed."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFormsController.php:663
+#: classes/controllers/FrmAbilitiesFormsController.php:684
 msgid "Invalid form status. Use published, draft, or trash."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFormsController.php:693
+#: classes/controllers/FrmAbilitiesFormsController.php:714
 msgid "Form update failed."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesFormsController.php:720
+#: classes/controllers/FrmAbilitiesFormsController.php:741
 msgid "Form deletion failed."
 msgstr ""
 
@@ -1078,7 +1078,7 @@ msgid "CSS scope slug for the style"
 msgstr ""
 
 #: classes/controllers/FrmAbilitiesStylesController.php:84
-#: js/admin/style.js:1023
+#: js/admin/style.js:1003
 msgid "Style name"
 msgstr ""
 
@@ -1131,11 +1131,11 @@ msgstr ""
 msgid "Updated style object."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesStylesController.php:277
+#: classes/controllers/FrmAbilitiesStylesController.php:281
 msgid "Style update failed."
 msgstr ""
 
-#: classes/controllers/FrmAbilitiesStylesController.php:420
+#: classes/controllers/FrmAbilitiesStylesController.php:454
 msgid "Invalid style ID."
 msgstr ""
 
@@ -1276,14 +1276,14 @@ msgstr ""
 msgid "Whether this subscription was created in test mode. Null when unknown."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:135
-#: classes/controllers/FrmAddonsController.php:140
+#: classes/controllers/FrmAddonsController.php:153
+#: classes/controllers/FrmAddonsController.php:158
 msgid "Add-Ons/Boosts"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:154
-#: classes/controllers/FrmAddonsController.php:159
-#: classes/helpers/FrmFormsHelper.php:2054
+#: classes/controllers/FrmAddonsController.php:172
+#: classes/controllers/FrmAddonsController.php:177
+#: classes/helpers/FrmFormsHelper.php:2097
 #: classes/views/applications/header.php:32
 #: classes/views/frm-fields/back-end/smart-values.php:24
 #: classes/views/frm-form-actions/settings.php:144
@@ -1295,93 +1295,93 @@ msgstr ""
 msgid "Upgrade"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:199
+#: classes/controllers/FrmAddonsController.php:217
 msgid "Why Upgrade"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:359
+#: classes/controllers/FrmAddonsController.php:377
 msgid "Open forms and content in smart popups with various trigger options."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:360
+#: classes/controllers/FrmAddonsController.php:378
 msgid "Select custom or pre-set colors, including optional transparency"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:361
+#: classes/controllers/FrmAddonsController.php:379
 msgid "Update multiple entries at once, no CSV export/import needed."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:362
+#: classes/controllers/FrmAddonsController.php:380
 msgid "Reward submissions with emoji fountains and celebratory sounds."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:363
+#: classes/controllers/FrmAddonsController.php:381
 msgid "Add customized hover-and-tap help to any field."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:406
+#: classes/controllers/FrmAddonsController.php:424
 msgid "Available"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:413
-#: classes/controllers/FrmAddonsController.php:1390
-#: classes/controllers/FrmAddonsController.php:1400
+#: classes/controllers/FrmAddonsController.php:431
+#: classes/controllers/FrmAddonsController.php:1421
+#: classes/controllers/FrmAddonsController.php:1431
 #: classes/controllers/FrmTestModeController.php:360
-#: classes/helpers/FrmAppHelper.php:4138
+#: classes/helpers/FrmAppHelper.php:4178
 #: classes/views/styles/_field-colors.php:13
 #: stripe/helpers/FrmTransLiteAppHelper.php:124
 msgid "Active"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:419
+#: classes/controllers/FrmAddonsController.php:437
 msgid "All Add-Ons"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:447
+#: classes/controllers/FrmAddonsController.php:465
 msgid "Boosts"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:475
+#: classes/controllers/FrmAddonsController.php:493
 msgid "There are no plugins on your site that require a license"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1395
+#: classes/controllers/FrmAddonsController.php:1426
 #: classes/controllers/FrmTestModeController.php:361
-#: classes/helpers/FrmAppHelper.php:4139
+#: classes/helpers/FrmAppHelper.php:4179
 msgid "Installed"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1405
+#: classes/controllers/FrmAddonsController.php:1436
 #: classes/controllers/FrmTestModeController.php:362
-#: classes/helpers/FrmAppHelper.php:4140
+#: classes/helpers/FrmAppHelper.php:4180
 msgid "Not Installed"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1455
+#: classes/controllers/FrmAddonsController.php:1486
 msgid "Current user cannot delete plugins."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1529
+#: classes/controllers/FrmAddonsController.php:1560
 msgid "Sorry, your site requires FTP authentication. Please download plugins from FormidableForms.com and install them manually."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1725
+#: classes/controllers/FrmAddonsController.php:1854
 msgid "Your plugin has been activated. Would you like to save and reload the page now?"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1725
+#: classes/controllers/FrmAddonsController.php:1854
 msgid "Your plugin has been activated."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1871
+#: classes/controllers/FrmAddonsController.php:2036
 msgid "You do not have permission to install plugins."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1917
+#: classes/controllers/FrmAddonsController.php:2082
 msgid "The plugin download was not found."
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:1999
+#: classes/controllers/FrmAddonsController.php:2164
 #: classes/views/form-templates/modals/upgrade-modal.php:91
 #: classes/views/shared/reports-info.php:22
 #: js/admin/applications.js:405
@@ -1389,7 +1389,7 @@ msgstr ""
 msgid "Upgrade Now"
 msgstr ""
 
-#: classes/controllers/FrmAddonsController.php:2006
+#: classes/controllers/FrmAddonsController.php:2171
 msgid "Get Boost"
 msgstr ""
 
@@ -1439,7 +1439,7 @@ msgid "The CAPTCHA on this form is not set up correctly. Please contact the site
 msgstr ""
 
 #: classes/controllers/FrmAntiSpamController.php:118
-#: classes/models/FrmEntryValidate.php:784
+#: classes/models/FrmEntryValidate.php:793
 msgid "Your entry appears to be spam!"
 msgstr ""
 
@@ -1457,7 +1457,7 @@ msgid "Style"
 msgstr ""
 
 #: classes/controllers/FrmAppController.php:339
-#: classes/helpers/FrmFormsListHelper.php:500
+#: classes/helpers/FrmFormsListHelper.php:520
 #: classes/views/frm-forms/settings.php:13
 #: classes/views/frm-settings/form.php:14
 msgid "Settings"
@@ -1466,8 +1466,8 @@ msgstr ""
 #: classes/controllers/FrmAppController.php:346
 #: classes/controllers/FrmEntriesController.php:14
 #: classes/controllers/FrmEntriesController.php:208
-#: classes/controllers/FrmFormsController.php:1396
-#: classes/controllers/FrmXMLController.php:317
+#: classes/controllers/FrmFormsController.php:1400
+#: classes/controllers/FrmXMLController.php:327
 #: classes/views/frm-entries/tabs.php:21
 #: classes/views/xml/import_form.php:148
 msgid "Entries"
@@ -1475,7 +1475,7 @@ msgstr ""
 
 #: classes/controllers/FrmAppController.php:358
 #: classes/controllers/FrmEntriesController.php:21
-#: classes/controllers/FrmFormsController.php:1397
+#: classes/controllers/FrmFormsController.php:1401
 #: classes/controllers/FrmOnboardingWizardController.php:613
 #: classes/views/shared/views-info.php:10
 #: js/admin/applications.js:357
@@ -1504,30 +1504,29 @@ msgstr ""
 msgid "Build a Form"
 msgstr ""
 
-#: classes/controllers/FrmAppController.php:1562
-#: classes/controllers/FrmFormsController.php:275
+#: classes/controllers/FrmAppController.php:1729
+#: classes/controllers/FrmFormsController.php:279
 #: classes/controllers/FrmFormTemplatesController.php:656
 #: classes/controllers/FrmSettingsController.php:486
-#: classes/helpers/FrmAppHelper.php:4095
+#: classes/helpers/FrmAppHelper.php:4135
 #: classes/views/form-templates/modals/create-template-modal.php:66
 #: classes/views/form-templates/modals/name-your-form-modal.php:32
 #: classes/views/frm-entries/spam-notice.php:125
 #: classes/views/shared/admin-header.php:32
 #: classes/views/shared/confirm-overlay.php:20
 #: stripe/controllers/FrmTransLiteSubscriptionsController.php:73
-#: js/admin/style.js:1073
-#: js/admin/style.js:1212
-#: js/formidable_admin.js:3
+#: js/admin/style.js:1053
+#: js/admin/style.js:1192
+#: js/formidable_admin.js:2
+#: js/formidable_admin.js:9
 #: js/formidable_builder.js:3
-#: js/src/admin/admin.js:1714
 #: js/src/admin/builder/fieldGroups.js:349
-#: js/formidable_admin.js:6506
-#: js/formidable_admin.js:13402
-#: js/formidable_admin.js:17537
+#: js/src/admin/shared/modals.js:47
+#: js/src/admin/template-dependencies.js:73
 msgid "Cancel"
 msgstr ""
 
-#: classes/controllers/FrmAppController.php:1566
+#: classes/controllers/FrmAppController.php:1733
 msgid "Continue"
 msgstr ""
 
@@ -1561,24 +1560,24 @@ msgstr ""
 msgid "Total Earnings"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:142
+#: classes/controllers/FrmDashboardController.php:141
 msgid "Total Forms"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:144
+#: classes/controllers/FrmDashboardController.php:143
 msgid "Total Entries"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:146
+#: classes/controllers/FrmDashboardController.php:145
 msgid "Add Entry"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:156
+#: classes/controllers/FrmDashboardController.php:155
 msgid "All Views"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:158
-#: classes/controllers/FrmDashboardController.php:165
+#: classes/controllers/FrmDashboardController.php:157
+#: classes/controllers/FrmDashboardController.php:164
 #: classes/helpers/FrmFormMigratorsHelper.php:60
 #: classes/views/addons/addon.php:109
 #: js/admin/applications.js:381
@@ -1587,34 +1586,34 @@ msgstr ""
 msgid "Learn More"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:163
+#: classes/controllers/FrmDashboardController.php:162
 msgid "Installed Apps"
 msgstr ""
 
 #. translators: %1$s: HTML start of a tag, %2$s: HTML close a tag
 #. translators: %1$s: Start link HTML, %2$s: End link HTML, %3$s: Line break HTML
-#: classes/controllers/FrmDashboardController.php:253
+#: classes/controllers/FrmDashboardController.php:275
 #: classes/views/frm-entries/no_entries.php:41
 msgid "See the %1$sform documentation%2$s for instructions on publishing your form"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:259
-#: classes/controllers/FrmDashboardController.php:276
+#: classes/controllers/FrmDashboardController.php:281
+#: classes/controllers/FrmDashboardController.php:298
 msgid "You Have No Entries Yet"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:262
+#: classes/controllers/FrmDashboardController.php:284
 msgid "Add New Form"
 msgstr ""
 
 #. translators: %1$s: HTML start of a tag, %2$s: HTML close a tag
-#: classes/controllers/FrmDashboardController.php:270
+#: classes/controllers/FrmDashboardController.php:292
 msgid "See the %1$sform documentation%2$s for instructions on publishing a form. Once vou have at least one entry you'll see it here."
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:346
+#: classes/controllers/FrmDashboardController.php:373
 #: classes/controllers/FrmEntriesController.php:186
-#: classes/controllers/FrmFormsController.php:1247
+#: classes/controllers/FrmFormsController.php:1251
 #: classes/views/xml/import_form.php:179
 #: classes/widgets/FrmElementorWidget.php:52
 #: classes/widgets/FrmShowForm.php:81
@@ -1624,17 +1623,17 @@ msgstr ""
 msgid "Form"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:347
+#: classes/controllers/FrmDashboardController.php:374
 #: classes/helpers/FrmFieldsHelper.php:3211
 #: classes/models/FrmField.php:97
 msgid "Name"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:348
+#: classes/controllers/FrmDashboardController.php:375
 msgid "Author"
 msgstr ""
 
-#: classes/controllers/FrmDashboardController.php:349
+#: classes/controllers/FrmDashboardController.php:376
 msgid "Created on"
 msgstr ""
 
@@ -1644,7 +1643,7 @@ msgstr ""
 
 #: classes/controllers/FrmDeactivationFeedbackController.php:115
 #: classes/controllers/FrmDeactivationFeedbackController.php:116
-#: classes/helpers/FrmAppHelper.php:4200
+#: classes/helpers/FrmAppHelper.php:4240
 #: classes/models/FrmSalesApi.php:380
 #: classes/views/form-templates/modal.php:20
 #: classes/views/form-templates/modal.php:21
@@ -1658,7 +1657,8 @@ msgstr ""
 #: classes/views/frm-fields/back-end/inline-modal.php:24
 #: classes/views/frm-fields/back-end/inline-modal.php:25
 #: classes/views/shared/admin-header.php:73
-#: js/formidable_admin.js:6551
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:118
 msgid "Close"
 msgstr ""
 
@@ -1705,8 +1705,8 @@ msgid "Failed to send test email!"
 msgstr ""
 
 #: classes/controllers/FrmEntriesController.php:181
-#: classes/controllers/FrmFormsController.php:2170
-#: classes/views/frm-entries/form.php:90
+#: classes/controllers/FrmFormsController.php:2196
+#: classes/views/frm-entries/form.php:102
 #: classes/views/frm-entries/sidebar-shared.php:68
 msgid "Entry Key"
 msgstr ""
@@ -1765,7 +1765,7 @@ msgstr ""
 
 #: classes/controllers/FrmEntriesController.php:740
 #: classes/controllers/FrmFormActionsController.php:823
-#: classes/controllers/FrmFormsController.php:273
+#: classes/controllers/FrmFormsController.php:277
 #: classes/controllers/FrmSettingsController.php:484
 #: classes/controllers/FrmSpamEntriesController.php:238
 #: classes/controllers/FrmSpamEntriesController.php:337
@@ -1975,29 +1975,29 @@ msgid "Increase Limit of Form Actions"
 msgstr ""
 
 #: classes/controllers/FrmFormsController.php:32
-#: classes/controllers/FrmFormsController.php:1419
+#: classes/controllers/FrmFormsController.php:1423
 #: classes/controllers/FrmStylesController.php:87
-#: classes/controllers/FrmXMLController.php:316
+#: classes/controllers/FrmXMLController.php:326
 #: classes/views/frm-forms/list.php:10
 #: classes/widgets/FrmElementorWidget.php:20
 #: js/admin/applications.js:353
 msgid "Forms"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:87
+#: classes/controllers/FrmFormsController.php:91
 msgid "Only show the fields you need and create branching forms. Upgrade to get conditional logic and question branching."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:88
-#: classes/controllers/FrmFormsController.php:89
+#: classes/controllers/FrmFormsController.php:92
+#: classes/controllers/FrmFormsController.php:93
 msgid "Conditional Logic options"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:90
+#: classes/controllers/FrmFormsController.php:94
 msgid "Conditional Logic"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:221
+#: classes/controllers/FrmFormsController.php:225
 #: classes/helpers/FrmSubmitHelper.php:171
 #: classes/models/FrmField.php:129
 #: classes/models/FrmSettings.php:340
@@ -2006,317 +2006,317 @@ msgstr ""
 msgid "Submit"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:308
+#: classes/controllers/FrmFormsController.php:312
 msgid "Settings Successfully Updated"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:334
+#: classes/controllers/FrmFormsController.php:338
 #: classes/models/fields/FrmFieldCaptcha.php:707
 #: classes/views/frm-settings/captcha/captcha.php:14
 msgid "Captcha"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:354
-#: classes/controllers/FrmFormsController.php:1712
+#: classes/controllers/FrmFormsController.php:358
+#: classes/controllers/FrmFormsController.php:1738
 #: classes/helpers/FrmFieldGdprHelper.php:59
 #: classes/models/FrmField.php:133
 #: classes/views/frm-settings/general.php:54
 msgid "GDPR"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:437
-#: classes/controllers/FrmFormsController.php:1560
+#: classes/controllers/FrmFormsController.php:441
+#: classes/controllers/FrmFormsController.php:1586
 msgid "Form was successfully updated."
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: end link HTML
-#: classes/controllers/FrmFormsController.php:442
+#: classes/controllers/FrmFormsController.php:446
 msgid "However, your form is very long and may be %1$sreaching server limits%2$s."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:468
+#: classes/controllers/FrmFormsController.php:472
 msgid "Some form changes could not be saved. Please try again."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:598
-#: classes/controllers/FrmFormsController.php:599
+#: classes/controllers/FrmFormsController.php:602
+#: classes/controllers/FrmFormsController.php:603
 msgid "Form key is invalid"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:829
+#: classes/controllers/FrmFormsController.php:833
 msgid "Form Preview"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:865
+#: classes/controllers/FrmFormsController.php:869
 msgid "Form key is missing"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:878
+#: classes/controllers/FrmFormsController.php:882
 #: classes/controllers/FrmStylesController.php:541
 msgid "Form does not exist"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:910
+#: classes/controllers/FrmFormsController.php:914
 msgid "You do not have permission to view this form"
 msgstr ""
 
 #. translators: %1$s: Number of forms
-#: classes/controllers/FrmFormsController.php:964
-#: classes/controllers/FrmFormsController.php:1029
+#: classes/controllers/FrmFormsController.php:968
+#: classes/controllers/FrmFormsController.php:1033
 msgid "%1$s form restored from the Trash."
 msgid_plural "%1$s forms restored from the Trash."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %1$s: Number of forms, %2$s: Start link HTML, %3$s: End link HTML
-#: classes/controllers/FrmFormsController.php:1032
-#: classes/controllers/FrmFormsController.php:1068
+#: classes/controllers/FrmFormsController.php:1036
+#: classes/controllers/FrmFormsController.php:1072
 msgid "%1$s form moved to the Trash. %2$sUndo%3$s"
 msgid_plural "%1$s forms moved to the Trash. %2$sUndo%3$s"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %1$s: Number of forms
-#: classes/controllers/FrmFormsController.php:1093
+#: classes/controllers/FrmFormsController.php:1097
 msgid "%1$s Form Permanently Deleted"
 msgid_plural "%1$s Forms Permanently Deleted"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %1$s: Number of forms
-#: classes/controllers/FrmFormsController.php:1118
-#: classes/controllers/FrmFormsController.php:2511
+#: classes/controllers/FrmFormsController.php:1122
+#: classes/controllers/FrmFormsController.php:2537
 msgid "%1$s form permanently deleted."
 msgid_plural "%1$s forms permanently deleted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/controllers/FrmFormsController.php:1230
+#: classes/controllers/FrmFormsController.php:1234
 msgid "Add forms and content"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1248
+#: classes/controllers/FrmFormsController.php:1252
 #: classes/views/frm-forms/insert_form_popup.php:33
 msgid "Insert a Form"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1310
+#: classes/controllers/FrmFormsController.php:1314
 msgid "Display form title"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1314
+#: classes/controllers/FrmFormsController.php:1318
 msgid "Display form description"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1318
+#: classes/controllers/FrmFormsController.php:1322
 msgid "Minimize form HTML"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1395
-#: classes/controllers/FrmStylesController.php:1136
+#: classes/controllers/FrmFormsController.php:1399
+#: classes/controllers/FrmStylesController.php:1162
 #: classes/views/frm-forms/settings-advanced.php:13
-#: classes/views/styles/manage.php:36
+#: classes/views/styles/manage.php:52
 #: classes/views/styles/_sample_form.php:12
 #: classes/views/xml/import_form.php:145
 msgid "Form Title"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1399
+#: classes/controllers/FrmFormsController.php:1403
 #: classes/helpers/FrmCSVExportHelper.php:468
 msgid "Key"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1403
+#: classes/controllers/FrmFormsController.php:1407
 msgid "Actions"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1406
+#: classes/controllers/FrmFormsController.php:1410
 #: classes/models/FrmField.php:198
 #: stripe/controllers/FrmTransLiteListsController.php:68
 msgid "Date"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1409
+#: classes/controllers/FrmFormsController.php:1413
 msgid "Embeds"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1412
+#: classes/controllers/FrmFormsController.php:1416
 msgid "List settings"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1494
+#: classes/controllers/FrmFormsController.php:1520
 msgid "You can't edit the form"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1495
+#: classes/controllers/FrmFormsController.php:1521
 msgid "You are trying to edit a form that does not exist"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1510
+#: classes/controllers/FrmFormsController.php:1536
 msgid "The form you're trying to edit is in trash. You must restore it first before you can make changes"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1520
+#: classes/controllers/FrmFormsController.php:1546
 msgid "Restore form"
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: End link HTML
-#: classes/controllers/FrmFormsController.php:1527
+#: classes/controllers/FrmFormsController.php:1553
 msgid "You are trying to edit a child form. Please edit from %1$shere%2$s"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1563
+#: classes/controllers/FrmFormsController.php:1589
 msgid "Template was successfully updated."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1596
+#: classes/controllers/FrmFormsController.php:1622
 msgid "Form was Successfully Copied"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1695
-#: classes/controllers/FrmStylesController.php:1135
+#: classes/controllers/FrmFormsController.php:1721
+#: classes/controllers/FrmStylesController.php:1161
 #: classes/views/styles/_field-labels.php:12
 msgid "General"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1696
+#: classes/controllers/FrmFormsController.php:1722
 msgid "General Form Settings"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1701
+#: classes/controllers/FrmFormsController.php:1727
 msgid "Actions & Notifications"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1707
+#: classes/controllers/FrmFormsController.php:1733
 #: classes/helpers/FrmSpamEntriesHelper.php:368
 msgid "Spam"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1717
-#: classes/controllers/FrmFormsController.php:1722
+#: classes/controllers/FrmFormsController.php:1743
+#: classes/controllers/FrmFormsController.php:1748
 msgid "Form Permissions"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1723
+#: classes/controllers/FrmFormsController.php:1749
 msgid "Allow editing, protect forms and files, limit entries, and save drafts. Upgrade to get form and entry permissions."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1729
+#: classes/controllers/FrmFormsController.php:1755
 msgid "Form Scheduling"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1734
+#: classes/controllers/FrmFormsController.php:1760
 msgid "Form scheduling settings"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1740
-#: classes/controllers/FrmStylesController.php:1143
+#: classes/controllers/FrmFormsController.php:1766
+#: classes/controllers/FrmStylesController.php:1169
 #: classes/helpers/FrmFieldsHelper.php:2819
 #: classes/views/frm-forms/settings-buttons.php:13
 msgid "Buttons"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1746
+#: classes/controllers/FrmFormsController.php:1772
 msgid "Form Landing Page"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1752
-#: classes/controllers/FrmFormsController.php:1758
+#: classes/controllers/FrmFormsController.php:1778
+#: classes/controllers/FrmFormsController.php:1784
 msgid "Conversational Forms"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1759
+#: classes/controllers/FrmFormsController.php:1785
 msgid "Ask one question at a time for automated conversations."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1766
+#: classes/controllers/FrmFormsController.php:1792
 msgid "Form Abandonment"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1772
+#: classes/controllers/FrmFormsController.php:1798
 msgid "Form abandonment settings"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1773
+#: classes/controllers/FrmFormsController.php:1799
 msgid "Unlock the power of data capture to boost lead generation and master the art of form optimization."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1780
+#: classes/controllers/FrmFormsController.php:1806
 msgid "Customize HTML"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:1956
+#: classes/controllers/FrmFormsController.php:1982
 msgid "Customize field values with the following parameters."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2060
-#: classes/helpers/FrmFormsHelper.php:1866
+#: classes/controllers/FrmFormsController.php:2086
+#: classes/helpers/FrmFormsHelper.php:1909
 #: stripe/models/FrmTransLiteAction.php:217
 msgid "First"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2061
+#: classes/controllers/FrmFormsController.php:2087
 msgid "Middle"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2062
+#: classes/controllers/FrmFormsController.php:2088
 #: stripe/models/FrmTransLiteAction.php:224
 msgid "Last"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2117
+#: classes/controllers/FrmFormsController.php:2143
 msgid "Separator"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2118
+#: classes/controllers/FrmFormsController.php:2144
 msgid "Use a different separator for checkbox fields"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2121
+#: classes/controllers/FrmFormsController.php:2147
 msgid "Date Format"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2124
+#: classes/controllers/FrmFormsController.php:2150
 #: classes/views/frm-fields/back-end/settings.php:111
 msgid "Field Label"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2127
+#: classes/controllers/FrmFormsController.php:2153
 msgid "No Auto P"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2128
+#: classes/controllers/FrmFormsController.php:2154
 msgid "Do not automatically add any paragraphs or line breaks"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2144
+#: classes/controllers/FrmFormsController.php:2170
 #: classes/models/FrmField.php:113
 msgid "User ID"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2145
+#: classes/controllers/FrmFormsController.php:2171
 #: classes/models/fields/FrmFieldName.php:50
 #: stripe/views/action-settings/payments-options.php:282
 #: stripe/views/action-settings/paypal-shipping.php:41
 msgid "First Name"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2146
+#: classes/controllers/FrmFormsController.php:2172
 #: classes/models/fields/FrmFieldName.php:52
 #: stripe/views/action-settings/payments-options.php:288
 #: stripe/views/action-settings/paypal-shipping.php:47
 msgid "Last Name"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2147
+#: classes/controllers/FrmFormsController.php:2173
 msgid "Display Name"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2148
+#: classes/controllers/FrmFormsController.php:2174
 msgid "User Login"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2149
+#: classes/controllers/FrmFormsController.php:2175
 #: classes/controllers/FrmSettingsController.php:129
 #: classes/helpers/FrmFieldsHelper.php:3204
 #: classes/models/FrmField.php:85
@@ -2325,76 +2325,76 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2150
+#: classes/controllers/FrmFormsController.php:2176
 msgid "Avatar"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2151
+#: classes/controllers/FrmFormsController.php:2177
 msgid "Author Link"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2169
+#: classes/controllers/FrmFormsController.php:2195
 #: classes/views/frm-entries/sidebar-shared.php:62
 msgid "Entry ID"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2171
+#: classes/controllers/FrmFormsController.php:2197
 msgid "Post ID"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2172
+#: classes/controllers/FrmFormsController.php:2198
 msgid "User IP"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2173
+#: classes/controllers/FrmFormsController.php:2199
 msgid "Entry created"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2174
+#: classes/controllers/FrmFormsController.php:2200
 msgid "Entry updated"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2176
+#: classes/controllers/FrmFormsController.php:2202
 msgid "Site URL"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2177
+#: classes/controllers/FrmFormsController.php:2203
 msgid "Site Name"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2178
+#: classes/controllers/FrmFormsController.php:2204
 #: classes/helpers/FrmFormsHelper.php:974
 msgid "Form Name"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2368
+#: classes/controllers/FrmFormsController.php:2394
 msgid "No forms were specified"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2504
+#: classes/controllers/FrmFormsController.php:2530
 msgid "There was a problem duplicating the form"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2542
+#: classes/controllers/FrmFormsController.php:2568
 msgid "Form not found"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2574
+#: classes/controllers/FrmFormsController.php:2600
 msgid "Abnormal HTML characters prevented your form from saving correctly"
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:2772
-#: classes/controllers/FrmFormsController.php:2793
+#: classes/controllers/FrmFormsController.php:2798
+#: classes/controllers/FrmFormsController.php:2819
 msgid "Please select a valid form"
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: End link HTML
-#: classes/controllers/FrmFormsController.php:3667
+#: classes/controllers/FrmFormsController.php:3696
 msgid "%1$sClick here%2$s if you are not automatically redirected."
 msgstr ""
 
-#: classes/controllers/FrmFormsController.php:4119
-#: classes/helpers/FrmAppHelper.php:2225
+#: classes/controllers/FrmFormsController.php:4148
+#: classes/helpers/FrmAppHelper.php:2266
 #: classes/helpers/FrmOnSubmitHelper.php:127
 msgid "Select a Page"
 msgstr ""
@@ -2436,7 +2436,6 @@ msgstr ""
 #: classes/views/frm-fields/back-end/phone/phone-type.php:37
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:43
-#: js/formidable-web-components.js:4343
 msgid "Custom"
 msgstr ""
 
@@ -2758,7 +2757,7 @@ msgid "Settings Saved"
 msgstr ""
 
 #: classes/controllers/FrmSettingsController.php:525
-#: classes/helpers/FrmFormsHelper.php:2424
+#: classes/helpers/FrmFormsHelper.php:2467
 #: classes/helpers/FrmStylesHelper.php:31
 #: classes/views/frm-forms/add_field_links.php:255
 #: classes/views/frm-forms/edit.php:28
@@ -2895,12 +2894,12 @@ msgid "Styles"
 msgstr ""
 
 #: classes/controllers/FrmStylesController.php:69
-#: classes/helpers/FrmFormsListHelper.php:499
+#: classes/helpers/FrmFormsListHelper.php:519
 #: classes/views/form-templates/template.php:73
 #: classes/views/frm-entries/sidebar-shared.php:51
 #: stripe/helpers/FrmTransLiteListHelper.php:460
 #: stripe/views/payments/show.php:170
-#: js/admin/style.js:889
+#: js/admin/style.js:869
 msgid "Edit"
 msgstr ""
 
@@ -2949,54 +2948,53 @@ msgstr ""
 msgid "Your styling settings have been saved."
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:930
+#: classes/controllers/FrmStylesController.php:936
 msgid "You can add custom css here or in your theme style.css. Any CSS added here will be used anywhere the Formidable CSS is loaded."
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1137
+#: classes/controllers/FrmStylesController.php:1163
 #: classes/helpers/FrmFormsHelper.php:978
 #: classes/views/frm-forms/settings-advanced.php:27
 msgid "Form Description"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1138
+#: classes/controllers/FrmStylesController.php:1164
 msgid "Field Labels"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1139
+#: classes/controllers/FrmStylesController.php:1165
 #: classes/helpers/FrmFormsHelper.php:938
 #: classes/views/frm-fields/back-end/field-description.php:16
 msgid "Field Description"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1140
+#: classes/controllers/FrmStylesController.php:1166
 msgid "Field Colors"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1141
+#: classes/controllers/FrmStylesController.php:1167
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:575
-#: js/formidable_admin.js:11810
 msgid "Field Settings"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1142
+#: classes/controllers/FrmStylesController.php:1168
 msgid "Check Box & Radio Fields"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1144
+#: classes/controllers/FrmStylesController.php:1170
 msgid "Form Messages"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1648
+#: classes/controllers/FrmStylesController.php:1674
 msgid "Unable to rename style"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1659
+#: classes/controllers/FrmStylesController.php:1685
 msgid "Invalid route"
 msgstr ""
 
-#: classes/controllers/FrmStylesController.php:1672
+#: classes/controllers/FrmStylesController.php:1698
 msgid "The style you are renaming either does not exist or it is not a style"
 msgstr ""
 
@@ -3089,35 +3087,35 @@ msgstr ""
 msgid "The template you are trying to install could not be validated."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:76
+#: classes/controllers/FrmXMLController.php:86
 msgid "There was an error reading the form template."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:110
+#: classes/controllers/FrmXMLController.php:120
 msgid "There was an error importing form"
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:366
+#: classes/controllers/FrmXMLController.php:376
 msgid "Oops, you didn't select a file."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:377
+#: classes/controllers/FrmXMLController.php:387
 msgid "The file does not exist, please try again."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:405
+#: classes/controllers/FrmXMLController.php:415
 msgid "XML import is not enabled on your server with the libxml_disable_entity_loader function."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:684
+#: classes/controllers/FrmXMLController.php:694
 msgid "Please select a form"
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:725
+#: classes/controllers/FrmXMLController.php:733
 msgid "Form not found."
 msgstr ""
 
-#: classes/controllers/FrmXMLController.php:762
+#: classes/controllers/FrmXMLController.php:773
 msgid "There are no entries for that form."
 msgstr ""
 
@@ -3174,7 +3172,7 @@ msgid "Check now for a recent upgrade or renewal"
 msgstr ""
 
 #. Translators: %1$s is the number of reviews, %2$s is the site name.
-#: classes/helpers/FrmAddonsHelper.php:423
+#: classes/helpers/FrmAddonsHelper.php:424
 msgid "Based on %1$s reviews on %2$s"
 msgstr ""
 
@@ -3223,27 +3221,27 @@ msgstr ""
 msgid "Please verify that you are not a robot."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:1685
+#: classes/helpers/FrmAppHelper.php:1726
 #: classes/views/xml/import_form.php:17
 #: classes/views/xml/import_form.php:33
 msgid "Import"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:1719
+#: classes/helpers/FrmAppHelper.php:1760
 #: classes/views/frm-settings/license_box.php:27
 msgid "upgrading to PRO"
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: CTA text ("upgrading to PRO" by default), %3$s: End link HTML
-#: classes/helpers/FrmAppHelper.php:1732
+#: classes/helpers/FrmAppHelper.php:1773
 msgid "You're using Formidable Forms Lite. To unlock more features consider %1$s%2$s%3$s."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:1787
+#: classes/helpers/FrmAppHelper.php:1828
 msgid "Add New"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:1803
+#: classes/helpers/FrmAppHelper.php:1844
 #: classes/views/frm-entries/list.php:48
 #: classes/views/frm-forms/list.php:36
 #: classes/views/shared/mb_adv_info.php:41
@@ -3252,824 +3250,826 @@ msgid "Search"
 msgstr ""
 
 #. translators: 1: Post title, 2: Post ID.
-#: classes/helpers/FrmAppHelper.php:2002
+#: classes/helpers/FrmAppHelper.php:2043
 msgid "%1$s (ID: %2$d)"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2073
+#: classes/helpers/FrmAppHelper.php:2114
 msgid "Select an option"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2374
+#: classes/helpers/FrmAppHelper.php:2416
 msgid "Add Entries from Admin Area"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2375
+#: classes/helpers/FrmAppHelper.php:2417
 msgid "Edit Entries from Admin Area"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2376
+#: classes/helpers/FrmAppHelper.php:2418
 msgid "View Reports"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2401
+#: classes/helpers/FrmAppHelper.php:2443
 msgid "View Forms List"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2402
+#: classes/helpers/FrmAppHelper.php:2444
 msgid "Add and Edit Forms"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2403
+#: classes/helpers/FrmAppHelper.php:2445
 msgid "Delete Forms"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2404
+#: classes/helpers/FrmAppHelper.php:2446
 msgid "Access this Settings Page"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2405
+#: classes/helpers/FrmAppHelper.php:2447
 msgid "View Entries from Admin Area"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:2406
+#: classes/helpers/FrmAppHelper.php:2448
 msgid "Delete Entries from Admin Area"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3419
+#: classes/helpers/FrmAppHelper.php:3459
 msgid "at"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3582
+#: classes/helpers/FrmAppHelper.php:3622
 #: stripe/helpers/FrmTransLiteAppHelper.php:268
 msgid "year"
 msgid_plural "years"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/helpers/FrmAppHelper.php:3583
+#: classes/helpers/FrmAppHelper.php:3623
 msgid "years"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3587
+#: classes/helpers/FrmAppHelper.php:3627
 #: stripe/helpers/FrmTransLiteAppHelper.php:267
 msgid "month"
 msgid_plural "months"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/helpers/FrmAppHelper.php:3588
+#: classes/helpers/FrmAppHelper.php:3628
 msgid "months"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3592
+#: classes/helpers/FrmAppHelper.php:3632
 #: stripe/helpers/FrmTransLiteAppHelper.php:266
 msgid "week"
 msgid_plural "weeks"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/helpers/FrmAppHelper.php:3593
+#: classes/helpers/FrmAppHelper.php:3633
 msgid "weeks"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3597
+#: classes/helpers/FrmAppHelper.php:3637
 #: stripe/helpers/FrmTransLiteAppHelper.php:265
 msgid "day"
 msgid_plural "days"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/helpers/FrmAppHelper.php:3598
+#: classes/helpers/FrmAppHelper.php:3638
 #: classes/views/frm-forms/gdpr-settings/auto-delete-upsell.php:29
 msgid "days"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3602
+#: classes/helpers/FrmAppHelper.php:3642
 msgid "hour"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3603
+#: classes/helpers/FrmAppHelper.php:3643
 msgid "hours"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3607
+#: classes/helpers/FrmAppHelper.php:3647
 msgid "minute"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3608
+#: classes/helpers/FrmAppHelper.php:3648
 msgid "minutes"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3612
+#: classes/helpers/FrmAppHelper.php:3652
 msgid "second"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3613
+#: classes/helpers/FrmAppHelper.php:3653
 #: classes/views/frm-form-actions/on_submit_redirect_settings.php:100
 msgid "seconds"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3732
+#: classes/helpers/FrmAppHelper.php:3772
 msgid "Give this action a label for easy reference."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3733
+#: classes/helpers/FrmAppHelper.php:3773
 msgid "Add one or more recipient addresses separated by a \",\".  FORMAT: Name <name@email.com> or name@email.com.  [default-email] is the address set in the global \"Default Email Address\" settings."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3734
+#: classes/helpers/FrmAppHelper.php:3774
 msgid "Add CC addresses separated by a \",\".  FORMAT: Name <name@email.com> or name@email.com."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3735
+#: classes/helpers/FrmAppHelper.php:3775
 msgid "Add BCC addresses separated by a \",\".  FORMAT: Name <name@email.com> or name@email.com."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3736
+#: classes/helpers/FrmAppHelper.php:3776
 msgid "If you would like a different reply to address than the \"from\" address, add a single address here.  FORMAT: Name <name@email.com> or name@email.com."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3737
+#: classes/helpers/FrmAppHelper.php:3777
 msgid "Enter the name and/or email address of the sender. FORMAT: John Bates <john@example.com> or john@example.com."
 msgstr ""
 
 #. translators: %1$s: Form name, %2$s: Date
-#: classes/helpers/FrmAppHelper.php:3739
+#: classes/helpers/FrmAppHelper.php:3779
 msgid "If you leave the subject blank, the default will be used: %1$s Form submitted on %2$s"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:3740
+#: classes/helpers/FrmAppHelper.php:3780
 msgid "This option will open the link in a new browser tab. Please note that some popup blockers may prevent this from happening, in which case the link will be displayed."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4029
-#: classes/helpers/FrmAppHelper.php:4115
+#: classes/helpers/FrmAppHelper.php:4069
+#: classes/helpers/FrmAppHelper.php:4155
 msgid "Please wait while your site updates."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4030
+#: classes/helpers/FrmAppHelper.php:4070
 msgid "Are you sure you want to deauthorize Formidable Forms on this site?"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4035
-#: classes/helpers/FrmAppHelper.php:4068
+#: classes/helpers/FrmAppHelper.php:4075
+#: classes/helpers/FrmAppHelper.php:4108
 msgid "Loading&hellip;"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4069
+#: classes/helpers/FrmAppHelper.php:4109
 msgid "Remove"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4072
+#: classes/helpers/FrmAppHelper.php:4112
 #: classes/helpers/FrmCSVExportHelper.php:467
 msgid "ID"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4073
+#: classes/helpers/FrmAppHelper.php:4113
 msgid "No results match"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4074
+#: classes/helpers/FrmAppHelper.php:4114
 msgid "That file looks like Spam."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4075
+#: classes/helpers/FrmAppHelper.php:4115
 msgid "There is an error in the calculation in the field with key"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4076
+#: classes/helpers/FrmAppHelper.php:4116
 msgid "Please complete the preceding required fields before uploading a file."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4091
+#: classes/helpers/FrmAppHelper.php:4131
 msgid "(Click to add description)"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4092
+#: classes/helpers/FrmAppHelper.php:4132
 msgid "(Blank)"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4094
+#: classes/helpers/FrmAppHelper.php:4134
 msgid "OK"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4096
+#: classes/helpers/FrmAppHelper.php:4136
 #: classes/views/frm-fields/back-end/settings.php:447
 #: classes/views/styles/_buttons.php:12
 #: classes/views/styles/_field-colors.php:12
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:10
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:23
-#: js/formidable-web-components.js:4310
-#: js/formidable-web-components.js:4323
 msgid "Default"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4097
+#: classes/helpers/FrmAppHelper.php:4137
 msgid "Clear default value when typing"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4098
+#: classes/helpers/FrmAppHelper.php:4138
 msgid "Do not clear default value when typing"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4099
+#: classes/helpers/FrmAppHelper.php:4139
 msgid "Default value will pass form validation"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4100
+#: classes/helpers/FrmAppHelper.php:4140
 msgid "Default value will NOT pass form validation"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4101
+#: classes/helpers/FrmAppHelper.php:4141
 #: classes/views/shared/confirm-overlay.php:15
 #: classes/views/shared/info-overlay.php:16
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:201
-#: js/formidable_admin.js:8353
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/modals.js:170
 msgid "Are you sure?"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4102
+#: classes/helpers/FrmAppHelper.php:4142
 msgid "Are you sure you want to delete this field and all data associated with it?"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4103
+#: classes/helpers/FrmAppHelper.php:4143
 msgid "All fields inside this Section will be deleted along with their data. Are you sure you want to delete this group of fields?"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4104
+#: classes/helpers/FrmAppHelper.php:4144
 msgid "Warning: If you have entries with multiple rows, all but the first row will be lost."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4106
+#: classes/helpers/FrmAppHelper.php:4146
 #: classes/helpers/FrmFieldsHelper.php:555
 msgid "The entered values do not match"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4107
+#: classes/helpers/FrmAppHelper.php:4147
 msgid "Enter Email"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4108
+#: classes/helpers/FrmAppHelper.php:4148
 msgid "Confirm Email"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4109
+#: classes/helpers/FrmAppHelper.php:4149
 #: classes/views/shared/mb_adv_info.php:173
 msgid "Conditional content here"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4110
+#: classes/helpers/FrmAppHelper.php:4150
 #: classes/helpers/FrmFieldsHelper.php:843
 #: classes/helpers/FrmFieldsHelper.php:844
 msgid "New Option"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4111
+#: classes/helpers/FrmAppHelper.php:4151
 msgid "In certain browsers (e.g. Firefox) text will not display correctly if the field height is too small relative to the field padding and text size. Please increase your field height or decrease your field padding."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4112
+#: classes/helpers/FrmAppHelper.php:4152
 msgid "Enter Password"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4113
+#: classes/helpers/FrmAppHelper.php:4153
 msgid "Confirm Password"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4114
+#: classes/helpers/FrmAppHelper.php:4154
 msgid "Import Complete"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4116
+#: classes/helpers/FrmAppHelper.php:4156
 msgid "Warning: There is no way to retrieve unsaved entries."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4117
+#: classes/helpers/FrmAppHelper.php:4157
 msgid "Private"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4120
+#: classes/helpers/FrmAppHelper.php:4160
 msgid "No new licenses were found"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4121
+#: classes/helpers/FrmAppHelper.php:4161
 msgid "This calculation has at least one unmatched ( ) { } [ ]."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4122
+#: classes/helpers/FrmAppHelper.php:4162
 msgid "This calculation may have shortcodes that work in Views but not forms."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4123
+#: classes/helpers/FrmAppHelper.php:4163
 msgid "This calculation may have shortcodes that work in text calculations but not numeric calculations."
 msgstr ""
 
 #. translators: %d is the number of allowed actions per form
-#: classes/helpers/FrmAppHelper.php:4125
+#: classes/helpers/FrmAppHelper.php:4165
 msgid "This form action is limited to %d per form."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4126
+#: classes/helpers/FrmAppHelper.php:4166
 msgid "Please edit the existing form action."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4127
+#: classes/helpers/FrmAppHelper.php:4167
 msgid "This form already has a payment action, and is currently limited to a single payment action."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4128
+#: classes/helpers/FrmAppHelper.php:4168
 msgid "This form already has a payment action. Multiple Stripe actions are available when using the Stripe add-on, available for Formidable Business licenses and higher."
 msgstr ""
 
 #. Translators: %s is the name of a Detail Page Slug that is a reserved word.
-#: classes/helpers/FrmAppHelper.php:4131
+#: classes/helpers/FrmAppHelper.php:4171
 msgid "The Detail Page Slug \"%s\" is reserved by WordPress. This may cause problems. Is this intentional?"
 msgstr ""
 
 #. Translators: %s is the name of a parameter that is a reserved word.  More than one word could be listed here, though that would not be common.
-#: classes/helpers/FrmAppHelper.php:4133
+#: classes/helpers/FrmAppHelper.php:4173
 msgid "The parameter \"%s\" is reserved by WordPress. This may cause problems when included in the URL. Is this intentional? "
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4134
-#: classes/helpers/FrmFormsHelper.php:2278
+#: classes/helpers/FrmAppHelper.php:4174
+#: classes/helpers/FrmFormsHelper.php:2321
 msgid "See the list of reserved words in WordPress."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4135
+#: classes/helpers/FrmAppHelper.php:4175
 msgid "Please enter a Repeat Limit that is greater than 1."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4136
+#: classes/helpers/FrmAppHelper.php:4176
 msgid "Please select a limit between 0 and 200."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4137
+#: classes/helpers/FrmAppHelper.php:4177
 #: classes/views/shared/upgrade_overlay.php:82
 #: js/formidable_blocks.js:5
 #: js/src/form/views.js:20
-#: js/formidable_blocks.js:1245
 msgid "Install"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4141
+#: classes/helpers/FrmAppHelper.php:4181
 #: classes/views/shared/mb_adv_info.php:126
 #: classes/views/shared/mb_adv_info.php:143
 msgid "Select a Field"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4142
+#: classes/helpers/FrmAppHelper.php:4182
 #: classes/helpers/FrmListHelper.php:291
 msgid "No items found."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4143
+#: classes/helpers/FrmAppHelper.php:4183
 msgid "Oops. You have already used that field."
 msgstr ""
 
 #. translators: %1$s: HTML open tag, %2$s: HTML end tag.
-#: classes/helpers/FrmAppHelper.php:4152
+#: classes/helpers/FrmAppHelper.php:4192
 msgid "You can hold %1$sShift%2$s on your keyboard to select multiple fields"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4198
+#: classes/helpers/FrmAppHelper.php:4238
 msgid "Setup a Payment Gateway first"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4199
+#: classes/helpers/FrmAppHelper.php:4239
 msgid "To use the payment fields, please install and configure a payment gateway in your account settings."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4202
+#: classes/helpers/FrmAppHelper.php:4242
 #: stripe/views/lists/no-payments.php:28
 msgid "Go to Payment Settings"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4215
+#: classes/helpers/FrmAppHelper.php:4255
 msgid "Start Accepting Payments Today!"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4224
+#: classes/helpers/FrmAppHelper.php:4264
 msgid "Stripe"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4228
+#: classes/helpers/FrmAppHelper.php:4268
 msgid "Square"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4232
+#: classes/helpers/FrmAppHelper.php:4272
 #: paypal/controllers/FrmPayPalLiteActionsController.php:340
 #: paypal/views/settings/button-settings.php:48
 msgid "PayPal"
 msgstr ""
 
 #. translators: %s: Stripe, Square, or PayPal.
-#: classes/helpers/FrmAppHelper.php:4237
+#: classes/helpers/FrmAppHelper.php:4277
 msgid "You already have %s connected, so these have already been unlocked."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4238
+#: classes/helpers/FrmAppHelper.php:4278
 msgid "and"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4241
+#: classes/helpers/FrmAppHelper.php:4281
 msgid "I'll do it later!"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4242
+#: classes/helpers/FrmAppHelper.php:4282
 msgid "Setup Payments Now"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4245
+#: classes/helpers/FrmAppHelper.php:4285
 msgid "We've unlocked Product, Quantity, and Total fields for Lite users! You can now transform your forms into checkout pages. To start collecting revenue, simply connect your preferred payment gateway (Stripe, Square, or PayPal) in your settings."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4259
+#: classes/helpers/FrmAppHelper.php:4299
 msgid "(no label)"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4336
+#: classes/helpers/FrmAppHelper.php:4376
 msgid "frm_focus_first_error and frm_focus_error_summary cannot both resolve true for the same form. The error summary takes priority."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4384
+#: classes/helpers/FrmAppHelper.php:4424
 msgid "You are running an outdated version of Formidable. This plugin may not work correctly if you do not update Formidable."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4438
-msgid "The version of PHP on your server is too low. If this is not corrected, you may see issues with Formidable Forms. Please contact your web host and ask to be updated to PHP 7.0+."
-msgstr ""
-
-#: classes/helpers/FrmAppHelper.php:4459
+#: classes/helpers/FrmAppHelper.php:4472
 msgid "English"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4460
+#: classes/helpers/FrmAppHelper.php:4473
 msgid "Afrikaans"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4461
+#: classes/helpers/FrmAppHelper.php:4474
 msgid "Albanian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4462
+#: classes/helpers/FrmAppHelper.php:4475
 msgid "Algerian Arabic"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4463
+#: classes/helpers/FrmAppHelper.php:4476
 msgid "Amharic"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4464
+#: classes/helpers/FrmAppHelper.php:4477
 msgid "Arabic"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4465
+#: classes/helpers/FrmAppHelper.php:4478
 msgid "Armenian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4466
+#: classes/helpers/FrmAppHelper.php:4479
 msgid "Azerbaijani"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4467
+#: classes/helpers/FrmAppHelper.php:4480
 msgid "Basque"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4468
+#: classes/helpers/FrmAppHelper.php:4481
 msgid "Belarusian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4469
+#: classes/helpers/FrmAppHelper.php:4482
 msgid "Bengali"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4470
+#: classes/helpers/FrmAppHelper.php:4483
 msgid "Bosnian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4471
+#: classes/helpers/FrmAppHelper.php:4484
 msgid "Bulgarian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4472
+#: classes/helpers/FrmAppHelper.php:4485
 msgid "Catalan"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4473
+#: classes/helpers/FrmAppHelper.php:4486
 msgid "Chinese Hong Kong"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4474
+#: classes/helpers/FrmAppHelper.php:4487
 msgid "Chinese Simplified"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4475
+#: classes/helpers/FrmAppHelper.php:4488
 msgid "Chinese Traditional"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4476
+#: classes/helpers/FrmAppHelper.php:4489
 msgid "Croatian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4477
+#: classes/helpers/FrmAppHelper.php:4490
 msgid "Czech"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4478
+#: classes/helpers/FrmAppHelper.php:4491
 msgid "Danish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4479
+#: classes/helpers/FrmAppHelper.php:4492
 msgid "Dutch"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4480
+#: classes/helpers/FrmAppHelper.php:4493
 msgid "English/UK"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4481
+#: classes/helpers/FrmAppHelper.php:4494
 msgid "Esperanto"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4482
+#: classes/helpers/FrmAppHelper.php:4495
 msgid "Estonian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4483
+#: classes/helpers/FrmAppHelper.php:4496
 msgid "Faroese"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4484
+#: classes/helpers/FrmAppHelper.php:4497
 msgid "Farsi/Persian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4485
+#: classes/helpers/FrmAppHelper.php:4498
 msgid "Filipino"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4486
+#: classes/helpers/FrmAppHelper.php:4499
 msgid "Finnish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4487
+#: classes/helpers/FrmAppHelper.php:4500
 msgid "French"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4488
+#: classes/helpers/FrmAppHelper.php:4501
 msgid "French/Canadian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4489
+#: classes/helpers/FrmAppHelper.php:4502
 msgid "French/Swiss"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4490
+#: classes/helpers/FrmAppHelper.php:4503
 msgid "Galician"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4491
+#: classes/helpers/FrmAppHelper.php:4504
 msgid "Georgian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4492
+#: classes/helpers/FrmAppHelper.php:4505
 msgid "German"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4493
+#: classes/helpers/FrmAppHelper.php:4506
 msgid "German/Austria"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4494
+#: classes/helpers/FrmAppHelper.php:4507
 msgid "German/Switzerland"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4495
+#: classes/helpers/FrmAppHelper.php:4508
 msgid "Greek"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4496
+#: classes/helpers/FrmAppHelper.php:4509
 msgid "Gujarati"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4497
-#: classes/helpers/FrmAppHelper.php:4498
+#: classes/helpers/FrmAppHelper.php:4510
+#: classes/helpers/FrmAppHelper.php:4511
 msgid "Hebrew"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4499
+#: classes/helpers/FrmAppHelper.php:4512
 msgid "Hindi"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4500
+#: classes/helpers/FrmAppHelper.php:4513
 msgid "Hungarian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4501
+#: classes/helpers/FrmAppHelper.php:4514
 msgid "Icelandic"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4502
+#: classes/helpers/FrmAppHelper.php:4515
 msgid "Indonesian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4503
+#: classes/helpers/FrmAppHelper.php:4516
 msgid "Italian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4504
+#: classes/helpers/FrmAppHelper.php:4517
 msgid "Japanese"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4505
+#: classes/helpers/FrmAppHelper.php:4518
 msgid "Kannada"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4506
+#: classes/helpers/FrmAppHelper.php:4519
 msgid "Kazakh"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4507
+#: classes/helpers/FrmAppHelper.php:4520
 msgid "Khmer"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4508
+#: classes/helpers/FrmAppHelper.php:4521
 msgid "Korean"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4509
+#: classes/helpers/FrmAppHelper.php:4522
 msgid "Kyrgyz"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4510
+#: classes/helpers/FrmAppHelper.php:4523
 msgid "Laothian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4511
+#: classes/helpers/FrmAppHelper.php:4524
 msgid "Latvian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4512
+#: classes/helpers/FrmAppHelper.php:4525
 msgid "Lithuanian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4513
+#: classes/helpers/FrmAppHelper.php:4526
 msgid "Luxembourgish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4514
+#: classes/helpers/FrmAppHelper.php:4527
 msgid "Macedonian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4515
+#: classes/helpers/FrmAppHelper.php:4528
 msgid "Malayalam"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4516
+#: classes/helpers/FrmAppHelper.php:4529
 msgid "Malaysian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4517
+#: classes/helpers/FrmAppHelper.php:4530
 msgid "Marathi"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4518
+#: classes/helpers/FrmAppHelper.php:4531
 msgid "Norwegian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4519
+#: classes/helpers/FrmAppHelper.php:4532
 msgid "Norwegian Bokmål"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4520
+#: classes/helpers/FrmAppHelper.php:4533
 msgid "Norwegian Nynorsk"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4521
+#: classes/helpers/FrmAppHelper.php:4534
 msgid "Polish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4522
+#: classes/helpers/FrmAppHelper.php:4535
 msgid "Portuguese"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4523
+#: classes/helpers/FrmAppHelper.php:4536
 msgid "Portuguese/Brazilian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4524
+#: classes/helpers/FrmAppHelper.php:4537
 msgid "Portuguese/Portugal"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4525
+#: classes/helpers/FrmAppHelper.php:4538
 msgid "Romansh"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4526
+#: classes/helpers/FrmAppHelper.php:4539
 msgid "Romanian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4527
+#: classes/helpers/FrmAppHelper.php:4540
 msgid "Russian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4528
-#: classes/helpers/FrmAppHelper.php:4529
+#: classes/helpers/FrmAppHelper.php:4541
+#: classes/helpers/FrmAppHelper.php:4542
 msgid "Serbian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4530
+#: classes/helpers/FrmAppHelper.php:4543
 msgid "Sinhalese"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4531
+#: classes/helpers/FrmAppHelper.php:4544
 msgid "Slovak"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4532
+#: classes/helpers/FrmAppHelper.php:4545
 msgid "Slovenian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4533
+#: classes/helpers/FrmAppHelper.php:4546
 msgid "Spanish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4534
+#: classes/helpers/FrmAppHelper.php:4547
 msgid "Spanish/Latin America"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4535
+#: classes/helpers/FrmAppHelper.php:4548
 msgid "Swahili"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4536
+#: classes/helpers/FrmAppHelper.php:4549
 msgid "Swedish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4537
+#: classes/helpers/FrmAppHelper.php:4550
 msgid "Tamil"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4538
+#: classes/helpers/FrmAppHelper.php:4551
 msgid "Telugu"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4539
+#: classes/helpers/FrmAppHelper.php:4552
 msgid "Thai"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4540
+#: classes/helpers/FrmAppHelper.php:4553
 msgid "Tajiki"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4541
+#: classes/helpers/FrmAppHelper.php:4554
 msgid "Turkish"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4542
+#: classes/helpers/FrmAppHelper.php:4555
 msgid "Ukrainian"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4543
+#: classes/helpers/FrmAppHelper.php:4556
 msgid "Urdu"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4544
+#: classes/helpers/FrmAppHelper.php:4557
 msgid "Vietnamese"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4545
+#: classes/helpers/FrmAppHelper.php:4558
 msgid "Welsh"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4546
+#: classes/helpers/FrmAppHelper.php:4559
 msgid "Zulu"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4941
+#: classes/helpers/FrmAppHelper.php:4954
 msgid "Form Landing Pages"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:4942
+#: classes/helpers/FrmAppHelper.php:4955
 msgid "Easily manage a landing page for your form. Upgrade to get form landing pages."
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:5043
+#: classes/helpers/FrmAppHelper.php:5056
 #: classes/views/styles/_style-card.php:37
 #: js/admin/applications.js:312
 msgid "NEW"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:5210
+#: classes/helpers/FrmAppHelper.php:5223
 msgctxt "warning message: close icon label"
 msgid "Dismiss"
 msgstr ""
 
-#: classes/helpers/FrmAppHelper.php:5252
+#: classes/helpers/FrmAppHelper.php:5265
 msgid "You're using Formidable Forms Lite - no license needed. Enjoy!"
+msgstr ""
+
+#: classes/helpers/FrmAppHelper.php:5351
+msgid "Copy shortcode"
+msgstr ""
+
+#: classes/helpers/FrmAppHelper.php:5352
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/copyShortcode.js:93
+msgid "Copied!"
 msgstr ""
 
 #: classes/helpers/FrmBuilderPreviewHelper.php:209
@@ -4079,22 +4079,18 @@ msgstr ""
 
 #: classes/helpers/FrmBuilderPreviewHelper.php:210
 #: classes/views/frm-forms/add_field.php:62
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:532
 #: js/src/admin/fieldLayout.js:148
-#: js/src/admin/fieldLayout.js:154
-#: js/formidable_admin.js:9944
-#: js/formidable_admin.js:9950
-#: js/formidable_admin.js:11780
+#: js/src/admin/fieldLayout.js:153
 msgid "More Options"
 msgstr ""
 
 #: classes/helpers/FrmBuilderPreviewHelper.php:211
 #: classes/views/frm-forms/add_field.php:64
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/fieldLayout.js:140
-#: js/formidable_admin.js:9936
 msgid "Toggle More Options Dropdown"
 msgstr ""
 
@@ -4110,7 +4106,6 @@ msgstr ""
 
 #: classes/helpers/FrmBuilderPreviewHelper.php:214
 #: classes/views/frm-fields/back-end/field-html.php:16
-#: js/formidable_admin.js:1865
 msgid "Custom HTML:"
 msgstr ""
 
@@ -4362,7 +4357,7 @@ msgid "Resend Emails"
 msgstr ""
 
 #: classes/helpers/FrmEntriesHelper.php:834
-#: classes/helpers/FrmEntriesListHelper.php:553
+#: classes/helpers/FrmEntriesListHelper.php:605
 msgid "Permanently delete this entry?"
 msgstr ""
 
@@ -4380,8 +4375,8 @@ msgid "Submitted"
 msgstr ""
 
 #: classes/helpers/FrmEntriesHelper.php:950
-#: classes/helpers/FrmFormsHelper.php:1931
-#: classes/helpers/FrmFormsListHelper.php:553
+#: classes/helpers/FrmFormsHelper.php:1974
+#: classes/helpers/FrmFormsListHelper.php:573
 msgid "Draft"
 msgstr ""
 
@@ -4393,54 +4388,54 @@ msgstr ""
 msgid "Entries list"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:224
+#: classes/helpers/FrmEntriesListHelper.php:248
 msgid "No spam entries found."
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: End link HTML
-#: classes/helpers/FrmEntriesListHelper.php:244
+#: classes/helpers/FrmEntriesListHelper.php:268
 msgid "No entries match your search. %1$sClear search%2$s"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:295
+#: classes/helpers/FrmEntriesListHelper.php:319
 msgid "Getting spam form submissions?"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:297
+#: classes/helpers/FrmEntriesListHelper.php:321
 msgid "Learn how to prevent them."
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:323
+#: classes/helpers/FrmEntriesListHelper.php:347
 msgid "Filter by form"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:325
+#: classes/helpers/FrmEntriesListHelper.php:349
 #: stripe/helpers/FrmTransLiteListHelper.php:221
 msgid "View all forms"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:326
+#: classes/helpers/FrmEntriesListHelper.php:350
 msgid "Filter"
 msgstr ""
 
 #. translators: %d: Entry id
-#: classes/helpers/FrmEntriesListHelper.php:364
+#: classes/helpers/FrmEntriesListHelper.php:388
 msgid "Entry %d"
 msgstr ""
 
 #. translators: %s: Form name
 #. translators: Form title
-#: classes/helpers/FrmEntriesListHelper.php:385
-#: classes/helpers/FrmFormsListHelper.php:376
+#: classes/helpers/FrmEntriesListHelper.php:409
+#: classes/helpers/FrmFormsListHelper.php:396
 msgid "Select %s"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:474
+#: classes/helpers/FrmEntriesListHelper.php:524
 #: classes/views/frm-entries/sidebar-shared.php:162
 msgid "Not recorded"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:549
+#: classes/helpers/FrmEntriesListHelper.php:601
 #: classes/views/frm-entries/sidebar-shared.php:54
 #: stripe/helpers/FrmTransLiteListHelper.php:422
 #: stripe/helpers/FrmTransLiteListHelper.php:456
@@ -4448,9 +4443,9 @@ msgstr ""
 msgid "View"
 msgstr ""
 
-#: classes/helpers/FrmEntriesListHelper.php:553
-#: classes/helpers/FrmFormsHelper.php:1834
-#: classes/helpers/FrmFormsListHelper.php:189
+#: classes/helpers/FrmEntriesListHelper.php:605
+#: classes/helpers/FrmFormsHelper.php:1877
+#: classes/helpers/FrmFormsListHelper.php:209
 #: classes/views/frm-form-actions/form_action.php:39
 #: stripe/helpers/FrmTransLiteListHelper.php:193
 #: stripe/helpers/FrmTransLiteListHelper.php:463
@@ -4458,12 +4453,11 @@ msgstr ""
 #: stripe/views/subscriptions/show.php:129
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:602
-#: js/formidable_admin.js:11837
 msgid "Delete"
 msgstr ""
 
 #. translators: %1$s: HTML break line, %2$s: HTML bold text
-#: classes/helpers/FrmEntriesListHelper.php:611
+#: classes/helpers/FrmEntriesListHelper.php:663
 msgid "ALL entries in this form will be permanently deleted.%1$sWant to proceed? Type %2$s below."
 msgstr ""
 
@@ -5860,7 +5854,7 @@ msgid "Username"
 msgstr ""
 
 #: classes/helpers/FrmFormEmbedsHelper.php:211
-#: classes/helpers/FrmFormsHelper.php:1695
+#: classes/helpers/FrmFormsHelper.php:1738
 #: js/admin/forms-list.js:234
 #: js/admin/forms-list.js:237
 msgid "(no title)"
@@ -5981,219 +5975,217 @@ msgstr ""
 msgid "Button Hook"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1654
+#: classes/helpers/FrmFormsHelper.php:1697
 msgid "Create Form from Template"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1660
+#: classes/helpers/FrmFormsHelper.php:1703
 #: classes/views/frm-form-actions/form_action.php:34
-#: js/admin/style.js:937
+#: js/admin/style.js:917
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:608
-#: js/formidable_admin.js:11843
 msgid "Duplicate"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1818
+#: classes/helpers/FrmFormsHelper.php:1861
 msgid "Restore from Trash"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1819
-#: classes/helpers/FrmFormsListHelper.php:180
+#: classes/helpers/FrmFormsHelper.php:1862
+#: classes/helpers/FrmFormsListHelper.php:200
 msgid "Restore"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1823
+#: classes/helpers/FrmFormsHelper.php:1866
 msgid "Move Form to Trash"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1824
-#: classes/helpers/FrmFormsHelper.php:1932
-#: classes/helpers/FrmFormsListHelper.php:225
+#: classes/helpers/FrmFormsHelper.php:1867
+#: classes/helpers/FrmFormsHelper.php:1975
+#: classes/helpers/FrmFormsListHelper.php:245
 msgid "Trash"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1828
+#: classes/helpers/FrmFormsHelper.php:1871
 msgid "Do you want to move this form to the trash?"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1833
-#: classes/helpers/FrmFormsListHelper.php:184
+#: classes/helpers/FrmFormsHelper.php:1876
+#: classes/helpers/FrmFormsListHelper.php:204
 msgid "Delete Permanently"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1836
+#: classes/helpers/FrmFormsHelper.php:1879
 msgid "Are you sure you want to delete this form and all its entries?"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1839
+#: classes/helpers/FrmFormsHelper.php:1882
 msgid "This will permanently delete the form and all its entries. This is irreversible. Are you sure you want to continue?"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1854
+#: classes/helpers/FrmFormsHelper.php:1897
 #: classes/models/FrmField.php:148
 #: classes/models/FrmField.php:390
 msgid "Total"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1855
+#: classes/helpers/FrmFormsHelper.php:1898
 msgid "Add this to a read-only field to display the text in bold without a border or background."
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1858
+#: classes/helpers/FrmFormsHelper.php:1901
 msgid "Big Total"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1859
+#: classes/helpers/FrmFormsHelper.php:1902
 msgid "Add this to a read-only field to display the text in large, bold text without a border or background."
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1862
+#: classes/helpers/FrmFormsHelper.php:1905
 msgid "Scroll Box"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1863
+#: classes/helpers/FrmFormsHelper.php:1906
 msgid "If you have many checkbox or radio button options, you may add this class to allow your user to easily scroll through the options. Or add a scrolling area around content in an HTML field."
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1867
+#: classes/helpers/FrmFormsHelper.php:1910
 msgid "Add this to the first field in each row along with a width. ie frm_first frm4"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1869
+#: classes/helpers/FrmFormsHelper.php:1912
 #: classes/helpers/FrmStylesHelper.php:62
 #: classes/views/styles/components/templates/align.php:12
 msgid "Right"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1870
+#: classes/helpers/FrmFormsHelper.php:1913
 msgid "First Grid Row"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1871
+#: classes/helpers/FrmFormsHelper.php:1914
 msgid "Even Grid Row"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1872
+#: classes/helpers/FrmFormsHelper.php:1915
 msgid "Odd Grid Row"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1874
+#: classes/helpers/FrmFormsHelper.php:1917
 msgid "Color Block"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1875
+#: classes/helpers/FrmFormsHelper.php:1918
 msgid "Add a background color to the field or section."
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1878
+#: classes/helpers/FrmFormsHelper.php:1921
 msgid "Capitalize"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1879
+#: classes/helpers/FrmFormsHelper.php:1922
 msgid "Automatically capitalize the first letter in each word."
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:1933
+#: classes/helpers/FrmFormsHelper.php:1976
 msgid "Published"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:2114
+#: classes/helpers/FrmFormsHelper.php:2157
 msgid "Plan required:"
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:2277
+#: classes/helpers/FrmFormsHelper.php:2320
 msgid "Is this intentional?"
 msgstr ""
 
 #. translators: %s: the name of a single parameter in the redirect URL
-#: classes/helpers/FrmFormsHelper.php:2283
+#: classes/helpers/FrmFormsHelper.php:2326
 msgid "The redirect URL is using the parameter \"%s\", which is reserved by WordPress. "
 msgstr ""
 
 #. translators: %s: the names of two or more parameters in the redirect URL, separated by commas
-#: classes/helpers/FrmFormsHelper.php:2289
+#: classes/helpers/FrmFormsHelper.php:2332
 msgid "The redirect URL is using the parameters \"%s\", which are reserved by WordPress. "
 msgstr ""
 
-#: classes/helpers/FrmFormsHelper.php:2422
+#: classes/helpers/FrmFormsHelper.php:2465
 #: classes/views/form-templates/modals/name-your-form-modal.php:35
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:354
-#: js/formidable_admin.js:13407
 msgid "Save"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:24
+#: classes/helpers/FrmFormsListHelper.php:31
 msgid "Forms list"
 msgstr ""
 
 #. translators: %1$s: Start link HTML, %2$s: End link HTML
-#: classes/helpers/FrmFormsListHelper.php:150
+#: classes/helpers/FrmFormsListHelper.php:170
 msgid "No forms match your search. %1$sClear search%2$s"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:160
+#: classes/helpers/FrmFormsListHelper.php:180
 msgid "No forms found in the trash."
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:164
+#: classes/helpers/FrmFormsListHelper.php:184
 msgid "See all forms."
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:170
-#: classes/views/styles/manage.php:71
+#: classes/helpers/FrmFormsListHelper.php:190
+#: classes/views/styles/manage.php:87
 msgid "No Forms Found"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:187
+#: classes/helpers/FrmFormsListHelper.php:207
 #: classes/views/form-templates/template.php:56
 msgid "Move to Trash"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:212
+#: classes/helpers/FrmFormsListHelper.php:232
 msgid "Empty Trash"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:223
+#: classes/helpers/FrmFormsListHelper.php:243
 msgid "My Forms"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:224
+#: classes/helpers/FrmFormsListHelper.php:244
 msgid "Drafts"
 msgstr ""
 
 #. translators: %1$s: Status, %2$s: Number of items
-#: classes/helpers/FrmFormsListHelper.php:248
+#: classes/helpers/FrmFormsListHelper.php:268
 msgid "%1$s <span class=\"count\">(%2$s)</span>"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:358
+#: classes/helpers/FrmFormsListHelper.php:378
 msgid "Saving entries is disabled for this form"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:399
-#: classes/helpers/FrmFormsListHelper.php:504
+#: classes/helpers/FrmFormsListHelper.php:419
+#: classes/helpers/FrmFormsListHelper.php:524
 #: classes/models/FrmField.php:279
 msgid "Embed Form"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:450
+#: classes/helpers/FrmFormsListHelper.php:470
 msgid "Link to list of all views for this form."
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:504
+#: classes/helpers/FrmFormsListHelper.php:524
 #: classes/views/frm-forms/_publish_box.php:55
 msgid "Embed"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:505
+#: classes/helpers/FrmFormsListHelper.php:525
 #: classes/views/frm-forms/_publish_box.php:22
 #: classes/views/frm-settings/email/email-styles.php:64
 msgid "Preview"
 msgstr ""
 
-#: classes/helpers/FrmFormsListHelper.php:575
+#: classes/helpers/FrmFormsListHelper.php:595
 msgid "ALL selected forms and their entries will be permanently deleted. Want to proceed?"
 msgstr ""
 
@@ -6239,64 +6231,65 @@ msgid "Bulk Actions"
 msgstr ""
 
 #: classes/helpers/FrmListHelper.php:468
-#: classes/views/frm-forms/forms-list-settings.php:97
-#: js/admin/style.js:878
+#: classes/views/frm-forms/forms-list-settings.php:101
+#: js/admin/style.js:858
 msgid "Apply"
 msgstr ""
 
 #: classes/helpers/FrmListHelper.php:546
-#: classes/helpers/FrmListHelper.php:1318
+#: classes/helpers/FrmListHelper.php:1322
 msgid "Show more details"
 msgstr ""
 
 #. translators: %s: Number of items
 #: classes/helpers/FrmListHelper.php:657
-#: classes/helpers/FrmListHelper.php:1345
+#: classes/helpers/FrmListHelper.php:1349
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] ""
 msgstr[1] ""
 
 #: classes/helpers/FrmListHelper.php:685
-#: classes/helpers/FrmListHelper.php:689
+#: classes/helpers/FrmListHelper.php:691
 msgid "Current Page"
 msgstr ""
 
 #. translators: %1$s: Current page number, %2$s: Total pages
-#: classes/helpers/FrmListHelper.php:698
+#: classes/helpers/FrmListHelper.php:701
 msgctxt "paging"
 msgid "%1$s of %2$s"
 msgstr ""
 
-#: classes/helpers/FrmListHelper.php:776
+#: classes/helpers/FrmListHelper.php:779
 msgid "First page"
 msgstr ""
 
-#: classes/helpers/FrmListHelper.php:777
+#: classes/helpers/FrmListHelper.php:780
 msgid "Last page"
 msgstr ""
 
-#: classes/helpers/FrmListHelper.php:778
+#: classes/helpers/FrmListHelper.php:781
 msgid "Previous page"
 msgstr ""
 
-#: classes/helpers/FrmListHelper.php:779
+#: classes/helpers/FrmListHelper.php:782
 msgid "Next page"
 msgstr ""
 
-#: classes/helpers/FrmListHelper.php:999
+#: classes/helpers/FrmListHelper.php:1002
+#: classes/helpers/FrmListHelper.php:1083
 #: classes/views/xml/import_form.php:142
 #: classes/views/xml/import_form.php:143
 msgid "Select All"
 msgstr ""
 
 #. translators: Hidden accessibility text.
-#: classes/helpers/FrmListHelper.php:1046
+#: classes/helpers/FrmListHelper.php:1049
 msgid "Sort ascending."
 msgstr ""
 
 #. translators: Hidden accessibility text.
-#: classes/helpers/FrmListHelper.php:1048
+#: classes/helpers/FrmListHelper.php:1051
 msgid "Sort descending."
 msgstr ""
 
@@ -6374,8 +6367,6 @@ msgstr ""
 #: js/formidable_blocks.js:5
 #: js/src/form/views.js:40
 #: js/src/form/views.js:95
-#: js/formidable_blocks.js:1265
-#: js/formidable_blocks.js:1320
 msgid "Formidable Views"
 msgstr ""
 
@@ -6482,7 +6473,7 @@ msgstr ""
 msgid "Placeholder inside the field"
 msgstr ""
 
-#: classes/helpers/FrmStylesHelper.php:1217
+#: classes/helpers/FrmStylesHelper.php:1237
 #: classes/views/styles/_quick-settings.php:16
 msgid "Quick Settings"
 msgstr ""
@@ -6506,6 +6497,22 @@ msgstr ""
 
 #: classes/helpers/FrmStylesPreviewHelper.php:321
 msgid "Changes that you will make to this style will apply to every form using this style."
+msgstr ""
+
+#: classes/helpers/FrmTemplateDependenciesHelper.php:184
+msgid "Install and activate this add-on before importing the template."
+msgstr ""
+
+#: classes/helpers/FrmTemplateDependenciesHelper.php:189
+msgid "Ask an administrator to activate this add-on before importing the template."
+msgstr ""
+
+#: classes/helpers/FrmTemplateDependenciesHelper.php:194
+msgid "A different version of Views is installed. Manage Views on the Add-Ons page, then try again."
+msgstr ""
+
+#: classes/helpers/FrmTemplateDependenciesHelper.php:202
+msgid "This add-on is not available to install. Check your license or install it manually, then try again."
 msgstr ""
 
 #: classes/helpers/FrmTipsHelper.php:63
@@ -6782,7 +6789,7 @@ msgid "Description"
 msgstr ""
 
 #. translators: 1: Field label, 2: Sub field label
-#: classes/models/fields/FrmFieldCombo.php:512
+#: classes/models/fields/FrmFieldCombo.php:527
 msgid "%1$s %2$s"
 msgstr ""
 
@@ -6803,6 +6810,7 @@ msgid "Subfield descriptions are read by screen readers. Enhance accessibility b
 msgstr ""
 
 #: classes/models/fields/FrmFieldNumber.php:94
+#: classes/models/fields/FrmFieldQuantity.php:71
 msgid "Please select a higher number"
 msgstr ""
 
@@ -7084,7 +7092,7 @@ msgstr ""
 #: paypal/controllers/FrmPayPalLiteAppController.php:19
 #: square/controllers/FrmSquareLiteAppController.php:19
 #: stripe/controllers/FrmStrpLiteAppController.php:83
-#: stripe/controllers/FrmTransLiteActionsController.php:735
+#: stripe/controllers/FrmTransLiteActionsController.php:770
 #: stripe/controllers/FrmTransLiteCRUDController.php:34
 #: stripe/views/payments/show.php:27
 msgid "Payment"
@@ -7533,7 +7541,7 @@ msgstr ""
 msgid "The MCP adapter on this site declares create_server() with its arguments in a different order. It declares %2$s where %1$s was expected."
 msgstr ""
 
-#: classes/models/FrmMigrate.php:958
+#: classes/models/FrmMigrate.php:970
 msgid "Sending"
 msgstr ""
 
@@ -7566,14 +7574,11 @@ msgstr ""
 
 #: classes/models/FrmPluginSearch.php:330
 #: classes/views/addons/settings.php:37
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:9
 #: js/formidable_blocks.js:5
-#: js/frm_testing_mode.js:1
+#: js/frm_testing_mode.js:2
 #: js/src/admin/upgrade-popup.js:72
 #: js/src/form/views.js:20
-#: js/formidable_admin.js:6785
-#: js/formidable_blocks.js:1245
-#: js/frm_testing_mode.js:1873
 msgid "Activate"
 msgstr ""
 
@@ -7755,48 +7760,47 @@ msgstr ""
 msgid "New Style"
 msgstr ""
 
-#: classes/models/FrmStyle.php:659
+#: classes/models/FrmStyle.php:660
 msgid "Formidable Style"
 msgstr ""
 
-#: classes/models/FrmStyle.php:939
+#: classes/models/FrmStyle.php:954
 msgid "Thin"
 msgstr ""
 
-#: classes/models/FrmStyle.php:940
+#: classes/models/FrmStyle.php:955
 msgid "Extra Light"
 msgstr ""
 
-#: classes/models/FrmStyle.php:941
+#: classes/models/FrmStyle.php:956
 #: classes/views/frm-fields/back-end/settings.php:418
 msgid "Light"
 msgstr ""
 
-#: classes/models/FrmStyle.php:942
+#: classes/models/FrmStyle.php:957
 #: classes/views/styles/components/templates/field-shape.php:9
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:31
-#: js/formidable-web-components.js:4331
 msgid "Regular"
 msgstr ""
 
-#: classes/models/FrmStyle.php:943
+#: classes/models/FrmStyle.php:958
 msgid "Medium"
 msgstr ""
 
-#: classes/models/FrmStyle.php:944
+#: classes/models/FrmStyle.php:959
 msgid "Semi Bold"
 msgstr ""
 
-#: classes/models/FrmStyle.php:945
+#: classes/models/FrmStyle.php:960
 msgid "Bold"
 msgstr ""
 
-#: classes/models/FrmStyle.php:946
+#: classes/models/FrmStyle.php:961
 msgid "Extra Bold"
 msgstr ""
 
-#: classes/models/FrmStyle.php:947
+#: classes/models/FrmStyle.php:962
 #: paypal/views/settings/button-settings.php:39
 msgid "Black"
 msgstr ""
@@ -7901,7 +7905,11 @@ msgstr ""
 msgid "Unlock all the Powerful Features to Defy the Limits"
 msgstr ""
 
-#: classes/views/dashboard/templates/pro-features-list.php:60
+#: classes/views/dashboard/templates/pro-features-list.php:58
+msgid "5 out of 5 stars"
+msgstr ""
+
+#: classes/views/dashboard/templates/pro-features-list.php:61
 msgid "100% No-Risk, Money Back Guarantee"
 msgstr ""
 
@@ -7923,7 +7931,6 @@ msgstr ""
 #: classes/views/form-templates/modals/create-template-modal.php:69
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:98
-#: js/form-templates.js:4250
 msgid "Create Template"
 msgstr ""
 
@@ -8029,6 +8036,12 @@ msgstr ""
 msgid "View Demo"
 msgstr ""
 
+#. translators: %s: Template name.
+#: classes/views/form-templates/template.php:75
+msgid "Use Template %s"
+msgstr ""
+
+#. translators: %s: Template name.
 #: classes/views/form-templates/template.php:76
 msgid "Use Template"
 msgstr ""
@@ -8591,10 +8604,6 @@ msgstr ""
 msgid "Google Sheets"
 msgstr ""
 
-#: classes/views/frm-form-actions/default_actions.php:254
-msgid "eCommerce"
-msgstr ""
-
 #: classes/views/frm-form-actions/email_action.php:19
 #: classes/views/frm-settings/email/email-styles.php:113
 msgid "Send Email"
@@ -8796,7 +8805,7 @@ msgstr ""
 
 #: classes/views/frm-form-actions/_gated_content_item_row.php:147
 #: classes/views/frm-form-actions/_gated_content_item_row.php:182
-#: js/admin/dom.js:158
+#: js/admin/dom.js:235
 msgid "— Select —"
 msgstr ""
 
@@ -8823,20 +8832,11 @@ msgstr ""
 #: classes/views/frm-form-actions/_gated_content_shortcodes.php:25
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:88
-#: js/formidable_blocks.js:788
 msgid "Shortcode"
 msgstr ""
 
 #: classes/views/frm-form-actions/_gated_content_shortcodes.php:26
 msgid "Output"
-msgstr ""
-
-#: classes/views/frm-form-actions/_gated_content_shortcodes.php:37
-msgid "Copied!"
-msgstr ""
-
-#: classes/views/frm-form-actions/_gated_content_shortcodes.php:38
-msgid "Copy shortcode"
 msgstr ""
 
 #: classes/views/frm-forms/add_field.php:47
@@ -8877,8 +8877,6 @@ msgstr ""
 #: js/addons-page.js:1
 #: js/form-templates.js:1
 #: js/src/core/page-skeleton/elements/emptyStateElement.js:35
-#: js/addons-page.js:2472
-#: js/form-templates.js:2286
 msgid "Empty State"
 msgstr ""
 
@@ -8908,11 +8906,12 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
-#: classes/views/frm-forms/forms-list-settings.php:70
+#: classes/views/frm-forms/forms-list-settings.php:73
+#: classes/views/frm-forms/forms-list-settings.php:81
 msgid "Description Excerpt"
 msgstr ""
 
-#: classes/views/frm-forms/forms-list-settings.php:84
+#: classes/views/frm-forms/forms-list-settings.php:88
 msgid "Items per page"
 msgstr ""
 
@@ -9005,6 +9004,18 @@ msgstr ""
 #. translators: 1: Site name, 2: WordPress
 #: classes/views/frm-forms/preview/footer.php:20
 msgid "%1$s is proudly powered by %2$s"
+msgstr ""
+
+#: classes/views/frm-forms/pro-disabled-notice.php:19
+msgid "Formidable Forms Pro features are turned off because the Pro license on this site is not active. Pro fields in this form, like Dynamic fields, are shown as plain fields until the license is active again."
+msgstr ""
+
+#: classes/views/frm-forms/pro-disabled-notice.php:20
+msgid "Check the license"
+msgstr ""
+
+#: classes/views/frm-forms/pro-disabled-notice.php:22
+msgid "Only users who can manage the license see this message."
 msgstr ""
 
 #: classes/views/frm-forms/settings-advanced.php:7
@@ -9114,7 +9125,6 @@ msgstr ""
 #: classes/widgets/FrmElementorWidget.php:63
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:62
-#: js/formidable_blocks.js:762
 msgid "Options"
 msgstr ""
 
@@ -9225,7 +9235,6 @@ msgstr ""
 #: classes/views/frm-forms/_outline_panel.php:22
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:221
-#: js/formidable_admin.js:4049
 msgid "Loading fields…"
 msgstr ""
 
@@ -9586,7 +9595,6 @@ msgstr ""
 #: classes/views/frm-settings/email/settings.php:54
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:27
-#: js/formidable-web-components.js:4327
 msgid "Small"
 msgstr ""
 
@@ -10193,9 +10201,8 @@ msgid "Get Templates"
 msgstr ""
 
 #: classes/views/shared/info-overlay.php:25
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:203
-#: js/formidable_admin.js:8355
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/modals.js:172
 msgid "Got it!"
 msgstr ""
 
@@ -10444,7 +10451,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:29
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:16
-#: js/formidable-web-components.js:3641
 msgid "Vertical value"
 msgstr ""
 
@@ -10453,7 +10459,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:77
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:17
-#: js/formidable-web-components.js:3642
 msgid "Horizontal value"
 msgstr ""
 
@@ -10462,7 +10467,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:45
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:18
-#: js/formidable-web-components.js:3643
 msgid "Top value"
 msgstr ""
 
@@ -10471,7 +10475,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:61
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:19
-#: js/formidable-web-components.js:3644
 msgid "Bottom value"
 msgstr ""
 
@@ -10480,7 +10483,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:93
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:20
-#: js/formidable-web-components.js:3645
 msgid "Left value"
 msgstr ""
 
@@ -10489,7 +10491,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:109
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:21
-#: js/formidable-web-components.js:3646
 msgid "Right value"
 msgstr ""
 
@@ -10500,7 +10501,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:151
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:24
-#: js/formidable-web-components.js:3649
 msgid "Field value"
 msgstr ""
 
@@ -10509,9 +10509,6 @@ msgstr ""
 #: js/formidable-web-components.js:1
 #: js/src/settings-components/components/slider-component.js:330
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:438
-#: js/formidable-settings-components.js:3040
-#: js/formidable-web-components.js:3276
-#: js/formidable-web-components.js:4063
 msgid "Not set"
 msgstr ""
 
@@ -10560,7 +10557,6 @@ msgstr ""
 #: classes/views/styles/components/templates/slider.php:174
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-range-slider-component/frm-range-slider-component.js:406
-#: js/formidable-web-components.js:4031
 msgid "Value unit"
 msgstr ""
 
@@ -10584,7 +10580,15 @@ msgstr ""
 msgid "Easily change which style your forms are using by making changes below."
 msgstr ""
 
-#: classes/views/styles/manage.php:39
+#: classes/views/styles/manage.php:38
+msgid "default"
+msgstr ""
+
+#: classes/views/styles/manage.php:40
+msgid "Styling disabled"
+msgstr ""
+
+#: classes/views/styles/manage.php:55
 msgid "Assigned Style Templates"
 msgstr ""
 
@@ -10870,14 +10874,6 @@ msgstr ""
 #: classes/views/styles/_general.php:177
 #: classes/views/styles/_quick-settings.php:276
 msgid "Style Class"
-msgstr ""
-
-#: classes/views/styles/_manage-styles-row.php:17
-msgid "default"
-msgstr ""
-
-#: classes/views/styles/_manage-styles-row.php:21
-msgid "Styling disabled"
 msgstr ""
 
 #: classes/views/styles/_quick-settings.php:18
@@ -11262,7 +11258,6 @@ msgstr ""
 #: classes/views/xml/import_form.php:169
 #: js/form-templates.js:1
 #: js/src/form-templates/events/createTemplateListeners.js:79
-#: js/form-templates.js:4361
 msgid "Template"
 msgstr ""
 
@@ -11278,28 +11273,24 @@ msgstr ""
 #: classes/widgets/FrmElementorWidget.php:44
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:43
-#: js/formidable_blocks.js:743
 msgid "Select Form"
 msgstr ""
 
 #: classes/widgets/FrmElementorWidget.php:68
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:66
-#: js/formidable_blocks.js:766
 msgid "Show Form Title"
 msgstr ""
 
 #: classes/widgets/FrmElementorWidget.php:69
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:73
-#: js/formidable_blocks.js:773
 msgid "Show Form Description"
 msgstr ""
 
 #: classes/widgets/FrmElementorWidget.php:70
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:80
-#: js/formidable_blocks.js:780
 msgid "Minimize HTML"
 msgstr ""
 
@@ -11627,7 +11618,6 @@ msgstr ""
 #: paypal/views/settings/button-settings.php:57
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:234
-#: js/formidable-web-components.js:4806
 msgid "Border Radius"
 msgstr ""
 
@@ -11670,7 +11660,7 @@ msgstr ""
 msgid "Please enter a valid credit card"
 msgstr ""
 
-#: square/controllers/FrmSquareLiteActionsController.php:277
+#: square/controllers/FrmSquareLiteActionsController.php:281
 msgid "There was a problem creating the subscription"
 msgstr ""
 
@@ -11742,7 +11732,7 @@ msgstr ""
 msgid "There was an error processing your payment."
 msgstr ""
 
-#: stripe/controllers/FrmTransLiteActionsController.php:749
+#: stripe/controllers/FrmTransLiteActionsController.php:784
 msgid "Payment Method"
 msgstr ""
 
@@ -11879,7 +11869,8 @@ msgstr ""
 
 #: stripe/controllers/FrmTransLiteSubscriptionsController.php:121
 #: stripe/helpers/FrmTransLiteAppHelper.php:111
-#: js/formidable_admin.js:6701
+#: js/formidable_admin.js:4
+#: js/src/admin/template-dependencies.js:282
 msgid "Failed"
 msgstr ""
 
@@ -12294,13 +12285,11 @@ msgstr ""
 
 #: js/addons-page.js:1
 #: js/src/addons-page/ui/showEmptyState.js:29
-#: js/addons-page.js:3153
 msgid "No add-ons found"
 msgstr ""
 
 #: js/addons-page.js:1
 #: js/src/addons-page/ui/showEmptyState.js:30
-#: js/addons-page.js:3154
 msgid "Sorry, we didn't find any add-ons that match your criteria."
 msgstr ""
 
@@ -12414,7 +12403,6 @@ msgstr ""
 #: js/admin/embed.js:355
 #: js/formidable_blocks.js:5
 #: js/src/form/formselect.js:23
-#: js/formidable_blocks.js:682
 msgid "form"
 msgstr ""
 
@@ -12440,7 +12428,6 @@ msgid "Successfully copied embed example"
 msgstr ""
 
 #: js/admin/entries.js:53
-#: js/formidable_admin.js:19127
 msgid "Only 10 columns can be selected at a time."
 msgstr ""
 
@@ -12474,117 +12461,104 @@ msgstr ""
 msgid "Style options for %s"
 msgstr ""
 
-#: js/admin/style.js:878
+#: js/admin/style.js:858
 msgid "Install and apply"
 msgstr ""
 
-#: js/admin/style.js:897
+#: js/admin/style.js:877
 msgid "Reset to Defaults"
 msgstr ""
 
-#: js/admin/style.js:966
+#: js/admin/style.js:946
 msgid "Rename"
 msgstr ""
 
-#: js/admin/style.js:985
-#: js/admin/style.js:1076
+#: js/admin/style.js:965
+#: js/admin/style.js:1056
 msgid "Rename style"
 msgstr ""
 
-#: js/admin/style.js:1114
-#: js/admin/style.js:1131
+#: js/admin/style.js:1094
+#: js/admin/style.js:1111
 msgid "Style has been renamed successfully"
 msgstr ""
 
-#: js/admin/style.js:1190
-#: js/admin/style.js:1217
+#: js/admin/style.js:1170
+#: js/admin/style.js:1197
 msgid "Reset style"
 msgstr ""
 
-#: js/admin/style.js:1201
+#: js/admin/style.js:1181
 msgid "Reset this style back to the default?"
 msgstr ""
 
-#: js/admin/style.js:1263
+#: js/admin/style.js:1243
 msgid "Style has been reset successfully"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/elements/applicationTemplatesElement.js:83
-#: js/form-templates.js:3006
 msgid "Ready Made Solution"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/elements/applicationTemplatesElement.js:91
-#: js/form-templates.js:3014
 msgid "See all applications"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/events/getFreeTemplatesListener.js:96
-#: js/form-templates.js:4520
 msgid "Failed to get templates, please try again later."
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/searchState.js:39
-#: js/form-templates.js:4112
 msgid "Search Result"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:44
-#: js/form-templates.js:4196
 msgid "No templates found"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:45
-#: js/form-templates.js:4197
 msgid "Sorry, we didn't find any templates that match your criteria."
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:49
-#: js/form-templates.js:4201
 msgid "Start from Scratch"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:69
-#: js/form-templates.js:4221
 msgid "No favorites"
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:70
-#: js/form-templates.js:4222
 msgid "You haven't added any templates to your favorites yet."
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:93
-#: js/form-templates.js:4245
 msgid "You currently have no templates."
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:94
-#: js/form-templates.js:4246
 msgid "You haven't created any form templates. Begin now to simplify your workflow and save time."
 msgstr ""
 
 #: js/form-templates.js:1
 #: js/src/form-templates/ui/showEmptyState.js:119
-#: js/form-templates.js:4271
 msgid "No Templates Available"
 msgstr ""
 
 #. translators: %s is the number of extra templates available
 #: js/form-templates.js:4
 #: js/src/form-templates/ui/showEmptyState.js:122
-#: js/form-templates.js:4274
 msgid "Upgrade to PRO for %s+ options or explore Free Templates."
 msgstr ""
 
@@ -12597,7 +12571,6 @@ msgstr ""
 #: js/formidable-web-components.js:1
 #: js/formidable_dashboard.js:1
 #: js/src/components/tabs/class-tabs-navigator.js:45
-#: js/formidable-settings-components.js:3573
 msgid "Filters"
 msgstr ""
 
@@ -12605,227 +12578,298 @@ msgstr ""
 #: js/formidable-web-components.js:1
 #: js/formidable_dashboard.js:1
 #: js/src/components/tabs/class-tabs-navigator.js:45
-#: js/formidable-settings-components.js:3573
 msgid "Sections"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:101
-#: js/formidable-web-components.js:4673
 msgid "Border radius value"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:123
-#: js/formidable-web-components.js:4695
 msgid "Border radius unit"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:165
-#: js/formidable-web-components.js:4737
 msgid "Top border radius"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:180
-#: js/formidable-web-components.js:4752
 msgid "Bottom border radius"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:195
-#: js/formidable-web-components.js:4767
 msgid "Left border radius"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-border-radius-component/frm-border-radius-component.js:211
-#: js/formidable-web-components.js:4783
 msgid "Right border radius"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:35
-#: js/formidable-web-components.js:4335
 msgid "Large"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:39
-#: js/formidable-web-components.js:4339
 msgid "Larger"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:79
-#: js/formidable-web-components.js:4379
 msgid "Font size"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:149
-#: js/formidable-web-components.js:4449
 msgid "Font size value"
 msgstr ""
 
 #: js/formidable-web-components.js:1
 #: js/src/web-components/frm-typography-component/frm-typography-component.js:176
-#: js/formidable-web-components.js:4476
 msgid "Font size unit"
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:2
+#: js/frm_testing_mode.js:2
 #: js/src/admin/addon-state.js:231
-#: js/formidable_admin.js:1743
-#: js/frm_testing_mode.js:1739
 msgid "Great! Everything's ready to go!"
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:2
+#: js/frm_testing_mode.js:2
 #: js/src/admin/addon-state.js:233
-#: js/formidable_admin.js:1745
-#: js/frm_testing_mode.js:1741
 msgid "You just need to refresh the builder so the new field becomes available."
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:2
+#: js/frm_testing_mode.js:2
 #: js/src/admin/addon-state.js:201
-#: js/formidable_admin.js:1713
-#: js/frm_testing_mode.js:1709
 msgid "Not Now"
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/formidable_admin.js:3
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:2
+#: js/frm_testing_mode.js:2
 #: js/src/admin/addon-state.js:175
-#: js/src/admin/admin.js:1705
-#: js/formidable_admin.js:1687
-#: js/formidable_admin.js:17528
-#: js/frm_testing_mode.js:1683
+#: js/src/admin/shared/modals.js:41
 msgid "Save and Reload"
 msgstr ""
 
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/fieldLayout.js:99
-#: js/formidable_admin.js:9895
 msgid "Set Row Layout"
 msgstr ""
 
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/fieldLayout.js:106
-#: js/formidable_admin.js:9902
 msgid "Move Field Group"
 msgstr ""
 
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/settings/validateRangeSettings.js:73
-#: js/formidable_admin.js:6210
 msgid "Minimum value cannot be greater than or equal to maximum value."
 msgstr ""
 
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/settings/validateRangeSettings.js:105
-#: js/formidable_admin.js:6242
 msgid "Step value must be greater than 0."
 msgstr ""
 
-#: js/formidable_admin.js:1
+#: js/formidable_admin.js:2
 #: js/src/admin/settings/validateRangeSettings.js:118
-#: js/formidable_admin.js:6255
 msgid "Step value cannot be greater than the difference between the minimum and maximum values."
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/inbox.js:102
+msgid "Thank you for signing up!"
+msgstr ""
+
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/modals.js:34
+msgid "You are changing the field type. Not all field settings will appear as expected until you reload the page. Would you like to reload the page now?"
+msgstr ""
+
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/modals.js:55
+msgid "Save and Reload?"
+msgstr ""
+
+#: js/formidable_admin.js:2
+#: js/src/admin/shared/templates.js:19
+msgid "Unable to install template"
+msgstr ""
+
+#. translators: %1$s: Add-on name. %2$s: Setup status.
+#: js/formidable_admin.js:4
+#: js/src/admin/template-dependencies.js:235
+msgid "%1$s: %2$s"
+msgstr ""
+
+#: js/formidable_admin.js:4
+#: js/src/admin/template-dependencies.js:239
+msgid "Not available"
+msgstr ""
+
+#: js/formidable_admin.js:4
+#: js/src/admin/template-dependencies.js:241
+msgid "Inactive"
+msgstr ""
+
+#: js/formidable_admin.js:4
+#: js/src/admin/template-dependencies.js:241
+msgid "Not installed"
+msgstr ""
+
+#. translators: %s: Add-on name.
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:286
+msgid "%s:"
+msgstr ""
+
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:254
+msgid "Activating…"
+msgstr ""
+
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:254
+msgid "Installing…"
+msgstr ""
+
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:260
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:269
+msgid "Check your license and plugin permissions, then try again."
+msgstr ""
+
+#: js/formidable_admin.js:6
+#: js/src/admin/template-dependencies.js:273
+msgid "Ready"
+msgstr ""
+
+#. translators: %s: Add-on name.
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:36
+msgid "%s reported success but is still not active. It may need a newer version of Formidable Forms or another plugin. Check the Plugins page for details."
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:43
+msgid "This template uses an add-on that needs setup."
+msgid_plural "This template uses add-ons that need setup."
+msgstr[0] ""
+msgstr[1] ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:62
+msgid "After setup, you can review the remaining add-ons or use the template anyway."
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:80
+msgid "Use Template Anyway"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:103
+msgid "Go to Add-Ons"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:112
+msgid "This template needs %s"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:114
+msgid "This template needs %d add-ons"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:152
+msgid "Setting up add-ons…"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:170
+msgid "Try Again"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:186
+msgid "Activate and Use Template"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:189
+msgid "Install and Use Template"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/src/admin/template-dependencies.js:191
+msgid "Set Up Add-Ons and Use Template"
+msgstr ""
+
+#: js/formidable_admin.js:9
+#: js/frm_testing_mode.js:2
 #: js/src/admin/upgrade-popup.js:71
-#: js/formidable_admin.js:6784
-#: js/frm_testing_mode.js:1872
 msgid "This plugin is not activated. Would you like to activate it now?"
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:9
+#: js/frm_testing_mode.js:2
 #: js/src/admin/upgrade-popup.js:299
-#: js/formidable_admin.js:7012
-#: js/frm_testing_mode.js:2100
 msgid "require an update"
 msgstr ""
 
-#: js/formidable_admin.js:1
-#: js/frm_testing_mode.js:1
+#: js/formidable_admin.js:9
+#: js/frm_testing_mode.js:2
 #: js/src/admin/upgrade-popup.js:310
-#: js/formidable_admin.js:7023
-#: js/frm_testing_mode.js:2111
 msgid "Update Now"
 msgstr ""
 
 #. translators: %s: Form Setting section name (ie Form Permissions, Form Scheduling).
-#: js/formidable_admin.js:3
+#: js/formidable_admin.js:11
 #: js/src/admin/upgradeDialogs.js:72
-#: js/formidable_admin.js:15987
 msgid "%s are not installed"
-msgstr ""
-
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:1686
-#: js/formidable_admin.js:17509
-msgid "You are changing the field type. Not all field settings will appear as expected until you reload the page. Would you like to reload the page now?"
-msgstr ""
-
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:1691
-#: js/formidable_admin.js:17514
-msgid "Save and Reload?"
-msgstr ""
-
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:1944
-#: js/formidable_admin.js:18438
-msgid "Unable to install template"
-msgstr ""
-
-#: js/formidable_admin.js:3
-#: js/src/admin/admin.js:2260
-#: js/formidable_admin.js:19302
-msgid "Thank you for signing up!"
 msgstr ""
 
 #. translators: %s is the name of the item
 #: js/formidable_blocks.js:3
 #: js/src/common/components/itemselect.js:27
-#: js/formidable_blocks.js:597
 msgid "Select a %s"
 msgstr ""
 
 #. translators: %s is the name of the item
 #: js/formidable_blocks.js:5
 #: js/src/common/components/itemselect.js:50
-#: js/formidable_blocks.js:620
 msgid "Currently, there are no %s"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/block.js:73
-#: js/formidable_blocks.js:915
 msgid "Display a Form"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/block.js:77
-#: js/formidable_blocks.js:919
 msgid "contact forms"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/block.js:28
 #: js/src/form/calculator.js:21
-#: js/formidable_blocks.js:870
-#: js/formidable_blocks.js:960
 msgid "This site does not have any forms."
 msgstr ""
 
@@ -12833,63 +12877,51 @@ msgstr ""
 #: js/src/form/calculator.js:32
 #: js/src/form/calculator.js:41
 #: js/src/form/calculator.js:64
-#: js/formidable_blocks.js:971
-#: js/formidable_blocks.js:980
-#: js/formidable_blocks.js:1003
 msgid "Calculator Form"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/calculator.js:65
-#: js/formidable_blocks.js:1004
 msgid "Display a Calculator Form"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/calculator.js:35
-#: js/formidable_blocks.js:974
 msgid "This site does not have any calculator forms."
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/calculator.js:38
-#: js/formidable_blocks.js:977
 msgid "Upgrade Formidable Forms."
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/formselect.js:24
-#: js/formidable_blocks.js:683
 msgid "forms"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/graph.js:25
-#: js/formidable_blocks.js:1117
 msgid "Formidable Chart"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/graph.js:70
-#: js/formidable_blocks.js:1162
 msgid "Display a chart or graph"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/graph.js:45
-#: js/formidable_blocks.js:1137
 msgid "This site does not have Formidable Charts active."
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/graph.js:46
-#: js/formidable_blocks.js:1138
 msgid "Install Formidable Charts"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/graph.js:51
-#: js/formidable_blocks.js:1143
 msgid "This site does not have Formidable Charts installed."
 msgstr ""
 
@@ -12897,164 +12929,135 @@ msgstr ""
 #: js/src/form/graph.js:52
 #: js/src/form/modal.js:50
 #: js/src/form/views.js:69
-#: js/formidable_blocks.js:1064
-#: js/formidable_blocks.js:1144
-#: js/formidable_blocks.js:1294
 msgid "Upgrade Formidable Forms"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/inspector.js:57
-#: js/formidable_blocks.js:757
 msgid "Go to form"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:67
-#: js/formidable_blocks.js:1081
 msgid "Modal"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:68
-#: js/formidable_blocks.js:1082
 msgid "Display a modal"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:19
-#: js/formidable_blocks.js:1033
 msgid "Bootstrap modal popup"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:43
-#: js/formidable_blocks.js:1057
 msgid "This site does not have popup modals active."
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:44
-#: js/formidable_blocks.js:1058
 msgid "Install Formidable Modals"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/modal.js:49
-#: js/formidable_blocks.js:1063
 msgid "This site does not have popup modals."
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/views.js:96
-#: js/formidable_blocks.js:1321
 msgid "Display a Visual View"
 msgstr ""
 
 #: js/formidable_blocks.js:5
 #: js/src/form/views.js:65
 #: js/src/form/views.js:77
-#: js/formidable_blocks.js:1290
-#: js/formidable_blocks.js:1302
 msgid "Effortlessly transform form data into webpages with Views, the only integrated form & application builder."
 msgstr ""
 
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/dragDrop.js:317
-#: js/formidable_admin.js:9277
 msgid "Field Group"
 msgstr ""
 
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:140
-#: js/formidable_admin.js:11378
 msgid "This field type has reached its limit."
 msgstr ""
 
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:602
-#: js/formidable_admin.js:11837
 msgid "Delete Group"
 msgstr ""
 
 #: js/formidable_builder.js:1
 #: js/src/admin/builder/fieldActions.js:608
-#: js/formidable_admin.js:11843
 msgid "Duplicate Group"
 msgstr ""
 
 #. translators: %1$d: Maximum number of fields allowed in a field group.
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldActions.js:253
-#: js/formidable_admin.js:11500
 msgid "You can only have a maximum of %1$d fields in a field group. Delete or move out a field from the group and try again."
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldActions.js:286
-#: js/formidable_admin.js:11533
 msgid "This field could not be duplicated."
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldEditor.js:731
-#: js/formidable_admin.js:18772
 msgid "Please enter a valid number."
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:140
-#: js/formidable_admin.js:13121
 msgid "Row Layout"
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:115
-#: js/formidable_admin.js:13088
 msgid "Custom layout"
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:130
-#: js/formidable_admin.js:13111
 msgid "Break into rows"
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:334
-#: js/formidable_admin.js:13387
 msgid "Enter number of columns for each field"
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:338
-#: js/formidable_admin.js:13391
 msgid "Layouts are based on a 12-column grid system"
 msgstr ""
 
 #: js/formidable_builder.js:3
 #: js/src/admin/builder/fieldGroups.js:746
-#: js/formidable_admin.js:13833
 msgid "Merge into row"
 msgstr ""
 
 #. translators: %1$s: Start span HTML, %2$s: end span HTML
 #: js/formidable_builder.js:5
 #: js/src/admin/builder/fieldLoading.js:204
-#: js/formidable_admin.js:10886
 msgid "Unable to load field."
 msgstr ""
 
 #: js/formidable_builder.js:5
 #: js/src/admin/builder/fieldLoading.js:552
-#: js/formidable_admin.js:11184
 msgid "Some field settings could not be loaded, so the form was not saved. Your changes are still here. Please try saving again."
 msgstr ""
 
 #. translators: %d: The number of fields whose settings could not be loaded.
 #: js/formidable_builder.js:6
 #: js/src/admin/builder/fieldLoading.js:558
-#: js/formidable_admin.js:11190
 msgid "Save anyway? Unsaved changes to %d field whose settings could not be loaded will be lost."
 msgid_plural "Save anyway? Unsaved changes to %d fields whose settings could not be loaded will be lost."
 msgstr[0] ""
@@ -13062,21 +13065,18 @@ msgstr[1] ""
 
 #: js/formidable_builder.js:6
 #: js/src/admin/builder/fieldLoading.js:528
-#: js/formidable_admin.js:11160
 msgid "The form could not be saved. Please try again."
 msgstr ""
 
 #. translators: %1$s: Number of fields that are selected to be deleted.
 #: js/formidable_builder.js:8
-#: js/src/admin/builder/fieldOptions.js:806
-#: js/formidable_admin.js:12863
+#: js/src/admin/builder/fieldOptions.js:811
 msgid "Are you sure you want to delete these %1$s selected field(s)?"
 msgstr ""
 
 #. translators: %s: The detected option value.
 #: js/formidable_builder.js:10
 #: js/src/admin/builder/fieldPreview.js:788
-#: js/formidable_admin.js:15313
 msgid "Duplicate option value \"%s\" detected"
 msgstr ""
 
@@ -13089,24 +13089,17 @@ msgstr ""
 #. translators: %s: Field ID.
 #: js/formidable_builder.js:12
 #: js/src/admin/formOutline.js:120
-#: js/formidable_admin.js:4003
 msgid "Untitled field (%s)"
 msgstr ""
 
 #: js/formidable_builder.js:12
 #: js/src/admin/formOutline.js:152
-#: js/formidable_admin.js:4032
-#: js/formidable_admin.js:4081
 msgid "Page %d"
 msgstr ""
 
 #. translators: %d: Number of fields on the page or in the section
-#. translators: %d: Number of fields in the section
-#. translators: %d: Number of fields on the page
 #: js/formidable_builder.js:14
 #: js/src/admin/formOutline.js:176
-#: js/formidable_admin.js:4069
-#: js/formidable_admin.js:4164
 msgid "%d field"
 msgid_plural "%d fields"
 msgstr[0] ""
@@ -13115,7 +13108,6 @@ msgstr[1] ""
 #. translators: %s: The search text
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:212
-#: js/formidable_admin.js:4201
 msgid "No results for “%s”"
 msgstr ""
 
@@ -13131,19 +13123,16 @@ msgstr ""
 
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:217
-#: js/formidable_admin.js:4204
 msgid "No fields yet"
 msgstr ""
 
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:218
-#: js/formidable_admin.js:4205
 msgid "Fields you add to this form will show up here, so you can jump to any of them."
 msgstr ""
 
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:236
-#: js/formidable_admin.js:4217
 msgid "%d matching result found."
 msgid_plural "%d matching results found."
 msgstr[0] ""
@@ -13151,13 +13140,11 @@ msgstr[1] ""
 
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:233
-#: js/formidable_admin.js:4212
 msgid "No pages or fields found."
 msgstr ""
 
 #: js/formidable_builder.js:16
 #: js/src/admin/formOutline.js:229
-#: js/formidable_admin.js:4208
 msgid "%d page"
 msgid_plural "%d pages"
 msgstr[0] ""
@@ -13178,7 +13165,6 @@ msgstr ""
 #. translators: %s: Option group name.
 #: js/formidable_builder.js:20
 #: js/src/admin/optionGroups.js:222
-#: js/formidable_admin.js:5264
 msgid "Remove group %s"
 msgstr ""
 
@@ -13194,20 +13180,17 @@ msgstr ""
 
 #: js/formidable_builder.js:20
 #: js/src/admin/optionGroups.js:314
-#: js/formidable_admin.js:5341
 msgid "Option groups"
 msgstr ""
 
 #: js/formidable_builder.js:20
 #: js/src/admin/optionGroups.js:338
-#: js/formidable_admin.js:5365
 msgid "Add Group"
 msgstr ""
 
 #. translators: %d: Group number.
 #: js/formidable_builder.js:21
 #: js/src/admin/optionGroups.js:358
-#: js/formidable_admin.js:5385
 msgid "Group %d"
 msgstr ""
 
@@ -13241,19 +13224,16 @@ msgstr ""
 
 #: js/src/welcome-tour/elements/beginTourModalElement.js:32
 #: js/welcome-tour.js:1
-#: js/welcome-tour.js:2430
 msgid "Get Started with Formidable Forms"
 msgstr ""
 
 #: js/src/welcome-tour/elements/beginTourModalElement.js:35
 #: js/welcome-tour.js:1
-#: js/welcome-tour.js:2433
 msgid "Here's a quick checklist to help you set up and explore the key features of the plugin, so you can start building powerful forms in no time."
 msgstr ""
 
 #: js/src/welcome-tour/elements/beginTourModalElement.js:42
 #: js/welcome-tour.js:1
-#: js/welcome-tour.js:2440
 msgid "Begin Tour"
 msgstr ""
 
@@ -13307,112 +13287,4 @@ msgstr ""
 
 #: square/js/action.js:161
 msgid "Every Two Years"
-msgstr ""
-
-#: js/formidable_admin.js:4202
-msgid "Try a page, section or field name."
-msgstr ""
-
-#: js/formidable_admin.js:4216
-msgid "Showing up to %d matching fields."
-msgstr ""
-
-#: js/formidable_admin.js:5251
-msgid "Group name"
-msgstr ""
-
-#: js/formidable_admin.js:5261
-msgid "Remove group. Its options move to the group above."
-msgstr ""
-
-#: js/formidable_admin.js:5673
-msgid "To group options, add a line like \"## Fruits\" before them. A line with only \"##\" ends the group."
-msgstr ""
-
-#: js/formidable_admin.js:6476
-msgid "This template uses an add-on that needs setup."
-msgid_plural "This template uses add-ons that need setup."
-msgstr[0] ""
-msgstr[1] ""
-
-#: js/formidable_admin.js:6495
-msgid "After setup, you can review the remaining add-ons or use the template anyway."
-msgstr ""
-
-#: js/formidable_admin.js:6513
-msgid "Use template anyway"
-msgstr ""
-
-#: js/formidable_admin.js:6536
-msgid "Go to add-ons"
-msgstr ""
-
-#: js/formidable_admin.js:6545
-msgid "This template needs %s"
-msgstr ""
-
-#: js/formidable_admin.js:6547
-msgid "This template needs %d add-ons"
-msgstr ""
-
-#: js/formidable_admin.js:6574
-msgid "Setting up add-ons…"
-msgstr ""
-
-#: js/formidable_admin.js:6592
-msgid "Try again"
-msgstr ""
-
-#: js/formidable_admin.js:6608
-msgid "Activate and use template"
-msgstr ""
-
-#: js/formidable_admin.js:6611
-msgid "Install and use template"
-msgstr ""
-
-#: js/formidable_admin.js:6613
-msgid "Set up add-ons and use template"
-msgstr ""
-
-#. translators: %1$s: Add-on name. %2$s: Setup status.
-#: js/formidable_admin.js:6654
-msgid "%1$s: %2$s"
-msgstr ""
-
-#: js/formidable_admin.js:6658
-msgid "Not available"
-msgstr ""
-
-#: js/formidable_admin.js:6660
-msgid "Inactive"
-msgstr ""
-
-#: js/formidable_admin.js:6660
-msgid "Not installed"
-msgstr ""
-
-#: js/formidable_admin.js:6673
-msgid "Activating…"
-msgstr ""
-
-#: js/formidable_admin.js:6673
-msgid "Installing…"
-msgstr ""
-
-#: js/formidable_admin.js:6679
-msgid "Something went wrong. Please try again."
-msgstr ""
-
-#: js/formidable_admin.js:6688
-msgid "Check your license and plugin permissions, then try again."
-msgstr ""
-
-#: js/formidable_admin.js:6692
-msgid "Ready"
-msgstr ""
-
-#. translators: %s: Add-on name.
-#: js/formidable_admin.js:6705
-msgid "%s:"
 msgstr ""

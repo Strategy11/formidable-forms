@@ -13,7 +13,7 @@ class FrmAddonsController {
 	/**
 	 * How long, in seconds, a Connect token can be used after it is made.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @var int
 	 */
@@ -32,7 +32,7 @@ class FrmAddonsController {
 	/**
 	 * A license key sent with a Connect install, used to look up the Pro download before the license is saved.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @var string
 	 */
@@ -1372,7 +1372,7 @@ class FrmAddonsController {
 	 * Map a Views plugin version to its catalog product slug.
 	 * Both Legacy Views and Visual Views ship in the same plugin file, so the version tells them apart.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $version The Views plugin version.
 	 *
@@ -1573,7 +1573,7 @@ class FrmAddonsController {
 	 * Checks if an addon download url is allowed.
 	 *
 	 * @since 6.2
-	 * @since x.x A zip in our bucket is only allowed when it is the current version in our API or update data.
+	 * @since 7.3 A zip in our bucket is only allowed when it is the current version in our API or update data.
 	 *
 	 * @param string $download_url
 	 *
@@ -1592,7 +1592,7 @@ class FrmAddonsController {
 	 * in the add-on API data or the plugin update data. The listed URL is returned, so the
 	 * download uses the signed URL from our own data and not the one that was posted.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $download_url The requested download URL.
 	 *
@@ -1628,7 +1628,7 @@ class FrmAddonsController {
 	 * These come from the add-on API data, for the saved license and any license sent
 	 * with a Connect install, and from the packages in the update_plugins transient.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return string[]
 	 */
@@ -1670,7 +1670,7 @@ class FrmAddonsController {
 	/**
 	 * Remove the query string and fragment from a URL, leaving the file it points to.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $url The URL.
 	 *
@@ -1934,7 +1934,7 @@ class FrmAddonsController {
 	 *
 	 * A token saved without a creation time (one from before it expired) counts as expired.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param int $min_time_left Seconds the token must have left to count as usable. Default 0.
 	 *
@@ -1948,7 +1948,7 @@ class FrmAddonsController {
 	/**
 	 * Remove the saved Connect token and the details stored with it.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */

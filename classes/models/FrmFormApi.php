@@ -149,7 +149,7 @@ class FrmFormApi {
 	/**
 	 * Read a Connect license's feed without storing a new option for a one-time key.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return array
 	 */

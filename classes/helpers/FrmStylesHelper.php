@@ -606,7 +606,7 @@ class FrmStylesHelper {
 		 * Not applied when a subset of keys is requested. Returned values that are blank, not scalar,
 		 * or contain invalid CSS substrings are dropped.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param array<string,string> $values   CSS variable names without leading dashes and CSS-safe values.
 		 * @param array                $settings Style settings.

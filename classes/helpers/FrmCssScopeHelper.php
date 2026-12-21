@@ -187,7 +187,7 @@ class FrmCssScopeHelper {
 	/**
 	 * Remove CSS comments. A comment marker inside a quoted string, as in a "content" value, is part of the string and is kept.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $css The CSS.
 	 *
@@ -201,7 +201,7 @@ class FrmCssScopeHelper {
 	 * Find where an at-rule prelude ends: the "{" that opens its block, or the ";" that ends a statement
 	 * at-rule like "@import url(x.css);". Characters inside quotes or parentheses are skipped.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $css   The CSS.
 	 * @param int    $start The position of the "@".
@@ -250,7 +250,7 @@ class FrmCssScopeHelper {
 	 * Check if an at-rule holds declarations or descriptors instead of style rules, like
 	 * "@font-face" or "@page". Its block has no selectors to scope, so it is kept as it is.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $rule The at-rule prelude, like "@font-face" or "@media (max-width: 600px)".
 	 *
@@ -425,7 +425,7 @@ class FrmCssScopeHelper {
 	 * Split a selector at its first whitespace outside parentheses, brackets and quotes, so a
 	 * selector like ":is(.a, .b) .c" keeps ":is(.a, .b)" together.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $selector The CSS selector.
 	 *

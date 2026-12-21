@@ -984,7 +984,7 @@ class FrmStylesController {
 	 * The styler scopes Custom CSS when a style is saved, but a style saved another way, like the
 	 * update-style ability, keeps the CSS as it was sent. Scoping CSS that is already scoped changes nothing.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $css      The style's Custom CSS.
 	 * @param array  $settings The style settings, with the style_class from FrmStylesHelper::get_settings_for_output().

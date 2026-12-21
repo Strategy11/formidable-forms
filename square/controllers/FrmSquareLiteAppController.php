@@ -330,7 +330,7 @@ class FrmSquareLiteAppController {
 	 * filter. FrmAddressesController::get_country_code only knows the English names,
 	 * so the translated names and codes are matched here too.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param mixed $country The posted country value.
 	 *

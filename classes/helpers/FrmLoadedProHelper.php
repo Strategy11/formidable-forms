@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * License, update and version checks have to work while Pro is not authorized, so they keep
  * using is_callable() and class_exists() directly.
  *
- * @since x.x
+ * @since 7.3
  */
 class FrmLoadedProHelper {
 
@@ -21,7 +21,7 @@ class FrmLoadedProHelper {
 	 * Whether each form has a field type that is shown differently without Pro, by form ID.
 	 * A page can show the same form more than once, so each form is only checked once.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @var array<int, bool>
 	 */
@@ -30,7 +30,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check if a Pro function can be used.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array|string $pro_callable The Pro function, such as 'FrmProFormState::get_from_request'.
 	 *
@@ -47,7 +47,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check if a Pro class can be used.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $pro_class The Pro class name, such as 'FrmProEntriesHelper'.
 	 *
@@ -64,7 +64,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check if the Views add-on is installed and loaded through Pro.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return bool
 	 */
@@ -79,7 +79,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check if Pro is active but did not load because its license is not authorized.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return bool
 	 */
@@ -97,7 +97,7 @@ class FrmLoadedProHelper {
 	 * Tell a user who can manage the license that this form's Pro fields are turned off.
 	 * Without Pro, fields like Dynamic fields are shown as plain text inputs.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param stdClass $form The form being shown.
 	 *
@@ -124,7 +124,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check if a form, or a repeater in it, has a field type that is shown differently without Pro.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param int $form_id The form ID.
 	 *
@@ -141,7 +141,7 @@ class FrmLoadedProHelper {
 	/**
 	 * Check the fields of a form and of its repeaters for a field type that is shown differently without Pro.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param int $form_id The form ID.
 	 *

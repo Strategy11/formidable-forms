@@ -402,7 +402,7 @@ class FrmAbilitiesStylesController {
 	 *
 	 * Public because Pro's create-style ability scopes the same way.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array  $post_content The style settings.
 	 * @param string $post_name    The style's post_name, which names its frm_style_ class.
