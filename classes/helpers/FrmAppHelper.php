@@ -1638,8 +1638,8 @@ class FrmAppHelper {
 
 		$hook = is_admin() ? 'admin_footer' : 'wp_footer';
 
-		if ( ! did_action( $hook ) && ! has_action( $hook, array( __CLASS__, 'include_svg' ) ) ) {
-			add_action( $hook, array( __CLASS__, 'include_svg' ) );
+		if ( ! did_action( $hook ) && ! has_action( $hook, array( self::class, 'include_svg' ) ) ) {
+			add_action( $hook, array( self::class, 'include_svg' ) );
 		}
 	}
 
