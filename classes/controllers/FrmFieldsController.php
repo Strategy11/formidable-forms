@@ -585,6 +585,11 @@ class FrmFieldsController {
 
 		$opts = FrmOptionGroupsController::bulk_edit_options( $opts, $field );
 
+		if ( ! $opts ) {
+			// Nothing usable was entered, so keep the options the field already has rather than leave it with none or with one blank option.
+			$opts = self::get_saved_bulk_edit_opts( $field );
+		}
+
 		// Keep other options after bulk update.
 		if ( ! empty( $field['field_options']['other'] ) ) {
 			$other_array = array();
@@ -619,8 +624,8 @@ class FrmFieldsController {
 	 * single-select dropdown): as the first row it is the browser's default
 	 * selection anyway, and it is the usual "please choose" row.
 	 *
-	 * An all-blank textarea leaves one blank option, so the field is never left
-	 * with none.
+	 * An all-blank textarea returns no options, and import_options() then keeps
+	 * the field's saved options.
 	 *
 	 * @since x.x
 	 *
@@ -647,11 +652,11 @@ class FrmFieldsController {
 			)
 		);
 
-		if ( $keep_leading_blank ) {
+		if ( $opts && $keep_leading_blank ) {
 			array_unshift( $opts, '' );
 		}
 
-		return $opts ? $opts : array( '' );
+		return $opts;
 	}
 
 	/**
@@ -664,7 +669,8 @@ class FrmFieldsController {
 	 *
 	 * The first row is kept when $keep_leading_blank is true and its value is
 	 * blank, whatever its label ("Select|", "|"), for the reason given on
-	 * parse_bulk_edit_opts().
+	 * parse_bulk_edit_opts(). When no row with a value is left, no options are
+	 * returned, and import_options() then keeps the field's saved options.
 	 *
 	 * @since x.x
 	 *
@@ -687,6 +693,35 @@ class FrmFieldsController {
 				ARRAY_FILTER_USE_BOTH
 			)
 		);
+
+		foreach ( $opts as $opt ) {
+			if ( '' !== ( is_array( $opt ) ? $opt['value'] : $opt ) ) {
+				return $opts;
+			}
+		}
+
+		return array();
+	}
+
+	/**
+	 * Gets the field's current options, without any "Other" option, for a
+	 * Bulk Edit Options save that leaves nothing usable. The "Other" options
+	 * are merged back in import_options().
+	 *
+	 * @since x.x
+	 *
+	 * @param array $field Field settings from FrmFieldsHelper::setup_edit_vars().
+	 *
+	 * @return array
+	 */
+	private static function get_saved_bulk_edit_opts( $field ) {
+		$opts = array();
+
+		foreach ( (array) $field['options'] as $opt_key => $opt ) {
+			if ( ! FrmFieldsHelper::is_other_opt( $opt_key ) ) {
+				$opts[ $opt_key ] = $opt;
+			}
+		}
 
 		return $opts ? $opts : array( '' );
 	}

@@ -417,10 +417,12 @@ class test_FrmFieldsController extends FrmUnitTest {
 		$this->assertSame( array( 'One', 'Two' ), $opts );
 	}
 
-	public function test_parse_bulk_edit_opts_wholly_blank_keeps_one_blank_option() {
-		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( "\n\n", false ) );
-		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( "\n\n", true ) );
-		$this->assertSame( array( '' ), $this->parse_bulk_edit_opts( '', false ) );
+	public function test_parse_bulk_edit_opts_wholly_blank_returns_no_options() {
+		// import_options() keeps the saved options when nothing usable is entered.
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( "\n\n", false ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( "\n \n", true ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( '', false ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( '', true ) );
 	}
 
 	/**
@@ -548,17 +550,17 @@ class test_FrmFieldsController extends FrmUnitTest {
 		$this->assertSame( array( $yes ), $opts );
 	}
 
-	public function test_remove_blank_separated_values_wholly_blank_keeps_one_blank_option() {
-		$opts = $this->remove_blank_separated_values(
+	public function test_remove_blank_separated_values_wholly_blank_returns_no_options() {
+		$blank = array(
 			array(
-				array(
-					'label' => 'Blank',
-					'value' => '',
-				),
-			)
+				'label' => 'Blank',
+				'value' => '',
+			),
 		);
 
-		$this->assertSame( array( '' ), $opts );
+		$this->assertSame( array(), $this->remove_blank_separated_values( $blank ) );
+		// A kept leading "Select|" row on its own is not an option to choose.
+		$this->assertSame( array(), $this->remove_blank_separated_values( $blank, true ) );
 	}
 
 	/**

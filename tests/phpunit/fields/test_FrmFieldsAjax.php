@@ -354,17 +354,68 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $field->id, "Select|\nOne|1\nTwo|2", 'true' ) );
 	}
 
-	public function test_import_options_all_blank_textarea_keeps_one_blank_option() {
-		foreach ( array( 'radio', 'select' ) as $type ) {
+	public function test_import_options_all_blank_textarea_keeps_saved_options() {
+		$saved = array(
+			array(
+				'label' => 'Alpha',
+				'value' => 'a',
+			),
+			array(
+				'label' => 'Beta',
+				'value' => 'b',
+			),
+		);
+
+		foreach ( array( 'radio', 'checkbox', 'select' ) as $type ) {
 			$field = $this->factory->field->create_and_get(
 				array(
 					'form_id' => $this->form_id,
 					'type'    => $type,
+					'options' => $saved,
 				)
 			);
 
-			$this->assertSame( array( '' ), $this->import_options_labels( $field->id, "\n \n", 'false' ), $type );
+			foreach ( array( '', "\n", "\n \n" ) as $opts ) {
+				$this->assertSame( array( 'Alpha', 'Beta' ), $this->import_options_labels( $field->id, $opts, 'false' ), $type );
+			}
+
+			// Separate values with no value on any row, including a lone "Select|" first row on a dropdown.
+			foreach ( array( '|', "Select|\nMaybe|", "\n|\n" ) as $opts ) {
+				$this->assertSame( array( 'Alpha', 'Beta' ), $this->import_options_labels( $field->id, $opts, 'true' ), $type );
+			}
 		}
+	}
+
+	public function test_import_options_all_blank_textarea_keeps_saved_options_and_other_option() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'checkbox',
+				'field_options' => array( 'other' => '1' ),
+				'options'       => array(
+					array(
+						'label' => 'Existing',
+						'value' => 'existing-value',
+					),
+					'other_1' => 'Other',
+				),
+			)
+		);
+
+		// The "Other" option renders through a Pro-only view, so only "Existing" is listed here, and not twice.
+		$this->assertSame( array( 'Existing' ), $this->import_options_labels( $field->id, "\n", 'false' ) );
+	}
+
+	public function test_import_options_all_blank_textarea_without_saved_options_keeps_one_blank_option() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
+				'options' => array(),
+			)
+		);
+
+		$this->assertSame( array( '' ), $this->import_options_labels( $field->id, "\n \n", 'false' ) );
 	}
 
 	/**
