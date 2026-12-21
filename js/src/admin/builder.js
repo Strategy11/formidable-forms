@@ -1,7 +1,11 @@
+const { initBuilderPreviewSync } = require( './builderPreviewSync' );
+const { getSettingKey } = require( './livePreview' );
+const { createFieldReadiness, getFieldPreviewBody } = require( './fieldReadiness' );
+const { createRefreshFieldPreview } = require( './refreshFieldPreview' );
 const { setupOptionGroups, refreshOptionGroups } = require( './optionGroups' );
 const { updateAddressPreview } = require( './fieldPreview' );
 const { renderFieldPreviewNow, forgetFieldPreview, setInitialFieldPreviews } = require( './fieldPreviewQueue' );
-const { forgetFieldSettings, materializeFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
+const { forgetFieldSettings, materializeFieldSettings, materializeLogicFieldSettings, materializeAllFieldSettings } = require( './deferredFieldSettings' );
 const { whenFieldSettingsLoaded, queueFieldSettings, isFieldSettingsPending, requestFieldSettingsNow, cancelFieldSettings } = require( './fieldSettingsLoader' );
 const { hydrateFieldPreviews, hasSavedLogic } = require( './fieldPreviews' );
 const { initFormOutline } = require( './formOutline' );
@@ -28,7 +32,6 @@ function createBuilder( shared ) {
 		popAllProductFields,
 		removeImageFromOption,
 		renumberPageBreaks,
-		toggleSectionHolder,
 		updateShortcodesPopupPosition,
 		usingSeparateValues,
 	} = shared;
@@ -83,7 +86,49 @@ function createBuilder( shared ) {
 		}
 	}
 
+	const fieldReadiness = createFieldReadiness( { ensureFieldSettings: shared.ensureFieldSettings } );
+	const refreshFieldPreview = createRefreshFieldPreview( { getFieldPreviewBody } );
+	function requestNewField( fieldType, { fieldOptions = {}, sectionId = 0, hasBreak = 0, formId = '' } = {} ) {
+		let targetFormId = formId;
+		if ( ! targetFormId ) {
+			// A repeater's list item holds its child form ID.
+			targetFormId = sectionId ? document.getElementById( `frm_field_id_${ sectionId }` )?.dataset.formid : '';
+			targetFormId = targetFormId || builder.state.thisFormId;
+		}
+
+		return new Promise( ( resolve, reject ) => {
+			jQuery.ajax( {
+				type: 'POST',
+				url: ajaxurl,
+				data: {
+					...builder.dragDrop.getInsertNewFieldArgs( fieldType, sectionId, targetFormId, hasBreak ? 1 : 0 ),
+					field_options: fieldOptions,
+				},
+				success: resolve,
+				error: ( xhr, status, error ) => reject( new Error( `Failed to insert field: ${ fieldType } ${ error || status }` ) ),
+			} );
+		} );
+	}
 	return {
+		getSettingKey,
+		getFieldPreviewBody,
+		requestNewField,
+		refreshFieldPreview,
+		onFieldSettingsReady: fieldReadiness.onFieldSettingsReady,
+		onFieldPreviewReady: fieldReadiness.onFieldPreviewReady,
+		whenFieldSettingsReady: fieldReadiness.whenFieldSettingsReady,
+		toggleValidationBox: builder.fieldOptions.toggleValidationBox,
+		toggleMultiSelect: builder.fieldOptions.toggleMultiSelect,
+		fieldsInSection: builder.fieldPreview.fieldsInSection,
+		materializeAllFieldSettings() {
+			materializeAllFieldSettings( shared.prepareLoadedFieldMarkup );
+		},
+		materializeLogicFieldSettings( fieldId ) {
+			materializeLogicFieldSettings( fieldId, shared.prepareLoadedFieldMarkup );
+		},
+		liveChanges( input ) {
+			builder.fieldOptions.liveChanges.call( input?.nodeType ? input : this );
+		},
 
 		buildInit() {
 			// Listen on the list rather than on the rows. Most of a form's fields arrive over ajax
@@ -161,56 +206,30 @@ function createBuilder( shared ) {
 			renumberPageBreaks();
 
 			const $builderForm = jQuery( builderForm );
-			const builderArea = builder.state.formEditorContainer;
 
-			// Formidable Pro can take over adding a condition row itself (see its builder.js) once
-			// it no longer needs this fallback for sites running an older, incompatible Pro version.
-			// Checked at click time, not here at setup time, since Pro's script may not have run yet.
-			$builderForm.on( 'click', '.frm_add_logic_row', function() {
-				if ( wp.hooks.applyFilters( 'frm_should_add_logic_row_in_lite', true ) ) {
-					return builder.conditionalLogic.addFieldLogicRow.call( this );
-				}
-			} );
-
-			$builderForm.on( 'click', '.frm_add_watch_lookup_row', builder.conditionalLogic.addWatchLookupRow );
-			$builderForm.on( 'change', '.frm_get_values_form', builder.conditionalLogic.updateGetValueFieldSelection );
-			$builderForm.on( 'change', '.frm_logic_field_opts', builder.fieldPreview.getFieldValues );
 			$builderForm.on( 'frm-multiselect-changed', 'select[name^="field_options[admin_only_"]', adjustVisibilityValuesForEveryoneValues );
 
 			jQuery( document.getElementById( 'frm-insert-fields' ) ).on( 'click', '.frm_add_field', builder.fieldActions.addFieldClick );
 			$newFields.on( 'click', '.frm_clone_field', builder.fieldActions.duplicateField );
-			$builderForm.on( 'blur', 'input[id^="frm_calc"]', builder.fieldOptions.checkCalculationCreatedByUser );
 			$builderForm.on( 'change', 'input.frm_format_opt, input.frm_max_length_opt', builder.fieldOptions.toggleInvalidMsg );
-			$builderForm.on( 'change click', '[data-changeme]', builder.fieldOptions.liveChanges );
-			const previewInputHandlers = new WeakMap();
+			$builderForm.on( 'change', '[data-changeme]', builder.fieldOptions.liveChanges );
+			const debouncedLiveChanges = frmDom.util.debounceByKey( input => builder.fieldOptions.liveChanges.call( input ), 100 );
 			builderForm.addEventListener( 'input', event => {
 				const input = event.target;
 				if ( input.matches( '[data-changeme]' ) ) {
-					if ( ! previewInputHandlers.has( input ) ) {
-						previewInputHandlers.set( input, builder.fieldEditor.debounce( builder.fieldOptions.liveChanges ) );
-					}
-					previewInputHandlers.get( input ).call( input );
+					debouncedLiveChanges( input );
 					fieldUpdated();
 				}
 			} );
+			// The change handler applies the final value. A preview update still waiting from typing
+			// must not run after it, or it would undo anything a change listener did to the preview.
+			builderForm.addEventListener( 'change', event => debouncedLiveChanges.cancel( event.target ), true );
 			frmDom.util.documentOn( 'change', '.frm-single-settings select[id^="address_type_"]', function() {
 				updateAddressPreview( this, builder.fieldOptions.liveChanges );
 			} );
 			$builderForm.on( 'click', 'input.frm_req_field', builder.fieldOptions.markRequired );
 			$builderForm.on( 'click', '.frm_mark_unique', builder.fieldOptions.markUnique );
 
-			$builderForm.on( 'change', '.frm_repeat_format', builder.fieldPreview.toggleRepeatButtons );
-			$builderForm.on( 'change', '.frm_repeat_limit', builder.fieldPreview.checkRepeatLimit );
-			$builderForm.on( 'change', '.frm_js_checkbox_limit', builder.fieldPreview.checkCheckboxSelectionsLimit );
-			$builderForm.on( 'input', 'input[name^="field_options[add_label_"]', function() {
-				builder.fieldPreview.updateRepeatText( this, 'add' );
-			} );
-			$builderForm.on( 'input', 'input[name^="field_options[remove_label_"]', function() {
-				builder.fieldPreview.updateRepeatText( this, 'remove' );
-			} );
-			$builderForm.on( 'change', 'select[name^="field_options[data_type_"]', builder.conditionalLogic.maybeClearWatchFields );
-			jQuery( builderArea ).on( 'click', '.frm-collapse-page', builder.fieldPreview.maybeCollapsePage );
-			jQuery( builderArea ).on( 'click', '.frm-collapse-section', builder.fieldPreview.maybeCollapseSection );
 			$builderForm.on( 'click', '.frm-single-settings h3, .frm-single-settings h4.frm-collapsible', builder.fieldPreview.maybeCollapseSettings );
 			$builderForm.on( 'keydown', '.frm-single-settings h3, .frm-single-settings h4.frm-collapsible', function( event ) {
 				// If so, only proceed if the key pressed was 'Enter' or 'Space'
@@ -219,8 +238,6 @@ function createBuilder( shared ) {
 					builder.fieldPreview.maybeCollapseSettings.call( this, event );
 				}
 			} );
-
-			jQuery( builderArea ).on( 'show.bs.dropdown hide.bs.dropdown', builder.fieldActions.changeSectionStyle );
 
 			$builderForm.on( 'change', '.frm_toggle_sep_values', builder.fieldOptions.toggleSepValues );
 			$builderForm.on( 'change', '.frm_toggle_image_options', builder.fieldOptions.toggleImageOptions );
@@ -260,16 +277,11 @@ function createBuilder( shared ) {
 			$builderForm.on( 'click', '.frm_add_opt', builder.fieldOptions.addFieldOption );
 			$builderForm.on( 'change', '.frm_single_option input', builder.fieldPreview.resetOptOnChange );
 			$builderForm.on( 'change', '.frm_image_id', builder.fieldPreview.resetOptOnChange );
-			$builderForm.on( 'change', '.frm_toggle_mult_sel', builder.fieldOptions.toggleMultSel );
 
 			$newFields.on( 'click', '.frm_primary_label', builder.fieldPreview.clickLabel );
 			$newFields.on( 'click', '.frm_description', builder.fieldPreview.clickDescription );
 			$newFields.on( 'click', 'li.ui-state-default:not(.frm_noallow)', builder.fieldPreview.clickVis );
 			$newFields.on( 'dblclick', 'li.ui-state-default', builder.fieldPreview.openAdvanced );
-			$builderForm.on( 'change', '.frm_tax_form_select', builder.fieldPreview.toggleFormTax );
-			$builderForm.on( 'change', 'select.conf_field', builder.fieldOptions.addConf );
-
-			$builderForm.on( 'change', '.frm_get_field_selection', builder.fieldPreview.getFieldSelection );
 
 			$builderForm.on( 'click', '.frm-show-inline-modal', builder.fieldEditor.maybeShowInlineModal );
 			$builderForm.on( 'keydown', '.frm-show-inline-modal', function( event ) {
@@ -284,9 +296,6 @@ function createBuilder( shared ) {
 			jQuery( document ).on( 'change', '[data-frmchange]', builder.fieldEditor.changeInputtedValue );
 
 			document.addEventListener( 'click', builder.fieldEditor.closeModalOnOutsideClick );
-
-			$builderForm.on( 'change', '.frm_include_extras_field', builder.fieldOptions.rePopCalcFieldsForSummary );
-			$builderForm.on( 'change', 'select[name^="field_options[form_select_"]', builder.fieldEditor.maybeChangeEmbedFormMsg );
 
 			jQuery( document ).on( 'submit', '#frm_js_build_form', builder.fieldEditor.buildSubmittedNoAjax );
 			jQuery( document ).on( 'change', '#frm_builder_page input:not(.frm-search-input):not(.frm-custom-grid-size-input), #frm_builder_page select, #frm_builder_page textarea', fieldUpdated );
@@ -315,7 +324,10 @@ function createBuilder( shared ) {
 			wp.hooks.addAction( 'frm_field_settings_loaded', 'formidableAdmin', builder.fieldEditor.hideEmptyEle );
 			maybeHideQuantityProductFieldOption();
 			builder.fieldEditor.handleNameFieldOnFormBuilder();
-			toggleSectionHolder();
+			initBuilderPreviewSync();
+			fieldReadiness.listen();
+			shared.markBuilderInitialized();
+			shared.callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 			builder.fieldEditor.handleShowPasswordLiveUpdate();
 			document.addEventListener( 'scroll', updateShortcodesPopupPosition, true );
 			document.addEventListener( 'change', builder.fieldEditor.handleBuilderChangeEvent );

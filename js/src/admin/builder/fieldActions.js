@@ -2,6 +2,7 @@ const { UNRENDERED_FIELD_SELECTOR } = require( '../fieldPreviewSelectors' );
 const { captureFieldSettings, applyFieldSettings, restoreFieldSettingValues } = require( '../duplicateFieldSettings' );
 
 module.exports = function createFieldActions( {
+	callBuilderFeature,
 	$newFields,
 	builderPage,
 	countFieldTypeInForm,
@@ -19,7 +20,6 @@ module.exports = function createFieldActions( {
 	maybeHideQuantityProductFieldOption,
 	moveFieldSettings,
 	syncLayoutClasses,
-	toggleOneSectionHolder,
 	unselectFieldGroups,
 	updateFieldGroupControls,
 }, builder ) {
@@ -300,7 +300,8 @@ module.exports = function createFieldActions( {
 						if ( null !== fieldOrder ) {
 							newRow.lastElementChild.setAttribute( 'frm-field-order', fieldOrder );
 						}
-						afterAddField( msg, false );
+						// The row handler in duplicateFieldGroup syncs field order once, after the last field arrives.
+						afterAddField( msg, false, true );
 						maybeDuplicateUnsavedSettings( settingsSnapshot, duplicatedFieldId );
 						setLayoutClassesForDuplicatedFieldInGroup( $field[ 0 ], document.getElementById( `frm_field_id_${ duplicatedFieldId }` ) );
 						jQuery( newRow ).trigger(
@@ -328,7 +329,7 @@ module.exports = function createFieldActions( {
 
 				afterAddField( msg, false );
 				maybeDuplicateUnsavedSettings( settingsSnapshot, duplicatedFieldId );
-				toggleOneSectionHolder( replaceWith.find( '.start_divider' ) );
+				callBuilderFeature( 'page_section_chrome', 'toggleOneSectionHolder', replaceWith.find( '.start_divider' ) );
 				$field[ 0 ].querySelector( '.frm-dropdown-menu.dropdown-menu-right' )?.classList.remove( 'show' );
 				setLayoutClassesForDuplicatedFieldInGroup( $field[ 0 ], document.getElementById( `frm_field_id_${ duplicatedFieldId }` ) );
 			}
@@ -554,19 +555,6 @@ module.exports = function createFieldActions( {
 		onFieldActionDropdownShow( true );
 	}
 
-	function changeSectionStyle( e ) {
-		const collapsedSection = e.target.closest( '.frm-section-collapsed' );
-		if ( ! collapsedSection ) {
-			return;
-		}
-
-		if ( e.type === 'show' ) {
-			collapsedSection.style.zIndex = 3;
-		} else {
-			collapsedSection.style.zIndex = 1;
-		}
-	}
-
 	function fillFieldActionDropdown( ul, isFieldGroup ) {
 		const classSuffix = isFieldGroup ? '_field_group' : '_field';
 		const options = [ getDeleteActionOption( isFieldGroup ), getDuplicateActionOption( isFieldGroup ) ];
@@ -656,7 +644,7 @@ module.exports = function createFieldActions( {
 		builder.dragDrop.makeDraggable( wrapper, '.frm-move' );
 	}
 
-	function afterAddField( msg, addFocus ) {
+	function afterAddField( msg, addFocus, skipOrderSync = false ) {
 		const regex = /id="(\S+)"/;
 		const match = regex.exec( msg );
 		const field = match ? document.getElementById( match[ 1 ] ) : null;
@@ -690,7 +678,7 @@ module.exports = function createFieldActions( {
 		} else {
 			const $parentSection = jQuery( field ).closest( 'ul.frm_sorting.start_divider' );
 			if ( $parentSection.length ) {
-				toggleOneSectionHolder( $parentSection );
+				callBuilderFeature( 'page_section_chrome', 'toggleOneSectionHolder', $parentSection );
 				toggled = true;
 			}
 		}
@@ -708,8 +696,10 @@ module.exports = function createFieldActions( {
 			updateLastRowFieldsOrder( JSON.parse( lastRowOrderInput.value ) );
 		}
 
-		// This also renumbers page breaks.
-		builder.fieldEditor.updateFieldOrder();
+		if ( ! skipOrderSync ) {
+			// This also renumbers page breaks.
+			builder.fieldEditor.updateFieldOrder();
+		}
 
 		if ( addFocus ) {
 			const bounding = field.getBoundingClientRect();
@@ -729,12 +719,12 @@ module.exports = function createFieldActions( {
 			}
 
 			if ( toggled === false ) {
-				toggleOneSectionHolder( $thisSection );
+				callBuilderFeature( 'page_section_chrome', 'toggleOneSectionHolder', $thisSection );
 			}
 		}
 
 		deselectFields();
-		initiateMultiselect();
+		initiateMultiselect( field );
 
 		fieldsContainer.classList.remove( 'frm-over-droppable' );
 
@@ -817,7 +807,6 @@ module.exports = function createFieldActions( {
 	return {
 		addFieldClick,
 		afterAddField,
-		changeSectionStyle,
 		checkForMultiselectKeysOnMouseMove,
 		closeOpenFieldDropdowns,
 		duplicateField,

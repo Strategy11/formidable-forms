@@ -214,7 +214,7 @@ test( 'hideShowItem swaps hide and show for an unchecked checkbox', () => {
 
 	const result = hideShowItem.call( checkbox, { preventDefault: () => ( prevented = true ) } );
 
-	assert.equal( result, false );
+	assert.equal( result, undefined, 'Inputs keep bubbling to delegated listeners.' );
 	assert.equal( prevented, true );
 	assert.deepEqual( $.calls, [ [ '.a', 'removeClass', 'frm_hidden' ] ] );
 

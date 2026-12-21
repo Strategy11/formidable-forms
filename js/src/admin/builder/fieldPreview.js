@@ -1,10 +1,8 @@
 const { addSlideAnimationCssVars, maybeCollapseSettings } = require( '../collapsibleSettings' );
 
 module.exports = function createFieldPreview( {
-	adjustConditionalLogicOptionOrders,
-	fieldsContainer,
+	callBuilderFeature,
 	fillDropdownOpts,
-	frmAdminJs,
 	getImageLabel,
 	getMultipleOpts,
 	hydrateBuilderSelect,
@@ -17,97 +15,6 @@ module.exports = function createFieldPreview( {
 }, builder ) {
 	const { tag, div } = frmDom;
 	const { __, sprintf } = wp.i18n;
-	// The fake field works differently than real fields.
-	function maybeCollapsePage() {
-		/*jshint validthis:true */
-		const field = jQuery( this ).closest( '.frm_field_box[data-ftype=break]' );
-		if ( field.length ) {
-			toggleCollapsePage( field );
-		} else {
-			toggleCollapseFakePage();
-		}
-	}
-
-	// Find all fields in a page and hide/show them
-	function toggleCollapsePage( field ) {
-		const toCollapse = getAllFieldsForPage( field.get( 0 ).parentNode.closest( 'li.frm_field_box' ).nextElementSibling );
-		togglePage( field, toCollapse );
-	}
-
-	function toggleCollapseFakePage() {
-		const topLevel = document.getElementById( 'frm-fake-page' );
-		const firstField = fieldsContainer.firstElementChild;
-		const toCollapse = getAllFieldsForPage( firstField );
-
-		if ( firstField.getAttribute( 'data-ftype' ) === 'break' ) {
-			// Don't collapse if the first field is a page break.
-			return;
-		}
-
-		togglePage( jQuery( topLevel ), toCollapse );
-	}
-
-	function getAllFieldsForPage( firstWrapper ) {
-		let $fieldsForPage;
-		let currentWrapper;
-
-		$fieldsForPage = jQuery();
-
-		if ( null === firstWrapper ) {
-			return $fieldsForPage;
-		}
-
-		currentWrapper = firstWrapper;
-
-		do {
-			if ( null !== currentWrapper.querySelector( '.edit_field_type_break' ) ) {
-				break;
-			}
-			$fieldsForPage = $fieldsForPage.add( jQuery( currentWrapper ) );
-			currentWrapper = currentWrapper.nextElementSibling;
-		} while ( null !== currentWrapper );
-
-		return $fieldsForPage;
-	}
-
-	function togglePage( field, toCollapse ) {
-		let i;
-		const fieldCount = toCollapse.length;
-		const slide = Math.min( fieldCount, 3 );
-
-		if ( field.hasClass( 'frm-page-collapsed' ) ) {
-			field.removeClass( 'frm-page-collapsed' );
-			toCollapse.removeClass( 'frm-is-collapsed' );
-			for ( i = 0; i < slide; i++ ) {
-				if ( i === slide - 1 ) {
-					jQuery( toCollapse[ i ] ).slideDown( 150, function() {
-						toCollapse.show();
-					} );
-				} else {
-					jQuery( toCollapse[ i ] ).slideDown( 150 );
-				}
-			}
-		} else {
-			field.addClass( 'frm-page-collapsed' );
-			toCollapse.addClass( 'frm-is-collapsed' );
-			for ( i = 0; i < slide; i++ ) {
-				if ( i === slide - 1 ) {
-					jQuery( toCollapse[ i ] ).slideUp( 150, function() {
-						toCollapse.css( 'cssText', 'display:none !important;' );
-					} );
-				} else {
-					jQuery( toCollapse[ i ] ).slideUp( 150 );
-				}
-			}
-		}
-	}
-
-	function maybeCollapseSection() {
-		/*jshint validthis:true */
-		const parentCont = this.parentNode.parentNode.parentNode.parentNode;
-
-		parentCont.classList.toggle( 'frm-section-collapsed' );
-	}
 
 	function clickLabel() {
 		if ( ! this.id ) {
@@ -255,66 +162,12 @@ module.exports = function createFieldPreview( {
 		autoExpandSettings( document.getElementById( `field_options_field_key_${ fieldId }` ) );
 	}
 
-	function toggleRepeatButtons() {
-		/*jshint validthis:true */
-		const $thisField = jQuery( this ).closest( '.frm_field_box' );
-		$thisField.find( '.repeat_icon_links' ).removeClass( 'repeat_format repeat_formatboth repeat_formattext' ).addClass( `repeat_format${ this.value }` );
-		if ( this.value === 'text' || this.value === 'both' ) {
-			$thisField.find( '.frm_repeat_text' ).show();
-			$thisField.find( '.repeat_icon_links a' ).addClass( 'frm_button' );
-		} else {
-			$thisField.find( '.frm_repeat_text' ).hide();
-			$thisField.find( '.repeat_icon_links a' ).removeClass( 'frm_button' );
-		}
-	}
-
-	function checkRepeatLimit() {
-		/*jshint validthis:true */
-		const val = this.value;
-		if ( val !== '' && ( val < 2 || val > 200 ) ) {
-			infoModal( frmAdminJs.repeat_limit_min );
-			this.value = '';
-		}
-	}
-
-	function checkCheckboxSelectionsLimit() {
-		/*jshint validthis:true */
-		const val = this.value;
-		if ( val !== '' && ( val < 1 || val > 200 ) ) {
-			infoModal( frmAdminJs.checkbox_limit );
-			this.value = '';
-		}
-	}
-
-	function updateRepeatText( obj, addRemove ) {
-		const $thisField = jQuery( obj ).closest( '.frm_field_box' );
-		$thisField.find( `.frm_${ addRemove }_form_row .frm_repeat_label` ).text( obj.value );
-	}
-
 	function fieldsInSection( id ) {
 		const children = [];
 		jQuery( document.getElementById( `frm_field_id_${ id }` ) ).find( 'li.frm_field_box:not(.no_repeat_section .edit_field_type_end_divider)' ).each( function() {
 			children.push( jQuery( this ).data( 'fid' ) );
 		} );
 		return wp.hooks.applyFilters( 'frm_builder_child_field_ids', children, id );
-	}
-
-	function toggleFormTax() {
-		/*jshint validthis:true */
-		const id = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-		const val = this.value;
-		const $showFields = document.getElementById( `frm_show_selected_fields_${ id }` );
-		const $showForms = document.getElementById( `frm_show_selected_forms_${ id }` );
-
-		jQuery( $showForms ).find( 'select' ).val( '' );
-		if ( val === 'form' ) {
-			$showForms.style.display = 'inline';
-			builder.dragDrop.empty( $showFields );
-		} else {
-			$showFields.style.display = 'none';
-			$showForms.style.display = 'none';
-			getTaxOrFieldSelection( val, id );
-		}
 	}
 
 	function resetOptOnChange() {
@@ -413,7 +266,7 @@ module.exports = function createFieldPreview( {
 		previewInput.val( saved );
 
 		// Set the default value.
-		defaultVal = thisOpt.find( 'input[name^="default_value_"]' );
+		const defaultVal = thisOpt.find( 'input[name^="default_value_"]' );
 		previewInput.prop( 'checked', defaultVal.is( ':checked' ) ? true : false );
 	}
 
@@ -469,14 +322,14 @@ module.exports = function createFieldPreview( {
 		};
 
 		if ( false !== wp.hooks.applyFilters( 'frm_custom_reset_displayed_opts', false, hookArgs ) ) {
-			adjustConditionalLogicOptionOrders( fieldId );
+			callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId );
 			// Return early if there is a custom reset displayed opts handler.
 			return;
 		}
 
 		if ( isSingleProductField( fieldId ) ) {
 			updateSingleProductLabel( fieldId );
-			adjustConditionalLogicOptionOrders( fieldId );
+			callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId );
 			return;
 		}
 
@@ -507,7 +360,7 @@ module.exports = function createFieldPreview( {
 			}
 		}
 
-		adjustConditionalLogicOptionOrders( fieldId );
+		callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId );
 	}
 
 	/**
@@ -789,126 +642,21 @@ module.exports = function createFieldPreview( {
 		}
 	}
 
-	function getFieldValues() {
-		/*jshint validthis:true */
-		let isTaxonomy;
-		const val = this.value;
-
-		if ( val ) {
-			const parentIDs = this.parentNode.id.replace( 'frm_logic_', '' ).split( '_' );
-			const fieldID = parentIDs[ 0 ];
-			const metaKey = parentIDs[ 1 ];
-			const valueField = document.getElementById( `frm_field_id_${ val }` );
-			if ( ! valueField ) {
-				// The condition checks something other than a field, like an add-on's option. Let the server render its value input.
-				frmGetFieldValues( val, fieldID, metaKey, this.getAttribute( 'data-type' ) );
-				return;
-			}
-
-			const valueFieldType = valueField.getAttribute( 'data-ftype' );
-			const fill = document.getElementById( `frm_show_selected_values_${ fieldID }_${ metaKey }` );
-			const optionName = `field_options[hide_opt_${ fieldID }][]`;
-			const optionID = `frm_field_logic_opt_${ fieldID }`;
-			let input = false;
-			let showSelect = valueFieldType === 'select' || valueFieldType === 'checkbox' || valueFieldType === 'radio';
-			const showText = valueFieldType === 'text' || valueFieldType === 'email' || valueFieldType === 'phone' || valueFieldType === 'url' || valueFieldType === 'number';
-
-			if ( showSelect ) {
-				isTaxonomy = document.getElementById( `frm_has_hidden_options_${ val }` );
-				if ( isTaxonomy ) {
-					// get the category options with ajax
-					showSelect = false;
-				}
-			}
-
-			if ( showSelect || showText ) {
-				const comparison = document.querySelector( `#frm_logic_${ fieldID }_${ metaKey } [name="field_options[hide_field_cond_${ fieldID }][]"]` ).value;
-				fill.innerHTML = '';
-				const creatingValuesDropdown = showSelect && ! [ 'LIKE', 'not LIKE', 'LIKE%', '%LIKE' ].includes( comparison );
-				if ( creatingValuesDropdown ) {
-					input = document.createElement( 'select' );
-				} else {
-					input = document.createElement( 'input' );
-					input.type = 'text';
-				}
-				input.name = optionName;
-				input.id = `${ optionID }_${ metaKey }`;
-				fill.append( input );
-
-				if ( creatingValuesDropdown ) {
-					const fillField = document.getElementById( input.id );
-					fillDropdownOpts( fillField, {
-						sourceID: val,
-						placeholder: '',
-						other: true
-					} );
-				}
-			} else {
-				const thisType = this.getAttribute( 'data-type' );
-				const callback = () => {
-					const event = new CustomEvent( 'frm_logic_options_loaded' );
-					event.frmData = { valueFieldType, fieldID, metaKey };
-					document.dispatchEvent( event );
-				};
-
-				frmGetFieldValues( val, fieldID, metaKey, thisType, undefined, callback );
-			}
-		}
-	}
-
-	function getFieldSelection() {
-		/*jshint validthis:true */
-		const formId = this.value;
-		if ( formId ) {
-			const fieldId = jQuery( this ).closest( '.frm-single-settings' ).data( 'fid' );
-			getTaxOrFieldSelection( formId, fieldId );
-		}
-	}
-
-	function getTaxOrFieldSelection( formId, fieldId ) {
-		if ( formId ) {
-			jQuery.ajax( {
-				type: 'POST',
-				url: ajaxurl,
-				data: {
-					action: 'frm_get_field_selection',
-					field_id: fieldId,
-					form_id: formId,
-					nonce: frmGlobal.nonce
-				},
-				success( msg ) {
-					const $selectedFields = jQuery( `#frm_show_selected_fields_${ fieldId }` );
-					$selectedFields.toggleClass( 'frm6', ! msg.includes( 'frm-inline-message' ) );
-					$selectedFields.html( msg ).show();
-				}
-			} );
-		}
-	}
-
 	return {
 		addRadioCheckboxOpt,
 		addSlideAnimationCssVars,
-		checkCheckboxSelectionsLimit,
-		checkRepeatLimit,
 		checkUniqueOpt,
 		clickDescription,
 		clickLabel,
 		clickVis,
 		fieldsInSection,
-		getFieldSelection,
-		getFieldValues,
 		getImageOptionSize,
-		maybeCollapsePage,
-		maybeCollapseSection,
 		maybeCollapseSettings,
 		maybeReplaceSingleProductPreview,
 		maybeUpdateFormatInput,
 		openAdvanced,
 		resetDisplayedOpts,
 		resetOptOnChange,
-		toggleFormTax,
-		toggleRepeatButtons,
-		updateRepeatText,
 		updateSingleProductLabel,
 	};
 };

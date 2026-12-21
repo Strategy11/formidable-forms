@@ -72,14 +72,14 @@ function renumberPageBreaks() {
  * @param {jQuery}           deps.$newFields              The field list.
  * @param {Object}           deps.adminState              Shared admin state.
  * @param {Object|null}      deps.builderScreen           builder.js's helpers, or null when the builder is not loaded.
+ * @param {Function}         deps.callBuilderFeature      Calls a function of a registered builder feature.
  * @param {HTMLElement|null} deps.fieldsContainer         The field list element.
  * @param {Function}         deps.getDefaultFieldSettings Gets the panel shown when no field is selected.
- * @param {Function}         deps.getFieldsInRow          Gets the fields in a row.
  * @param {Function}         deps.popAllProductFields     Refreshes the product field dropdowns.
  * @param {Function}         deps.syncLayoutClasses       Resizes the fields left in a row.
  * @return {Object} The deletion helpers.
  */
-function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, popAllProductFields, syncLayoutClasses } ) {
+function createFieldDeletion( { $newFields, adminState, builderScreen, callBuilderFeature, fieldsContainer, getDefaultFieldSettings, popAllProductFields, syncLayoutClasses } ) {
 	function countFieldTypeInForm( type ) {
 		return fieldsContainer.querySelectorAll( `li.form-field[data-ftype="${ type }"]` ).length;
 	}
@@ -131,29 +131,6 @@ function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsCon
 	function maybeHideQuantityProductFieldOption() {
 		const hide = $newFields.find( 'li.edit_field_type_product' ).length <= 1;
 		document.querySelectorAll( '.frmjs_prod_field_opt_cont' ).forEach( opt => opt.classList.toggle( 'frm_hidden', hide ) );
-	}
-
-	function toggleOneSectionHolder( $section ) {
-		if ( ! $section.length ) {
-			return;
-		}
-
-		const $rows = $section.find( 'ul.frm_sorting' );
-		let sectionHasFields = false;
-		const { length } = $rows;
-		for ( let index = 0; index < length; ++index ) {
-			if ( 0 !== getFieldsInRow( jQuery( $rows.get( index ) ) ).length ) {
-				sectionHasFields = true;
-				break;
-			}
-		}
-
-		const noSectionFields = $section.parent().children( '.frm_no_section_fields' ).get( 0 );
-		noSectionFields.classList.toggle( 'frm_block', ! sectionHasFields );
-	}
-
-	function toggleSectionHolder() {
-		document.querySelectorAll( '.start_divider' ).forEach( divider => toggleOneSectionHolder( jQuery( divider ) ) );
 	}
 
 	function deleteField( fieldId ) {
@@ -215,7 +192,7 @@ function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsCon
 						adminState.formEditorContainer.classList.remove( 'frm-has-fields' );
 						adminState.formEditorContainer.classList.add( 'frm-empty-fields' );
 					} else if ( $section.length ) {
-						toggleOneSectionHolder( $section );
+						callBuilderFeature( 'page_section_chrome', 'toggleOneSectionHolder', $section );
 					}
 
 					// prevent "More Options" tooltips from staying around after their target field is deleted.
@@ -232,7 +209,7 @@ function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsCon
 
 	function deleteAllSelectedFieldGroups( deleteFieldIds ) {
 		deleteFieldIds.forEach( fieldId => deleteField( fieldId ) );
-		toggleSectionHolder();
+		callBuilderFeature( 'page_section_chrome', 'toggleSectionHolder' );
 	}
 
 	/**
@@ -252,8 +229,6 @@ function createFieldDeletion( { $newFields, adminState, builderScreen, fieldsCon
 		deleteField,
 		deleteFieldConfirmed,
 		maybeHideQuantityProductFieldOption,
-		toggleOneSectionHolder,
-		toggleSectionHolder,
 	};
 }
 

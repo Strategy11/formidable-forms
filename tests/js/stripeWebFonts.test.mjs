@@ -78,7 +78,14 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 		fonts: pageFonts.map( family => ( { family } ) ),
 		styleSheets,
 		getElementsByClassName: () => [ card ],
-		querySelector: selector => '.frm-card-element' === selector ? card : form
+		querySelector: selector => {
+			if ( '.frm-card-element' === selector ) {
+				return card;
+			}
+			// No Payment Element is mounted yet, so loadElements() goes on to create the Stripe elements.
+			return selector.includes( '.frm-payment-element' ) ? null : form;
+		},
+		addEventListener: () => {}
 	};
 	// The rest of the script's setup runs when the elements are created asynchronously, so every jQuery method is chainable.
 	const selection = new Proxy( {}, {

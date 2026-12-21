@@ -76,6 +76,76 @@ window.frmAdminBuildJS = function() {
 
 	const builderPage = document.getElementById( 'frm_builder_page' );
 
+	/**
+	 * Builder features whose code lives outside Lite core, keyed by feature name.
+	 * Pro registers its own versions. With an older Pro, Lite's compat bundle registers the original code.
+	 *
+	 * @since x.x
+	 * @type {Map<string, Object>}
+	 */
+	const builderFeatures = new Map();
+
+	/**
+	 * Calls that buildInit makes on a feature when the builder starts. A feature that registers
+	 * after buildInit already ran gets the same call when it registers.
+	 *
+	 * @since x.x
+	 * @type {Object<string, string>}
+	 */
+	const BUILDER_FEATURE_INIT_CALLS = {
+		page_section_chrome: 'toggleSectionHolder',
+	};
+	let builderInitialized = false;
+
+	/**
+	 * Register the code for a builder feature. The first registration for a key wins.
+	 *
+	 * @since x.x
+	 * @param {string} key  The feature key, like 'calc_box'.
+	 * @param {Object} impl An object of functions. It binds its own event handlers when it registers.
+	 * @return {boolean} True when this impl was registered.
+	 */
+	function registerBuilderFeature( key, impl ) {
+		if ( 'string' !== typeof key || ! impl || 'object' !== typeof impl || builderFeatures.has( key ) ) {
+			return false;
+		}
+
+		builderFeatures.set( key, impl );
+
+		const initCall = BUILDER_FEATURE_INIT_CALLS[ key ];
+		if ( builderInitialized && initCall ) {
+			callBuilderFeature( key, initCall );
+		}
+
+		return true;
+	}
+
+	/**
+	 * @since x.x
+	 * @param {string} key The feature key.
+	 * @return {boolean} True when code is registered for the feature.
+	 */
+	function hasBuilderFeature( key ) {
+		return builderFeatures.has( key );
+	}
+
+	/**
+	 * Call a function of a registered builder feature.
+	 *
+	 * @since x.x
+	 * @param {string} key    The feature key.
+	 * @param {string} fnName The function name in the registered impl.
+	 * @param {...*}   fnArgs Arguments for the function.
+	 * @return {*} The function's return value, or undefined when nothing is registered.
+	 */
+	function callBuilderFeature( key, fnName, ...fnArgs ) {
+		const impl = builderFeatures.get( key );
+		if ( ! impl || 'function' !== typeof impl[ fnName ] ) {
+			return;
+		}
+		return impl[ fnName ]( ...fnArgs );
+	}
+
 	const {
 		clearSettingsBox,
 		deselectFields,
@@ -97,9 +167,9 @@ window.frmAdminBuildJS = function() {
 	const {
 		getFieldList,
 		popAllProductFields,
-		popCalcFields,
 		popProductFields,
-	} = require( './calculationFields' )( { builderScreen, ensureFieldSettings } );
+	} = require( './calculationFields' )();
+
 	const {
 		adjustConditionalLogicOptionOrders,
 		fillDropdownOpts,
@@ -109,7 +179,7 @@ window.frmAdminBuildJS = function() {
 		purifyHtml,
 		showingLabelWithImage,
 		usingSeparateValues,
-	} = require( './fieldChoices' )( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } );
+	} = require( './fieldChoices' )( { callBuilderFeature, ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } );
 	const {
 		initModal,
 		initUpgradeModal,
@@ -139,16 +209,14 @@ window.frmAdminBuildJS = function() {
 	const { confirmClick, confirmLinkClick, infoModal, initBulkDeleteConfirm } = createModals( { initModal, purifyHtml } );
 	const { addFormNameModalEvents, fieldUpdated, showNameYourFormModal } = createFormSave( { adminState, initModal } );
 	const { clickNewTab, clickTab } = createTabs( { clearSettingsBox, hideShortcodes } );
-	const { bindFormActionsKeyboardHandlers, clickWidget, removeThisTag } = createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, popCalcFields, showInputIcon } );
+	const { bindFormActionsKeyboardHandlers, clickWidget, removeThisTag } = createWidgets( { callBuilderFeature, confirmLinkClick, fieldUpdated, initiateMultiselect, showInputIcon } );
 	const {
 		countFieldTypeInForm,
 		deleteAllSelectedFieldGroups,
 		deleteField,
 		deleteFieldConfirmed,
 		maybeHideQuantityProductFieldOption,
-		toggleOneSectionHolder,
-		toggleSectionHolder,
-	} = createFieldDeletion( { $newFields, adminState, builderScreen, fieldsContainer, getDefaultFieldSettings, getFieldsInRow, popAllProductFields, syncLayoutClasses } );
+	} = createFieldDeletion( { $newFields, adminState, builderScreen, callBuilderFeature, fieldsContainer, getDefaultFieldSettings, popAllProductFields, syncLayoutClasses } );
 	const { panelInit } = createInsertPanel( { builderPage, insertCode, insertFieldCode, maybeShowModal, resetLogicBuilder, setLogicExample, showInputIcon, showShortcodes } );
 
 	/**
@@ -233,6 +301,10 @@ window.frmAdminBuildJS = function() {
 	return {
 		...builderScreen?.createBuilder( {
 			adminState,
+			callBuilderFeature,
+			markBuilderInitialized() {
+				builderInitialized = true;
+			},
 			$newFields,
 			addFormNameModalEvents,
 			addImageToOption,
@@ -278,7 +350,6 @@ window.frmAdminBuildJS = function() {
 			maybeRemoveMultiselectPopup,
 			moveFieldSettings,
 			popAllProductFields,
-			popCalcFields,
 			popProductFields,
 			preFormSave,
 			prepareLoadedFieldMarkup,
@@ -289,8 +360,6 @@ window.frmAdminBuildJS = function() {
 			showSaveAndReloadModal,
 			showingLabelWithImage,
 			syncLayoutClasses,
-			toggleOneSectionHolder,
-			toggleSectionHolder,
 			triggerLogicRowEvent,
 			triggerSubmit,
 			unselectFieldGroups,
@@ -300,6 +369,7 @@ window.frmAdminBuildJS = function() {
 			validateRangeSettings,
 		} ),
 		init() {
+			require( './livePreview' ).initLivePreview( { refreshFieldPreview: window.frmAdminBuild.refreshFieldPreview } );
 			initAddMyEmailAddress();
 			addAdminFooterLinks();
 			initDropdowns();
@@ -492,6 +562,19 @@ window.frmAdminBuildJS = function() {
 		ensureFieldPreview( fieldId ) {
 			return builderScreen?.renderFieldPreviewNow( fieldId ) ?? null;
 		},
+		pendingFieldHasLogic: builderScreen?.pendingFieldHasLogic,
+		refreshWhenFieldSettingsLoad: builderScreen?.refreshWhenFieldSettingsLoad,
+		registerBuilderFeature,
+		hasBuilderFeature,
+		callBuilderFeature,
+		getFieldList,
+		ensureFieldSettings,
+		getNewRowId,
+		getFieldsInRow,
+		triggerLogicRowEvent,
+		getAppendedLogicRow,
+		getChoiceNewValueAndLabel,
+		fieldUpdated,
 		syncTablistState,
 		initTablistKeyboard,
 		applyZebraStriping,

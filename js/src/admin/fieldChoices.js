@@ -1,121 +1,13 @@
-module.exports = function createFieldChoices( { builderPage, ensureFieldSettings, frmAdminJs, getChoiceNewValueAndLabel, isProductField, builderScreen, prepareLoadedFieldMarkup, renderDropdownPreview } ) {
+module.exports = function createFieldChoices( { callBuilderFeature, ensureFieldSettings, frmAdminJs, isProductField, builderScreen, renderDropdownPreview } ) {
 	const { div, img, tag } = frmDom;
 
-	/**
-	 * Returns an object that has a value and label for new conditional logic option, for a given option value.
-	 *
-	 * @param {number} fieldId
-	 * @param {string} expectedOption The expected option value.
-	 * @return {Object} Object with value and label for the new option.
-	 */
-	function getNewConditionalLogicOption( fieldId, expectedOption ) {
-		const optionsContainer = document.getElementById( `frm_field_${ fieldId }_opts` );
-
-		const expectedOptionInput = optionsContainer.querySelector( `input[value="${ expectedOption }"]` );
-
-		if ( expectedOptionInput ) {
-			return getChoiceNewValueAndLabel( expectedOptionInput );
-		}
-
-		return { newValue: expectedOption, newLabel: expectedOption };
-	}
-
 	function adjustConditionalLogicOptionOrders( fieldId, type ) {
+		const update = () => callBuilderFeature( 'logic_option_sync', 'adjustConditionalLogicOptionOrders', fieldId, type );
 		if ( builderScreen ) {
-			// Logic that uses this field may be in settings that haven't loaded. Reorder it once they have.
-			builderScreen.whenLogicSettingsLoaded( fieldId, () => reorderConditionalLogicOptions( fieldId, type ) );
-			return;
+			builderScreen.whenLogicSettingsLoaded( fieldId, update );
+		} else {
+			update();
 		}
-		reorderConditionalLogicOptions( fieldId, type );
-	}
-
-	/**
-	 * Match the order of the values offered in the conditional logic that uses a field to its choices.
-	 *
-	 * @param {number} fieldId The field whose choices changed.
-	 * @param {string} type    The field type, passed to the frm_conditional_logic_field_options filter.
-	 * @return {void}
-	 */
-	function reorderConditionalLogicOptions( fieldId, type ) {
-		builderScreen?.materializeAllFieldSettings( prepareLoadedFieldMarkup );
-		const rows = builderPage.querySelectorAll( '.frm_logic_row' );
-		const rowLength = rows.length;
-
-		const fieldOptions = wp.hooks.applyFilters( 'frm_conditional_logic_field_options', getFieldOptions( fieldId ), { type, fieldId } );
-		const optionLength = fieldOptions.length;
-
-		for ( let rowIndex = 0; rowIndex < rowLength; rowIndex++ ) {
-			const row = rows[ rowIndex ];
-			const opts = row.querySelector( '.frm_logic_field_opts' );
-
-			if ( opts.value != fieldId ) {
-				continue;
-			}
-
-			const logicId = row.id.split( '_' )[ 2 ];
-			const valueSelect = row.querySelector( `select[name="field_options[hide_opt_${ logicId }][]"]` );
-
-			for ( let optionIndex = optionLength - 1; optionIndex >= 0; optionIndex-- ) {
-				const expectedOption = fieldOptions[ optionIndex ];
-				let expectedOptionValue = document.getElementById( `frm_field_${ fieldId }_opts` ).querySelector( '.frm_option_key input[type="text"]' )?.value;
-				if ( ! expectedOptionValue ) {
-					expectedOptionValue = expectedOption;
-				}
-
-				const optionMatch = valueSelect.querySelector( `option[value="${ expectedOptionValue }"]` );
-
-				const { newValue, newLabel } = getNewConditionalLogicOption( fieldId, expectedOption );
-
-				const fieldChoices = document.querySelectorAll( `#frm_field_${ fieldId }_opts input[data-value-on-focus]` );
-				const expectedChoiceEl = Array.from( fieldChoices ).find( element => element.value === expectedOption );
-				if ( expectedChoiceEl ) {
-					const oldValue = expectedChoiceEl.dataset.valueOnFocus;
-					const hasMatch = oldValue && valueSelect.querySelector( `option[value="${ oldValue }"]` );
-					if ( hasMatch ) {
-						continue;
-					}
-				}
-				prependValueSelectWithOptionMatch( valueSelect, optionMatch, newValue, newLabel );
-			}
-
-			const optionMatch = valueSelect.querySelector( 'option[value=""]' );
-			if ( optionMatch !== null ) {
-				valueSelect.prepend( optionMatch );
-			}
-		}
-	}
-
-	function prependValueSelectWithOptionMatch( valueSelect, optionMatch, newValue, newLabel ) {
-		if ( optionMatch === null && ! valueSelect.querySelector( `option[value="${ newValue }"]` ) ) {
-			optionMatch = frmDom.tag( 'option', { text: newLabel } );
-			optionMatch.value = newValue;
-		}
-
-		valueSelect.prepend( optionMatch );
-	}
-
-	function getFieldOptions( fieldId ) {
-		ensureFieldSettings( fieldId );
-		const options = [];
-		const optsContainer = document.getElementById( `frm_field_${ fieldId }_opts` );
-
-		if ( ! optsContainer ) {
-			return options;
-		}
-		const listItems = optsContainer.querySelectorAll( '.frm_single_option' );
-		const { length } = listItems;
-
-		for ( let index = 0; index < length; index++ ) {
-			const li = listItems[ index ];
-
-			if ( li.classList.contains( 'frm_hidden' ) ) {
-				continue;
-			}
-
-			const input = li.querySelector( `.field_${ fieldId }_option` );
-			options.push( input.value );
-		}
-		return options;
 	}
 
 	function fillDropdownOpts( field, atts ) {
@@ -209,7 +101,12 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		const opts = [];
 		let imageUrl = '';
 
-		const optVals = jQuery( `input[name^="field_options[options_${ fieldId }]"]` ).filter( '[name$="[label]"], [name*="[other_"]' );
+		const optsContainer = document.getElementById( `frm_field_${ fieldId }_opts` );
+		if ( ! optsContainer ) {
+			return opts;
+		}
+
+		const optVals = jQuery( optsContainer ).find( `input[name^="field_options[options_${ fieldId }]"]` ).filter( '[name$="[label]"], [name*="[other_"]' );
 		const isProduct = isProductField( fieldId );
 		const showLabelWithImage = showingLabelWithImage( fieldId );
 		const hasImageOptions = imagesAsOptions( fieldId );
@@ -220,13 +117,15 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 				continue;
 			}
 
+			// Read the sibling inputs from the option's own row.
+			const optionRow = optVals[ i ].closest( '.frm_single_option' ) || optsContainer;
 			saved = optVals[ i ].value;
 			label = saved;
 			key = optVals[ i ].name.replace( `field_options[options_${ fieldId }][`, '' ).replace( '[label]', '' ).replace( ']', '' );
 
 			if ( separateValues ) {
 				labelName = optVals[ i ].name.replace( '[label]', '[value]' );
-				saved = jQuery( `input[name="${ labelName }"]` ).val();
+				saved = optionRow.querySelector( `input[name="${ labelName }"]` )?.value;
 
 				if ( showValueAsLabel && '' === label ) {
 					label = '' !== saved ? saved : frm_admin_js.no_label;
@@ -243,7 +142,8 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 			 */
 			label = frmAdminBuild.hooks.applyFilters( 'frm_choice_field_label', label, fieldId, optVals[ i ], hasImageOptions );
 
-			checked = getChecked( optVals[ i ].id );
+			const defaultInput = jQuery( optVals[ i ] ).siblings( 'input[type=checkbox]' );
+			checked = defaultInput.length && defaultInput.prop( 'checked' );
 
 			optObj = {
 				saved,
@@ -254,7 +154,7 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 
 			if ( isProduct ) {
 				labelName = optVals[ i ].name.replace( '[label]', '[price]' );
-				optObj.price = jQuery( `input[name="${ labelName }"]` ).val();
+				optObj.price = optionRow.querySelector( `input[name="${ labelName }"]` )?.value;
 			}
 
 			opts.push( optObj );
@@ -336,18 +236,6 @@ module.exports = function createFieldChoices( { builderPage, ensureFieldSettings
 		);
 
 		return labelNode;
-	}
-
-	function getChecked( id ) {
-		const field = jQuery( `#${ id }` );
-
-		if ( field.length === 0 ) {
-			return false;
-		}
-
-		const checkbox = field.siblings( 'input[type=checkbox]' );
-
-		return checkbox.length && checkbox.prop( 'checked' );
 	}
 
 	function removeDropdownOpts( field ) {

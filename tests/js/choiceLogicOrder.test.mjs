@@ -7,10 +7,10 @@ const require = createRequire( import.meta.url );
 // Field 5 has choices A and B. Field 7's logic uses field 5, and its settings haven't loaded yet.
 const choices = [ 'A', 'B' ].map( value => ( {
 	classList: { contains: () => false },
-	querySelector: () => ( { value } )
+	querySelector: selector => selector.includes( 'frm_option_key' ) ? null : { value }
 } ) );
 const optsContainer = {
-	querySelectorAll: () => choices,
+	querySelectorAll: selector => selector.includes( 'data-value-on-focus' ) ? [] : choices,
 	querySelector: () => null
 };
 
@@ -33,14 +33,25 @@ let logicLoaded = false;
 const waiting = [];
 
 globalThis.document = {
-	getElementById: id => 'frm_field_5_opts' === id ? optsContainer : null,
+	getElementById: id => 'frm_builder_page' === id ? { querySelectorAll: () => logicLoaded ? [ logicRow ] : [] } : optsContainer,
 	querySelectorAll: () => []
 };
 globalThis.frmDom = {};
 globalThis.wp = { hooks: { applyFilters: ( hook, value ) => value } };
 
+let syncFeature;
+globalThis.frmAdminBuild = {
+	ensureFieldSettings() {},
+	materializeLogicFieldSettings() {},
+	registerBuilderFeature( name, feature ) {
+		syncFeature = feature;
+	}
+};
+const { registerLogicOptionSync } = await import( '../../js/src/admin/pro-compat/logicOptionSync.js' );
+registerLogicOptionSync();
+
 const { adjustConditionalLogicOptionOrders } = require( '../../js/src/admin/fieldChoices.js' )( {
-	builderPage: { querySelectorAll: () => logicLoaded ? [ logicRow ] : [] },
+	callBuilderFeature: ( name, method, ...args ) => syncFeature[ method ]( ...args ),
 	ensureFieldSettings() {},
 	builderScreen: {
 		materializeAllFieldSettings() {},

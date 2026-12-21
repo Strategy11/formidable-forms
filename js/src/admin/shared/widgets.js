@@ -68,14 +68,14 @@ function afterActionRemoved( type ) {
 
 /**
  * @param {Object}   deps
+ * @param {Function} deps.callBuilderFeature  Calls a function of a registered builder feature.
  * @param {Function} deps.confirmLinkClick    Opens the confirm modal for a data-frmverify link.
  * @param {Function} deps.fieldUpdated        Marks the form as changed.
  * @param {Function} deps.initiateMultiselect Sets up multiselect dropdowns.
- * @param {Function} deps.popCalcFields       Fills the calculation field lists.
  * @param {Function} deps.showInputIcon       Adds the shortcode icon to inputs.
  * @return {Object} The remove and widget handlers.
  */
-function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, popCalcFields, showInputIcon } ) {
+function createWidgets( { callBuilderFeature, confirmLinkClick, fieldUpdated, initiateMultiselect, showInputIcon } ) {
 	function removeThisTag() {
 		/*jshint validthis:true */
 		if ( parseInt( this.getAttribute( 'data-skip-frm-js' ) ) || confirmLinkClick( this ) === false ) {
@@ -161,7 +161,7 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 			b = this;
 		}
 
-		popCalcFields( b, false );
+		callBuilderFeature( 'calc_box', 'popCalcFields', b, false );
 
 		const cont = jQuery( b ).closest( '.frm_form_action_settings' );
 		const { target } = event;

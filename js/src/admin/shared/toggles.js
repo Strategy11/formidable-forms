@@ -38,7 +38,7 @@ function toggleItem( e ) {
  * Toggle a class on target elements when an anchor is clicked, or when a radio or checkbox has been selected.
  *
  * @param {Event} e Event with either the change or click type.
- * @return {false} Always returns false to prevent default behavior.
+ * @return {false|void} False for links, to prevent default behavior.
  */
 function hideShowItem( e ) {
 	/*jshint validthis:true */
@@ -87,7 +87,12 @@ function hideShowItem( e ) {
 		} );
 	}
 
-	return false;
+	// Links stop here so the page doesn't jump. Inputs keep bubbling so
+	// delegated listeners on the same setting, like data-frmpreview and the
+	// unsaved changes flag, still see the change.
+	if ( 'A' === this.nodeName ) {
+		return false;
+	}
 }
 
 /**
