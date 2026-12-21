@@ -1252,7 +1252,7 @@
 			return;
 		}
 
-		const appearance = getStripeAppearance( cardElement );
+		const sources = getStripeFonts();
 
 		// A frmPageChanged event while a font file is read starts another load, and only the latest one mounts.
 		const load = ++stripeLinkLoads;
@@ -1261,7 +1261,11 @@
 				return;
 			}
 
-			stripeLinkFonts = fonts;
+			// Only the current load can drop oversized files from the appearance's font stacks.
+			const skipped = new Set( sources.filter( ( source, index ) => null === fonts[ index ] ) );
+			webFontSources = webFontSources.filter( source => ! skipped.has( source.font ) );
+			stripeLinkFonts = fonts.filter( Boolean );
+			const appearance = getStripeAppearance( cardElement );
 			elements = createLinkElements( clientSecret, appearance, cardElement );
 			isStripeLink = true;
 
@@ -1280,7 +1284,9 @@
 			);
 		};
 
-		const fonts = getStripeFonts();
+		// Stripe includes the encoded fonts in every iframe URL. Leave room below Firefox's 1 MB URL limit.
+		const budget = { remaining: 512 * 1024 };
+		const fonts = sources.map( font => maybeInlineFontFile( font, budget ) );
 		if ( fonts.some( font => font instanceof Promise ) ) {
 			// Wait for this site's font files to be read, so they can be passed to Stripe.
 			Promise.all( fonts ).then( mountElements );
@@ -1830,12 +1836,11 @@
 	 *
 	 * @since 7.2
 	 *
-	 * @return {Array<Object|Promise<Object>>} Stripe font sources, with a promise for each font file read from this site.
+	 * @return {Array<Object>} Unique Stripe font sources.
 	 */
 	function getStripeFonts() {
 		// A stylesheet that loads several families is one source, so it is only passed once.
-		const fonts = Array.from( new Set( getWebFontSources().map( source => source.font ) ) );
-		return fonts.map( maybeInlineFontFile );
+		return Array.from( new Set( getWebFontSources().map( source => source.font ) ) );
 	}
 
 	/**
@@ -1845,10 +1850,11 @@
 	 *
 	 * @since 7.2
 	 *
-	 * @param {Object} font A Stripe font source.
-	 * @return {Object|Promise<Object>} The font source, unchanged when the file is on another site or can't be read within 3 seconds.
+	 * @param {Object} font   A Stripe font source.
+	 * @param {Object} budget Remaining base64 characters shared by this load's files.
+	 * @return {Object|Promise<Object|null>} Null for an oversized file, otherwise the font source, unchanged when the file is on another site or can't be read within 3 seconds.
 	 */
-	function maybeInlineFontFile( font ) {
+	function maybeInlineFontFile( font, budget ) {
 		const match = font.src?.match( /url\("([^"]+)"\)(\s*format\([^)]*\))?/ );
 		if ( ! match || new URL( match[ 1 ] ).origin !== window.location.origin ) {
 			return font;
@@ -1857,12 +1863,19 @@
 		const read = fetch( match[ 1 ] )
 			.then( response => response.ok ? response.blob() : Promise.reject( response.status ) )
 			.then( blob => new Promise( ( resolve, reject ) => {
+				const length = Math.ceil( blob.size / 3 ) * 4;
+				if ( length > budget.remaining ) {
+					resolve( null );
+					return;
+				}
+				budget.remaining -= length;
+
 				const reader = new FileReader();
 				reader.onload = () => resolve( reader.result );
 				reader.onerror = reject;
 				reader.readAsDataURL( blob );
 			} ) )
-			.then( dataUrl => Object.assign( {}, font, { src: `url("${ dataUrl }")${ match[ 2 ] || '' }` } ) )
+			.then( dataUrl => dataUrl && Object.assign( {}, font, { src: `url("${ dataUrl }")${ match[ 2 ] || '' }` } ) )
 			.catch( () => font );
 
 		// The elements wait for the file, so a stalled request falls back to the URL instead of leaving the submit button disabled.
