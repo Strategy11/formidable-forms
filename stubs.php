@@ -393,6 +393,16 @@ namespace {
 		public static function prepare_child_display_value( $entry, $field, $atts ) {
 		}
 	}
+	class FrmProConditionalLogicHelper {
+		/** @return bool */
+		public static function value_meets_condition( $observed_value, $cond, $hide_opt ) {
+		}
+
+		/** @return bool */
+		public static function array_value_condition( $observed_value, $cond, $hide_opt ) {
+		}
+	}
+
 	class FrmProFieldsHelper {
 		/**
 		 * @param array  $args

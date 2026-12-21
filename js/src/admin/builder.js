@@ -65,7 +65,10 @@ function createBuilder( shared ) {
 	builder.fieldActions = require( './builder/fieldActions' )( shared, builder );
 	builder.fieldOptions = require( './builder/fieldOptions' )( shared, builder );
 	builder.fieldGroups = require( './builder/fieldGroups' )( shared, builder );
-	builder.conditionalLogic = require( './builder/conditionalLogic' )( shared, builder );
+	builder.conditionalLogic = require( './builder/conditionalLogicHandlers' )(
+		require( './builder/conditionalLogic' )( shared, builder ),
+		factory => factory( shared, builder, materializeAllFieldSettings )
+	);
 	builder.fieldPreview = require( './builder/fieldPreview' )( shared, builder );
 	builder.fieldEditor = require( './builder/fieldEditor' )( shared, builder );
 

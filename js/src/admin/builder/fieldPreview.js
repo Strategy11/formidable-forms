@@ -1,3 +1,4 @@
+const fallbackFieldValues = require( './legacyLogicFieldValues' );
 const { addSlideAnimationCssVars, maybeCollapseSettings } = require( '../collapsibleSettings' );
 
 module.exports = function createFieldPreview( {
@@ -310,6 +311,7 @@ module.exports = function createFieldPreview( {
 		if ( val === 'form' ) {
 			$showForms.style.display = 'inline';
 			builder.dragDrop.empty( $showFields );
+			wp.hooks.doAction( 'frm_builder_source_fields_changed', id, [] );
 		} else {
 			$showFields.style.display = 'none';
 			$showForms.style.display = 'none';
@@ -790,70 +792,8 @@ module.exports = function createFieldPreview( {
 	}
 
 	function getFieldValues() {
-		/*jshint validthis:true */
-		let isTaxonomy;
-		const val = this.value;
-
-		if ( val ) {
-			const parentIDs = this.parentNode.id.replace( 'frm_logic_', '' ).split( '_' );
-			const fieldID = parentIDs[ 0 ];
-			const metaKey = parentIDs[ 1 ];
-			const valueField = document.getElementById( `frm_field_id_${ val }` );
-			if ( ! valueField ) {
-				// The condition checks something other than a field, like an add-on's option. Let the server render its value input.
-				frmGetFieldValues( val, fieldID, metaKey, this.getAttribute( 'data-type' ) );
-				return;
-			}
-
-			const valueFieldType = valueField.getAttribute( 'data-ftype' );
-			const fill = document.getElementById( `frm_show_selected_values_${ fieldID }_${ metaKey }` );
-			const optionName = `field_options[hide_opt_${ fieldID }][]`;
-			const optionID = `frm_field_logic_opt_${ fieldID }`;
-			let input = false;
-			let showSelect = valueFieldType === 'select' || valueFieldType === 'checkbox' || valueFieldType === 'radio';
-			const showText = valueFieldType === 'text' || valueFieldType === 'email' || valueFieldType === 'phone' || valueFieldType === 'url' || valueFieldType === 'number';
-
-			if ( showSelect ) {
-				isTaxonomy = document.getElementById( `frm_has_hidden_options_${ val }` );
-				if ( isTaxonomy ) {
-					// get the category options with ajax
-					showSelect = false;
-				}
-			}
-
-			if ( showSelect || showText ) {
-				const comparison = document.querySelector( `#frm_logic_${ fieldID }_${ metaKey } [name="field_options[hide_field_cond_${ fieldID }][]"]` ).value;
-				fill.innerHTML = '';
-				const creatingValuesDropdown = showSelect && ! [ 'LIKE', 'not LIKE', 'LIKE%', '%LIKE' ].includes( comparison );
-				if ( creatingValuesDropdown ) {
-					input = document.createElement( 'select' );
-				} else {
-					input = document.createElement( 'input' );
-					input.type = 'text';
-				}
-				input.name = optionName;
-				input.id = `${ optionID }_${ metaKey }`;
-				fill.append( input );
-
-				if ( creatingValuesDropdown ) {
-					const fillField = document.getElementById( input.id );
-					fillDropdownOpts( fillField, {
-						sourceID: val,
-						placeholder: '',
-						other: true
-					} );
-				}
-			} else {
-				const thisType = this.getAttribute( 'data-type' );
-				const callback = () => {
-					const event = new CustomEvent( 'frm_logic_options_loaded' );
-					event.frmData = { valueFieldType, fieldID, metaKey };
-					document.dispatchEvent( event );
-				};
-
-				frmGetFieldValues( val, fieldID, metaKey, thisType, undefined, callback );
-			}
-		}
+		const render = wp.hooks.applyFilters( 'frm_render_conditional_logic_field_values', fallbackFieldValues );
+		render.call( this, fillDropdownOpts );
 	}
 
 	function getFieldSelection() {
@@ -880,6 +820,9 @@ module.exports = function createFieldPreview( {
 					const $selectedFields = jQuery( `#frm_show_selected_fields_${ fieldId }` );
 					$selectedFields.toggleClass( 'frm6', ! msg.includes( 'frm-inline-message' ) );
 					$selectedFields.html( msg ).show();
+					const container = $selectedFields.get( 0 );
+					const sourceSelect = container ? container.querySelector( 'select' ) : null;
+					wp.hooks.doAction( 'frm_builder_source_fields_changed', fieldId, sourceSelect ? sourceSelect.options : [] );
 				}
 			} );
 		}
