@@ -15,6 +15,28 @@ class test_FrmEntry extends FrmUnitTest {
 		self::frm_install();
 	}
 
+	public function test_entry_order_validation() {
+		$method = new ReflectionMethod( FrmEntry::class, 'sanitize_entry_order' );
+		$method->setAccessible( true );
+
+		$orders = array(
+			'it.created_at desc, it.id desc',
+			'parent_item_id desc, id asc',
+			'meta_42+0 asc',
+			'field(it.id,9,5,3)',
+			'it.id=9 desc, it.id=5 desc',
+			'rand()',
+		);
+
+		foreach ( $orders as $order ) {
+			$this->assertSame( ' ORDER BY ' . $order, $method->invoke( null, 'ORDER BY ' . strtoupper( $order ) ), 'Preserve ' . $order . '.' );
+		}
+
+		foreach ( array( 'id desc extra', 'id, unknown', 'field(it.id,1,x)', 'meta_4+2', 'id asc,' ) as $order ) {
+			$this->assertSame( '', $method->invoke( null, ' ORDER BY ' . $order ), 'Discard the entire invalid sort.' );
+		}
+	}
+
 	public function test_is_duplicate() {
 		$form = $this->factory->form->get_object_by_id( $this->contact_form_key );
 		$this->assertNotEmpty( $form, 'Form not found with id ' . $this->contact_form_key );
