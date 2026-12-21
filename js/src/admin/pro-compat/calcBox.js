@@ -46,7 +46,7 @@ function checkMatchingParens( formula ) {
 			stack.push( formulaArray[ i ] );
 			continue;
 		}
-		if ( Object.hasOwn( closing, formulaArray[ i ] ) ) {
+		if ( Object.prototype.hasOwnProperty.call( closing, formulaArray[ i ] ) ) {
 			top = stack.pop();
 			if ( top !== closing[ formulaArray[ i ] ] ) {
 				hasUnmatchedClosing = true;
