@@ -497,7 +497,7 @@ class FrmAppController {
 	 * the button, resizable and draggable widgets that come with it. When the real jQuery UI
 	 * dialog is on the page as well, the real one is used.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
@@ -748,7 +748,7 @@ class FrmAppController {
 	 * removes about 40 scripts and hundreds of milliseconds of script time per page load.
 	 * Scripts that another plugin lists as a dependency still load as usual.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
@@ -760,7 +760,7 @@ class FrmAppController {
 		/**
 		 * Filters whether the WordPress command palette loads on Formidable admin pages.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param bool $load_command_palette True to load the command palette. Default false.
 		 */
@@ -779,7 +779,7 @@ class FrmAppController {
 	 * them from the bundle on Formidable pages. A stylesheet that another plugin enqueues
 	 * directly, or lists as a dependency, still loads as usual.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
@@ -799,7 +799,7 @@ class FrmAppController {
 		 *
 		 * Return an empty array to load every core admin stylesheet.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param array<string> $handles Style handles to remove from the core wp-admin style bundle.
 		 */
@@ -1039,7 +1039,7 @@ class FrmAppController {
 	 * forms, and the Views list has embed links for views. Other screens that open the
 	 * modal declare formidable_embed as a dependency of their own script.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $page The admin page slug.
 	 *
@@ -1058,7 +1058,7 @@ class FrmAppController {
 	 *
 	 * These load only where something is dragged, never on every Formidable admin page.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return string[]
 	 */
@@ -1281,7 +1281,7 @@ class FrmAppController {
 	 * The old handles load them on their own, so a screen without formidable_admin does not load and
 	 * initialize the whole admin script.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $version The plugin version.
 	 *
@@ -1296,7 +1296,7 @@ class FrmAppController {
 	 * Register an empty popper handle for scripts that still list it as a dependency.
 	 * This runs after other plugins register their scripts, so a popper handle of their own is kept.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
@@ -1313,7 +1313,7 @@ class FrmAppController {
 	 * Older add-ons, like Formidable Logs, register popper from this plugin's js/popper.min.js, which no longer exists.
 	 * Point that handle at no file, so a script that depends on it doesn't request a missing file.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
@@ -1334,12 +1334,12 @@ class FrmAppController {
 
 	/**
 	 * @since 7.1
-	 * @deprecated x.x Popper is part of formidable_admin now, so another plugin's copy is left alone.
+	 * @deprecated 7.3 Popper is part of formidable_admin now, so another plugin's copy is left alone.
 	 *
 	 * @return void
 	 */
 	public static function maybe_replace_foreign_popper() {
-		_deprecated_function( __METHOD__, 'x.x', 'FrmAppController::maybe_register_popper_handle' );
+		_deprecated_function( __METHOD__, '7.3', 'FrmAppController::maybe_register_popper_handle' );
 	}
 
 	/**
@@ -1379,7 +1379,7 @@ class FrmAppController {
 	/**
 	 * Check if this is the Applications list or edit screen, which Pro builds on the frm_application taxonomy.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return bool
 	 */

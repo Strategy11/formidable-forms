@@ -1308,7 +1308,7 @@ BEFORE_HTML;
 	 * The visible form title and the form aria-label already announce the form name,
 	 * so reading the legend too would repeat it.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $html The before HTML of the form, with shortcodes already replaced.
 	 *
@@ -1329,7 +1329,7 @@ BEFORE_HTML;
 	/**
 	 * Name the form element with the form name, so screen readers announce it once as a form landmark.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $attributes Extra attributes for the form tag, from the frm_form_attributes filter.
 	 * @param object $form       The form being displayed.

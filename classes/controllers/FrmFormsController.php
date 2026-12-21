@@ -1432,7 +1432,7 @@ class FrmFormsController {
 	/**
 	 * Keep the list settings column last, after any columns added by other plugins.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array<string,string> $columns The forms list columns, keyed by column name.
 	 *

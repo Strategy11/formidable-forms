@@ -95,7 +95,7 @@ class FrmStrpLiteUrlParamHelper {
 	/**
 	 * Look up a Stripe Link charge only when it belongs to the verified intent.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param object $intent    The verified Stripe intent.
 	 * @param string $charge_id The charge ID from the return URL.
@@ -121,7 +121,7 @@ class FrmStrpLiteUrlParamHelper {
 	 * Sign a charge ID together with the intent it was made for.
 	 * The signature goes in the return URL, so the charge param cannot be swapped for another payment's ID.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $intent_id The ID of the payment intent or setup intent.
 	 * @param string $charge_id The ID of the charge.
@@ -136,7 +136,7 @@ class FrmStrpLiteUrlParamHelper {
 	 * Check that the charge in the URL was made for the verified intent.
 	 * Knowing the client secret of one intent must not give access to the payment of another.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $charge_id The charge ID from the URL.
 	 * @param object $intent    The verified payment intent or setup intent.

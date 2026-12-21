@@ -178,7 +178,7 @@ class FrmDashboardController {
 	/**
 	 * The dashboard links to the latest form so the user can add their first entry.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param int $entry_count Total entries across all forms.
 	 *

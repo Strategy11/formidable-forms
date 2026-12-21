@@ -88,7 +88,7 @@
 	 * This is a copy of isVisible() in js/formidable.js. That one is private to frmFrontFormJS() and
 	 * not part of the frmFrontForm API, so it is copied here. Keep the two the same.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLElement} element The element to check.
 	 * @return {boolean} True when the element has a width, a height or a client rect.

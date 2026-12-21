@@ -615,7 +615,7 @@ class FrmEntry {
 	/**
 	 * Keep compound entry sorts and the explicit entry ordering used by Views.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $order_by Entry sort clause.
 	 *
@@ -746,7 +746,7 @@ class FrmEntry {
 	/**
 	 * Fetch entry IDs in list order without loading every entry and its values.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array|string $where    Entry query conditions.
 	 * @param string       $order_by Sort clause for an entry column or field meta alias.

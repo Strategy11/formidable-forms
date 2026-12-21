@@ -544,7 +544,7 @@ class FrmMigrate {
 	/**
 	 * Delete the saved Connect token. It had no expiry, so a new one is made when needed.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return void
 	 */
