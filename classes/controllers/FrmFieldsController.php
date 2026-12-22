@@ -557,17 +557,12 @@ class FrmFieldsController {
 			return;
 		}
 
-		$field = FrmFieldsHelper::setup_edit_vars( $field );
+		$keep_leading_blank = 'select' === $field->type && ! FrmField::is_multiple_select( $field );
+		$field              = FrmFieldsHelper::setup_edit_vars( $field );
 
-		// Sanitize each line on its own. A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
+		// Each line is sanitized on its own in parse_bulk_edit_opts(). A "<" on one line and a ">" on a later line would otherwise read as one tag and drop the lines between them.
 		$opts = FrmAppHelper::get_param( 'opts', '', 'post' );
-		$opts = explode( "\n", rtrim( $opts, "\n" ) );
-		$opts = array_map(
-			static function ( $opt ) {
-				return trim( FrmAppHelper::kses_post( $opt ) );
-			},
-			$opts
-		);
+		$opts = self::parse_bulk_edit_opts( $opts, $keep_leading_blank );
 
 		$separate                = FrmAppHelper::get_param( 'separate', '', 'post', 'sanitize_text_field' );
 		$field['separate_value'] = $separate === 'true';
@@ -584,9 +579,16 @@ class FrmFieldsController {
 				}
 				unset( $opt_key, $opt );
 			}
+
+			$opts = self::remove_blank_separated_values( $opts, $keep_leading_blank );
 		}
 
 		$opts = FrmOptionGroupsController::bulk_edit_options( $opts, $field );
+
+		if ( ! $opts ) {
+			// Nothing usable was entered, so keep the options the field already has rather than leave it with none or with one blank option.
+			$opts = self::get_saved_bulk_edit_opts( $field );
+		}
 
 		// Keep other options after bulk update.
 		if ( ! empty( $field['field_options']['other'] ) ) {
@@ -609,6 +611,119 @@ class FrmFieldsController {
 		FrmFieldsHelper::show_single_option( $field );
 
 		wp_die();
+	}
+
+	/**
+	 * Splits raw Bulk Edit Options textarea content into sanitized, trimmed option
+	 * strings, dropping blank lines. A blank line left in as an option with
+	 * an empty string value collides with an unset field value in
+	 * FrmAppHelper::check_selected(), making that blank option render as
+	 * selected by default (formidable-pro#3385).
+	 *
+	 * A leading blank line is kept when $keep_leading_blank is true (a
+	 * single-select dropdown): as the first row it is the browser's default
+	 * selection anyway, and it is the usual "please choose" row.
+	 *
+	 * An all-blank textarea returns no options, and import_options() then keeps
+	 * the field's saved options.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $opts
+	 * @param bool   $keep_leading_blank
+	 *
+	 * @return array
+	 */
+	private static function parse_bulk_edit_opts( $opts, $keep_leading_blank ) {
+		$opts               = array_map(
+			static function ( $opt ) {
+				return trim( FrmAppHelper::kses_post( $opt ) );
+			},
+			explode( "\n", $opts )
+		);
+		$keep_leading_blank = $keep_leading_blank && '' === $opts[0];
+
+		$opts = array_values(
+			array_filter(
+				$opts,
+				static function ( $value ) {
+					return '' !== $value;
+				}
+			)
+		);
+
+		if ( $opts && $keep_leading_blank ) {
+			array_unshift( $opts, '' );
+		}
+
+		return $opts;
+	}
+
+	/**
+	 * Drops a separate-value bulk-edit option ("label|value") whose value
+	 * half is blank - same collision as parse_bulk_edit_opts() above, just
+	 * reached via the separate-value split instead of a blank textarea line
+	 * (formidable-pro#3385). A blank label with a real value is left alone:
+	 * FrmAppHelper::check_selected() only ever compares against the value
+	 * half.
+	 *
+	 * The first row is kept when $keep_leading_blank is true and its value is
+	 * blank, whatever its label ("Select|", "|"), for the reason given on
+	 * parse_bulk_edit_opts(). When no row with a value is left, no options are
+	 * returned, and import_options() then keeps the field's saved options.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $opts
+	 * @param bool  $keep_leading_blank
+	 *
+	 * @return array
+	 */
+	private static function remove_blank_separated_values( $opts, $keep_leading_blank ) {
+		$opts = array_values(
+			array_filter(
+				$opts,
+				static function ( $opt, $key ) use ( $keep_leading_blank ) {
+					if ( ! is_array( $opt ) || '' !== $opt['value'] ) {
+						return true;
+					}
+
+					return $keep_leading_blank && 0 === $key;
+				},
+				ARRAY_FILTER_USE_BOTH
+			)
+		);
+
+		foreach ( $opts as $opt ) {
+			if ( '' !== ( is_array( $opt ) ? $opt['value'] : $opt ) ) {
+				return $opts;
+			}
+		}
+
+		return array();
+	}
+
+	/**
+	 * Gets the field's current options, without any "Other" option, for a
+	 * Bulk Edit Options save that leaves nothing usable. The "Other" options
+	 * are merged back in import_options().
+	 *
+	 * @since x.x
+	 *
+	 * @param array $field Field settings from FrmFieldsHelper::setup_edit_vars().
+	 *
+	 * @return array
+	 */
+	private static function get_saved_bulk_edit_opts( $field ) {
+		$opts = array();
+
+		foreach ( (array) $field['options'] as $opt_key => $opt ) {
+			if ( ! FrmFieldsHelper::is_other_opt( $opt_key ) ) {
+				$opts[ $opt_key ] = $opt;
+			}
+		}
+
+		return $opts ? $opts : array( '' );
 	}
 
 	/**

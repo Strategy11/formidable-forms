@@ -390,6 +390,187 @@ class test_FrmFieldsController extends FrmUnitTest {
 		return $this->run_private_method( array( 'FrmFieldsController', 'prepare_placeholder' ), array( $field ) );
 	}
 
+	public function test_parse_bulk_edit_opts_drops_blank_lines() {
+		// A blank line (or one that is only whitespace) must be dropped, not
+		// kept as an option with an empty string value - an empty value
+		// collides with an unset field value in FrmAppHelper::check_selected()
+		// and renders as selected by default (formidable-pro#3385).
+		$opts = $this->parse_bulk_edit_opts( "One\n\nTwo\n   \nThree", false );
+
+		$this->assertSame( array( 'One', 'Two', 'Three' ), $opts );
+	}
+
+	public function test_parse_bulk_edit_opts_keeps_zero_value() {
+		// '0' is falsy but a valid option value - only truly blank lines drop.
+		$opts = $this->parse_bulk_edit_opts( "0\nOne", false );
+
+		$this->assertSame( array( '0', 'One' ), $opts );
+	}
+
+	public function test_parse_bulk_edit_opts_keeps_leading_blank_when_flagged() {
+		$opts = $this->parse_bulk_edit_opts( "\nOne\n\nTwo", true );
+		$this->assertSame( array( '', 'One', 'Two' ), $opts );
+	}
+
+	public function test_parse_bulk_edit_opts_drops_leading_blank_when_not_flagged() {
+		$opts = $this->parse_bulk_edit_opts( "\nOne\nTwo", false );
+		$this->assertSame( array( 'One', 'Two' ), $opts );
+	}
+
+	public function test_parse_bulk_edit_opts_wholly_blank_returns_no_options() {
+		// import_options() keeps the saved options when nothing usable is entered.
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( "\n\n", false ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( "\n \n", true ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( '', false ) );
+		$this->assertSame( array(), $this->parse_bulk_edit_opts( '', true ) );
+	}
+
+	/**
+	 * @param string $opts
+	 * @param bool   $keep_leading_blank
+	 */
+	private function parse_bulk_edit_opts( $opts, $keep_leading_blank ) {
+		return $this->run_private_method( array( 'FrmFieldsController', 'parse_bulk_edit_opts' ), array( $opts, $keep_leading_blank ) );
+	}
+
+	public function test_remove_blank_separated_values_drops_blank_value() {
+		// A "label|" line with nothing after the separator produces a
+		// blank value half, the same collision as a blank textarea line
+		// (formidable-pro#3385), just reached via separate-value mode.
+		$opts = $this->remove_blank_separated_values(
+			array(
+				array(
+					'label' => 'One',
+					'value' => '1',
+				),
+				array(
+					'label' => 'Blank',
+					'value' => '',
+				),
+				'Two',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'label' => 'One',
+					'value' => '1',
+				),
+				'Two',
+			),
+			$opts
+		);
+	}
+
+	public function test_remove_blank_separated_values_keeps_blank_label_with_real_value() {
+		// A "|value" line with nothing before the separator has a blank
+		// label but a real value - no collision with an unset field value
+		// (FrmAppHelper::check_selected() only ever compares the value
+		// half), and dropdown-field.php renders a blank label as a real,
+		// selectable option, so this is left alone.
+		$opts = $this->remove_blank_separated_values(
+			array(
+				array(
+					'label' => 'One',
+					'value' => '1',
+				),
+				array(
+					'label' => '',
+					'value' => 'no-label',
+				),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'label' => 'One',
+					'value' => '1',
+				),
+				array(
+					'label' => '',
+					'value' => 'no-label',
+				),
+			),
+			$opts
+		);
+	}
+
+	public function test_remove_blank_separated_values_keeps_leading_blank_value_row_when_flagged() {
+		foreach ( array( '', 'Select' ) as $label ) {
+			$leading = array(
+				'label' => $label,
+				'value' => '',
+			);
+			$yes     = array(
+				'label' => 'Yes',
+				'value' => '1',
+			);
+
+			$this->assertSame( array( $leading, $yes ), $this->remove_blank_separated_values( array( $leading, $yes ), true ) );
+		}
+	}
+
+	public function test_remove_blank_separated_values_drops_leading_blank_value_row_when_not_flagged() {
+		$yes = array(
+			'label' => 'Yes',
+			'value' => '1',
+		);
+
+		$opts = $this->remove_blank_separated_values(
+			array(
+				array(
+					'label' => 'Select',
+					'value' => '',
+				),
+				$yes,
+			)
+		);
+
+		$this->assertSame( array( $yes ), $opts );
+	}
+
+	public function test_remove_blank_separated_values_drops_non_leading_blank_value_row_even_when_flagged() {
+		$yes  = array(
+			'label' => 'Yes',
+			'value' => '1',
+		);
+		$opts = $this->remove_blank_separated_values(
+			array(
+				$yes,
+				array(
+					'label' => 'Select',
+					'value' => '',
+				),
+			),
+			true
+		);
+
+		$this->assertSame( array( $yes ), $opts );
+	}
+
+	public function test_remove_blank_separated_values_wholly_blank_returns_no_options() {
+		$blank = array(
+			array(
+				'label' => 'Blank',
+				'value' => '',
+			),
+		);
+
+		$this->assertSame( array(), $this->remove_blank_separated_values( $blank ) );
+		// A kept leading "Select|" row on its own is not an option to choose.
+		$this->assertSame( array(), $this->remove_blank_separated_values( $blank, true ) );
+	}
+
+	/**
+	 * @param array $opts
+	 * @param bool  $keep_leading_blank
+	 */
+	private function remove_blank_separated_values( $opts, $keep_leading_blank = false ) {
+		return $this->run_private_method( array( 'FrmFieldsController', 'remove_blank_separated_values' ), array( $opts, $keep_leading_blank ) );
+	}
+
 	public function test_pull_custom_error_body_from_custom_html() {
 		$form       = $this->factory->form->create_and_get();
 		$field      = $this->factory->field->create_and_get(
