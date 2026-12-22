@@ -344,7 +344,7 @@ class FrmGatedContentController {
 			return;
 		}
 
-		FrmGatedTokenHelper::delete_by_entry( (int) $entry_id );
+		FrmGatedTokenHelper::delete_by_entry( $entry_id );
 	}
 
 	/**
