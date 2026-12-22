@@ -246,7 +246,7 @@ class FrmGatedContentController {
 		);
 
 		// Load every action in one query, since action_contains_item() gets them one at a time.
-		_prime_post_caches( array_map( 'intval', $action_ids ), false, false );
+		_prime_post_caches( array_map( 'absint', $action_ids ), false, false );
 
 		foreach ( $action_ids as $action_id ) {
 			if ( FrmGatedTokenHelper::action_contains_item( (int) $action_id, $item ) ) {

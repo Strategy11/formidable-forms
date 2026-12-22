@@ -408,6 +408,7 @@ class test_FrmGatedContentController extends FrmUnitTest {
 
 		$this->go_to( '/?p=' . $post->ID );
 		$this->assertFalse( is_404() );
+		// A constant stays defined for the whole process, so this only proves the fix while nothing else in the suite defines it.
 		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
 
 		// Turning the action off locks the post again.
