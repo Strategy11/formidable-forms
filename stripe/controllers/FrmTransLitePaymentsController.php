@@ -315,10 +315,10 @@ class FrmTransLitePaymentsController extends FrmTransLiteCRUDController {
 				$refunded = FrmStrpLiteAppHelper::call_stripe_helper_class( 'refund_payment', $payment->receipt_id, FrmStrpLiteAppHelper::get_mode_for_payment( $payment ) );
 				break;
 			case 'square':
-				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id );
+				$refunded = FrmSquareLiteConnectHelper::refund_payment( $payment->receipt_id, $payment->test ? 'test' : 'live' );
 				break;
 			case 'paypal':
-				$response = FrmPayPalLiteConnectHelper::refund_payment( $payment->receipt_id );
+				$response = FrmPayPalLiteConnectHelper::refund_payment( $payment->receipt_id, $payment->test ? 'test' : 'live' );
 
 				// Check for structured error response with message and debug_id
 				if ( is_object( $response ) && isset( $response->message, $response->debug_id ) ) {

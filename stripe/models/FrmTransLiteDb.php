@@ -197,6 +197,36 @@ class FrmTransLiteDb {
 	}
 
 	/**
+	 * Find the local transaction identified by a gateway event.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $id The receipt or subscription ID.
+	 * @param string $field The ID column to match.
+	 * @param string $gateway The payment gateway.
+	 * @param string $mode The event environment.
+	 *
+	 * @return object|null
+	 */
+	public function get_gateway_record( $id, $field, $gateway, $mode ) {
+		if ( ! $id || ! in_array( $field, array( 'receipt_id', 'sub_id' ), true ) ) {
+			return null;
+		}
+
+		global $wpdb;
+		return $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE %i = %s AND paysys = %s AND test = %d ORDER BY created_at DESC, id DESC LIMIT 1',
+				$wpdb->prefix . $this->table_name,
+				$field,
+				$id,
+				$gateway,
+				'test' === $mode ? 1 : 0
+			)
+		);
+	}
+
+	/**
 	 * @param string $value
 	 * @param string $field
 	 *

@@ -16,6 +16,16 @@ class FrmPayPalLiteEventsController {
 	private $event;
 
 	/**
+	 * @var string The environment of the event being handled.
+	 */
+	private $mode = 'auto';
+
+	/**
+	 * @var bool Whether a payment or subscription matched on this site.
+	 */
+	private $event_is_owned = false;
+
+	/**
 	 * The data object from the event.
 	 *
 	 * @since 6.31
@@ -68,58 +78,89 @@ class FrmPayPalLiteEventsController {
 	public function process_events() {
 		$this->flush_response();
 
-		$unprocessed_event_ids = FrmPayPalLiteConnectHelper::get_unprocessed_event_ids();
-
-		if ( $unprocessed_event_ids ) {
-			$this->process_event_ids( $unprocessed_event_ids );
-		}
-
+		$this->poll_connect_events();
 		wp_send_json_success();
 	}
 
 	/**
-	 * @since 6.31
-	 *
-	 * @param array<string> $event_ids
+	 * Process each connected merchant's queue in its own environment.
 	 *
 	 * @return void
 	 */
-	private function process_event_ids( $event_ids ) {
-		foreach ( $event_ids as $event_id ) {
-			if ( $this->should_skip_event( $event_id ) ) {
+	private function poll_connect_events() {
+		foreach ( array( 'live', 'test' ) as $mode ) {
+			if ( ! FrmPayPalLiteConnectHelper::get_merchant_id( $mode ) ) {
 				continue;
 			}
 
-			set_transient( 'frm_paypal_last_process_' . $event_id, time(), 60 );
+			$this->mode  = $mode;
+			$queue       = FrmPayPalLiteConnectHelper::get_event_queue( $mode );
+			$cursor      = '';
+			$can_advance = true;
 
-			$this->event = FrmPayPalLiteConnectHelper::get_event( $event_id );
+			foreach ( $queue['ids'] as $event_id ) {
+				$done = in_array( $event_id, $queue['other_mode_ids'], true ) || $this->process_event_id( $event_id );
 
-			if ( ! is_object( $this->event ) ) {
-				$this->count_failed_event( $event_id );
-				continue;
+				if ( ! $done ) {
+					$can_advance = false;
+				}
+
+				if ( $can_advance ) {
+					$cursor = $event_id;
+				}
 			}
 
-			$this->handle_event();
-			$this->track_handled_event( $event_id );
-			FrmPayPalLiteConnectHelper::process_event( $event_id );
-		}
+			if ( '' !== $cursor ) {
+				FrmPayPalLiteConnectHelper::set_last_processed_event_id( $cursor, $mode );
+			}
+		}//end foreach
 	}
 
 	/**
-	 * @since 6.31
+	 * @param string $event_id The queued event.
 	 *
-	 * @param string $event_id
-	 *
-	 * @return bool True if the event should be skipped.
+	 * @return bool Whether the cursor may advance past this event.
 	 */
-	private function should_skip_event( $event_id ) {
-		if ( $this->last_attempt_to_process_event_is_too_recent( $event_id ) ) {
+	private function process_event_id( $event_id ) {
+		$key     = $this->mode . '_' . $event_id;
+		$handled = $this->get_handled_events();
+
+		if ( isset( $handled[ $key ] ) || isset( $handled[ $event_id ] ) ) {
 			return true;
 		}
 
-		$option = get_option( self::$events_to_skip_option_name );
+		if ( $this->last_attempt_to_process_event_is_too_recent( $key ) ) {
+			return false;
+		}
 
-		return is_array( $option ) && in_array( $event_id, $option, true );
+		set_transient( 'frm_paypal_last_process_' . $key, time(), 60 );
+
+		if ( ! isset( $handled[ self::get_pending_ack_key( $key ) ] ) ) {
+			$this->event = FrmPayPalLiteConnectHelper::get_event( $event_id, $this->mode );
+
+			if ( ! is_object( $this->event ) ) {
+				return $this->count_failed_event( $key );
+			}
+
+			$this->event_is_owned = false;
+			$this->handle_event();
+
+			if ( ! $this->event_is_owned ) {
+				$this->track_handled_event( $key );
+				return true;
+			}
+
+			// Retry acknowledgement without repeating local payment actions.
+			// This is stored with the handled events, so it is not lost if the object cache is flushed.
+			$this->track_pending_ack( $key );
+		}
+
+		if ( false === FrmPayPalLiteConnectHelper::process_event( $event_id, $this->mode ) ) {
+			return false;
+		}
+
+		$this->track_handled_event( $key );
+		return true;
 	}
 
 	/**
@@ -137,7 +178,7 @@ class FrmPayPalLiteEventsController {
 	 *
 	 * @param string $event_id
 	 *
-	 * @return void
+	 * @return bool
 	 */
 	private function count_failed_event( $event_id ) {
 		$transient_name  = 'frm_paypal_failed_event_' . $event_id;
@@ -147,14 +188,17 @@ class FrmPayPalLiteEventsController {
 
 		if ( $failed_count >= $maximum_retries ) {
 			$this->track_handled_event( $event_id );
-		} else {
-			set_transient( $transient_name, $failed_count, 4 * DAY_IN_SECONDS );
+			return true;
 		}
+
+		set_transient( $transient_name, $failed_count, 4 * DAY_IN_SECONDS );
+		return false;
 	}
 
 	/**
 	 * Track an event to no longer process.
-	 * This is called for successful events, and also for failed events after a number of retries.
+	 * This is called for successful events, events that belong to another site or environment,
+	 * and failed events after a number of retries.
 	 *
 	 * @since 6.31
 	 *
@@ -163,19 +207,90 @@ class FrmPayPalLiteEventsController {
 	 * @return void
 	 */
 	private function track_handled_event( $event_id ) {
+		$option              = $this->get_handled_events();
+		$option[ $event_id ] = time();
+		unset( $option[ self::get_pending_ack_key( $event_id ) ] );
+		update_option( self::$events_to_skip_option_name, $option, false );
+	}
+
+	/**
+	 * Track an event that was applied locally but not acknowledged yet.
+	 * The next poll only retries the acknowledgement, so local payment actions do not run twice.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $event_id The event key, including the mode.
+	 *
+	 * @return void
+	 */
+	private function track_pending_ack( $event_id ) {
+		$option = $this->get_handled_events();
+		$option[ self::get_pending_ack_key( $event_id ) ] = time();
+		update_option( self::$events_to_skip_option_name, $option, false );
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param string $event_id The event key, including the mode.
+	 *
+	 * @return string
+	 */
+	private static function get_pending_ack_key( $event_id ) {
+		return 'pending_ack_' . $event_id;
+	}
+
+	/**
+	 * Get the events to skip, keyed by event with the time each one was tracked.
+	 * Events applied locally but not acknowledged yet are kept here too, under a pending_ack_ key.
+	 * The Connect server only returns events from the last 4 days, then deletes them.
+	 * Entries are only dropped once they are older than that window, so an event the server can
+	 * still return is never fetched or handled again. A count limit could drop an event that is
+	 * still pending, for example one that belongs to another site and is never acknowledged.
+	 *
+	 * @since x.x
+	 *
+	 * @return array<int|string, int>
+	 */
+	private function get_handled_events() {
 		$option = get_option( self::$events_to_skip_option_name );
 
-		if ( is_array( $option ) ) {
-			if ( count( $option ) > 1000 ) {
-				// Prevent the option from getting too big by removing the front item before adding the next.
-				array_shift( $option );
-			}
-		} else {
-			$option = array();
+		if ( ! is_array( $option ) ) {
+			return array();
 		}
 
-		$option[] = $event_id;
-		update_option( self::$events_to_skip_option_name, $option, false );
+		$now     = time();
+		$handled = array();
+		// Keep entries a day longer than the 4 days the Connect server returns events for.
+		$expired = $now - 5 * DAY_IN_SECONDS;
+
+		foreach ( $option as $key => $value ) {
+			if ( is_int( $key ) && is_string( $value ) ) {
+				// Older versions stored a list of event IDs without the time they were tracked.
+				$handled[ $value ] = $now;
+			} elseif ( is_int( $value ) && $value > $expired ) {
+				$handled[ $key ] = $value;
+			}
+		}
+
+		return $handled;
+	}
+
+	/**
+	 * @param FrmTransLiteDb $model The payment or subscription model.
+	 * @param string         $id The ID referenced by the event.
+	 * @param string         $field The ID column.
+	 *
+	 * @return object|null
+	 */
+	private function get_matching_record( $model, $id, $field ) {
+		$record = $model->get_gateway_record( $id, $field, 'paypal', $this->mode );
+
+		if ( $record ) {
+			$this->event_is_owned = true;
+		}
+
+		return $record;
 	}
 
 	/**
@@ -245,7 +360,7 @@ class FrmPayPalLiteEventsController {
 		}
 
 		$frm_payment = new FrmTransLitePayment();
-		$payment     = $frm_payment->get_one_by( $receipt_id, 'receipt_id' );
+		$payment     = $this->get_matching_record( $frm_payment, $receipt_id, 'receipt_id' );
 
 		// If no payment was found by capture ID, check for a pending payment
 		// stored with the order ID as receipt_id. Update it to the capture ID.
@@ -336,19 +451,19 @@ class FrmPayPalLiteEventsController {
 			'expire_date' => '0000-00-00',
 			'meta_value'  => array(),
 			'created_at'  => current_time( 'mysql', 1 ),
-			'test'        => 'test' === FrmPayPalLiteAppHelper::active_mode() ? 1 : 0,
+			'test'        => 'test' === $this->mode ? 1 : 0,
 		);
 
 		FrmTransLiteAppHelper::add_note_to_payment( $payment_values );
 
 		$frm_payment      = new FrmTransLitePayment();
-		$existing_payment = $frm_payment->get_one_by( $receipt_id, 'receipt_id' );
+		$existing_payment = $this->get_matching_record( $frm_payment, $receipt_id, 'receipt_id' );
 
 		if ( $existing_payment ) {
 			return false;
 		}
 
-		$existing_sub_payment = $frm_payment->get_one_by( $sub->id, 'sub_id' );
+		$existing_sub_payment = $this->get_matching_record( $frm_payment, $sub->id, 'sub_id' );
 
 		if ( $existing_sub_payment && str_starts_with( $existing_sub_payment->receipt_id, 'I-' ) ) {
 			$frm_payment->update( $existing_sub_payment->id, array( 'receipt_id' => $receipt_id ) );
@@ -443,7 +558,7 @@ class FrmPayPalLiteEventsController {
 		}
 
 		$frm_payment      = new FrmTransLitePayment();
-		$original_payment = $frm_payment->get_one_by( $receipt_id, 'receipt_id' );
+		$original_payment = $this->get_matching_record( $frm_payment, $receipt_id, 'receipt_id' );
 		$refunded_amount  = (float) $this->get_refunded_amount();
 
 		if ( $original_payment ) {
@@ -491,7 +606,7 @@ class FrmPayPalLiteEventsController {
 			return null;
 		}
 
-		$payment = $frm_payment->get_one_by( $order_id, 'receipt_id' );
+		$payment = $this->get_matching_record( $frm_payment, $order_id, 'receipt_id' );
 
 		if ( ! $payment || 'pending' !== $payment->status ) {
 			return null;
@@ -612,7 +727,7 @@ class FrmPayPalLiteEventsController {
 	 */
 	private function get_subscription( $sub_id ) {
 		$frm_sub = new FrmTransLiteSubscription();
-		$sub     = $frm_sub->get_one_by( $sub_id, 'sub_id' );
+		$sub     = $this->get_matching_record( $frm_sub, $sub_id, 'sub_id' );
 
 		if ( ! $sub ) {
 			FrmTransLiteLog::log_message( 'PayPal Webhook Message', 'No action taken since there is not a matching subscription for ' . $sub_id );
@@ -631,7 +746,7 @@ class FrmPayPalLiteEventsController {
 	 * @return void
 	 */
 	private function update_next_bill_date( $sub ) {
-		$subscription = FrmPayPalLiteConnectHelper::get_subscription( $sub->sub_id );
+		$subscription = FrmPayPalLiteConnectHelper::get_subscription( $sub->sub_id, $this->mode );
 
 		if ( ! is_object( $subscription ) ) {
 			return;
@@ -676,7 +791,7 @@ class FrmPayPalLiteEventsController {
 			return;
 		}
 
-		$cancelled = FrmPayPalLiteConnectHelper::cancel_subscription( $sub->sub_id );
+		$cancelled = FrmPayPalLiteConnectHelper::cancel_subscription( $sub->sub_id, $this->mode );
 
 		if ( $cancelled ) {
 			FrmTransLiteSubscriptionsController::change_subscription_status(
@@ -846,7 +961,7 @@ class FrmPayPalLiteEventsController {
 		}
 
 		// Sync next billing date and amount from the PayPal API.
-		$subscription = FrmPayPalLiteConnectHelper::get_subscription( $subscription_id );
+		$subscription = FrmPayPalLiteConnectHelper::get_subscription( $subscription_id, $this->mode );
 
 		if ( ! is_object( $subscription ) ) {
 			// If the subscription doesn't exist in PayPal's API (404 error), it's likely cancelled.

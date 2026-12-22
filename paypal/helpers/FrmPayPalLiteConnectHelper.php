@@ -667,21 +667,13 @@ class FrmPayPalLiteConnectHelper {
 	}
 
 	/**
-	 * @return string
-	 */
-	private static function get_mode_value() {
-		$settings = FrmPayPalLiteAppHelper::get_settings();
-		return $settings->settings->test_mode ? 'test' : 'live';
-	}
-
-	/**
 	 * @param string $mode either 'auto', 'live', or 'test'.
 	 *
 	 * @return bool|string
 	 */
 	public static function get_merchant_id( $mode = 'auto' ) {
 		if ( 'auto' === $mode ) {
-			$mode = self::get_mode_value();
+			$mode = FrmPayPalLiteAppHelper::active_mode();
 		}
 		return get_option( self::get_merchant_id_option_name( $mode ) );
 	}
@@ -811,11 +803,12 @@ class FrmPayPalLiteConnectHelper {
 	/**
 	 * @param string $action
 	 * @param array  $additional_body
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	private static function post_with_authenticated_body( $action, $additional_body = array() ) {
-		$body = array_merge( self::get_standard_authenticated_body(), $additional_body );
+	private static function post_with_authenticated_body( $action, $additional_body = array(), $mode = 'auto' ) {
+		$body = array_merge( self::get_body_for_mode( 'auto' === $mode ? FrmPayPalLiteAppHelper::active_mode() : $mode ), $additional_body );
 
 		if ( 'disconnected' === FrmTransLiteAppHelper::get_gateway_connection_state( 'paypal', $body['frm_paypal_api_mode'] ) ) {
 			// There are no credentials for this mode, so the connect server would reject the request
@@ -877,13 +870,6 @@ class FrmPayPalLiteConnectHelper {
 	}
 
 	/**
-	 * @return array
-	 */
-	private static function get_standard_authenticated_body() {
-		return self::get_body_for_mode( FrmPayPalLiteAppHelper::active_mode() );
-	}
-
-	/**
 	 * Check $_POST for live or test mode value as it can be updated in real time from PayPal Settings and can be configured before the update is saved.
 	 *
 	 * @return string 'test' or 'live'
@@ -934,48 +920,76 @@ class FrmPayPalLiteConnectHelper {
 	 * @return array
 	 */
 	public static function get_unprocessed_event_ids() {
-		$data = self::post_with_authenticated_body( 'get_unprocessed_event_ids' );
+		$queue = self::get_event_queue( FrmPayPalLiteAppHelper::active_mode() );
+		return array_values( array_diff( $queue['ids'], $queue['other_mode_ids'] ) );
+	}
 
-		if ( false === $data || empty( $data->event_ids ) ) {
-			return array();
-		}
+	/**
+	 * Get the queue in server order. Older servers only return event IDs.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $mode The merchant environment.
+	 *
+	 * @return array
+	 */
+	public static function get_event_queue( $mode ) {
+		$cursor = get_option( self::get_paypal_connect_option_name( 'last_processed_event_id', $mode ) );
+		$body   = $cursor ? array( 'last_processed_event_id' => $cursor ) : array();
+		$data   = self::post_with_authenticated_body( 'get_unprocessed_event_ids', $body, $mode );
+		$other  = 'test' === $mode ? 'live' : 'test';
+		return array(
+			'ids'            => (array) ( $data->event_ids ?? array() ),
+			'other_mode_ids' => (array) ( $data->events_by_mode->$other ?? array() ),
+		);
+	}
 
-		/**
-		 * @var array $data->event_ids
-		 */
-		return $data->event_ids;
+	/**
+	 * @since x.x
+	 *
+	 * @param string $event_id The last consecutive completed event.
+	 * @param string $mode The merchant environment.
+	 *
+	 * @return void
+	 */
+	public static function set_last_processed_event_id( $event_id, $mode ) {
+		update_option( self::get_paypal_connect_option_name( 'last_processed_event_id', $mode ), $event_id, false );
 	}
 
 	/**
 	 * @param string $event_id
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	public static function get_event( $event_id ) {
-		$event = wp_cache_get( $event_id, 'frm_paypal' );
+	public static function get_event( $event_id, $mode = 'auto' ) {
+		$mode      = 'auto' === $mode ? FrmPayPalLiteAppHelper::active_mode() : $mode;
+		$cache_key = $mode . '_' . $event_id;
+		$event     = wp_cache_get( $cache_key, 'frm_paypal' );
 
 		if ( is_object( $event ) ) {
 			return $event;
 		}
 
-		$event = self::post_with_authenticated_body( 'get_event', compact( 'event_id' ) );
+		$event = self::post_with_authenticated_body( 'get_event', compact( 'event_id' ), $mode );
 
 		if ( false === $event || empty( $event->event ) ) {
 			return false;
 		}
 
-		wp_cache_set( $event_id, $event->event, 'frm_paypal' );
+		wp_cache_set( $cache_key, $event->event, 'frm_paypal' );
 
 		return $event->event;
 	}
 
 	/**
 	 * @param string $event_id
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	public static function process_event( $event_id ) {
-		return self::post_with_authenticated_body( 'process_event', compact( 'event_id' ) );
+	public static function process_event( $event_id, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'process_event', compact( 'event_id' ), $mode );
 	}
 
 	/**
@@ -1003,6 +1017,7 @@ class FrmPayPalLiteConnectHelper {
 	 */
 	public static function reset_paypal_api_integration() {
 		$mode = self::get_mode_value_from_post();
+		delete_option( self::get_paypal_connect_option_name( 'last_processed_event_id', $mode ) );
 		delete_option( self::get_merchant_id_option_name( $mode ) );
 		delete_option( self::get_server_side_token_option_name( $mode ) );
 		delete_option( self::get_client_side_token_option_name( $mode ) );
@@ -1091,20 +1106,32 @@ class FrmPayPalLiteConnectHelper {
 
 	/**
 	 * @param string $capture_id
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	public static function refund_payment( $capture_id ) {
-		return self::post_with_authenticated_body( 'refund_capture', array( 'capture_id' => $capture_id ) );
+	public static function refund_payment( $capture_id, $mode = 'auto' ) {
+		if ( 'auto' === $mode ) {
+			$record = ( new FrmTransLitePayment() )->get_one_by( $capture_id, 'receipt_id' );
+			$mode   = isset( $record->test ) ? ( $record->test ? 'test' : 'live' ) : 'auto';
+		}
+
+		return self::post_with_authenticated_body( 'refund_capture', compact( 'capture_id' ), $mode );
 	}
 
 	/**
 	 * @param string $subscription_id
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	public static function cancel_subscription( $subscription_id ) {
-		return self::post_with_authenticated_body( 'cancel_subscription', compact( 'subscription_id' ) );
+	public static function cancel_subscription( $subscription_id, $mode = 'auto' ) {
+		if ( 'auto' === $mode ) {
+			$record = ( new FrmTransLiteSubscription() )->get_one_by( $subscription_id, 'sub_id' );
+			$mode   = isset( $record->test ) ? ( $record->test ? 'test' : 'live' ) : 'auto';
+		}
+
+		return self::post_with_authenticated_body( 'cancel_subscription', compact( 'subscription_id' ), $mode );
 	}
 
 	/**
@@ -1159,11 +1186,12 @@ class FrmPayPalLiteConnectHelper {
 	 * @since 6.31
 	 *
 	 * @param string $subscription_id The PayPal subscription ID.
+	 * @param string $mode The merchant environment, or auto.
 	 *
 	 * @return false|object
 	 */
-	public static function get_subscription( $subscription_id ) {
-		return self::post_with_authenticated_body( 'get_subscription', compact( 'subscription_id' ) );
+	public static function get_subscription( $subscription_id, $mode = 'auto' ) {
+		return self::post_with_authenticated_body( 'get_subscription', compact( 'subscription_id' ), $mode );
 	}
 
 	/**

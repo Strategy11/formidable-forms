@@ -183,10 +183,10 @@ class FrmTransLiteSubscriptionsController extends FrmTransLiteCRUDController {
 				$canceled = FrmStrpLiteAppHelper::call_stripe_helper_class( 'cancel_subscription', $subscription->sub_id, $mode );
 				break;
 			case 'square':
-				$canceled = FrmSquareLiteConnectHelper::cancel_subscription( $subscription->sub_id );
+				$canceled = FrmSquareLiteConnectHelper::cancel_subscription( $subscription->sub_id, $subscription->test ? 'test' : 'live' );
 				break;
 			case 'paypal':
-				$response = FrmPayPalLiteConnectHelper::cancel_subscription( $subscription->sub_id );
+				$response = FrmPayPalLiteConnectHelper::cancel_subscription( $subscription->sub_id, $subscription->test ? 'test' : 'live' );
 
 				// Check for structured error response with message and debug_id (array or object)
 				$reason   = '';
