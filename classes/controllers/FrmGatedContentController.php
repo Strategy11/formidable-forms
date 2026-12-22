@@ -79,6 +79,8 @@ class FrmGatedContentController {
 
 		$statuses[] = 'private';
 		$query->set( 'post_status', $statuses );
+
+		self::prevent_page_caching();
 	}
 
 	/**
@@ -176,7 +178,8 @@ class FrmGatedContentController {
 		$is_password_protected = '' !== $post->post_password;
 		$post_type_obj         = get_post_type_object( $post->post_type );
 		$read_private_cap      = $post_type_obj ? $post_type_obj->cap->read_private_posts : 'read_private_posts';
-		$is_restricted_private = 'private' === $post->post_status && ! current_user_can( $read_private_cap, $post_id );
+		// read_post covers authors, who can read their own private posts without the read private capability.
+		$is_restricted_private = 'private' === $post->post_status && ! current_user_can( $read_private_cap, $post_id ) && ! current_user_can( 'read_post', $post_id );
 		$access_code_from_url  = FrmAppHelper::simple_get( 'access_code' );
 
 		// Nothing to unlock — post is publicly accessible.
@@ -191,6 +194,8 @@ class FrmGatedContentController {
 		$valid_token = FrmGatedTokenHelper::get_valid_token( $post_item );
 
 		if ( $valid_token ) {
+			self::prevent_page_caching();
+
 			// Password-protected posts need an explicit filter; private posts are
 			// already accessible because maybe_include_private_posts widened the query.
 			if ( $is_password_protected ) {
@@ -229,8 +234,7 @@ class FrmGatedContentController {
 		global $wpdb;
 
 		// Direct query — FrmDb caches results per-request which would hide newly
-		// created actions until the cache expires. action_contains_item() already
-		// handles per-action caching via transients.
+		// created actions until the cache expires.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$action_ids = $wpdb->get_col(
 			$wpdb->prepare(
@@ -241,6 +245,9 @@ class FrmGatedContentController {
 			)
 		);
 
+		// Load every action in one query, since action_contains_item() gets them one at a time.
+		_prime_post_caches( array_map( 'intval', $action_ids ), false, false );
+
 		foreach ( $action_ids as $action_id ) {
 			if ( FrmGatedTokenHelper::action_contains_item( (int) $action_id, $item ) ) {
 				return true;
@@ -248,6 +255,24 @@ class FrmGatedContentController {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Keep browsers and page caches from storing unlocked content.
+	 *
+	 * The token is stripped from the URL, so a stored copy would be served to visitors without access.
+	 *
+	 * @since x.x
+	 *
+	 * @return void
+	 */
+	private static function prevent_page_caching() {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// Page cache plugins look for this constant.
+			define( 'DONOTCACHEPAGE', true );
+		}
+
+		nocache_headers();
 	}
 
 	/**
@@ -282,40 +307,9 @@ class FrmGatedContentController {
 	}
 
 	/**
-	 * Delete all gated tokens linked to a gated content action when it is permanently deleted.
-	 *
-	 * Fires on 'before_delete_post'. Only acts on frm_form_actions posts whose
-	 * post_excerpt identifies them as gated_content actions.
-	 *
-	 * @param int     $post_id Post ID being deleted.
-	 * @param WP_Post $post    Post object being deleted.
-	 *
-	 * @return void
-	 */
-	/**
-	 * Clear the action-item membership cache when a gated content action is updated.
-	 *
-	 * Fires on 'save_post_frm_form_actions'. Only acts on updates (not creates)
-	 * because the item list cannot change during initial creation.
-	 *
-	 * @param int     $post_id Post ID of the saved action.
-	 * @param WP_Post $post    Saved post object.
-	 * @param bool    $update  True when updating an existing post, false on create.
-	 *
-	 * @return void
-	 */
-	public static function on_action_updated( $post_id, $post, $update ) {
-		if ( ! $update || FrmGatedContentAction::$slug !== $post->post_excerpt ) {
-			return;
-		}
-		FrmGatedTokenHelper::delete_action_item_cache( $post_id );
-	}
-
-	/**
 	 * Clean up when a gated content action post is permanently deleted.
 	 *
-	 * Hooked to `before_delete_post`. Clears the action-item transient cache
-	 * (while the post is still readable) then removes all associated tokens.
+	 * Hooked to `before_delete_post`. Removes all associated tokens.
 	 *
 	 * @param int     $post_id Post ID of the action being deleted.
 	 * @param WP_Post $post    The action post object.
@@ -326,10 +320,31 @@ class FrmGatedContentController {
 		if ( 'frm_form_actions' !== $post->post_type || FrmGatedContentAction::$slug !== $post->post_excerpt ) {
 			return;
 		}
-		// Clear action-item cache first — the action post still exists at this
-		// point (before_delete_post) so its settings are still readable.
-		FrmGatedTokenHelper::delete_action_item_cache( $post_id );
+
 		FrmGatedTokenHelper::delete_by_action( $post_id );
+	}
+
+	/**
+	 * Revoke the tokens of a deleted entry.
+	 *
+	 * Hooked to `frm_after_destroy_entry`.
+	 *
+	 * @since x.x
+	 *
+	 * @param int         $entry_id ID of the deleted entry.
+	 * @param object|null $entry    The entry as it was before it was deleted.
+	 *
+	 * @return void
+	 */
+	public static function on_entry_deleted( $entry_id, $entry = null ) {
+		$form = ! empty( $entry->form_id ) ? FrmForm::getOne( $entry->form_id ) : null;
+
+		if ( $form && ! empty( $form->options['no_save'] ) ) {
+			// Forms that do not store entries delete them right after submit. The visitor still needs access.
+			return;
+		}
+
+		FrmGatedTokenHelper::delete_by_entry( (int) $entry_id );
 	}
 
 	/**

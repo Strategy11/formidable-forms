@@ -289,4 +289,151 @@ class test_FrmGatedTokenHelper extends FrmUnitTest {
 
 		$this->assertSame( $stub_token, $result );
 	}
+
+	// ── Access ends when its rules change ─────────────────────────────────── //
+
+	/**
+	 * An item that is removed from the action must lock again right away.
+	 */
+	public function test_removed_item_is_no_longer_unlocked() {
+		$token = FrmGatedTokenHelper::generate( $this->action, (object) array( 'id' => 1 ), 'create' );
+		$item  = FrmGatedItem::make( $this->item );
+
+		$this->assertNotNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+
+		wp_update_post(
+			array(
+				'ID'           => $this->action_id,
+				'post_content' => wp_json_encode( array( 'items' => array() ) ),
+			)
+		);
+
+		$this->assertNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+	}
+
+	/**
+	 * Tokens stop working while the action is turned off, and work again when it is turned back on.
+	 */
+	public function test_token_follows_action_status() {
+		$token = FrmGatedTokenHelper::generate( $this->action, (object) array( 'id' => 1 ), 'create' );
+		$item  = FrmGatedItem::make( $this->item );
+
+		$this->set_action_status( 'draft' );
+		$this->assertNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+
+		$this->set_action_status( 'publish' );
+		$this->assertNotNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+	}
+
+	/**
+	 * @param string $status Post status.
+	 */
+	private function set_action_status( $status ) {
+		wp_update_post(
+			array(
+				'ID'          => $this->action_id,
+				'post_status' => $status,
+			)
+		);
+	}
+
+	/**
+	 * Deleting an entry revokes its own tokens only.
+	 */
+	public function test_deleting_entry_revokes_its_tokens() {
+		global $wpdb;
+
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$other_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$item     = FrmGatedItem::make( $this->item );
+		$token    = FrmGatedTokenHelper::generate( $this->action, FrmEntry::getOne( $entry_id ), 'create' );
+		$other    = FrmGatedTokenHelper::generate( $this->action, FrmEntry::getOne( $other_id ), 'create' );
+
+		// Add-ons store their own tokens with an action ID of 0. The entry ID column is not an entry there.
+		$addon_hash = FrmGatedTokenHelper::hash_token( 'addon-token' );
+		$wpdb->insert(
+			$wpdb->prefix . 'frm_gated_tokens',
+			array(
+				'token_hash' => $addon_hash,
+				'action_id'  => 0,
+				'entry_id'   => $entry_id,
+				'created_at' => time(),
+			)
+		);
+
+		$this->assertNotNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+
+		FrmEntry::destroy( $entry_id );
+
+		$this->assertNull( FrmGatedTokenHelper::validate_access_code( $token, $item ) );
+		$this->assertNotNull( FrmGatedTokenHelper::validate_access_code( $other, $item ) );
+		$this->assertNotNull( FrmGatedTokenHelper::get_row_by_hash( $addon_hash ) );
+	}
+
+	/**
+	 * Forms that do not store entries delete them after submit. That must not revoke the new token.
+	 */
+	public function test_token_survives_when_form_does_not_store_entries() {
+		$form_id = $this->factory->form->create( array( 'options' => array( 'no_save' => 1 ) ) );
+		$form    = FrmForm::getOne( $form_id );
+
+		$this->assertNotEmpty( $form->options['no_save'], 'Prerequisite: the form must not store entries.' );
+
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$token    = FrmGatedTokenHelper::generate( $this->action, FrmEntry::getOne( $entry_id ), 'create' );
+
+		FrmEntriesController::delete_entry_after_save( compact( 'entry_id', 'form' ) );
+
+		$this->assertFalse( (bool) FrmEntry::getOne( $entry_id ), 'Prerequisite: the entry must be deleted.' );
+		$this->assertNotNull( FrmGatedTokenHelper::validate_access_code( $token, FrmGatedItem::make( $this->item ) ) );
+	}
+
+	// ── Token owner ───────────────────────────────────────────────────────── //
+
+	/**
+	 * The token belongs to the entry owner, whoever triggers the action.
+	 */
+	public function test_token_belongs_to_entry_owner() {
+		$owner = $this->factory->user->create();
+		$admin = $this->factory->user->create( array( 'role' => 'administrator' ) );
+		$entry = (object) array(
+			'id'      => 1,
+			'user_id' => (string) $owner,
+		);
+
+		// An admin edits the entry.
+		wp_set_current_user( $admin );
+		$this->assertSame( $owner, $this->get_new_token_user_id( $entry, 'update' ) );
+
+		// A payment webhook has no current user.
+		wp_set_current_user( 0 );
+		$this->assertSame( $owner, $this->get_new_token_user_id( $entry, 'payment-success' ) );
+	}
+
+	/**
+	 * An entry without an owner only gets the current user when that user creates it.
+	 */
+	public function test_token_owner_for_entry_without_owner() {
+		$user_id = $this->factory->user->create();
+		$entry   = (object) array(
+			'id'      => 1,
+			'user_id' => '0',
+		);
+
+		wp_set_current_user( $user_id );
+		$this->assertSame( $user_id, $this->get_new_token_user_id( $entry, 'create' ) );
+		$this->assertNull( $this->get_new_token_user_id( $entry, 'update' ) );
+	}
+
+	/**
+	 * @param object $entry Entry object.
+	 * @param string $event Trigger event slug.
+	 *
+	 * @return int|null
+	 */
+	private function get_new_token_user_id( $entry, $event ) {
+		$row = FrmGatedTokenHelper::get_row_by_token( FrmGatedTokenHelper::generate( $this->action, $entry, $event ) );
+		return ( new FrmGatedToken( $row ) )->get_user_id();
+	}
 }
