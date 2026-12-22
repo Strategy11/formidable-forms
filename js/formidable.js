@@ -46,6 +46,10 @@ function frmFrontFormJS() {
 		}
 
 		fieldName = field.name;
+		const nestedId = window.frmProForm?.getEmbeddedRepeaterFieldId?.( field, fullID );
+		if ( nestedId !== undefined ) {
+			return nestedId;
+		}
 
 		if ( fieldName === undefined ) {
 			fieldName = '';
