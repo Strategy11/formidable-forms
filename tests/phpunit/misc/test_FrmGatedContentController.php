@@ -324,4 +324,103 @@ class test_FrmGatedContentController extends FrmUnitTest {
 			'Actions without payment-success in their event list must not generate a token.'
 		);
 	}
+
+	// ── Full page requests ────────────────────────────────────────────────── //
+
+	/**
+	 * Create a gated content action for a post.
+	 *
+	 * @param WP_Post $post Gated post.
+	 *
+	 * @return int Action ID.
+	 */
+	private function create_action_for_post( $post ) {
+		return wp_insert_post(
+			array(
+				'post_type'    => 'frm_form_actions',
+				'post_excerpt' => 'gated_content',
+				'post_status'  => 'publish',
+				'post_content' => wp_json_encode(
+					array(
+						'items' => array(
+							array(
+								'type' => $post->post_type,
+								'id'   => $post->ID,
+							),
+						),
+					)
+				),
+			)
+		);
+	}
+
+	/**
+	 * Authors can read their own private posts, but not those of others.
+	 *
+	 * @see FrmGatedContentController::maybe_unlock_post
+	 */
+	public function test_author_can_view_own_gated_private_post() {
+		$author = $this->factory->user->create( array( 'role' => 'author' ) );
+		$own    = $this->factory->post->create_and_get(
+			array(
+				'post_status' => 'private',
+				'post_author' => $author,
+			)
+		);
+		$other  = $this->factory->post->create_and_get(
+			array(
+				'post_status' => 'private',
+				'post_author' => $this->factory->user->create( array( 'role' => 'author' ) ),
+			)
+		);
+
+		$this->create_action_for_post( $own );
+		$this->create_action_for_post( $other );
+		wp_set_current_user( $author );
+
+		$this->go_to( '/?p=' . $own->ID );
+		$this->assertFalse( is_404() );
+
+		$this->go_to( '/?p=' . $other->ID );
+		$this->assertTrue( is_404() );
+
+		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * A guest with a token sees the private post, and page caches are told not to store it.
+	 *
+	 * @see FrmGatedContentController::prevent_page_caching
+	 */
+	public function test_unlocked_private_post_is_not_cached() {
+		wp_set_current_user( 0 );
+
+		$post        = $this->factory->post->create_and_get( array( 'post_status' => 'private' ) );
+		$action_id   = $this->create_action_for_post( $post );
+		$cookie_name = FrmGatedItem::make(
+			array(
+				'type' => 'post',
+				'id'   => $post->ID,
+			)
+		)->get_cookie_name();
+
+		$_COOKIE[ $cookie_name ] = FrmGatedTokenHelper::generate( get_post( $action_id ), (object) array( 'id' => 1 ), 'create' );
+
+		$this->go_to( '/?p=' . $post->ID );
+		$this->assertFalse( is_404() );
+		// A constant stays defined for the whole process, so this only proves the fix while nothing else in the suite defines it.
+		$this->assertTrue( defined( 'DONOTCACHEPAGE' ) && DONOTCACHEPAGE );
+
+		// Turning the action off locks the post again.
+		wp_update_post(
+			array(
+				'ID'          => $action_id,
+				'post_status' => 'draft',
+			)
+		);
+		$this->go_to( '/?p=' . $post->ID );
+		$this->assertTrue( is_404() );
+
+		unset( $_COOKIE[ $cookie_name ] );
+	}
 }

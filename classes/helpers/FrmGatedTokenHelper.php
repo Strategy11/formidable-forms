@@ -55,7 +55,7 @@ class FrmGatedTokenHelper {
 			$expired_at = $now + $settings['expired_hours'] * HOUR_IN_SECONDS;
 		}
 
-		$raw_user_id = get_current_user_id();
+		$raw_user_id = self::get_token_user_id( $entry, $event );
 		$user_id     = $raw_user_id ? $raw_user_id : null;
 
 		$data = array(
@@ -119,6 +119,28 @@ class FrmGatedTokenHelper {
 	}
 
 	/**
+	 * Get the ID of the user a new token belongs to.
+	 *
+	 * The entry owner comes first. The current user can be someone else, like an admin
+	 * who edits the entry, or nobody at all when a payment webhook triggers the action.
+	 *
+	 * @since x.x
+	 *
+	 * @param object $entry Submitted form entry object.
+	 * @param string $event Trigger event slug.
+	 *
+	 * @return int User ID, or 0 when the token does not belong to a user.
+	 */
+	private static function get_token_user_id( $entry, $event ) {
+		if ( ! empty( $entry->user_id ) ) {
+			return (int) $entry->user_id;
+		}
+
+		// Only the person who creates an entry is known to be its submitter.
+		return 'create' === $event ? get_current_user_id() : 0;
+	}
+
+	/**
 	 * Delete all tokens associated with a gated content action.
 	 *
 	 * Called when the action post is permanently deleted so orphaned token rows
@@ -136,6 +158,33 @@ class FrmGatedTokenHelper {
 			array( 'action_id' => $action_id ),
 			array( '%d' )
 		);
+	}
+
+	/**
+	 * Delete all tokens that a form action issued for an entry.
+	 *
+	 * Rows with an action ID of 0 are left alone. Add-ons use those for their own
+	 * tokens, and the entry_id column does not hold an entry ID there.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $entry_id ID of the deleted entry.
+	 *
+	 * @return void
+	 */
+	public static function delete_by_entry( $entry_id ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query(
+			$wpdb->prepare(
+				'DELETE FROM %i WHERE entry_id = %d AND action_id > 0',
+				$wpdb->prefix . 'frm_gated_tokens',
+				$entry_id
+			)
+		);
+
+		self::$row_cache = array();
 	}
 
 	/**
@@ -272,93 +321,37 @@ class FrmGatedTokenHelper {
 	}
 
 	/**
-	 * Build the transient key for an action + item membership result.
+	 * Check whether an active action's settings include a specific content item.
 	 *
-	 * Uses {@see FrmGatedItem::get_transient_key()} for the item-specific segment
-	 * so subclasses can widen the scope (e.g. include entry ID) without touching
-	 * this helper.
+	 * This reads the current settings every time. A stored result would keep access
+	 * open after an item is removed or the action is turned off.
 	 *
 	 * @param int          $action_id ID of the frm_form_actions post.
-	 * @param FrmGatedItem $item      Content item (type slug + ID).
+	 * @param FrmGatedItem $item      Content item to look for.
 	 *
-	 * @return string
+	 * @return bool True if the action is turned on and lists the item.
 	 */
-	private static function get_action_item_transient_key( $action_id, FrmGatedItem $item ) {
-		return 'frm_gc_ac_' . $action_id . '_' . $item->get_transient_key();
-	}
+	public static function action_contains_item( $action_id, FrmGatedItem $item ) {
+		// get_post( 0 ) returns the global post, so an empty ID needs its own check.
+		$action = $action_id ? get_post( $action_id ) : null;
 
-	/**
-	 * Delete the cached membership result for every item listed in an action's settings.
-	 *
-	 * Call this when an action is updated or deleted so stale results are not served.
-	 *
-	 * @param int $action_id ID of the frm_form_actions post.
-	 *
-	 * @return void
-	 */
-	public static function delete_action_item_cache( $action_id ) {
-		$action = get_post( $action_id );
-
-		if ( ! $action ) {
-			return;
+		if ( ! $action || 'publish' !== $action->post_status ) {
+			return false;
 		}
 
 		$settings = FrmAppHelper::maybe_json_decode( $action->post_content );
 
 		if ( ! is_array( $settings ) || empty( $settings['items'] ) ) {
-			return;
-		}
-
-		foreach ( $settings['items'] as $item ) {
-			if ( is_array( $item ) && ! empty( $item['type'] ) && ! empty( $item['id'] ) ) {
-				delete_transient( self::get_action_item_transient_key( $action_id, FrmGatedItem::make( $item ) ) );
-			}
-		}
-	}
-
-	/**
-	 * Check whether an action's settings include a specific content item.
-	 *
-	 * The result is cached in a transient keyed to the action + item pair so
-	 * subsequent requests skip the DB lookup. TTL matches the token's remaining
-	 * lifetime, or DAY_IN_SECONDS when no expiry is provided.
-	 *
-	 * @param int          $action_id  ID of the frm_form_actions post.
-	 * @param FrmGatedItem $item       Content item to look for.
-	 * @param int|null     $expired_at Token expiry timestamp used to set TTL, or null for no expiry.
-	 *
-	 * @return bool True if the item is listed in the action's items setting.
-	 */
-	public static function action_contains_item( $action_id, FrmGatedItem $item, $expired_at = null ) {
-		$key    = self::get_action_item_transient_key( $action_id, $item );
-		$cached = get_transient( $key );
-
-		if ( false !== $cached ) {
-			return (bool) $cached;
-		}
-
-		$action = get_post( $action_id );
-
-		if ( ! $action ) {
 			return false;
 		}
 
-		$settings = FrmAppHelper::maybe_json_decode( $action->post_content );
-		$result   = false;
-
-		if ( is_array( $settings ) && ! empty( $settings['items'] ) ) {
-			foreach ( $settings['items'] as $raw_item ) {
-				if ( $item->matches( $raw_item ) ) {
-					$result = true;
-					break;
-				}
+		foreach ( $settings['items'] as $raw_item ) {
+			if ( $item->matches( $raw_item ) ) {
+				return true;
 			}
 		}
 
-		$ttl = null !== $expired_at ? max( 1, $expired_at - time() ) : DAY_IN_SECONDS;
-		set_transient( $key, $result, $ttl );
-
-		return $result;
+		return false;
 	}
 
 	/**
