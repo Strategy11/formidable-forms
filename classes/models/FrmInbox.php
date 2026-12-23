@@ -537,9 +537,10 @@ class FrmInbox extends FrmFormApi {
 	}
 
 	/**
-	 * Get the array used for frmGlobal.inboxSlideIn
+	 * Get the slide-in message shown in the Help launcher.
 	 *
 	 * @since 6.8.4
+	 * @since x.x Used by the Help launcher instead of frmGlobal.inboxSlideIn.
 	 *
 	 * @return array|false
 	 */

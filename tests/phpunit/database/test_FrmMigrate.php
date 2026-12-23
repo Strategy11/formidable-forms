@@ -402,12 +402,16 @@ class test_FrmMigrate extends FrmUnitTest {
 
 		update_option( FrmAltchaChallengeHelper::SECRET_OPTION, 'test-secret', false );
 		update_option( FrmAltchaHelper::SETTINGS_OPTION, array( 'complexity' => 'medium' ), false );
+		update_option( FrmWhatsNew::CACHE_OPTION, array( 'lite' => array() ), false );
+		update_option( FrmHelpLauncherController::VERSION_OPTION, '7.2', false );
 
 		$frmdb       = new FrmMigrate();
 		$uninstalled = $frmdb->uninstall();
 		$this->assertTrue( $uninstalled );
 		$this->assertFalse( get_option( FrmAltchaChallengeHelper::SECRET_OPTION ), 'Uninstall should delete the ALTCHA signing key.' );
 		$this->assertFalse( get_option( FrmAltchaHelper::SETTINGS_OPTION ), 'Uninstall should delete the ALTCHA settings.' );
+		$this->assertFalse( get_option( FrmWhatsNew::CACHE_OPTION ), 'Uninstall should delete the cached changelog lines.' );
+		$this->assertFalse( get_option( FrmHelpLauncherController::VERSION_OPTION ), 'Uninstall should delete the help launcher version.' );
 
 		$this->markTestIncomplete( 'Make sure uninstall is complete' );
 		self::do_tables_exist( false );

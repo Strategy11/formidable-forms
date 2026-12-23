@@ -68,7 +68,6 @@ class FrmWelcomeTourController {
 			return;
 		}
 
-		add_filter( 'frm_should_show_floating_links', '__return_false' );
 		add_filter( 'admin_body_class', self::class . '::add_admin_body_classes', 999 );
 		add_action( 'admin_enqueue_scripts', self::class . '::enqueue_assets', 15 );
 
@@ -193,6 +192,17 @@ class FrmWelcomeTourController {
 			'keys'  => $steps_keys,
 			'steps' => self::fill_step_completed_data( $steps, $steps_keys ),
 		);
+	}
+
+	/**
+	 * Gets the number of steps in the checklist.
+	 *
+	 * @since x.x
+	 *
+	 * @return int
+	 */
+	public static function get_step_count() {
+		return count( self::get_steps()['keys'] );
 	}
 
 	/**
