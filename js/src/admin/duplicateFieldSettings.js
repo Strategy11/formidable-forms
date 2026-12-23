@@ -117,16 +117,16 @@ function remapMarkup( element, fromId, toId, references ) {
 /**
  * Point a copied dropdown's options at the duplicate's boxes instead of the original's.
  *
- * @since x.x
+ * @since 7.3
  * @param {HTMLElement} select The detached copy of the source dropdown.
  * @param {string}      fromId The source field ID.
  * @param {string}      toId   The duplicate field ID.
  * @return {void}
  */
 function remapDependencies( select, fromId, toId ) {
-	const ownerSuffix = new RegExp( `-${ fromId }$` );
+	const ownerSuffix = new RegExp( `([_#\\[-])${ fromId }$` );
 	select.querySelectorAll( '[data-dependency]' ).forEach( option => {
-		option.dataset.dependency = option.dataset.dependency.replace( ownerSuffix, `-${ toId }` );
+		option.dataset.dependency = option.dataset.dependency.replace( ownerSuffix, `$1${ toId }` );
 	} );
 }
 

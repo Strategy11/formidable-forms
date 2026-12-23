@@ -606,7 +606,7 @@ class FrmStylesHelper {
 		 * Not applied when a subset of keys is requested. Returned values that are blank, not scalar,
 		 * or contain invalid CSS substrings are dropped.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param array<string,string> $values   CSS variable names without leading dashes and CSS-safe values.
 		 * @param array                $settings Style settings.
@@ -623,6 +623,7 @@ class FrmStylesHelper {
 
 	/**
 	 * None of these style settings are used as CSS variables, so we want to exclude them to keep the CSS output clean.
+	 * base_font_size is kept, because the Image Editor add-on reads --base-font-size.
 	 *
 	 * @since 6.26.1
 	 *
@@ -645,7 +646,6 @@ class FrmStylesHelper {
 			'change_margin',
 			'repeat_icon',
 			'use_base_font_size',
-			'base_font_size',
 			'position',
 			'line_height',
 			'section_border_loc',

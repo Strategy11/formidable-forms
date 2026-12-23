@@ -168,6 +168,121 @@ class FrmCssSelectorHelper {
 	}
 
 	/**
+	 * Describes each declaration by its property and the form of its value, without colors and
+	 * numbers. Units and functions are kept. A later declaration with the same form is supported by
+	 * the same browsers, so it replaces the earlier one wherever the earlier one would apply.
+	 *
+	 * @since 7.3
+	 *
+	 * @param string $body The declarations of a rule.
+	 *
+	 * @return array<string, int> 1 for !important declarations and 0 for normal ones, keyed by shape.
+	 */
+	public static function get_declaration_shapes( $body ) {
+		$shapes = array();
+
+		foreach ( self::split_declarations( $body ) as $declaration ) {
+			$colon = strpos( $declaration, ':' );
+
+			if ( false === $colon ) {
+				continue;
+			}
+
+			$value     = substr( $declaration, $colon + 1 );
+			$important = (int) preg_match( '/!\s*important\s*$/i', $value );
+			$value     = preg_replace( '/!\s*important\s*$/i', '', $value );
+			$value     = preg_replace( '/#[0-9a-f]{3,8}(?![\w-])|-?\d*\.?\d+/i', '0', $value );
+			$shape     = strtolower( trim( substr( $declaration, 0, $colon ) ) ) . ':' . preg_replace( '/\s+/', '', $value );
+
+			$shapes[ $shape ] = max( $shapes[ $shape ] ?? 0, $important );
+		}
+
+		return $shapes;
+	}
+
+	/**
+	 * Removes each rule, not scoped to a style, that a later rule with the same selector overrides
+	 * completely. The style template prints global rules like `.frm_form_submit_style` for every
+	 * style, and only the last copy takes effect. The earlier copies would keep later style rules
+	 * from being combined with the styles printed before them.
+	 *
+	 * @since 7.3
+	 *
+	 * @param array<int, array<string, array>> $sequences Rules keyed by rule key, in order. Updated.
+	 *
+	 * @return void
+	 */
+	public static function remove_overridden_rules( &$sequences ) {
+		// The declarations printed later for each selector, with the highest importance seen for each.
+		$later = array();
+
+		for ( $index = count( $sequences ) - 1; $index >= 0; --$index ) {
+			foreach ( array_reverse( $sequences[ $index ], true ) as $key => $rule ) {
+				// The placeholder stands in for a different class in each style's rules.
+				if ( $rule['scoped'] || str_contains( $rule['selector'], FrmStyleCssMerger::PLACEHOLDER ) ) {
+					continue;
+				}
+
+				$identity     = implode( "\x01", $rule['context'] ) . "\x02" . $rule['selector'];
+				$declarations = self::get_declaration_shapes( $rule['body'] );
+				$overridden   = isset( $later[ $identity ] );
+
+				foreach ( $declarations as $shape => $important ) {
+					if ( ! isset( $later[ $identity ][ $shape ] ) || $later[ $identity ][ $shape ] < $important ) {
+						$overridden = false;
+						break;
+					}
+				}
+
+				if ( $overridden ) {
+					unset( $sequences[ $index ][ $key ] );
+					continue;
+				}
+
+				foreach ( $declarations as $shape => $important ) {
+					$later[ $identity ][ $shape ] = max( $later[ $identity ][ $shape ] ?? 0, $important );
+				}
+			}//end foreach
+		}//end for
+	}
+
+	/**
+	 * Matches the style wrapper of any style but the ones left out, like
+	 * `[class*=frm_style_]:not(:where(.frm_style_b))`, which is shorter than listing most of the styles.
+	 * The attribute counts as one class and :not(:where()) counts nothing, so the specificity is the
+	 * same as :is() with the style classes. The `with_frm_style` class has no underscore after
+	 * `frm_style`, so a wrapper without a style class still doesn't match.
+	 *
+	 * @since 7.3
+	 *
+	 * @param string        $selector    The selector, with the placeholder standing in for the style class.
+	 * @param array<string> $classes     Style classes with the leading dot.
+	 * @param array<string> $all_classes Every style class in the stylesheet, without the leading dot.
+	 *
+	 * @return string|null Null when the selector can't use it.
+	 */
+	public static function any_style_selector( $selector, $classes, $all_classes ) {
+		// Only the form wrapper has .with_frm_style, so no other element with a matching class name is selected.
+		if ( substr_count( $selector, FrmStyleCssMerger::PLACEHOLDER ) !== preg_match_all( '/\x00\.with_frm_style(?![\w-])/', $selector ) ) {
+			return null;
+		}
+
+		$left_out = array();
+
+		foreach ( $all_classes as $class ) {
+			if ( ! str_starts_with( $class, 'frm_style_' ) ) {
+				return null;
+			}
+
+			if ( ! in_array( '.' . $class, $classes, true ) ) {
+				$left_out[] = '.' . $class;
+			}
+		}
+
+		return '[class*=frm_style_]' . ( $left_out ? ':not(:where(' . implode( ',', $left_out ) . '))' : '' );
+	}
+
+	/**
 	 * Works out a selector's specificity as "ids,classes,types".
 	 *
 	 * :is(), :not() and :has() count their most specific argument, :where() counts nothing, and

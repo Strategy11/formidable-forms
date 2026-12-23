@@ -590,27 +590,24 @@ class FrmDb {
 	 * @return string
 	 */
 	public static function esc_limit( $limit ) {
-		if ( ! $limit ) {
+		if ( ! $limit || ! is_scalar( $limit ) ) {
 			return '';
 		}
 
 		$limit = trim( str_replace( 'limit ', '', strtolower( $limit ) ) );
+		$parts = array_map( 'trim', explode( ',', $limit ) );
 
-		if ( is_numeric( $limit ) ) {
-			return ' LIMIT ' . $limit;
+		if ( count( $parts ) > 2 ) {
+			return '';
 		}
 
-		$limit = explode( ',', trim( $limit ) );
-
-		foreach ( $limit as $k => $l ) {
-			if ( is_numeric( $l ) ) {
-				$limit[ $k ] = $l;
+		foreach ( $parts as $part ) {
+			if ( ! preg_match( '/^\d+$/', $part ) ) {
+				return '';
 			}
 		}
 
-		$limit = implode( ',', $limit );
-
-		return ' LIMIT ' . $limit;
+		return ' LIMIT ' . implode( ',', array_map( 'absint', $parts ) );
 	}
 
 	/**

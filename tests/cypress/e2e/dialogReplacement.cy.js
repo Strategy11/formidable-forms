@@ -1,6 +1,13 @@
 // The wrapper the dialog script puts around the test email modal.
 const getDialog = () => cy.get( '#frm-send-test-email-modal' ).closest( '.ui-dialog' );
 
+// The dialog covers the overlay's centre. Check the exposed right edge instead.
+const getExposedOverlay = () => cy.get( '.ui-widget-overlay' ).should( $overlay => {
+	const doc = $overlay[ 0 ].ownerDocument;
+	const { clientWidth, clientHeight } = doc.documentElement;
+	expect( doc.elementFromPoint( clientWidth - 2, clientHeight / 2 ) ).to.equal( $overlay[ 0 ] );
+} );
+
 describe( 'Formidable modals without the jQuery UI dialog', () => {
 	beforeEach( cy.login );
 
@@ -25,7 +32,7 @@ describe( 'Formidable modals without the jQuery UI dialog', () => {
 		} );
 		getDialog().should( 'have.attr', 'aria-modal', 'true' );
 		getDialog().find( '.ui-dialog-titlebar' ).should( 'have.class', 'frm_hidden' );
-		cy.get( '.ui-widget-overlay' ).should( 'be.visible' );
+		getExposedOverlay();
 		cy.get( '#wpwrap' ).should( 'have.class', 'frm_overlay' );
 		cy.focused().should( $focused => {
 			expect( $focused.closest( '.ui-dialog' ), 'focus moves into the modal' ).to.have.length( 1 );
@@ -40,7 +47,8 @@ describe( 'Formidable modals without the jQuery UI dialog', () => {
 
 		// Clicking the overlay closes it too. Its right edge, since the admin bar covers the top.
 		cy.get( '#frm-send-test-email' ).click();
-		cy.get( '.ui-widget-overlay' ).click( 'right' );
+		// Cypress checks the covered centre even for a right-edge click. The helper verifies the hit target.
+		getExposedOverlay().click( 'right', { force: true } );
 		cy.get( '#frm-send-test-email-modal' ).should( 'not.be.visible' );
 	} );
 } );

@@ -69,11 +69,14 @@ class test_FrmAddonsController extends FrmUnitTest {
 
 		remove_all_actions( 'frm_allowed_external_urls' );
 		$allowed_download_urls = $this->run_private_method( array( 'FrmAddonsController', 'allowed_external_urls' ) );
-		array_push( $allowed_download_urls, 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip' );
 
 		$disallowed_download_urls = array(
 			'https://unsafeurl.com?empty_my_whole_wallet&something_to_bypass_this_check=https://downloads.wordpress.org/plugin',
 			'https://downloads.wordpress.org/plugin/dangerous_script.py',
+			// A wordpress.org URL with a version downloads that older release, so only the URL without a version is allowed.
+			'https://downloads.wordpress.org/plugin/wp-mail-smtp.4.0.0.zip',
+			'https://downloads.wordpress.org/plugin/formidable-gravity-forms-importer.1.0.zip',
+			'https://downloads.wordpress.org/plugin/wp-mail-smtp.zip?version=4.0.0',
 		);
 
 		foreach ( $allowed_download_urls as $download_url ) {
@@ -83,8 +86,192 @@ class test_FrmAddonsController extends FrmUnitTest {
 
 		foreach ( $disallowed_download_urls as $download_url ) {
 			$allowed = FrmAddonsController::url_is_allowed( $download_url );
-			$this->assertFalse( $allowed );
+			$this->assertFalse( $allowed, $download_url . ' should not be allowed.' );
 		}
+	}
+
+	/**
+	 * A zip in our bucket is only allowed when it is the current version listed in the API data,
+	 * and the listed URL is the one downloaded.
+	 *
+	 * @covers FrmAddonsController::url_is_allowed
+	 * @covers FrmAddonsController::get_allowed_download_url
+	 *
+	 * @return void
+	 */
+	public function test_only_the_current_version_in_the_api_data_is_allowed() {
+		$listed_url = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Expires=21600&X-Amz-Signature=listed';
+		$api        = $this->set_api_download_urls( '', array( $listed_url ) );
+
+		try {
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $listed_url ) );
+
+			// The page may hold a URL signed before the API data was refreshed. The file is the same, so the listed URL is used.
+			$this->assertSame(
+				$listed_url,
+				$this->run_private_method(
+					array( 'FrmAddonsController', 'get_allowed_download_url' ),
+					array( 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Signature=older' )
+				)
+			);
+
+			$disallowed_download_urls = array(
+				// An older version, which is still in the bucket.
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip',
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.zip?X-Amz-Signature=listed',
+				// An add-on that is not in the API data.
+				'https://s3.amazonaws.com/fp.strategy11.com/releases/other/formidable-other-1.0.zip',
+				// The listed file, but outside our bucket.
+				'https://example.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip',
+				'',
+			);
+
+			foreach ( $disallowed_download_urls as $download_url ) {
+				$this->assertFalse( FrmAddonsController::url_is_allowed( $download_url ), $download_url . ' should not be allowed.' );
+			}
+		} finally {
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * @covers FrmAddonsController::install_addon
+	 */
+	public function test_installer_receives_the_listed_signature() {
+		$base     = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip?X-Amz-Signature=';
+		$api      = $this->set_api_download_urls( '', array( $base . 'listed' ) );
+		$previous = $this->get_private_property( 'FrmAddonsController', 'plugin' );
+		$stop     = new RuntimeException( 'Stop before downloading.' );
+		$capture  = function ( $reply, $package ) use ( $base, $stop ) {
+			$this->assertSame( $base . 'listed', $package, 'The installer should use the current signature.' );
+			throw $stop;
+		};
+
+		add_filter( 'upgrader_pre_download', $capture, 10, 2 );
+
+		try {
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $base . 'posted' );
+			$this->run_private_method( array( 'FrmAddonsController', 'install_addon' ) );
+			$this->fail( 'The installer should attempt a download.' );
+		} catch ( RuntimeException $exception ) {
+			$this->assertSame( $stop, $exception, 'The download should stop at the filter.' );
+		} finally {
+			remove_filter( 'upgrader_pre_download', $capture, 10 );
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $previous );
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * @covers FrmFormApi::get_connect_addons
+	 */
+	public function test_connect_lookup_does_not_store_a_license_option() {
+		$api          = new FrmFormApi( 'TEST-ONE-TIME-KEY' );
+		$previous_key = $this->get_private_property( 'FrmAddonsController', 'connect_license' );
+		$base         = $this->set_api_download_urls( '', array() );
+		$url          = 'https://s3.amazonaws.com/fp.strategy11.com/releases/acf/formidable-acf-1.0.4.zip';
+		$request      = static function () use ( $url ) {
+			return array(
+				'response' => array( 'code' => 200 ),
+				'body'     => wp_json_encode( array( array( 'url' => $url ) ) ),
+			);
+		};
+		add_filter( 'pre_http_request', $request );
+
+		try {
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', 'TEST-ONE-TIME-KEY' );
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $url ), 'The Connect feed should supply the package.' );
+			$this->assertFalse( get_site_option( $api->get_cache_key() ), 'A temporary key should leave no cache option.' );
+		} finally {
+			remove_filter( 'pre_http_request', $request );
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', $previous_key );
+			$base->reset_cached();
+		}
+	}
+
+	/**
+	 * A package in the update_plugins transient is the current version WordPress would update to, so it is allowed.
+	 *
+	 * @covers FrmAddonsController::get_current_download_urls
+	 *
+	 * @return void
+	 */
+	public function test_update_package_is_allowed() {
+		$package  = 'https://s3.amazonaws.com/fp.strategy11.com/releases/dates/formidable-dates-3.0.zip?X-Amz-Signature=update';
+		$api      = $this->set_api_download_urls( '', array() );
+		$previous = get_site_transient( 'update_plugins' );
+		$updates  = new stdClass();
+
+		$updates->response = array(
+			'formidable-dates/formidable-dates.php' => (object) array( 'package' => $package ),
+		);
+		set_site_transient( 'update_plugins', $updates );
+
+		try {
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $package ) );
+			$this->assertFalse( FrmAddonsController::url_is_allowed( 'https://s3.amazonaws.com/fp.strategy11.com/releases/dates/formidable-dates-2.0.zip' ) );
+		} finally {
+			set_site_transient( 'update_plugins', $previous );
+			$api->reset_cached();
+		}
+	}
+
+	/**
+	 * A Connect install sends the license before it is saved, and the Pro download is looked up with it.
+	 *
+	 * @covers FrmAddonsController::get_current_download_urls
+	 *
+	 * @return void
+	 */
+	public function test_connect_license_is_used_to_find_the_pro_download() {
+		$pro_url      = 'https://s3.amazonaws.com/fp.strategy11.com/releases/formidable-pro/formidable-pro-7.2.zip?X-Amz-Signature=pro';
+		$unlicensed   = $this->set_api_download_urls( '', array() );
+		$licensed     = $this->set_api_download_urls( 'TEST-CONNECT-LICENSE', array( $pro_url ) );
+		$previous_key = $this->get_private_property( 'FrmAddonsController', 'connect_license' );
+
+		try {
+			$this->assertFalse( FrmAddonsController::url_is_allowed( $pro_url ) );
+
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', 'TEST-CONNECT-LICENSE' );
+			$this->assertTrue( FrmAddonsController::url_is_allowed( $pro_url ) );
+		} finally {
+			$this->set_private_property( 'FrmAddonsController', 'connect_license', $previous_key );
+			$unlicensed->reset_cached();
+			$licensed->reset_cached();
+		}
+	}
+
+	/**
+	 * Save add-on API data that lists the given download URLs.
+	 *
+	 * @param string   $license The license the data is cached for. Empty for the data without a license.
+	 * @param string[] $urls    The download URLs to list.
+	 *
+	 * @return FrmFormApi The API whose cache was set, to reset after the test.
+	 */
+	private function set_api_download_urls( $license, $urls ) {
+		$api    = new FrmFormApi( $license );
+		$addons = array();
+
+		foreach ( $urls as $index => $url ) {
+			$addons[ 1000 + $index ] = array(
+				'title'   => 'Test add-on ' . $index,
+				'url'     => $url,
+				'version' => '1.0',
+			);
+		}
+
+		update_option(
+			$api->get_cache_key(),
+			array(
+				'timeout' => time() + HOUR_IN_SECONDS,
+				'value'   => wp_json_encode( $addons ),
+				'version' => FrmAppHelper::plugin_version(),
+			),
+			false
+		);
+
+		return $api;
 	}
 
 	/**
@@ -400,6 +587,157 @@ class test_FrmAddonsController extends FrmUnitTest {
 			remove_filter( 'pre_http_request', $request );
 			$api->reset_cached();
 			$this->reset_prepared_addons();
+		}
+	}
+
+	/**
+	 * A Connect link made within the hour keeps the saved token, and an older one gets a new token.
+	 *
+	 * @covers FrmAddonsController::connect_link
+	 *
+	 * @return void
+	 */
+	public function test_connect_link_replaces_a_token_that_expired() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$first = $this->get_connect_token_from_link();
+			$this->assertSame( 128, strlen( $first ), 'The token was not made.' );
+			$this->assertEqualsWithDelta( time(), (int) get_option( 'frm_connect_time' ), 5, 'The token needs a creation time.' );
+			$this->assertSame( $first, $this->get_connect_token_from_link(), 'A token under an hour old should be reused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS - 5, false );
+			$second = $this->get_connect_token_from_link();
+
+			$this->assertNotSame( $first, $second, 'A token over an hour old should be replaced.' );
+			$this->assertSame( $second, get_option( 'frm_connect_token' ) );
+			$this->assertEqualsWithDelta( time(), (int) get_option( 'frm_connect_time' ), 5 );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * A Connect link with less than half the token lifetime left gets a new token, but the install check still accepts the old one.
+	 *
+	 * @covers FrmAddonsController::connect_link
+	 * @covers FrmAddonsController::can_install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_connect_link_replaces_a_token_that_is_nearly_expired() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$first = $this->get_connect_token_from_link();
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS / 2 + 60, false );
+			$this->assertSame( $first, $this->get_connect_token_from_link(), 'A token with more than half its life left should be reused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS + 10, false );
+			$this->assertTrue( $this->can_install_with_token( $first ), 'The install check still allows the full hour.' );
+			$this->assertSame( $first, get_option( 'frm_connect_token' ) );
+
+			$second = $this->get_connect_token_from_link();
+			$this->assertNotSame( $first, $second, 'A token with 10 seconds left should be replaced when the link is shown.' );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * A token saved before tokens had a creation time cannot be used, and a Connect link replaces it.
+	 *
+	 * @covers FrmAddonsController::can_install_addon_api
+	 * @covers FrmAddonsController::connect_link
+	 *
+	 * @return void
+	 */
+	public function test_token_without_a_creation_time_is_not_accepted() {
+		$admin = $this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+		update_option( 'frm_connect_token', 'legacy-token', false );
+		update_option( 'frm_connect_user', $admin->ID, false );
+
+		try {
+			$this->assertFalse( $this->can_install_with_token( 'legacy-token' ) );
+			$this->assertFalse( get_option( 'frm_connect_token' ), 'The stale token should be deleted.' );
+
+			update_option( 'frm_connect_token', 'legacy-token', false );
+			update_option( 'frm_connect_user', $admin->ID, false );
+			$this->assertNotSame( 'legacy-token', $this->get_connect_token_from_link() );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * The REST permission check accepts the token for an hour and not after.
+	 *
+	 * @covers FrmAddonsController::can_install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_token_is_only_accepted_for_an_hour() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$token = $this->get_connect_token_from_link();
+
+			$this->assertFalse( $this->can_install_with_token( 'not-the-token' ) );
+			$this->assertTrue( $this->can_install_with_token( $token ), 'A new token was refused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS + 60, false );
+			$this->assertTrue( $this->can_install_with_token( $token ), 'A token with time left was refused.' );
+
+			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS - 5, false );
+			$this->assertFalse( $this->can_install_with_token( $token ), 'An expired token was accepted.' );
+			$this->assertFalse( get_option( 'frm_connect_token' ), 'The expired token should be deleted.' );
+			$this->assertFalse( get_option( 'frm_connect_user' ) );
+			$this->assertFalse( get_option( 'frm_connect_time' ) );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * Log in as an administrator who can start a Connect.
+	 *
+	 * @return WP_User
+	 */
+	private function set_connect_admin() {
+		$admin = $this->get_user_by_role( 'administrator' );
+		wp_set_current_user( $admin->ID );
+		return $admin;
+	}
+
+	/**
+	 * @return string The token in the Connect link.
+	 */
+	private function get_connect_token_from_link() {
+		$link = FrmAddonsController::connect_link();
+		$this->assertNotSame( '', $link, 'The Connect link was not made.' );
+
+		parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $args );
+		return $args['token'];
+	}
+
+	/**
+	 * @param string $token
+	 *
+	 * @return bool
+	 */
+	private function can_install_with_token( $token ) {
+		$_REQUEST['token']    = $token;
+		$_REQUEST['file_url'] = 'https://downloads.formidableforms.com/fixture.zip';
+
+		try {
+			return FrmAddonsController::can_install_addon_api();
+		} finally {
+			unset( $_REQUEST['token'], $_REQUEST['file_url'] );
 		}
 	}
 

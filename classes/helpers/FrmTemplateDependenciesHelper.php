@@ -7,14 +7,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Resolve template requirements before importing any forms.
  *
- * @since x.x
+ * @since 7.3
  */
 class FrmTemplateDependenciesHelper {
 
 	/**
 	 * Get missing dependencies for a validated template download URL.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $url The template XML download URL.
 	 *
@@ -75,7 +75,7 @@ class FrmTemplateDependenciesHelper {
 	/**
 	 * Get the add-ons a template declares, without the gateways that ship in Lite.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array $template The API template record.
 	 *
@@ -99,7 +99,7 @@ class FrmTemplateDependenciesHelper {
 	/**
 	 * Resolve API IDs, slugs, plugin basenames, and legacy display names.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string  $requirement The required add-on identifier.
 	 * @param array[] $addons The add-on API catalog records that have a plugin file.
@@ -138,7 +138,7 @@ class FrmTemplateDependenciesHelper {
 	/**
 	 * Identify the catalog product for the basename shared by both Views add-ons.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array $addon The catalog record.
 	 *
@@ -152,7 +152,7 @@ class FrmTemplateDependenciesHelper {
 	/**
 	 * Identify the Views product by the installed plugin header, even when it is inactive.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array $plugin The installed plugin header data.
 	 *
@@ -165,7 +165,7 @@ class FrmTemplateDependenciesHelper {
 	/**
 	 * Describe an available activation, installation, or manual resolution.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $requirement The required add-on identifier.
 	 * @param array  $addon The matching catalog record.

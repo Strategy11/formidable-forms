@@ -14,7 +14,7 @@ const MODAL_ID = 'frmTemplateDependenciesModal';
 /**
  * Let users install the add-ons a template needs, then import it in one step.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {Array}       addons   Missing dependencies returned by the server.
  * @param {HTMLElement} opener   The template control that opened the dialog.
@@ -194,7 +194,7 @@ function getPrimaryLabel( pending ) {
 /**
  * Build one add-on row with a status that follows the install.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {Object}      addon    The add-on name, description and available action.
  * @param {HTMLElement} progress The live region for setup updates.

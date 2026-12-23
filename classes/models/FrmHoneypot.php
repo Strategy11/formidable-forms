@@ -295,7 +295,7 @@ class FrmHoneypot extends FrmValidate {
 	 * Get the class that keeps the form state, so the honeypot field ID is read from the same place it was saved.
 	 * FrmFormState leaves the state to Pro once Pro can set it, so the same check decides both.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return string
 	 */

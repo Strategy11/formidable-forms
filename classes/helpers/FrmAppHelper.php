@@ -10,7 +10,7 @@ class FrmAppHelper {
 	 *
 	 * @var int
 	 */
-	public static $db_version = 108;
+	public static $db_version = 109;
 
 	/**
 	 * Used by the API add-on.
@@ -29,7 +29,7 @@ class FrmAppHelper {
 	 *
 	 * @var string
 	 */
-	public static $plug_version = '7.2';
+	public static $plug_version = '7.3';
 
 	/**
 	 * @var bool
@@ -1533,7 +1533,7 @@ class FrmAppHelper {
 	 * A sprite icon has no text alternative of its own, so it is decorative unless the caller
 	 * gave it a name, a role or a tab stop, or already decided its aria-hidden value.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array $atts HTML attributes passed to icon_by_class().
 	 *
@@ -1621,6 +1621,26 @@ class FrmAppHelper {
 		// Use readfile instead of include_once because of a default security rule in Snuffleupagus.
 		readfile( self::plugin_path() . '/images/icons.svg' );
 		self::$included_svg = true;
+	}
+
+	/**
+	 * Make sure the icons are on the page for markup that uses them, like the copy shortcode button,
+	 * on a screen that did not include them. They are printed in the footer, once.
+	 *
+	 * @since 7.3
+	 *
+	 * @return void
+	 */
+	private static function maybe_include_svg_in_footer() {
+		if ( self::$included_svg || wp_doing_ajax() ) {
+			return;
+		}
+
+		$hook = is_admin() ? 'admin_footer' : 'wp_footer';
+
+		if ( ! did_action( $hook ) && ! has_action( $hook, array( self::class, 'include_svg' ) ) ) {
+			add_action( $hook, array( self::class, 'include_svg' ) );
+		}
 	}
 
 	/**
@@ -5310,7 +5330,7 @@ class FrmAppHelper {
 	 * and announces the copied label to screen readers. Print the shortcode itself next to the
 	 * button, for example in a code element, since the button only shows an icon.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $shortcode The text to copy, usually a shortcode like [formidable id=5].
 	 * @param array  $args {
@@ -5340,6 +5360,7 @@ class FrmAppHelper {
 			'data-copied-label' => $args['copied_label'],
 			'aria-label'        => $args['label'],
 		);
+		self::maybe_include_svg_in_footer();
 		// phpcs:disable Generic.WhiteSpace.ScopeIndent
 		?>
 		<button<?php self::array_to_html_params( $button_atts, true ); ?>>
@@ -5357,7 +5378,7 @@ class FrmAppHelper {
 	/**
 	 * Gets the markup of a copy shortcode button instead of printing it.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $shortcode The text to copy.
 	 * @param array  $args      Button settings. See copy_shortcode_button().

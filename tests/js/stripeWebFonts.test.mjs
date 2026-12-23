@@ -47,12 +47,13 @@ function crossOriginSheet( href ) {
  * @param {string}        args.fontFamily  The style's font stack.
  * @param {Array<Object>} args.styleSheets The page's stylesheets.
  * @param {Array<string>} args.pageFonts   Families the page loads as web fonts.
+ * @param {Object}        args.fontSizes   Font file sizes in bytes by URL.
  * @param {boolean}       args.fetchFails  Whether reading a font file from the site fails.
  * @param {boolean}       args.fetchHangs  Whether reading a font file from the site never finishes. Timers then run right away.
  * @param {boolean}       args.pageChange  Whether a frmPageChanged event fires while the first load waits for a font file.
  * @return {Promise<{options: Object, async: boolean, fetched: Array<string>, mounts: number, timers: Array<number>, retried: Array<Object>}>} The options, whether they were sent after a font file was read, how often the elements were created, and the options of each retry without web fonts.
  */
-async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [], fetchFails = false, fetchHangs = false, pageChange = false } ) {
+async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [], fontSizes = {}, fetchFails = false, fetchHangs = false, pageChange = false } ) {
 	let resolveOptions;
 	const optionsSent = new Promise( resolve => {
 		resolveOptions = resolve;
@@ -153,7 +154,7 @@ async function getElementsOptions( { fontFamily, styleSheets = [], pageFonts = [
 			if ( fetchHangs ) {
 				return new NativePromise( () => {} );
 			}
-			return Promise.resolve( { ok: ! fetchFails, status: fetchFails ? 404 : 200, blob: () => Promise.resolve( {} ) } );
+			return Promise.resolve( { ok: ! fetchFails, status: fetchFails ? 404 : 200, blob: () => Promise.resolve( { size: fontSizes[ url ] || 3 } ) } );
 		},
 		frmFrontForm: { triggerCustomEvent: () => {} },
 		frm_stripe_vars: {
@@ -344,3 +345,28 @@ test( 'Stripe creates the elements again without web fonts when it rejects a fon
 	assert.deepEqual( retried[ 0 ].fonts, [] );
 	assert.equal( retried[ 0 ].clientSecret, options.clientSecret );
 } );
+
+for ( const [ description, sizes, families, expected ] of [
+	[ 'skips oversized Inter', [ 800 ], [ 'Inter' ], [] ],
+	[ 'limits the combined size of files', [ 300, 300 ], [ 'Inter', 'Lato' ], [ 'Inter' ] ],
+	[ 'accepts a file exactly at the limit', [ 384 ], [ 'Inter' ], [ 'Inter' ] ],
+	[ 'keeps a family with a smaller file', [ 400, 10 ], [ 'Lato', 'Lato' ], [ 'Lato' ] ]
+] ) {
+	test( `Stripe ${ description }`, async () => {
+		const fontSizes = {};
+		const cssRules = families.map( ( family, index ) => {
+			const url = `https://site.test/fonts/${ index }.woff2`;
+			fontSizes[ url ] = sizes[ index ] * 1024;
+			return fontFace( { 'font-family': family, src: `url(${ url })` } );
+		} );
+		const { options } = await getElementsOptions( {
+			fontFamily: [ ...new Set( families ), 'serif' ].join( ', ' ),
+			styleSheets: [ { href: null, cssRules } ],
+			pageFonts: families,
+			fontSizes
+		} );
+		assert.deepEqual( options.fonts.map( font => font.family ), expected );
+		assert.ok( options.fonts.every( font => font.src.startsWith( 'url("data:' ) ) );
+		assert.equal( options.appearance.rules[ '.Input' ].fontFamily, [ ...expected, 'serif' ].join( ', ' ) );
+	} );
+}

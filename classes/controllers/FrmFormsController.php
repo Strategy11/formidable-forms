@@ -1432,7 +1432,7 @@ class FrmFormsController {
 	/**
 	 * Keep the list settings column last, after any columns added by other plugins.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array<string,string> $columns The forms list columns, keyed by column name.
 	 *
@@ -2857,7 +2857,8 @@ class FrmFormsController {
 
 	/**
 	 * Check if a form can receive a front-end submission.
-	 * A trashed form never can. A draft form only can from a visitor who is allowed to see it.
+	 * A trashed form never can. A draft form, or a form limited to logged-in users or roles,
+	 * only can from a visitor who is allowed to see it.
 	 * Without this check, a form that is hidden from the page still accepts posted entries and runs its actions.
 	 *
 	 * @since 7.2
@@ -2867,7 +2868,9 @@ class FrmFormsController {
 	 * @return bool
 	 */
 	public static function form_accepts_front_end_entries( $form ) {
-		return 'trash' !== $form->status && ! self::is_hidden_draft_form( $form );
+		return 'trash' !== $form->status
+		&& ! self::is_hidden_draft_form( $form )
+		&& FrmForm::is_visible_to_user( $form );
 	}
 
 	/**
