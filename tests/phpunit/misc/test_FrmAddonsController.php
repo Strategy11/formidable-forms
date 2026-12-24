@@ -869,11 +869,8 @@ class test_FrmAddonsController extends FrmUnitTest {
 			$this->set_private_property( 'FrmAddonsController', 'plugin', $previous );
 			$api->reset_cached();
 
-			wp_delete_file( WP_PLUGIN_DIR . "/$slug/$slug.php" );
-
-			if ( is_dir( WP_PLUGIN_DIR . "/$slug" ) ) {
-				rmdir( WP_PLUGIN_DIR . "/$slug" );
-			}
+			WP_Filesystem();
+			$GLOBALS['wp_filesystem']->delete( WP_PLUGIN_DIR . "/$slug", true );
 			wp_delete_file( $zip_path );
 			wp_clean_plugins_cache();
 		}
