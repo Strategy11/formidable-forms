@@ -919,24 +919,8 @@ class FrmAppController {
 			self::maybe_enqueue_legacy_paypal_assets();
 			self::include_upgrade_overlay();
 			self::include_info_overlay();
-		} elseif ( FrmAppHelper::is_view_builder_page() ) {
-			if ( isset( $_REQUEST['post_type'] ) ) {
-				$post_type = sanitize_title( wp_unslash( $_REQUEST['post_type'] ) );
-			} elseif ( isset( $_REQUEST['post'] ) && absint( $_REQUEST['post'] ) ) {
-				$post = get_post( absint( wp_unslash( $_REQUEST['post'] ) ) );
-
-				if ( ! $post ) {
-					return;
-				}
-
-				$post_type = $post->post_type;
-			} else {
-				return;
-			}
-
-			if ( $post_type === 'frm_display' ) {
-				self::enqueue_legacy_views_assets();
-			}
+		} elseif ( FrmAppHelper::is_view_builder_page() && ! self::maybe_enqueue_view_builder_assets() ) {
+			return;
 		}//end if
 
 		if ( 'formidable-addons' === $page ) {
@@ -945,6 +929,34 @@ class FrmAppController {
 		}
 
 		self::enqueue_builder_assets( $plugin_url, $version );
+	}
+
+	/**
+	 * Load the legacy Views assets when the post being edited is a View.
+	 *
+	 * @since x.x
+	 *
+	 * @return bool False when the post being edited cannot be found.
+	 */
+	private static function maybe_enqueue_view_builder_assets() {
+		if ( isset( $_REQUEST['post_type'] ) ) {
+			$post_type = sanitize_title( FrmAppHelper::get_param( 'post_type', '', 'request' ) );
+		} else {
+			$post_id = absint( FrmAppHelper::get_param( 'post', '', 'request' ) );
+			$post    = $post_id ? get_post( $post_id ) : null;
+
+			if ( ! $post ) {
+				return false;
+			}
+
+			$post_type = $post->post_type;
+		}
+
+		if ( $post_type === 'frm_display' ) {
+			self::enqueue_legacy_views_assets();
+		}
+
+		return true;
 	}
 
 	/**
