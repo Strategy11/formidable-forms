@@ -772,6 +772,15 @@ class test_FrmAddonsController extends FrmUnitTest {
 			$this->assertSame( $failed, $this->run_private_method( $finish, array( $failed ) ) );
 			$this->assertSame( $token, get_option( 'frm_connect_token' ), 'A failed license keeps the token.' );
 
+			$rejected = array(
+				'success'   => false,
+				'throttled' => true,
+				'rejected'  => true,
+			);
+
+			$this->assertSame( $rejected, $this->run_private_method( $finish, array( $rejected ) ) );
+			$this->assertSame( $token, get_option( 'frm_connect_token' ), 'A rejected license keeps the token.' );
+
 			$response = $this->run_private_method(
 				$finish,
 				array(
