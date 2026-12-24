@@ -1525,6 +1525,7 @@ class FrmAddonsController {
 		if ( is_array( $installed ) && isset( $installed['message'] ) ) {
 			return $installed;
 		}
+
 		$activated = self::handle_addon_action( $installed, 'activate' );
 		return is_array( $activated ) ? $activated : null;
 	}

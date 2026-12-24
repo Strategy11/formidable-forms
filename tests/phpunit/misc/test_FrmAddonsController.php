@@ -720,7 +720,7 @@ class test_FrmAddonsController extends FrmUnitTest {
 			$token = $this->get_connect_token_from_link();
 			$this->assertSame( 'frm_connect_token_missing', $this->get_refusal_code( '' ), 'No token was sent.' );
 
-			update_option( 'frm_connect_user', $this->get_user_by_role( 'subscriber' )->ID, false );
+			update_option( 'frm_connect_user', $this->factory->user->create( array( 'role' => 'subscriber' ) ), false );
 			$this->assertSame( 'frm_connect_no_permission', $this->get_refusal_code( $token ) );
 			$this->assertSame( 'frm_connect_token_mismatch', $this->get_refusal_code( 'not-the-token' ) );
 		} finally {
