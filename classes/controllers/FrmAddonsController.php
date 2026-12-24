@@ -2096,7 +2096,7 @@ class FrmAddonsController {
 		);
 
 		if ( isset( $license_response['success'] ) && ! $license_response['success'] ) {
-			if ( empty( $license_response['throttled'] ) ) {
+			if ( empty( $license_response['throttled'] ) || ! empty( $license_response['rejected'] ) ) {
 				// Could not activate license.
 				return $license_response;
 			}

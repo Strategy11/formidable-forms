@@ -1186,6 +1186,8 @@ class FrmAddon {
 
 		// Don't check the same license again within two minutes.
 		if ( $this->checked_recently( '2 minutes' ) ) {
+			// Read before the license is restored, since the last check is stored per license.
+			$last_checked  = $this->last_checked();
 			$this->license = $previous_license;
 
 			return array(
@@ -1193,6 +1195,7 @@ class FrmAddon {
 				'success'      => false,
 				'inconclusive' => true,
 				'throttled'    => true,
+				'rejected'     => empty( $last_checked['is_valid'] ) && empty( $last_checked['inconclusive'] ),
 			);
 		}
 
@@ -1305,6 +1308,8 @@ class FrmAddon {
 			$response['status'] = $e->getMessage();
 		}//end try
 
+		// Kept with the check, so a retry can tell a refused license from an unanswered check.
+		$this->save_response['inconclusive'] = $response['inconclusive'];
 		$this->update_last_checked( $is_valid );
 		$this->done_running();
 		return $response;
