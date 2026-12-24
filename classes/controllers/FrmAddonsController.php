@@ -1527,7 +1527,9 @@ class FrmAddonsController {
 		}
 
 		$activated = self::handle_addon_action( $installed, 'activate' );
-		return is_array( $activated ) ? $activated : null;
+
+		// WordPress returns an error for stray output even though the plugin did activate.
+		return is_array( $activated ) && ! is_plugin_active( $installed ) ? $activated : null;
 	}
 
 	/**

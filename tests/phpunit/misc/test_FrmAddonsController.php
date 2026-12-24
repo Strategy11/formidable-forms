@@ -800,6 +800,86 @@ class test_FrmAddonsController extends FrmUnitTest {
 	}
 
 	/**
+	 * WordPress returns an error for stray output, but the plugin is still activated.
+	 *
+	 * @covers FrmAddonsController::download_and_activate
+	 *
+	 * @return void
+	 */
+	public function test_output_during_activation_is_not_a_failure() {
+		$this->assertNull( $this->install_and_activate_fixture( 'frm-noisy-fixture', '', "echo 'Hello';" ) );
+	}
+
+	/**
+	 * @covers FrmAddonsController::download_and_activate
+	 *
+	 * @return void
+	 */
+	public function test_a_plugin_that_cannot_activate_is_a_failure() {
+		// WordPress reads dependency headers once, so make it read the new plugin's.
+		$this->set_private_property( 'WP_Plugin_Dependencies', 'plugins', null );
+		$this->set_private_property( 'WP_Plugin_Dependencies', 'initialized', false );
+
+		$result = $this->install_and_activate_fixture( 'frm-needy-fixture', 'Requires Plugins: frm-missing-plugin' );
+
+		$this->assertFalse( $result['success'] );
+	}
+
+	/**
+	 * Install a one-file plugin from a local zip, then activate it.
+	 *
+	 * @param string $slug   The plugin folder and file name.
+	 * @param string $header An extra plugin header line.
+	 * @param string $code   PHP to run when the plugin loads.
+	 *
+	 * @return mixed The result of download_and_activate.
+	 */
+	private function install_and_activate_fixture( $slug, $header, $code = '' ) {
+		$url      = 'https://s3.amazonaws.com/fp.strategy11.com/releases/' . $slug . '.zip';
+		$api      = $this->set_api_download_urls( '', array( $url ) );
+		$previous = $this->get_private_property( 'FrmAddonsController', 'plugin' );
+		$active   = $GLOBALS['wp_tests_options']['active_plugins'];
+		$zip_path = get_temp_dir() . $slug . '.zip';
+		$zip      = new ZipArchive();
+		$zip->open( $zip_path, ZipArchive::CREATE | ZipArchive::OVERWRITE );
+		$zip->addFromString( "$slug/$slug.php", "<?php\n/*\nPlugin Name: $slug\n$header\n*/\n$code\n" );
+		$zip->close();
+
+		$download = static function () use ( $zip_path ) {
+			return $zip_path;
+		};
+		// The test bootstrap pins active_plugins, so pass the new value on to it.
+		$sync = static function ( $value ) {
+			$GLOBALS['wp_tests_options']['active_plugins'] = $value;
+			return $value;
+		};
+
+		add_filter( 'upgrader_pre_download', $download );
+		add_filter( 'pre_update_option_active_plugins', $sync );
+		add_filter( 'wp_doing_ajax', '__return_false' );
+
+		try {
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $url );
+			return $this->run_private_method( array( 'FrmAddonsController', 'download_and_activate' ) );
+		} finally {
+			remove_filter( 'upgrader_pre_download', $download );
+			remove_filter( 'pre_update_option_active_plugins', $sync );
+			remove_filter( 'wp_doing_ajax', '__return_false' );
+			$GLOBALS['wp_tests_options']['active_plugins'] = $active;
+			$this->set_private_property( 'FrmAddonsController', 'plugin', $previous );
+			$api->reset_cached();
+
+			wp_delete_file( WP_PLUGIN_DIR . "/$slug/$slug.php" );
+
+			if ( is_dir( WP_PLUGIN_DIR . "/$slug" ) ) {
+				rmdir( WP_PLUGIN_DIR . "/$slug" );
+			}
+			wp_delete_file( $zip_path );
+			wp_clean_plugins_cache();
+		}
+	}
+
+	/**
 	 * @param string $token
 	 *
 	 * @return string The error code of a refused install.
