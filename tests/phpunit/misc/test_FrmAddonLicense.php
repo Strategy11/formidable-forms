@@ -640,7 +640,6 @@ class test_FrmAddonLicense extends FrmUnitTest {
 	 * Retrying the same key within two minutes is refused before anything is sent.
 	 *
 	 * @see FrmAddon::activate_license
-	 * @see FrmAddon::die_if_not_allowed
 	 */
 	public function test_activate_license_retry_within_two_minutes_is_refused() {
 		$this->store_response = self::json_response( array( 'license' => 'invalid' ) );

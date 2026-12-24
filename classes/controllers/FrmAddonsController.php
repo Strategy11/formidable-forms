@@ -1525,8 +1525,8 @@ class FrmAddonsController {
 		if ( is_array( $installed ) && isset( $installed['message'] ) ) {
 			return $installed;
 		}
-		self::handle_addon_action( $installed, 'activate' );
-		return null;
+		$activated = self::handle_addon_action( $installed, 'activate' );
+		return is_array( $activated ) ? $activated : null;
 	}
 
 	/**
@@ -1978,37 +1978,57 @@ class FrmAddonsController {
 	/**
 	 * Check the auth value for install permission.
 	 *
-	 * @since 4.08
+	 * The connect user is checked after the token, so only the token holder learns about them.
 	 *
-	 * @return bool
+	 * @since 4.08
+	 * @since x.x Returns a WP_Error naming the reason instead of false.
+	 *
+	 * @return true|WP_Error
 	 */
 	public static function can_install_addon_api() {
-		// The external callback uses the permissions of the user who initiated the connection.
-		if ( ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
-			return false;
-		}
-
 		// Verify params present (auth & download link).
 		$post_auth = FrmAppHelper::get_param( 'token', '', 'request', 'sanitize_text_field' );
-		$post_url  = FrmAppHelper::get_param( 'file_url', '', 'request', 'sanitize_text_field' );
+		$auth      = get_option( 'frm_connect_token' );
 
-		// The download link is not required if already installed.
-		$is_installed = FrmAppHelper::pro_is_included() || self::is_installed( 'formidable-pro/formidable-pro.php' );
-		$file_missing = ! $is_installed && ! $post_url;
-
-		if ( ! $post_auth || $file_missing ) {
-			return false;
+		if ( ! $post_auth || ! $auth ) {
+			return self::connect_error( 'frm_connect_token_missing', __( 'There is no Connect token. Start Connect again from your site.', 'formidable' ) );
 		}
 
 		if ( self::connect_token_expired() ) {
 			// Do not leave an expired token behind. The next Connect link makes a new one.
 			self::delete_connect_token();
-			return false;
+			return self::connect_error( 'frm_connect_token_expired', __( 'The Connect token expired. Start Connect again from your site.', 'formidable' ) );
 		}
 
-		// Verify auth.
-		$auth = get_option( 'frm_connect_token' );
-		return $auth && hash_equals( $auth, $post_auth );
+		if ( ! hash_equals( $auth, $post_auth ) ) {
+			return self::connect_error( 'frm_connect_token_mismatch', __( 'The Connect token does not match. Start Connect again from your site.', 'formidable' ) );
+		}
+
+		// The external callback uses the permissions of the user who initiated the connection.
+		if ( ! self::user_can_connect_account( (int) get_option( 'frm_connect_user' ) ) ) {
+			return self::connect_error( 'frm_connect_no_permission', __( 'The user who started Connect cannot install plugins.', 'formidable' ) );
+		}
+
+		// The download link is not required if already installed.
+		$is_installed = FrmAppHelper::pro_is_included() || self::is_installed( 'formidable-pro/formidable-pro.php' );
+
+		if ( ! $is_installed && ! FrmAppHelper::get_param( 'file_url', '', 'request', 'sanitize_text_field' ) ) {
+			return self::connect_error( 'frm_connect_file_missing', __( 'The plugin download was not found.', 'formidable' ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param string $code    The reason formidableforms.com reads.
+	 * @param string $message The reason for a person.
+	 *
+	 * @return WP_Error
+	 */
+	private static function connect_error( $code, $message ) {
+		return new WP_Error( $code, $message, array( 'status' => rest_authorization_required_code() ) );
 	}
 
 	/**
@@ -2022,9 +2042,6 @@ class FrmAddonsController {
 		self::$plugin          = FrmAppHelper::get_param( 'file_url', '', 'request', 'esc_url_raw' );
 		self::$connect_license = stripslashes( FrmAppHelper::get_param( 'key', '', 'request', 'sanitize_text_field' ) );
 		$can_install_plugins   = user_can( (int) get_option( 'frm_connect_user' ), 'install_plugins' );
-
-		// Delete so cannot replay.
-		self::delete_connect_token();
 
 		// It's already installed and active.
 		$active = self::activate_plugin( 'formidable-pro/formidable-pro.php', false, false, true );
@@ -2057,17 +2074,39 @@ class FrmAddonsController {
 				);
 			}
 
-			$response = FrmAddon::activate_license_for_plugin( $license, 'formidable_pro' );
-
-			if ( ! $response['success'] ) {
-				// Could not activate license.
-				return $response;
-			}
+			return self::finish_connect_install( FrmAddon::activate_license_for_plugin( $license, 'formidable_pro' ) );
 		}
 
-		return array(
+		return self::finish_connect_install();
+	}
+
+	/**
+	 * Use up the Connect token once the install has succeeded, so a failed try can be sent again.
+	 *
+	 * @since x.x
+	 *
+	 * @param array $license_response The license activation response, if one was tried.
+	 *
+	 * @return array
+	 */
+	private static function finish_connect_install( $license_response = array() ) {
+		$response = array(
 			'success' => true,
 		);
+
+		if ( isset( $license_response['success'] ) && ! $license_response['success'] ) {
+			if ( empty( $license_response['throttled'] ) ) {
+				// Could not activate license.
+				return $license_response;
+			}
+
+			// The plugin is installed. Only the license check has to wait.
+			$response['message'] = __( 'The plugin is installed, but the license could not be checked yet. Please activate it in two minutes.', 'formidable' );
+		}
+
+		self::delete_connect_token();
+
+		return $response;
 	}
 
 	/**

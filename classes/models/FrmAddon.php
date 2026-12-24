@@ -1184,7 +1184,17 @@ class FrmAddon {
 		$previous_license = $this->license;
 		$this->license    = $license;
 
-		$this->die_if_not_allowed();
+		// Don't check the same license again within two minutes.
+		if ( $this->checked_recently( '2 minutes' ) ) {
+			$this->license = $previous_license;
+
+			return array(
+				'message'      => __( 'Please wait two minutes before trying again.', 'formidable' ),
+				'success'      => false,
+				'inconclusive' => true,
+				'throttled'    => true,
+			);
+		}
 
 		$response            = $this->get_license_status();
 		$response['message'] = '';
@@ -1238,25 +1248,6 @@ class FrmAddon {
 	 */
 	protected function add_activation_response_data( $response ) {
 		return $response;
-	}
-
-	/**
-	 * Prevent this check from happening more than once per minute with the same license.
-	 *
-	 * @return void
-	 */
-	private function die_if_not_allowed() {
-		if ( ! $this->checked_recently( '2 minutes' ) ) {
-			return;
-		}
-
-		// Don't check more than once per minute.
-		wp_send_json(
-			array(
-				'message' => __( 'Please wait two minutes before trying again.', 'formidable' ),
-				'success' => false,
-			)
-		);
 	}
 
 	/**
