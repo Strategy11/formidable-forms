@@ -654,8 +654,10 @@ class test_FrmAddonLicense extends FrmUnitTest {
 			}
 		);
 
-		$this->assertTrue( $retry['died'], 'The retry should be refused.' );
-		$this->assertStringContainsString( 'Please wait two minutes before trying again.', $retry['output'], 'The wait message should be sent.' );
+		$this->assertFalse( $retry['died'], 'The caller should get the refusal back.' );
+		$this->assertFalse( $retry['return']['success'], 'The retry should be refused.' );
+		$this->assertTrue( $retry['return']['throttled'] );
+		$this->assertSame( 'Please wait two minutes before trying again.', $retry['return']['message'] );
 		$this->assertCount( 1, $this->store_requests, 'The retry should not reach the store.' );
 	}
 

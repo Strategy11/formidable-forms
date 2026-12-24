@@ -662,7 +662,7 @@ class test_FrmAddonsController extends FrmUnitTest {
 		update_option( 'frm_connect_user', $admin->ID, false );
 
 		try {
-			$this->assertFalse( $this->can_install_with_token( 'legacy-token' ) );
+			$this->assertSame( 'frm_connect_token_expired', $this->get_refusal_code( 'legacy-token' ) );
 			$this->assertFalse( get_option( 'frm_connect_token' ), 'The stale token should be deleted.' );
 
 			update_option( 'frm_connect_token', 'legacy-token', false );
@@ -687,20 +687,118 @@ class test_FrmAddonsController extends FrmUnitTest {
 		try {
 			$token = $this->get_connect_token_from_link();
 
-			$this->assertFalse( $this->can_install_with_token( 'not-the-token' ) );
+			$this->assertSame( 'frm_connect_token_mismatch', $this->get_refusal_code( 'not-the-token' ) );
 			$this->assertTrue( $this->can_install_with_token( $token ), 'A new token was refused.' );
 
 			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS + 60, false );
 			$this->assertTrue( $this->can_install_with_token( $token ), 'A token with time left was refused.' );
 
 			update_option( 'frm_connect_time', time() - HOUR_IN_SECONDS - 5, false );
-			$this->assertFalse( $this->can_install_with_token( $token ), 'An expired token was accepted.' );
+			$this->assertSame( 'frm_connect_token_expired', $this->get_refusal_code( $token ), 'An expired token was accepted.' );
 			$this->assertFalse( get_option( 'frm_connect_token' ), 'The expired token should be deleted.' );
 			$this->assertFalse( get_option( 'frm_connect_user' ) );
 			$this->assertFalse( get_option( 'frm_connect_time' ) );
 		} finally {
 			FrmAddonsController::delete_connect_token();
 		}
+	}
+
+	/**
+	 * A refused push names its reason, and only the token holder learns about the connect user.
+	 *
+	 * @covers FrmAddonsController::can_install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_a_refused_install_says_why() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$this->assertSame( 'frm_connect_token_missing', $this->get_refusal_code( 'any-token' ), 'No token is saved.' );
+
+			$token = $this->get_connect_token_from_link();
+			$this->assertSame( 'frm_connect_token_missing', $this->get_refusal_code( '' ), 'No token was sent.' );
+
+			update_option( 'frm_connect_user', $this->get_user_by_role( 'subscriber' )->ID, false );
+			$this->assertSame( 'frm_connect_no_permission', $this->get_refusal_code( $token ) );
+			$this->assertSame( 'frm_connect_token_mismatch', $this->get_refusal_code( 'not-the-token' ) );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * A failed install leaves the token, so the push can be sent again.
+	 *
+	 * @covers FrmAddonsController::install_addon_api
+	 *
+	 * @return void
+	 */
+	public function test_a_failed_install_keeps_the_token() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+
+		try {
+			$token    = $this->get_connect_token_from_link();
+			$response = FrmAddonsController::install_addon_api();
+
+			$this->assertFalse( $response['success'], 'There is no plugin to download.' );
+			$this->assertSame( $token, get_option( 'frm_connect_token' ) );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * A throttled license check does not fail a finished install, and other license errors do.
+	 *
+	 * @covers FrmAddonsController::finish_connect_install
+	 *
+	 * @return void
+	 */
+	public function test_finish_connect_install() {
+		$this->set_connect_admin();
+		FrmAddonsController::delete_connect_token();
+		$finish = array( 'FrmAddonsController', 'finish_connect_install' );
+
+		try {
+			$token  = $this->get_connect_token_from_link();
+			$failed = array(
+				'success' => false,
+				'message' => 'Invalid license.',
+			);
+
+			$this->assertSame( $failed, $this->run_private_method( $finish, array( $failed ) ) );
+			$this->assertSame( $token, get_option( 'frm_connect_token' ), 'A failed license keeps the token.' );
+
+			$response = $this->run_private_method(
+				$finish,
+				array(
+					array(
+						'success'   => false,
+						'throttled' => true,
+					),
+				)
+			);
+
+			$this->assertTrue( $response['success'] );
+			$this->assertNotEmpty( $response['message'], 'The note about the license is missing.' );
+			$this->assertFalse( get_option( 'frm_connect_token' ), 'A finished install uses up the token.' );
+		} finally {
+			FrmAddonsController::delete_connect_token();
+		}
+	}
+
+	/**
+	 * @param string $token
+	 *
+	 * @return string The error code of a refused install.
+	 */
+	private function get_refusal_code( $token ) {
+		$result = $this->can_install_with_token( $token );
+		$this->assertWPError( $result );
+		return $result->get_error_code();
 	}
 
 	/**
@@ -728,7 +826,7 @@ class test_FrmAddonsController extends FrmUnitTest {
 	/**
 	 * @param string $token
 	 *
-	 * @return bool
+	 * @return true|WP_Error
 	 */
 	private function can_install_with_token( $token ) {
 		$_REQUEST['token']    = $token;
