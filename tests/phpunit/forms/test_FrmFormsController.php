@@ -11,6 +11,28 @@
 #[\PHPUnit\Framework\Attributes\CoversClass( FrmFormsController::class )]
 class test_FrmFormsController extends FrmUnitTest {
 
+	public function test_field_entry_key_renders_for_array_and_scalar_query_values() {
+		$form_id = $this->factory->form->create();
+		$this->factory->field->create(
+			array(
+				'form_id'       => $form_id,
+				'type'          => 'text',
+				'field_options' => array( 'custom_html' => '<span>Entry: [entry_key]</span>[input]' ),
+			)
+		);
+		$previous_get = $_GET;
+
+		try {
+			$_GET['entry'] = array( 'example' );
+			$this->assertStringContainsString( '<span>Entry: </span>', FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) ) );
+
+			$_GET['entry'] = 'example';
+			$this->assertStringContainsString( '<span>Entry: example</span>', FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) ) );
+		} finally {
+			$_GET = $previous_get;
+		}
+	}
+
 	public function test_register_widgets() {
 		global $wp_widget_factory;
 		$this->assertArrayHasKey( 'FrmShowForm', $wp_widget_factory->widgets );

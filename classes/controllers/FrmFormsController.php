@@ -2270,7 +2270,7 @@ class FrmFormsController {
 
 		echo FrmEntriesController::show_entry_shortcode( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			array(
-				'form_id'       => FrmAppHelper::get_post_param( 'form_id', '', 'absint' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				'form_id'       => FrmAppHelper::get_posted_form_id(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				'default_email' => true,
 				'plain_text'    => FrmAppHelper::get_post_param( 'plain_text', '', 'absint' ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			)
@@ -2560,7 +2560,7 @@ class FrmFormsController {
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 
 		// Get posted data
-		$form_id = FrmAppHelper::get_post_param( 'form_id', '', 'absint' );
+		$form_id = FrmAppHelper::get_posted_form_id();
 		$name    = FrmAppHelper::get_post_param( 'form_name', '', 'sanitize_text_field' );
 		$form    = FrmForm::getOne( $form_id );
 
