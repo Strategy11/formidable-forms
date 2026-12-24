@@ -640,7 +640,6 @@ class test_FrmAddonLicense extends FrmUnitTest {
 	 * Retrying the same key within two minutes is refused before anything is sent.
 	 *
 	 * @see FrmAddon::activate_license
-	 * @see FrmAddon::die_if_not_allowed
 	 */
 	public function test_activate_license_retry_within_two_minutes_is_refused() {
 		$this->store_response = self::json_response( array( 'license' => 'invalid' ) );
@@ -654,9 +653,28 @@ class test_FrmAddonLicense extends FrmUnitTest {
 			}
 		);
 
-		$this->assertTrue( $retry['died'], 'The retry should be refused.' );
-		$this->assertStringContainsString( 'Please wait two minutes before trying again.', $retry['output'], 'The wait message should be sent.' );
+		$this->assertFalse( $retry['died'], 'The caller should get the refusal back.' );
+		$this->assertFalse( $retry['return']['success'], 'The retry should be refused.' );
+		$this->assertTrue( $retry['return']['throttled'] );
+		$this->assertTrue( $retry['return']['rejected'], 'The store already refused this key.' );
+		$this->assertSame( 'Please wait two minutes before trying again.', $retry['return']['message'] );
 		$this->assertCount( 1, $this->store_requests, 'The retry should not reach the store.' );
+	}
+
+	/**
+	 * A retry after a check that got no verdict is not reported as a rejected key.
+	 *
+	 * @see FrmAddon::activate_license
+	 */
+	public function test_activate_license_retry_without_a_verdict_is_not_rejected() {
+		$this->store_response = self::connection_error();
+		$addon                = $this->get_addon( '' );
+
+		$this->run_private_method( array( $addon, 'activate_license' ), array( 'UNCHECKED-LICENSE-KEY' ) );
+		$retry = $this->run_private_method( array( $addon, 'activate_license' ), array( 'UNCHECKED-LICENSE-KEY' ) );
+
+		$this->assertTrue( $retry['throttled'] );
+		$this->assertFalse( $retry['rejected'] );
 	}
 
 	public function test_maybe_set_active_valid_activates_license() {
