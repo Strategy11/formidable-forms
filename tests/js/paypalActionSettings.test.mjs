@@ -61,7 +61,7 @@ function setUp( { layout, type } ) {
 	} );
 
 	runInNewContext( source, {
-		document: { getElementById: () => ( {} ) },
+		document: { getElementById: () => new EventTarget() },
 		jQuery
 	} );
 
