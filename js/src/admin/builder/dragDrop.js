@@ -520,9 +520,7 @@ module.exports = function createDragDrop( {
 		maybeOpenCollapsedPage( placeholder );
 
 		const $previousFieldContainer = ui.helper.parent();
-		const sectionSelector = wp.hooks.applyFilters( 'frm_builder_section_selector', 'ul.start_divider' );
-		const previousSection = ui.helper.get( 0 ).closest( sectionSelector );
-		const newSection = placeholder.closest( sectionSelector );
+		const previousSection = ui.helper.get( 0 ).closest( getSectionSelector() );
 
 		if ( draggable.classList.contains( 'frm-new-field' ) ) {
 			insertNewFieldByDragging( draggable.id );
@@ -531,21 +529,67 @@ module.exports = function createDragDrop( {
 			maybeMakeFieldGroupDraggableAfterDragging( placeholder.parentElement );
 		}
 
-		const previousSectionId = previousSection ? parseInt( previousSection.closest( '.edit_field_type_divider' ).getAttribute( 'data-fid' ) ) : 0;
-		const newSectionId = newSection ? parseInt( newSection.closest( '.edit_field_type_divider' ).getAttribute( 'data-fid' ) ) : 0;
-
+		const newSection = placeholder.closest( getSectionSelector() );
 		placeholder.remove();
 		ui.helper.remove();
 
+		finishFieldMove( draggable, $previousFieldContainer, previousSection, newSection );
+	}
+
+	function getSectionSelector() {
+		return wp.hooks.applyFilters( 'frm_builder_section_selector', 'ul.start_divider' );
+	}
+
+	function getSectionId( section ) {
+		return section ? parseInt( section.closest( '.edit_field_type_divider' ).getAttribute( 'data-fid' ) ) : 0;
+	}
+
+	/**
+	 * Tidy up the old and new rows after a field or row has moved, and save the new order.
+	 *
+	 * @param {HTMLElement}      draggable               The field or row that moved.
+	 * @param {jQuery}           $previousFieldContainer The list the field or row moved out of.
+	 * @param {HTMLElement|null} previousSection         The section the field or row moved out of.
+	 * @param {HTMLElement|null} newSection              The section the field or row moved into.
+	 * @return {void}
+	 */
+	function finishFieldMove( draggable, $previousFieldContainer, previousSection, newSection ) {
 		const $previousContainerFields = $previousFieldContainer.length ? getFieldsInRow( $previousFieldContainer ) : [];
 		maybeUpdatePreviousFieldContainerAfterDrop( $previousFieldContainer, $previousContainerFields );
 		maybeUpdateDraggableClassAfterDrop( draggable, $previousContainerFields );
 
-		if ( previousSectionId !== newSectionId ) {
+		if ( getSectionId( previousSection ) !== getSectionId( newSection ) ) {
 			updateFieldAfterMovingBetweenSections( jQuery( draggable ), previousSection );
 		}
 
 		builder.state.debouncedSyncAfterDragAndDrop();
+	}
+
+	/**
+	 * Move a field or a row to where a placeholder sits, without a drag. This is the path the
+	 * keyboard and screen reader friendly move controls use, and it applies the same clean up
+	 * as a drop.
+	 *
+	 * @since x.x
+	 *
+	 * @param {HTMLElement} draggable   The field (li.form-field) or row (li.frm_field_box) to move.
+	 * @param {HTMLElement} placeholder An element already placed where the field or row should go.
+	 * @return {void}
+	 */
+	function moveFieldWithoutDragging( draggable, placeholder ) {
+		deleteEmptyDividerWrappers();
+		maybeOpenCollapsedPage( placeholder );
+
+		const $previousFieldContainer = jQuery( draggable.parentElement );
+		const previousSection = draggable.closest( getSectionSelector() );
+
+		moveFieldThatAlreadyExists( draggable, placeholder );
+		maybeMakeFieldGroupDraggableAfterDragging( placeholder.parentElement );
+
+		const newSection = placeholder.closest( getSectionSelector() );
+		placeholder.remove();
+
+		finishFieldMove( draggable, $previousFieldContainer, previousSection, newSection );
 	}
 
 	/**
@@ -1209,10 +1253,11 @@ module.exports = function createDragDrop( {
 	 *
 	 * @param {HTMLElement} draggable
 	 * @param {HTMLElement} droppable
-	 * @param {Event}       event
+	 * @param {Event|null}  event     The drag event, or null when the move does not come from a drag.
+	 * @param {number}      listIndex Where the row would land in the main list, when there is no drag event.
 	 * @return {boolean} Whether the drag operation is allowed.
 	 */
-	function allowDrop( draggable, droppable, event ) {
+	function allowDrop( draggable, droppable, event, listIndex ) {
 		if ( false === droppable ) {
 			// Don't show drop placeholder if dragging somewhere off of the droppable area.
 			return false;
@@ -1236,7 +1281,7 @@ module.exports = function createDragDrop( {
 		const containSubmitBtn = ! draggable.classList.contains( 'form_field' ) && Boolean( draggable.querySelector( '.edit_field_type_submit' ) );
 
 		if ( 'frm-show-fields' === droppable.id ) {
-			const draggableIndex = determineIndexBasedOffOfMousePositionInList( jQuery( droppable ), event.clientY );
+			const draggableIndex = event ? determineIndexBasedOffOfMousePositionInList( jQuery( droppable ), event.clientY ) : listIndex;
 
 			if ( isSubmitBtn || containSubmitBtn ) {
 				// Do not allow dropping submit button to above position.
@@ -1439,6 +1484,7 @@ module.exports = function createDragDrop( {
 
 	return {
 		addClass,
+		allowDrop,
 		checkMsgForFieldId,
 		empty,
 		getAutoId,
@@ -1449,6 +1495,7 @@ module.exports = function createDragDrop( {
 		lazyMakeDraggable,
 		makeDraggable,
 		makeDroppable,
+		moveFieldWithoutDragging,
 		msgAsjQueryObject,
 		refreshDroppableOffsets,
 		setupFieldOptionSorting,
