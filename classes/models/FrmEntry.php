@@ -1409,9 +1409,10 @@ class FrmEntry {
 		global $wpdb;
 
 		$values     = self::remove_posted_columns( $values, $update_type, array( 'frm_edit_entries' ) );
+		$stored     = FrmDb::get_row( 'frm_items', array( 'id' => $id ), 'name, form_id' );
 		$new_values = array(
-			'name'       => FrmAppHelper::truncate( self::get_new_entry_name( $values ), 255, 1, '', true ),
-			'form_id'    => (int) self::get_entry_value( $values, 'form_id', null ),
+			'name'       => FrmAppHelper::truncate( self::get_new_entry_name( $values, $stored->name ?? '' ), 255, 1, '', true ),
+			'form_id'    => (int) self::get_entry_value( $values, 'form_id', $stored->form_id ?? 0 ),
 			'is_draft'   => self::get_is_draft_value_for_update( $id, $values, $update_type ),
 			'updated_at' => current_time( 'mysql', 1 ),
 			'updated_by' => self::get_updated_by( $values, $update_type, get_current_user_id() ),
