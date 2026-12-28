@@ -597,6 +597,17 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertArrayNotHasKey( $field_id, FrmEntry::getOne( $entry_id, true )->metas );
 	}
 
+	public function test_update_entry_metas_clears_the_cached_entry_when_dropping_a_field() {
+		list( $entry_id, $field_id ) = $this->create_entry_with_note();
+
+		$cached = FrmEntry::getOne( $entry_id, true );
+		$this->assertSame( 'blue', $cached->metas[ $field_id ] );
+
+		FrmEntryMeta::update_entry_metas( $entry_id, array() );
+
+		$this->assertArrayNotHasKey( $field_id, FrmEntry::getOne( $entry_id, true )->metas );
+	}
+
 	/**
 	 * Create an entry with one field value and one field-0 row, like an entry comment.
 	 *

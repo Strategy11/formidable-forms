@@ -338,6 +338,7 @@ class FrmEntryMeta {
 		// Delete any leftovers
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_item_metas ' . $where['where'], $where['values'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, SlevomatCodingStandard.Files.LineLength.LineTooLong
 		self::clear_cache();
+		wp_cache_delete( $entry_id, 'frm_entry' );
 
 		foreach ( $field_ids_to_remove as $field_id ) {
 			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
