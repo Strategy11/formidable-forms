@@ -161,6 +161,26 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 	}
 
 	/**
+	 * Pro's upload CAPTCHA calls load_field_scripts() for a file field, in wp-admin too.
+	 *
+	 * @covers FrmFieldCaptcha::load_field_scripts
+	 */
+	public function test_upload_captcha_script_loads_in_wp_admin() {
+		$upload_captcha = new FrmFieldCaptcha( array( 'type' => 'file' ) );
+
+		wp_dequeue_script( 'captcha-api' );
+
+		$this->set_admin_screen();
+		$this->run_private_method( array( $upload_captcha, 'load_field_scripts' ), array( array() ) );
+		$enqueued = wp_script_is( 'captcha-api', 'enqueued' );
+		$this->set_front_end();
+
+		wp_dequeue_script( 'captcha-api' );
+
+		$this->assertTrue( $enqueued, 'Upload CAPTCHA needs its script in wp-admin.' );
+	}
+
+	/**
 	 * The builder preview shows the inline checkbox only for the inline layout.
 	 *
 	 * @covers FrmAltchaController::builder_image_url

@@ -201,7 +201,8 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * @return void
 	 */
 	protected function load_field_scripts( $args ) {
-		if ( FrmAppHelper::is_admin() ) {
+		// Pro's upload CAPTCHA calls this for a file field, and still needs the script in wp-admin.
+		if ( FrmAppHelper::is_admin() && 'file' !== $this->get_field_column( 'type' ) ) {
 			return;
 		}
 
