@@ -544,6 +544,42 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertSame( $changes, did_action( 'frm_before_entry_meta_change' ) );
 	}
 
+	public function test_change_entry_meta_with_look_alike_field_keys() {
+		$form_id  = $this->factory->form->create();
+		$other_id = (int) $this->factory->field->create(
+			array(
+				'form_id'   => $form_id,
+				'field_key' => 'my-field',
+			)
+		);
+		$field_id = (int) $this->factory->field->create(
+			array(
+				'form_id'   => $form_id,
+				'field_key' => 'my--field',
+			)
+		);
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+
+		FrmEntryMeta::delete_entry_meta( $entry_id, $other_id );
+		FrmEntryMeta::delete_entry_meta( $entry_id, $field_id );
+		FrmEntryMeta::add_entry_meta( $entry_id, 'my-field', '', 'first' );
+		FrmEntryMeta::add_entry_meta( $entry_id, 'my--field', '', 'second' );
+		FrmEntryMeta::update_entry_meta( $entry_id, 'my--field', '', 'new' );
+
+		$this->assertSame(
+			array(
+				$other_id => 'first',
+				$field_id => 'new',
+			),
+			$this->get_stored_metas( $entry_id )
+		);
+
+		$this->assertSame( 1, FrmEntryMeta::delete_entry_meta( $entry_id, 'my--field' ) );
+		$this->assertSame( array( $other_id => 'first' ), $this->get_stored_metas( $entry_id ) );
+		$this->assertSame( 0, FrmEntryMeta::add_entry_meta( $entry_id, 'no-such-key', '', 'lost' ) );
+		$this->assertSame( array( $other_id => 'first' ), $this->get_stored_metas( $entry_id ) );
+	}
+
 	public function test_delete_entry_meta_with_field_id_zero() {
 		list( $entry_id, $field_id ) = $this->create_entry_with_note();
 

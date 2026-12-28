@@ -50,6 +50,12 @@ class FrmEntryMeta {
 			return 0;
 		}
 
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
+			return 0;
+		}
+
 		$new_values = array(
 			'meta_value' => is_array( $meta_value ) ? serialize( array_filter( $meta_value, 'FrmAppHelper::is_not_empty_value' ) ) : trim( $meta_value ),
 			'item_id'    => $entry_id,
@@ -439,9 +445,10 @@ class FrmEntryMeta {
 			return $field_id;
 		}
 
-		$id = FrmField::get_id_by_key( $field_id );
+		// getOne() matches the saved key as is. get_id_by_key() would sanitize it first.
+		$field = FrmField::getOne( $field_id );
 
-		return $id ? $id : false;
+		return $field ? $field->id : false;
 	}
 
 	/**
