@@ -160,8 +160,16 @@ class test_FrmDb extends FrmUnitTest {
 		$ids      = array( $entry_id );
 		$items    = $wpdb->prefix . 'frm_items i';
 
-		$this->assertEquals( 1, FrmDb::get_count( 'frm_items', array( 'form_id' => $form_id, 'id' => $ids ) ) );
-		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'form_id' => $form_id, 'id NOT' => $ids ) ) );
+		$in     = array(
+			'form_id' => $form_id,
+			'id'      => $ids,
+		);
+		$not_in = array(
+			'form_id' => $form_id,
+			'id NOT'  => $ids,
+		);
+		$this->assertSame( 1, FrmDb::get_count( 'frm_items', $in ) );
+		$this->assertSame( 0, FrmDb::get_count( 'frm_items', $not_in ) );
 
 		$this->assertCount( 1, FrmDb::get_col( 'frm_items', array( 'id' => $ids ) ) );
 		$this->assertCount( 0, FrmDb::get_col( 'frm_items', array( 'parent_item_id' => $ids ) ) );
@@ -170,11 +178,21 @@ class test_FrmDb extends FrmUnitTest {
 		$this->assertCount( 1, FrmDb::get_col( $join, array( 'i.id' => $entry_id ), 'i.id' ) );
 		$this->assertCount( 0, FrmDb::get_col( $join . ' AND f.id = 0', array( 'i.id' => $entry_id ), 'i.id' ) );
 
-		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => '' ) ) );
+		$empty = array(
+			'id'          => $entry_id,
+			'description' => '',
+		);
+		$null  = array(
+			'id'          => $entry_id,
+			'description' => null,
+		);
+		$this->assertSame( 0, FrmDb::get_count( 'frm_items', $empty ) );
+
 		$wpdb->update( $wpdb->prefix . 'frm_items', array( 'description' => null ), array( 'id' => $entry_id ) );
 		FrmDb::cache_delete_group( 'frm_item' );
-		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => '' ) ) );
-		$this->assertEquals( 1, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => null ) ) );
+
+		$this->assertSame( 0, FrmDb::get_count( 'frm_items', $empty ) );
+		$this->assertSame( 1, FrmDb::get_count( 'frm_items', $null ) );
 	}
 
 	/**
@@ -188,14 +206,17 @@ class test_FrmDb extends FrmUnitTest {
 		$this->set_created_at( $before, '2026-12-01 09:00:00' );
 		$this->set_created_at( $after, '2026-12-20 09:00:00' );
 
-		$this->assertSame(
-			array( $after ),
-			array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', array( 'form_id' => $form_id, 'created_at >' => $date ) ) )
+		$newer = array(
+			'form_id'      => $form_id,
+			'created_at >' => $date,
 		);
-		$this->assertSame(
-			array( $before ),
-			array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', array( 'form_id' => $form_id, 'created_at <' => $date ) ) )
+		$older = array(
+			'form_id'      => $form_id,
+			'created_at <' => $date,
 		);
+
+		$this->assertSame( array( $after ), array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', $newer ) ) );
+		$this->assertSame( array( $before ), array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', $older ) ) );
 	}
 
 	/**
@@ -241,7 +262,7 @@ class test_FrmDb extends FrmUnitTest {
 		$method->setAccessible( true );
 		$method->invoke( null, array( $form_id ) );
 
-		$this->assertEquals( $style_id, FrmDb::get_var( 'posts', $where, 'ID' ) );
+		$this->assertSame( (string) $style_id, FrmDb::get_var( 'posts', $where, 'ID' ) );
 	}
 
 	/**
