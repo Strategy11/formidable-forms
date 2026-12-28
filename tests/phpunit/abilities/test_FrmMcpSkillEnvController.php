@@ -155,6 +155,10 @@ class test_FrmMcpSkillEnvController extends FrmUnitTest {
 		$mcp_request->set_body( wp_json_encode( array( 'method' => 'initialize' ) ) );
 		$this->assertNull( FrmMcpSkillEnvController::restrict_rest_route( null, rest_get_server(), $mcp_request ) );
 
+		// The 2026-07-28 protocol opens with this instead of initialize.
+		$mcp_request->set_body( wp_json_encode( array( 'method' => 'server/discover' ) ) );
+		$this->assertNull( FrmMcpSkillEnvController::restrict_rest_route( null, rest_get_server(), $mcp_request ) );
+
 		$mcp_request->set_body(
 			wp_json_encode(
 				array(

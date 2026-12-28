@@ -39,6 +39,7 @@ composer.lock
 # The depth is explicit on every rule so none of them can reach the plugin's own
 # .github, docs, or tests directories.
 lib/vendor/*/*/.github/
+lib/vendor/*/*/bin/
 lib/vendor/*/*/docs/
 lib/vendor/*/*/generator/
 lib/vendor/*/*/skill/
@@ -56,6 +57,7 @@ lib/vendor/*/*/phpstan.neon.dist
 lib/vendor/*/*/phpunit.xml.dist
 lib/vendor/*/*/.phpcs.xml.dist
 lib/vendor/*/*/*.md
+lib/vendor/*/*/readme.txt
 lib/vendor/*/*/.editorconfig
 lib/vendor/*/*/.gitattributes
 lib/vendor/*/*/.npmrc
