@@ -314,7 +314,7 @@ class FrmMcpSkillEnvController {
 		}
 
 		if ( isset( $body['method'] ) ) {
-			if ( in_array( $body['method'], array( 'initialize', 'notifications/initialized', 'ping', 'tools/list' ), true ) ) {
+			if ( in_array( $body['method'], array( 'initialize', 'notifications/initialized', 'ping', 'server/discover', 'tools/list' ), true ) ) {
 				return false;
 			}
 

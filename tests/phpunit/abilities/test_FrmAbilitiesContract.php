@@ -658,4 +658,14 @@ class test_FrmAbilitiesContract extends FrmUnitTest {
 
 		$this->assertArrayNotHasKey( 'properties', $schema['properties']['field_options'], 'A non-array filter value should be ignored.' );
 	}
+
+	/**
+	 * Other plugins share whichever adapter loads first, and Divi turns its MCP
+	 * server off below 0.7.0.
+	 */
+	public function test_bundled_mcp_adapter_is_at_least_0_7() {
+		$installed = require FrmAppHelper::plugin_path() . '/lib/vendor/composer/installed.php';
+
+		$this->assertTrue( version_compare( $installed['versions']['wordpress/mcp-adapter']['version'], '0.7.0', '>=' ) );
+	}
 }
