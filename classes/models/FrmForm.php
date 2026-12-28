@@ -725,7 +725,7 @@ class FrmForm {
 		$ids = array();
 
 		foreach ( (array) $id as $form_id ) {
-			$ids[] = is_numeric( $form_id ) ? (int) $form_id : self::get_id_by_key( $form_id );
+			$ids[] = is_numeric( $form_id ) ? (int) $form_id : (int) FrmDb::get_var( 'frm_forms', array( 'form_key' => $form_id ) );
 		}
 
 		$ids = array_filter( $ids );

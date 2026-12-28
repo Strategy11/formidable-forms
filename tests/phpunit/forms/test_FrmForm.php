@@ -192,7 +192,7 @@ class test_FrmForm extends FrmUnitTest {
 	}
 
 	/**
-	 * A key read as a number is 0, which is the parent ID of every top-level form.
+	 * A key that starts with a form ID must not be read as that ID.
 	 */
 	public function test_trash_with_form_key() {
 		$other_id = $this->factory->form->create();
@@ -202,6 +202,16 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( 1, FrmForm::trash( $other_id . 'abc' ) );
 		$this->assertSame( 'trash', $this->get_stored_form( $form_id )->status );
 		$this->assertSame( (array) $other, (array) $this->get_stored_form( $other_id ) );
+	}
+
+	public function test_trash_with_plain_form_key() {
+		$other_id = $this->factory->form->create();
+		$form_id  = $this->factory->form->create( array( 'form_key' => 'my-form-key' ) );
+
+		// A key read as a number is 0, which is the parent ID of every top-level form.
+		$this->assertSame( 1, FrmForm::trash( 'my-form-key' ) );
+		$this->assertSame( 'trash', $this->get_stored_form( $form_id )->status );
+		$this->assertSame( 'published', $this->get_stored_form( $other_id )->status );
 	}
 
 	public function test_trash_keeps_child_form_options() {
@@ -237,6 +247,14 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertFalse( FrmForm::set_status( 'no-such-key', 'draft' ) );
 		$this->assertFalse( FrmForm::set_status( array( 'no-such-key' ), 'draft' ) );
 		$this->assertSame( 'published', $this->get_stored_form( $other_id )->status );
+
+		// sanitize_title() would turn this key into the first one.
+		$look_alike_id = $this->factory->form->create( array( 'form_key' => 'double-dash' ) );
+		$dash_id       = $this->factory->form->create( array( 'form_key' => 'double--dash' ) );
+
+		FrmForm::set_status( 'double--dash', 'draft' );
+		$this->assertSame( 'draft', $this->get_stored_form( $dash_id )->status );
+		$this->assertSame( 'published', $this->get_stored_form( $look_alike_id )->status );
 	}
 
 	/**
