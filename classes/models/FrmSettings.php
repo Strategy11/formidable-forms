@@ -549,7 +549,8 @@ class FrmSettings {
 
 		$prefixes = $this->get_captcha_key_prefixes();
 
-		if ( array_key_exists( $this->active_captcha, $prefixes ) ) {
+		// Null until a type is saved, which PHP 8.5 rejects as an array key.
+		if ( isset( $this->active_captcha ) && array_key_exists( $this->active_captcha, $prefixes ) ) {
 			return;
 		}
 
