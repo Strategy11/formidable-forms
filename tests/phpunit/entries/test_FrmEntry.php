@@ -171,7 +171,12 @@ class test_FrmEntry extends FrmUnitTest {
 	 */
 	public function test_update_keeps_columns_that_are_not_passed() {
 		$form_id  = $this->factory->form->create();
-		$entry_id = $this->create_named_entry( $form_id );
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id' => $form_id,
+				'name'    => 'Original',
+			)
+		);
 
 		$this->update_in_new_request( $entry_id, array( 'name' => 'Renamed' ) );
 		$entry = FrmEntry::getOne( $entry_id );
@@ -183,20 +188,6 @@ class test_FrmEntry extends FrmUnitTest {
 
 		$this->update_in_new_request( $entry_id, array( 'item_name' => '' ) );
 		$this->assertSame( '', FrmEntry::getOne( $entry_id )->name, 'A blank name that is passed should be saved.' );
-	}
-
-	/**
-	 * @param int $form_id
-	 *
-	 * @return int
-	 */
-	private function create_named_entry( $form_id ) {
-		return $this->factory->entry->create(
-			array(
-				'form_id' => $form_id,
-				'name'    => 'Original',
-			)
-		);
 	}
 
 	/**
