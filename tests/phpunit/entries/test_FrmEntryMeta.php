@@ -520,9 +520,9 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		list( $entry_id, $field_id, $field_key ) = $this->create_entry_with_note();
 
 		$this->assertSame( 1, FrmEntryMeta::update_entry_meta( $entry_id, $field_key, '', 'green' ) );
-		$this->assertEquals(
+		$this->assertSame(
 			array(
-				'0'       => 'A note',
+				0         => 'A note',
 				$field_id => 'green',
 			),
 			$this->get_stored_metas( $entry_id )
