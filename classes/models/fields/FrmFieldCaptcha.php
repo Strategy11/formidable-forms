@@ -146,7 +146,8 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * @return string
 	 */
 	public function front_field_input( $args, $shortcode_atts ) {
-		if ( ! self::should_show_captcha() ) {
+		// should_validate() skips wp-admin, so a widget there would only block the submit.
+		if ( FrmAppHelper::is_admin() || ! self::should_show_captcha() ) {
 			return '';
 		}
 

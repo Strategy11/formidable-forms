@@ -141,6 +141,21 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 	}
 
 	/**
+	 * The server never checks a captcha in wp-admin, so the widget would only block the submit.
+	 *
+	 * @covers FrmFieldCaptcha::front_field_input
+	 */
+	public function test_captcha_field_is_not_rendered_in_wp_admin() {
+		$field = FrmFieldFactory::get_field_object( FrmField::getOne( $this->altcha_id ) );
+
+		$this->set_admin_screen();
+		$html = $field->front_field_input( array( 'html_id' => 'field_altcha_test' ), array() );
+		$this->set_front_end();
+
+		$this->assertSame( '', $html );
+	}
+
+	/**
 	 * The builder preview shows the inline checkbox only for the inline layout.
 	 *
 	 * @covers FrmAltchaController::builder_image_url
