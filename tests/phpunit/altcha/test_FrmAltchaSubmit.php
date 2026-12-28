@@ -144,15 +144,20 @@ class test_FrmAltchaSubmit extends FrmUnitTest {
 	 * The server never checks a captcha in wp-admin, so the widget would only block the submit.
 	 *
 	 * @covers FrmFieldCaptcha::front_field_input
+	 * @covers FrmFieldCaptcha::load_field_scripts
 	 */
 	public function test_captcha_field_is_not_rendered_in_wp_admin() {
 		$field = FrmFieldFactory::get_field_object( FrmField::getOne( $this->altcha_id ) );
 
+		wp_dequeue_script( 'captcha-api' );
+
 		$this->set_admin_screen();
-		$html = $field->front_field_input( array( 'html_id' => 'field_altcha_test' ), array() );
+		$html     = $field->include_front_field_input( array( 'html_id' => 'field_altcha_test' ), array() );
+		$enqueued = wp_script_is( 'captcha-api', 'enqueued' );
 		$this->set_front_end();
 
 		$this->assertSame( '', $html );
+		$this->assertFalse( $enqueued, 'The CAPTCHA script should not load in wp-admin.' );
 	}
 
 	/**

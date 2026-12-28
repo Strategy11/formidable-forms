@@ -201,6 +201,10 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * @return void
 	 */
 	protected function load_field_scripts( $args ) {
+		if ( FrmAppHelper::is_admin() ) {
+			return;
+		}
+
 		wp_register_script( 'captcha-api', $this->api_url(), array( 'formidable' ), '3', true );
 		wp_enqueue_script( 'captcha-api' );
 	}
