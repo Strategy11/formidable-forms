@@ -240,9 +240,26 @@ class FrmDb {
 		}
 
 		$query     = self::generate_query_string_from_pieces( $field, $table, $where, $args );
-		$cache_key = self::generate_cache_key( $where, $args, $field, $type );
+		$cache_key = self::get_query_cache_key( $query, $type );
 
 		return self::check_cache( $cache_key, $group, $query, 'get_' . $type );
+	}
+
+	/**
+	 * Get a cache key that is unique to a prepared query.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $query
+	 * @param string $type
+	 *
+	 * @return string
+	 */
+	private static function get_query_cache_key( $query, $type ) {
+		global $wpdb;
+
+		// The placeholder that wpdb uses for % changes on every request.
+		return md5( $wpdb->remove_placeholder_escape( $query ) ) . '_' . $type;
 	}
 
 	/**
@@ -459,7 +476,7 @@ class FrmDb {
 		self::get_group_and_table_name( $table, $group );
 
 		$query     = self::generate_query_string_from_pieces( $columns, $table, $where );
-		$cache_key = str_replace( array( ' ', ',' ), '_', trim( implode( '_', FrmAppHelper::array_flatten( $where ) ) . $columns . '_results_ARRAY_A', ' WHERE' ) );
+		$cache_key = self::get_query_cache_key( $query, 'associative_results' );
 
 		return self::check_cache( $cache_key, $group, $query, 'get_associative_results' );
 	}
