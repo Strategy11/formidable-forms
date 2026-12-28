@@ -4,30 +4,30 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit0e68d2c8a922435e3fc7e74f9130bde4
+class ComposerStaticInitab490700af46c23cc1c5fe70dbae7e5a
 {
     public static $prefixLengthsPsr4 = array (
-        'W' => 
+        'W' =>
         array (
             'WP\\McpSchema\\' => 13,
             'WP\\MCP\\' => 7,
         ),
-        'A' => 
+        'A' =>
         array (
             'Automattic\\Jetpack\\Autoloader\\' => 30,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'WP\\McpSchema\\' => 
+        'WP\\McpSchema\\' =>
         array (
             0 => __DIR__ . '/..' . '/wordpress/php-mcp-schema/src',
         ),
-        'WP\\MCP\\' => 
+        'WP\\MCP\\' =>
         array (
             0 => __DIR__ . '/..' . '/wordpress/mcp-adapter/includes',
         ),
-        'Automattic\\Jetpack\\Autoloader\\' => 
+        'Automattic\\Jetpack\\Autoloader\\' =>
         array (
             0 => __DIR__ . '/..' . '/automattic/jetpack-autoloader/src',
         ),
@@ -41,9 +41,9 @@ class ComposerStaticInit0e68d2c8a922435e3fc7e74f9130bde4
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit0e68d2c8a922435e3fc7e74f9130bde4::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit0e68d2c8a922435e3fc7e74f9130bde4::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit0e68d2c8a922435e3fc7e74f9130bde4::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitab490700af46c23cc1c5fe70dbae7e5a::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitab490700af46c23cc1c5fe70dbae7e5a::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitab490700af46c23cc1c5fe70dbae7e5a::$classMap;
 
         }, null, ClassLoader::class);
     }
