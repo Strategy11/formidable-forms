@@ -201,7 +201,7 @@ class test_FrmForm extends FrmUnitTest {
 
 		$this->assertSame( 1, FrmForm::trash( $other_id . 'abc' ) );
 		$this->assertSame( 'trash', $this->get_stored_form( $form_id )->status );
-		$this->assertEquals( $other, $this->get_stored_form( $other_id ) );
+		$this->assertSame( (array) $other, (array) $this->get_stored_form( $other_id ) );
 	}
 
 	public function test_trash_keeps_child_form_options() {
