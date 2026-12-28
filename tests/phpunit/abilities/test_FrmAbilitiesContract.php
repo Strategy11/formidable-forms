@@ -665,7 +665,6 @@ class test_FrmAbilitiesContract extends FrmUnitTest {
 	 */
 	public function test_bundled_mcp_adapter_is_at_least_0_7() {
 		$installed = require FrmAppHelper::plugin_path() . '/lib/vendor/composer/installed.php';
-
 		$this->assertTrue( version_compare( $installed['versions']['wordpress/mcp-adapter']['version'], '0.7.0', '>=' ) );
 	}
 }
