@@ -165,4 +165,41 @@ class test_FrmEntry extends FrmUnitTest {
 		$this->assertIsArray( $checkbox_value );
 		$this->assertSame( array( 'Option 1', 'Option 2' ), $checkbox_value );
 	}
+
+	/**
+	 * @covers FrmEntry::update
+	 */
+	public function test_update_keeps_columns_that_are_not_passed() {
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id' => $form_id,
+				'name'    => 'Original',
+			)
+		);
+
+		$this->update_in_new_request( $entry_id, array( 'name' => 'Renamed' ) );
+		$entry = FrmEntry::getOne( $entry_id );
+		$this->assertSame( $form_id, (int) $entry->form_id );
+		$this->assertSame( 'Renamed', $entry->name );
+
+		$this->update_in_new_request( $entry_id, array( 'form_id' => $form_id ) );
+		$this->assertSame( 'Renamed', FrmEntry::getOne( $entry_id )->name );
+
+		$this->update_in_new_request( $entry_id, array( 'item_name' => '' ) );
+		$this->assertSame( '', FrmEntry::getOne( $entry_id )->name, 'A blank name that is passed should be saved.' );
+	}
+
+	/**
+	 * Updates are skipped for entries already saved in the same request.
+	 *
+	 * @param int   $entry_id
+	 * @param array $values
+	 */
+	private function update_in_new_request( $entry_id, $values ) {
+		global $frm_vars;
+		$frm_vars['saved_entries'] = array();
+
+		$this->assertNotFalse( FrmEntry::update( $entry_id, $values ) );
+	}
 }
