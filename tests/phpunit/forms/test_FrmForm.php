@@ -191,6 +191,65 @@ class test_FrmForm extends FrmUnitTest {
 		}
 	}
 
+	/**
+	 * A key read as a number is 0, which is the parent ID of every top-level form.
+	 */
+	public function test_trash_with_form_key() {
+		$other_id = $this->factory->form->create();
+		$form_id  = $this->factory->form->create( array( 'form_key' => $other_id . 'abc' ) );
+		$other    = $this->get_stored_form( $other_id );
+
+		$this->assertSame( 1, FrmForm::trash( $other_id . 'abc' ) );
+		$this->assertSame( 'trash', $this->get_stored_form( $form_id )->status );
+		$this->assertEquals( $other, $this->get_stored_form( $other_id ) );
+	}
+
+	public function test_trash_keeps_child_form_options() {
+		$parent_id = $this->factory->form->create( array( 'options' => array( 'submit_value' => 'Send parent' ) ) );
+		$child_id  = $this->factory->form->create(
+			array(
+				'parent_form_id' => $parent_id,
+				'options'        => array( 'submit_value' => 'Send child' ),
+			)
+		);
+
+		FrmForm::trash( $parent_id );
+
+		$child   = $this->get_stored_form( $child_id );
+		$options = maybe_unserialize( $child->options );
+
+		$this->assertSame( 'trash', $child->status );
+		$this->assertSame( 'Send child', $options['submit_value'] );
+		$this->assertArrayHasKey( 'trash_time', $options, 'A trashed form with no trash_time is deleted by the next cleanup.' );
+	}
+
+	public function test_set_status_with_form_key() {
+		$form_id  = $this->factory->form->create( array( 'form_key' => 'status-by-key' ) );
+		$other_id = $this->factory->form->create();
+
+		FrmForm::set_status( 'status-by-key', 'draft' );
+		$this->assertSame( 'draft', $this->get_stored_form( $form_id )->status );
+		$this->assertSame( 'published', $this->get_stored_form( $other_id )->status );
+
+		FrmForm::set_status( array( 'status-by-key' ), 'published' );
+		$this->assertSame( 'published', $this->get_stored_form( $form_id )->status );
+
+		$this->assertFalse( FrmForm::set_status( 'no-such-key', 'draft' ) );
+		$this->assertFalse( FrmForm::set_status( array( 'no-such-key' ), 'draft' ) );
+		$this->assertSame( 'published', $this->get_stored_form( $other_id )->status );
+	}
+
+	/**
+	 * @param int $form_id
+	 *
+	 * @return stdClass The stored row, read without the cache.
+	 */
+	private function get_stored_form( $form_id ) {
+		global $wpdb;
+
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT status, options FROM %i WHERE id = %d', $wpdb->prefix . 'frm_forms', $form_id ) );
+	}
+
 	public function test_set_status() {
 		$form_id_1 = $this->factory->form->create();
 		$form_id_2 = $this->factory->form->create();
