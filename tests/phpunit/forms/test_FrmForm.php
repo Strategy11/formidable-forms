@@ -246,7 +246,6 @@ class test_FrmForm extends FrmUnitTest {
 	 */
 	private function get_stored_form( $form_id ) {
 		global $wpdb;
-
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT status, options FROM %i WHERE id = %d', $wpdb->prefix . 'frm_forms', $form_id ) );
 	}
 
