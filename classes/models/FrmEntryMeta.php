@@ -418,6 +418,7 @@ class FrmEntryMeta {
 		}
 
 		self::clear_cache();
+		wp_cache_delete( $entry_id, 'frm_entry' );
 
 		self::before_meta_change( $entry_id, $field_id );
 		$result = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE field_id = %d AND item_id = %d', $wpdb->prefix . 'frm_item_metas', $field_id, $entry_id ) );
