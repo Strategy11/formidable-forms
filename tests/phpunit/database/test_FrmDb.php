@@ -148,4 +148,108 @@ class test_FrmDb extends FrmUnitTest {
 		$this->assertTrue( FrmDb::db_column_exists( 'frm_items', 'is_draft' ) );
 		$this->assertFalse( FrmDb::db_column_exists( 'frm_fields', 'missing_column' ) );
 	}
+
+	/**
+	 * Queries that differ only in operator, column, JOIN or null must not share a cached result.
+	 */
+	public function test_get_var_cache_keys_cover_the_whole_query() {
+		global $wpdb;
+
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$ids      = array( $entry_id );
+		$items    = $wpdb->prefix . 'frm_items i';
+
+		$this->assertEquals( 1, FrmDb::get_count( 'frm_items', array( 'form_id' => $form_id, 'id' => $ids ) ) );
+		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'form_id' => $form_id, 'id NOT' => $ids ) ) );
+
+		$this->assertCount( 1, FrmDb::get_col( 'frm_items', array( 'id' => $ids ) ) );
+		$this->assertCount( 0, FrmDb::get_col( 'frm_items', array( 'parent_item_id' => $ids ) ) );
+
+		$join = $items . ' INNER JOIN ' . $wpdb->prefix . 'frm_forms f ON i.form_id = f.id';
+		$this->assertCount( 1, FrmDb::get_col( $join, array( 'i.id' => $entry_id ), 'i.id' ) );
+		$this->assertCount( 0, FrmDb::get_col( $join . ' AND f.id = 0', array( 'i.id' => $entry_id ), 'i.id' ) );
+
+		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => '' ) ) );
+		$wpdb->update( $wpdb->prefix . 'frm_items', array( 'description' => null ), array( 'id' => $entry_id ) );
+		FrmDb::cache_delete_group( 'frm_item' );
+		$this->assertEquals( 0, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => '' ) ) );
+		$this->assertEquals( 1, FrmDb::get_count( 'frm_items', array( 'id' => $entry_id, 'description' => null ) ) );
+	}
+
+	/**
+	 * Graph queries that differ only in the date operator must not share a cached result.
+	 */
+	public function test_associative_array_results_cache_keys_include_the_operator() {
+		$form_id = $this->factory->form->create();
+		$date    = '2026-12-10 12:00:00';
+		$before  = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$after   = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+		$this->set_created_at( $before, '2026-12-01 09:00:00' );
+		$this->set_created_at( $after, '2026-12-20 09:00:00' );
+
+		$this->assertSame(
+			array( $after ),
+			array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', array( 'form_id' => $form_id, 'created_at >' => $date ) ) )
+		);
+		$this->assertSame(
+			array( $before ),
+			array_keys( FrmDb::get_associative_array_results( 'id, form_id', 'frm_items', array( 'form_id' => $form_id, 'created_at <' => $date ) ) )
+		);
+	}
+
+	/**
+	 * A repeated query is still read from the cache, including LIKE queries.
+	 */
+	public function test_repeated_queries_are_cached() {
+		global $wpdb;
+
+		$where = array( 'name LIKE' => 'cache-key-test' );
+		FrmDb::get_col( 'frm_forms', $where );
+		FrmDb::get_associative_array_results( 'id, name', 'frm_forms', $where );
+		$queries = $wpdb->num_queries;
+
+		FrmDb::get_col( 'frm_forms', $where );
+		FrmDb::get_associative_array_results( 'id, name', 'frm_forms', $where );
+
+		$this->assertSame( $queries, $wpdb->num_queries );
+	}
+
+	/**
+	 * An XML import clears the cached style ID lookups.
+	 */
+	public function test_import_clears_style_id_cache() {
+		global $wpdb;
+
+		$form_id = $this->factory->form->create();
+		$wpdb->update( $wpdb->prefix . 'frm_forms', array( 'options' => serialize( array( 'old_style' => 'imported-style' ) ) ), array( 'id' => $form_id ) );
+
+		$where = array(
+			'post_name' => 'imported-style',
+			'post_type' => FrmStylesController::$post_type,
+		);
+		$this->assertNull( FrmDb::get_var( 'posts', $where, 'ID' ) );
+
+		$style_id = $this->factory->post->create(
+			array(
+				'post_type' => FrmStylesController::$post_type,
+				'post_name' => 'imported-style',
+			)
+		);
+
+		$method = new ReflectionMethod( 'FrmXMLHelper', 'clear_forms_style_caches' );
+		$method->setAccessible( true );
+		$method->invoke( null, array( $form_id ) );
+
+		$this->assertEquals( $style_id, FrmDb::get_var( 'posts', $where, 'ID' ) );
+	}
+
+	/**
+	 * @param int    $entry_id
+	 * @param string $date
+	 */
+	private function set_created_at( $entry_id, $date ) {
+		global $wpdb;
+		$wpdb->update( $wpdb->prefix . 'frm_items', array( 'created_at' => $date ), array( 'id' => $entry_id ) );
+	}
 }
