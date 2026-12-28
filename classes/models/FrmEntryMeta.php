@@ -96,7 +96,7 @@ class FrmEntryMeta {
 	 * @since 6.35 Added the $field parameter.
 	 *
 	 * @param int           $entry_id
-	 * @param int           $field_id
+	 * @param int|string    $field_id   Field ID or key.
 	 * @param string        $meta_key   Deprecated.
 	 * @param array|string  $meta_value
 	 * @param stdClass|null $field      The field $field_id belongs to, when the caller already has
@@ -106,6 +106,12 @@ class FrmEntryMeta {
 	 */
 	public static function update_entry_meta( $entry_id, $field_id, $meta_key, $meta_value, $field = null ) {
 		if ( ! $field_id ) {
+			return false;
+		}
+
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
 			return false;
 		}
 
@@ -391,13 +397,20 @@ class FrmEntryMeta {
 	}
 
 	/**
-	 * @param int $entry_id
-	 * @param int $field_id
+	 * @param int        $entry_id
+	 * @param int|string $field_id Field ID or key.
 	 *
 	 * @return false|int
 	 */
 	public static function delete_entry_meta( $entry_id, $field_id ) {
 		global $wpdb;
+
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
+			return false;
+		}
+
 		self::clear_cache();
 
 		self::before_meta_change( $entry_id, $field_id );
@@ -410,6 +423,25 @@ class FrmEntryMeta {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Get the field ID for a meta change. A key used as an ID is cast to another field's ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $field_id Field ID or key.
+	 *
+	 * @return false|int|string False when no field has the key.
+	 */
+	private static function get_field_id_for_change( $field_id ) {
+		if ( is_numeric( $field_id ) ) {
+			return $field_id;
+		}
+
+		$id = FrmField::get_id_by_key( $field_id );
+
+		return $id ? $id : false;
 	}
 
 	/**
