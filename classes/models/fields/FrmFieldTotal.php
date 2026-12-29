@@ -162,7 +162,7 @@ DEFAULT_HTML;
 			$quantity = $frm_products['quantity_fields'][0];
 		}
 
-		return (int) $quantity;
+		return max( 0, (int) $quantity );
 	}
 
 	/**

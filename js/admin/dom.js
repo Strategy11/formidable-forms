@@ -117,7 +117,7 @@
 		 * Use these helpers instead of calling the dialog library directly, so callers keep
 		 * working when the library behind the modals changes.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
 		 * @return {void}
@@ -129,7 +129,7 @@
 		/**
 		 * Closes a modal that was already set up.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
 		 * @return {void}
@@ -141,7 +141,7 @@
 		/**
 		 * Changes the width of a modal that was already set up.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param {Element|string|jQuery} target The modal element, a selector or a jQuery object.
 		 * @param {string|number}         width  The new width, for example '550px'.
@@ -154,7 +154,7 @@
 		/**
 		 * Moves a modal that was already set up.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param {Element|string|jQuery} target     The modal element, a selector or a jQuery object.
 		 * @param {Object}                [position] Where to place the modal. Centred in the window by default.
@@ -167,7 +167,7 @@
 		/**
 		 * Runs a callback once, the next time a modal closes, whichever way it is closed.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param {Element|string|jQuery} target      The modal element, a selector or a jQuery object.
 		 * @param {Function}              callback    Runs after the modal closes.

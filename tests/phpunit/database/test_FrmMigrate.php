@@ -317,6 +317,19 @@ class test_FrmMigrate extends FrmUnitTest {
 		$this->assertFalse( get_option( 'frm_saved_css_hash' ) );
 	}
 
+	public function test_migrate_to_109() {
+		update_option( 'frm_connect_token', 'old-token', false );
+		update_option( 'frm_connect_user', 1, false );
+		update_option( 'frm_connect_time', time(), false );
+
+		$frmdb = new FrmMigrate();
+		$this->run_private_method( array( $frmdb, 'migrate_to_109' ), array() );
+
+		$this->assertFalse( get_option( 'frm_connect_token' ) );
+		$this->assertFalse( get_option( 'frm_connect_user' ) );
+		$this->assertFalse( get_option( 'frm_connect_time' ) );
+	}
+
 	public function test_collation() {
 		global $wpdb;
 

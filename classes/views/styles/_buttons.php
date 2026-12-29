@@ -239,7 +239,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							for="frm_submit_style"
 							class="frm-style-item-heading">
 							<?php esc_html_e( 'Disable submit button styling', 'formidable' ); ?>
-							<?php FrmAppHelper::tooltip_icon( __( 'Note: If disabled, you may not see the change take effect until you make 2 more styling changes or click "Update Options".', 'formidable' ) ); ?>
+							<?php FrmAppHelper::tooltip_icon( __( 'Click Update to see this change in the preview.', 'formidable' ) ); ?>
 						</label>
 					</div>
 					<div class="frm7 frm_form_field frm-style-component">

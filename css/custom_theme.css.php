@@ -773,8 +773,10 @@ legend.frm_hidden{
 <?php } ?>
 
 <?php
+// The class is repeated so the shared rules keep the specificity of the per-style rules they replace,
+// and theme rules like .entry-content input[type=text] don't override them.
 if ( ! empty( $merge_style_rules ) ) {
-	$control_style_class = 'with_frm_style';
+	$control_style_class = 'with_frm_style.with_frm_style';
 	$control_important   = $shared_important;
 	include __DIR__ . '/_shared_control_styles.css.php';
 }
@@ -782,7 +784,7 @@ if ( ! empty( $merge_style_rules ) ) {
 $share_combo_field_rule = ! empty( $merge_style_rules );
 
 if ( $share_combo_field_rule ) {
-	$combo_style_class = 'with_frm_style';
+	$combo_style_class = 'with_frm_style.with_frm_style';
 	$combo_important   = $shared_important;
 	include __DIR__ . '/_combo_field_validation.css.php';
 }

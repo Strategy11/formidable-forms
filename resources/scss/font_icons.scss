@@ -1,5 +1,8 @@
 /**
  * Font Icons
+ *
+ * The s11-fp font keeps four glyphs (tooltip, delete, add, remove) for released
+ * add-ons that still print raw frmfont / frm_icon_font markup.
  */
 
 @font-face {
@@ -7,15 +10,6 @@
 	src: url("../fonts/s11-fp.woff?v=8") format("woff");
 	font-weight: 400;
 	font-style: normal;
-}
-
-.frm-submenu-highlight {
-	background: #1da867;
-}
-
-.frm-submenu-highlight a span {
-	color: #fff;
-	font-weight: 600;
 }
 
 .frmfont,
@@ -26,7 +20,6 @@
 	display: inline-block;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
-	text-rendering: auto;
 	line-height: 1.5;
 	transition: color 0.1s ease-in-out, opacity 0.1s ease-in-out;
 	font-size: 18px;
@@ -41,7 +34,7 @@
 .frmfont,
 a.frmfont,
 .frmfont:hover,
-a.frmfont:hover
+a.frmfont:hover,
 .frm_icon_font,
 a.frm_icon_font,
 .frm_icon_font:hover,
@@ -68,4 +61,14 @@ a.frm_icon_font:hover {
 .frmfont.frm_delete_icon::before,
 .frm_icon_font.frm_delete_icon::before {
 	content: "\e610" !important;
+}
+
+.frmfont.frm_add_tag::before,
+.frm_icon_font.frm_add_tag::before {
+	content: "\e602";
+}
+
+.frmfont.frm_remove_tag::before,
+.frm_icon_font.frm_remove_tag::before {
+	content: "\e600";
 }

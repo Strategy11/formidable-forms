@@ -125,15 +125,16 @@ function trigger( element, event, args ) {
 }
 
 /**
- * Listen on the document in the capture phase for events from elements matching a selector, the way
- * Bootstrap's data API does, so a toggle's instance exists before the click reaches the toggle.
+ * Listen on the document for events from elements matching a selector, the way Bootstrap's data API does.
+ * Clicks are heard in the capture phase, so a toggle's instance exists before the click reaches the toggle.
  *
  * @param {string}   type
  * @param {string}   selector
  * @param {Function} handler  Called with the matched element as this.
+ * @param {boolean}  capture  True to listen in the capture phase, false to let handlers on the elements run first.
  * @return {void}
  */
-function delegate( type, selector, handler ) {
+function delegate( type, selector, handler, capture = true ) {
 	document.addEventListener(
 		type,
 		event => {
@@ -143,7 +144,7 @@ function delegate( type, selector, handler ) {
 				handler.call( target, event );
 			}
 		},
-		true
+		capture
 	);
 }
 
@@ -673,7 +674,8 @@ const createJQueryInterface = Component => function( config ) {
  * @return {void}
  */
 function initDataApi() {
-	delegate( 'keydown', `${ SELECTOR_DATA_TOGGLE }, ${ SELECTOR_MENU }`, Dropdown.dataApiKeydownHandler );
+	// In the bubble phase, as in Bootstrap, so keydown handlers on the menu items and inputs still run.
+	delegate( 'keydown', `${ SELECTOR_DATA_TOGGLE }, ${ SELECTOR_MENU }`, Dropdown.dataApiKeydownHandler, false );
 	delegate( 'click', SELECTOR_DATA_TOGGLE, function( event ) {
 		event.preventDefault();
 		Dropdown.getOrCreateInstance( this );

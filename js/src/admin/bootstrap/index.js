@@ -13,7 +13,7 @@ const INSTALLED = Symbol.for( 'formidable.bootstrap' );
 /**
  * Add window.bootstrap, the dropdown listeners and the jQuery plugins.
  *
- * @since x.x
+ * @since 7.3
  *
  * @return {void}
  */

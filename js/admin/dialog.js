@@ -22,7 +22,7 @@
  * Copyright OpenJS Foundation and other contributors. Released under the MIT license.
  * https://jquery.org/license
  *
- * @since x.x
+ * @since 7.3
  */
 
 /* eslint-disable no-jquery/no-is-empty-object -- This file replaces a jQuery UI widget, so it is written against the same jQuery API. */
@@ -42,7 +42,7 @@
 		 * Marks dialogs created by this file, as opposed to jQuery UI's own dialog. It is on the
 		 * prototype because the widget factory copies static properties to a later definition.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 */
 		isFormidableDialog: true,
 

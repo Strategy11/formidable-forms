@@ -21,3 +21,12 @@
 #adminmenu .frm-orange-text {
 	color: #f47449;
 }
+
+.frm-submenu-highlight {
+	background: #1da867;
+}
+
+.frm-submenu-highlight a span {
+	color: #fff;
+	font-weight: 600;
+}

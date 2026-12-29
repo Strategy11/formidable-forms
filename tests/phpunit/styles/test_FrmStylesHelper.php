@@ -407,10 +407,7 @@ class test_FrmStylesHelper extends FrmUnitTest {
 		);
 
 		// Clear the cache after adding the conversational style.
-		$where     = array( 'post_name' => 'lines-no-boxes' );
-		$args      = array( 'limit' => 1 );
-		$cache_key = FrmDb::generate_cache_key( $where, $args, 'ID', 'var' );
-		wp_cache_delete( $cache_key, 'post' );
+		FrmDb::cache_delete_group( 'post' );
 
 		$this->assertSame( 0, FrmStylesHelper::get_form_count_for_style( $conversational_style_id, true ) );
 

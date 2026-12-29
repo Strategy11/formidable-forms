@@ -646,6 +646,8 @@ class FrmStyle {
 			'fields'      => 'ids',
 		);
 
+		static $is_retry = false;
+
 		$style_ids = FrmDb::check_cache( json_encode( $post_atts ), 'frm_styles', $post_atts, 'get_posts' );
 
 		if ( ! $style_ids ) {
@@ -695,6 +697,16 @@ class FrmStyle {
 
 		if ( count( $styles ) !== count( $style_ids ) ) {
 			FrmDb::cache_delete_group( 'frm_styles' );
+
+			// Every cached ID was stale, so query once more instead of returning no styles for this request.
+			if ( ! $styles && ! $is_retry ) {
+				$is_retry = true;
+				$styles   = $this->get_all( $orderby, $order, $limit );
+				$is_retry = false;
+
+				// The retry already marked the default style.
+				return $styles;
+			}
 		}
 
 		if ( $styles && ! $default_style ) {

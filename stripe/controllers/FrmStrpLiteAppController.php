@@ -138,6 +138,11 @@ class FrmStrpLiteAppController {
 			return $errors;
 		}
 
+		if ( in_array( $payment->status, array( 'complete', 'authorized', 'refunded' ), true ) ) {
+			// A payment that went through keeps its entry.
+			return $errors;
+		}
+
 		$cc_field_id = FrmDb::get_var(
 			'frm_fields',
 			array(
@@ -215,6 +220,8 @@ class FrmStrpLiteAppController {
 			function ( $html ) use ( $entry_id ) {
 				global $wpdb;
 				$wpdb->update( $wpdb->prefix . 'frm_items', array( 'is_draft' => 1 ), array( 'id' => $entry_id ) );
+				// Cached entry lists, like Pro's Dynamic field options, should no longer include this entry.
+				FrmEntry::clear_cache();
 				return $html;
 			}
 		);
