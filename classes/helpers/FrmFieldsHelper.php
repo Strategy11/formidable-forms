@@ -510,9 +510,12 @@ class FrmFieldsHelper {
 	public static function fill_field( &$values, $field, $form_id, $new_key = '' ) {
 		global $wpdb;
 
+		// The field was read back with wp_unslash, so its options are slashed to keep their backslashes in the copy.
+		$options = is_array( $field->options ) || is_string( $field->options ) ? wp_slash( $field->options ) : $field->options;
+
 		$values['field_key']     = FrmAppHelper::get_unique_key( $new_key, $wpdb->prefix . 'frm_fields', 'field_key' );
 		$values['form_id']       = $form_id;
-		$values['options']       = maybe_serialize( $field->options );
+		$values['options']       = maybe_serialize( $options );
 		$values['default_value'] = FrmAppHelper::maybe_json_encode( $field->default_value );
 
 		foreach ( array( 'name', 'description', 'type', 'field_order', 'field_options', 'required' ) as $col ) {
