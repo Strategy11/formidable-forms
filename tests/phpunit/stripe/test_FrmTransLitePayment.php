@@ -181,6 +181,43 @@ class test_FrmTransLitePayment extends FrmUnitTest {
 	}
 
 	/**
+	 * A gateway event only matches a row for the same gateway, ID column and environment.
+	 *
+	 * @covers FrmTransLiteDb::get_gateway_record
+	 */
+	public function test_get_gateway_record_matches_gateway_id_and_environment() {
+		$model = new FrmTransLitePayment();
+		$live  = $model->create(
+			array(
+				'receipt_id' => 'gw_live',
+				'sub_id'     => 'gw_sub',
+				'item_id'    => 1,
+				'paysys'     => 'square',
+				'test'       => 0,
+			)
+		);
+		$test  = $model->create(
+			array(
+				'receipt_id' => 'gw_test',
+				'sub_id'     => 'gw_sub',
+				'paysys'     => 'square',
+				'test'       => 1,
+			)
+		);
+
+		$this->assertSame( $live, (int) $model->get_gateway_record( 'gw_live', 'receipt_id', 'square', 'live' )->id );
+		$this->assertSame( $test, (int) $model->get_gateway_record( 'gw_test', 'receipt_id', 'square', 'test' )->id );
+		$this->assertSame( $live, (int) $model->get_gateway_record( 'gw_sub', 'sub_id', 'square', 'live' )->id );
+		$this->assertSame( $test, (int) $model->get_gateway_record( 'gw_sub', 'sub_id', 'square', 'test' )->id );
+		$this->assertNull( $model->get_gateway_record( 'gw_live', 'receipt_id', 'square', 'test' ), 'A live row must not match a test event.' );
+		$this->assertNull( $model->get_gateway_record( 'gw_test', 'receipt_id', 'square', 'live' ), 'A test row must not match a live event.' );
+		$this->assertNull( $model->get_gateway_record( 'gw_live', 'receipt_id', 'paypal', 'live' ), 'A row for another gateway must not match.' );
+		$this->assertNull( $model->get_gateway_record( 'gw_live', 'sub_id', 'square', 'live' ), 'The ID must match the requested column.' );
+		$this->assertNull( $model->get_gateway_record( '1', 'item_id', 'square', 'live' ), 'Only receipt_id and sub_id can be matched.' );
+		$this->assertNull( $model->get_gateway_record( '', 'receipt_id', 'square', 'live' ) );
+	}
+
+	/**
 	 * @return array
 	 */
 	private function get_payment_values() {
