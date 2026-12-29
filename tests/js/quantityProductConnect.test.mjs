@@ -24,12 +24,10 @@ globalThis.wp = {
 globalThis.document = {
 	getElementById: () => newField,
 	querySelector: () => null,
-	dataset: {},
 	querySelectorAll: () => [],
-	querySelectorAll: () => [],
+	dispatchEvent() {},
 };
 globalThis.setTimeout = () => {};
-globalThis.document.dispatchEvent = () => {};
 
 const createFieldActions = require( '../../js/src/admin/builder/fieldActions.js' );
 
