@@ -98,3 +98,59 @@ test( 'a duplicated dropdown points its options at the duplicate\'s own boxes', 
 	assert.equal( target.options[ 0 ].dataset.dependency, '#frm-field-format-custom-202' );
 	assert.equal( snapshot.controls[ 0 ].select.options[ 0 ].dataset.dependency, '#frm-field-format-custom-101', 'The snapshot keeps the original.' );
 } );
+
+test( 'a duplicated dropdown remaps a dependency that ends with an underscore and the field ID', () => {
+	const target = {
+		name: 'field_options[crop_shape_202]',
+		value: '',
+		checked: false,
+		replaceChildren( ...nodes ) {
+			this.options = nodes;
+		}
+	};
+	const snapshot = {
+		fieldId: '101',
+		controls: [ {
+			name: 'field_options[crop_shape_101]',
+			value: 'custom',
+			type: 'select-one',
+			checked: false,
+			disabled: false,
+			select: selectWithDependency( '#frm_image_editor_choices_101' )
+		} ]
+	};
+	restoreFieldSettingValues( snapshot, {
+		dataset: { fid: '202' },
+		querySelectorAll: () => [ target ],
+		querySelector: () => null
+	} );
+	assert.equal( target.options[ 0 ].dataset.dependency, '#frm_image_editor_choices_202' );
+} );
+
+test( 'a duplicated dropdown leaves a dependency on a longer ID alone', () => {
+	const target = {
+		name: 'field_options[crop_shape_202]',
+		value: '',
+		checked: false,
+		replaceChildren( ...nodes ) {
+			this.options = nodes;
+		}
+	};
+	const snapshot = {
+		fieldId: '101',
+		controls: [ {
+			name: 'field_options[crop_shape_101]',
+			value: 'custom',
+			type: 'select-one',
+			checked: false,
+			disabled: false,
+			select: selectWithDependency( '#frm_choices_5101' )
+		} ]
+	};
+	restoreFieldSettingValues( snapshot, {
+		dataset: { fid: '202' },
+		querySelectorAll: () => [ target ],
+		querySelector: () => null
+	} );
+	assert.equal( target.options[ 0 ].dataset.dependency, '#frm_choices_5101' );
+} );

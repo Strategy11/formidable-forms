@@ -116,7 +116,7 @@ class FrmMcpCompat {
 	 * Lowest PHP the vendored packages parse on, as a PHP_VERSION_ID.
 	 *
 	 * The packages use PHP 7.4 syntax, and Composer's generated
-	 * lib/vendor/composer/platform_check.php raises E_USER_ERROR below that.
+	 * lib/vendor/composer/platform_check.php throws a RuntimeException below that.
 	 * Formidable itself still supports PHP 7.0, so this is the one place the
 	 * two floors differ and the gap has to be checked rather than assumed.
 	 *

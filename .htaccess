@@ -34,7 +34,7 @@
 </FilesMatch>
 
 # Allow all font files
-<FilesMatch "\.(ttf|woff)$">
+<FilesMatch "\.(ttf|woff2?)$">
 	<IfModule !mod_authz_core.c>
 		Allow from all
 	</IfModule>

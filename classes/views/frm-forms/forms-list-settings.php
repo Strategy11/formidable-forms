@@ -67,7 +67,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<hr />
 
 	<div class="frm-flex frm-items-center frm-justify-between frm-mb-sm frm-pt-2xs">
-		<label for="frm-forms-list-show-desc" id="frm-forms-list-show-desc_label"><?php esc_html_e( 'Description Excerpt', 'formidable' ); ?></label>
+		<?php
+		// The toggle names itself, so screen readers skip this visible copy of its name.
+		?>
+		<label for="frm-forms-list-show-desc" id="frm-forms-list-show-desc_label" aria-hidden="true"><?php esc_html_e( 'Description Excerpt', 'formidable' ); ?></label>
 		<?php
 		FrmHtmlHelper::toggle(
 			'frm-forms-list-show-desc',

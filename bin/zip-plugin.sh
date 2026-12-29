@@ -75,8 +75,8 @@ zip -r $zipname $destination \
 	-x "*/.phpunit.cache/*" \
 	-x "*/bin/*" \
 	-x "*/scss/*" \
-	-x "*/css/*.css.map" \
-	-x "*/js/*.js.map" \
+	-x "*.css.map" \
+	-x "*.js.map" \
 	-x "*/changelog.txt" \
 	-x "*/composer.json" \
 	-x "*/composer.lock" \

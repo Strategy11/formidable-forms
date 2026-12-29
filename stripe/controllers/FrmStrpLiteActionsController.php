@@ -665,7 +665,7 @@ class FrmStrpLiteActionsController extends FrmTransLiteActionsController {
 	 * Check if the Stripe script has to load after Pro's script. That is the case when Pro is
 	 * loaded and its script is a separate file, rather than part of the combined file.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $suffix The script suffix, '.min' or empty.
 	 *

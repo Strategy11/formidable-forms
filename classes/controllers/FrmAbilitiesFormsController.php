@@ -610,7 +610,7 @@ class FrmAbilitiesFormsController {
 		 * stop, or null to create them one at a time here. Any other value is treated
 		 * like null, so the fields are only skipped on an explicit true.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param true|WP_Error|null $created Null to let Formidable create the fields.
 		 * @param array              $fields  The inline field input, in order.

@@ -112,7 +112,7 @@ class FrmMcpConnection {
 		 *
 		 * @param array  $body     Decoded JSON-RPC request body.
 		 * @param string $endpoint Endpoint name, or an empty string for protocol requests.
-		 * @param string $client   Name the client sent in its initialize handshake, like claude-code, or an empty string when it is unknown.
+		 * @param string $client   Name the client sent for itself, like claude-code, or an empty string when it is unknown.
 		 */
 		do_action( 'frm_mcp_request', $body, $endpoint, $client );
 
@@ -167,10 +167,11 @@ class FrmMcpConnection {
 	/**
 	 * Get the name of the client that made an MCP request.
 	 *
-	 * Clients name themselves only once, in the clientInfo of the initialize
-	 * handshake. The MCP adapter keeps those parameters with the session it
-	 * creates, so every later request is matched to its client through the
-	 * Mcp-Session-Id header it carries.
+	 * A client that starts with initialize names itself only once, in that
+	 * request's clientInfo. The MCP adapter keeps those parameters with the
+	 * session it creates, so every later request is matched to its client
+	 * through the Mcp-Session-Id header it carries. A 2026-07-28 client has no
+	 * handshake and sends its name in the _meta of each request instead.
 	 *
 	 * @since 7.0
 	 *
@@ -184,6 +185,12 @@ class FrmMcpConnection {
 		if ( isset( $body['method'] ) && 'initialize' === $body['method'] ) {
 			$params = isset( $body['params'] ) && is_array( $body['params'] ) ? $body['params'] : array();
 			return self::get_client_name( $params );
+		}
+
+		$client_info = $body['params']['_meta']['io.modelcontextprotocol/clientInfo'] ?? null;
+
+		if ( $client_info ) {
+			return self::get_client_name( array( 'clientInfo' => $client_info ) );
 		}
 
 		$session_id = $request->get_header( 'mcp-session-id' );
