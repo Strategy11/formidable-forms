@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
 // Read by the required modules as they load.
-globalThis.wp = { i18n: { __: ( text ) => text } };
+globalThis.wp = { i18n: { __: text => text } };
 globalThis.frmDom = { svg: () => null };
 
 const require = createRequire( import.meta.url );
@@ -26,7 +26,7 @@ function rename( { defaultName, separate } ) {
 		tagName: 'LI',
 		id: 'frm_delete_field_7-1_container',
 		getAttribute: () => '1',
-		querySelector: ( selector ) => selector.split( ',' ).some( ( part ) => {
+		querySelector: selector => selector.split( ',' ).some( part => {
 			const [ , operator, name ] = part.match( /name(\^?)="([^"]+)"/ );
 			return operator ? defaultInput.name.startsWith( name ) : defaultInput.name === name;
 		} ) ? defaultInput : null,
@@ -35,7 +35,7 @@ function rename( { defaultName, separate } ) {
 	const savedValue = { value: 'Option 1', parentNode: li };
 
 	globalThis.document = {
-		getElementById: ( id ) => {
+		getElementById: id => {
 			if ( 'separate_value_7' === id ) {
 				return undefined === separate ? null : { checked: separate };
 			}
