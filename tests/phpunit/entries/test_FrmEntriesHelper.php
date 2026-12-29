@@ -56,4 +56,32 @@ class test_FrmEntriesHelper extends FrmUnitTest {
 		$values = FrmEntriesHelper::setup_new_vars( $fields );
 		$this->assertSame( '', $values['item_key'] );
 	}
+
+	/**
+	 * The array format is turned into JSON, since a message is a string.
+	 */
+	public function test_replace_default_message_with_array_format() {
+		$form_id  = $this->factory->form->create();
+		$field_id = $this->factory->field->create(
+			array(
+				'form_id'   => $form_id,
+				'type'      => 'text',
+				'field_key' => 'array_format_text',
+			)
+		);
+		$entry_id = FrmEntry::create(
+			array(
+				'form_id'   => $form_id,
+				'item_meta' => array( $field_id => 'Typed value' ),
+			)
+		);
+		$atts     = array(
+			'id'    => $entry_id,
+			'entry' => FrmEntry::getOne( $entry_id, true ),
+		);
+
+		$message = FrmEntriesHelper::replace_default_message( 'Data: [default-message format=array]', $atts );
+
+		$this->assertSame( 'Data: {"array_format_text":"Typed value"}', $message );
+	}
 }
