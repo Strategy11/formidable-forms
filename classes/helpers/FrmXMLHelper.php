@@ -248,10 +248,9 @@ class FrmXMLHelper {
 
 			self::update_custom_style_setting_on_import( $form );
 
-			$file_parent_id = $form['parent_form_id'];
-			$this_form      = self::maybe_get_form( $form, $forms, $imported );
-			$old_id         = false;
-			$form_fields    = false;
+			$this_form   = self::maybe_get_form( $form, $forms, $imported );
+			$old_id      = false;
+			$form_fields = false;
 
 			if ( $this_form ) {
 				$form_id = $this_form->id;
@@ -273,8 +272,8 @@ class FrmXMLHelper {
 				}
 			}
 
-			// A matched child form that stays with its current parent is not moved to the parent in the file.
-			if ( $form_id && $file_parent_id === $form['parent_form_id'] ) {
+			// A matched child form that already has this parent is not moved.
+			if ( $form_id && ! ( $this_form && (int) $this_form->parent_form_id === $form['parent_form_id'] && FrmForm::getOne( $this_form->parent_form_id ) ) ) {
 				self::track_imported_child_forms( (int) $form_id, $form['parent_form_id'], $child_forms );
 			}
 
@@ -916,7 +915,7 @@ class FrmXMLHelper {
 			$candidates[] = $form_field;
 		}
 
-		if ( ! $candidates || ! FrmField::get_id_by_key( $f['field_key'] ) ) {
+		if ( ! $candidates || ! FrmDb::get_var( 'frm_fields', array( 'field_key' => sanitize_key( $f['field_key'] ) ) ) ) {
 			// The key is available, so this is a new field.
 			return;
 		}

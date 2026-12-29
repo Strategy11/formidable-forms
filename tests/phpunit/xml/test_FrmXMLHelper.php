@@ -461,18 +461,7 @@ class test_FrmXMLHelper extends FrmUnitTest {
 	public function test_import_keeps_repeater_form_that_was_already_moved() {
 		$this->maybe_load_admin_hooks( true );
 
-		$this->import_repeater_xml( 'trial_parent_a' );
-		$this->add_repeater_entries( 'trial_parent_a', 1 );
-		$parent_a = FrmForm::get_id_by_key( 'trial_parent_a' );
-		$child_id = FrmForm::get_id_by_key( 'trial_childa' );
-		$this->import_repeater_xml( 'trial_parent_b' );
-		$parent_b = FrmForm::get_id_by_key( 'trial_parent_b' );
-
-		// Recreate the state that an import used to leave behind.
-		FrmForm::update( $child_id, array( 'parent_form_id' => $parent_b ) );
-		$repeater                               = current( FrmField::get_all_types_in_form( $parent_b, 'divider' ) );
-		$repeater->field_options['form_select'] = $child_id;
-		FrmField::update( $repeater->id, array( 'field_options' => $repeater->field_options ) );
+		list( $parent_a, $parent_b, $child_id ) = $this->add_shared_repeater_form();
 
 		foreach ( array( 'trial_parent_b', 'trial_parent_a', 'trial_parent_b' ) as $parent_key ) {
 			$this->import_repeater_xml( $parent_key );
@@ -482,6 +471,96 @@ class test_FrmXMLHelper extends FrmUnitTest {
 			$this->assertSame( (int) $parent_b, (int) FrmDb::get_var( 'frm_forms', array( 'id' => $child_id ), 'parent_form_id' ) );
 			$this->assertSame( 1, (int) FrmDb::get_count( 'frm_items', array( 'form_id' => $child_id ) ) );
 		}
+	}
+
+	/**
+	 * A field that got a suffix is matched again when sanitize_title() would change its key.
+	 *
+	 * @dataProvider unusual_key_provider
+	 *
+	 * @see FrmXMLHelper::maybe_use_existing_field_key
+	 *
+	 * @param string $key
+	 *
+	 * @return void
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'unusual_key_provider' )]
+	public function test_import_again_keeps_suffixed_field_with_unusual_key( $key ) {
+		$field_xml = $this->get_field_xml( 900002, 900010, $key, 'text', 9 );
+		$this->import_repeater_xml( 'trial_parent_a', 1, $field_xml );
+		$this->import_repeater_xml( 'trial_parent_b', 1, $field_xml );
+
+		$field_id = FrmDb::get_var( 'frm_fields', array( 'field_key' => $key . '2' ) );
+		$this->assertNotEmpty( $field_id );
+
+		$this->import_repeater_xml( 'trial_parent_b', 1, $field_xml );
+		$this->assertSame( $field_id, FrmDb::get_var( 'frm_fields', array( 'field_key' => $key . '2' ) ) );
+	}
+
+	/**
+	 * @return \Iterator<string, array<string>>
+	 */
+	public static function unusual_key_provider(): \Iterator {
+		yield 'double dash' => array( 'trial--extra' );
+		yield 'trailing dash' => array( 'trial-' );
+	}
+
+	/**
+	 * A parent ID in the file can match the ID of another form on this site by chance.
+	 *
+	 * @see FrmXMLHelper::import_xml_forms
+	 *
+	 * @return void
+	 */
+	public function test_import_does_not_move_shared_repeater_form_when_ids_match() {
+		$this->maybe_load_admin_hooks( true );
+
+		list( $parent_a, $parent_b, $child_id ) = $this->add_shared_repeater_form();
+
+		$this->import_repeater_xml( 'trial_parent_a', 1, '', $parent_b );
+
+		$this->assertSame( array( $child_id ), array_values( $this->get_repeater_form_ids( $parent_a ) ) );
+		$this->assertSame( $parent_b, (int) FrmDb::get_var( 'frm_forms', array( 'id' => $child_id ), 'parent_form_id' ) );
+	}
+
+	/**
+	 * A half finished import can leave a repeater form with a parent that does not exist.
+	 *
+	 * @see FrmXMLHelper::import_xml_forms
+	 *
+	 * @return void
+	 */
+	public function test_import_moves_repeater_form_with_missing_parent() {
+		$this->import_repeater_xml( 'trial_parent_a' );
+		$parent_id = (int) FrmForm::get_id_by_key( 'trial_parent_a' );
+		$child_id  = FrmForm::get_id_by_key( 'trial_childa' );
+		FrmForm::update( $child_id, array( 'parent_form_id' => 900010 ) );
+
+		$this->import_repeater_xml( 'trial_parent_a' );
+
+		$this->assertSame( $parent_id, (int) FrmDb::get_var( 'frm_forms', array( 'id' => $child_id ), 'parent_form_id' ) );
+	}
+
+	/**
+	 * Give two parent forms the same repeater form, owned by the second one.
+	 *
+	 * @return array<int> The first parent ID, the second parent ID, and the repeater form ID.
+	 */
+	private function add_shared_repeater_form() {
+		$this->import_repeater_xml( 'trial_parent_a' );
+		$this->add_repeater_entries( 'trial_parent_a', 1 );
+		$parent_a = (int) FrmForm::get_id_by_key( 'trial_parent_a' );
+		$child_id = (int) FrmForm::get_id_by_key( 'trial_childa' );
+		$this->import_repeater_xml( 'trial_parent_b' );
+		$parent_b = (int) FrmForm::get_id_by_key( 'trial_parent_b' );
+
+		// Recreate the state that an import used to leave behind.
+		FrmForm::update( $child_id, array( 'parent_form_id' => $parent_b ) );
+		$repeater                               = current( FrmField::get_all_types_in_form( $parent_b, 'divider' ) );
+		$repeater->field_options['form_select'] = $child_id;
+		FrmField::update( $repeater->id, array( 'field_options' => $repeater->field_options ) );
+
+		return array( $parent_a, $parent_b, $child_id );
 	}
 
 	/**
@@ -533,18 +612,19 @@ class test_FrmXMLHelper extends FrmUnitTest {
 	 * @param string $parent_key
 	 * @param int    $repeaters
 	 * @param string $extra_fields XML for more fields in the parent form.
+	 * @param int    $parent_id    The parent form ID in the file.
 	 *
 	 * @return array
 	 */
-	private function import_repeater_xml( $parent_key, $repeaters = 1, $extra_fields = '' ) {
-		$parent_fields = $this->get_field_xml( 900001, 900010, 'trial_label', 'text', 1 );
+	private function import_repeater_xml( $parent_key, $repeaters = 1, $extra_fields = '', $parent_id = 900010 ) {
+		$parent_fields = $this->get_field_xml( 900001, $parent_id, 'trial_label', 'text', 1 );
 		$children      = '';
 
 		for ( $i = 1; $i <= $repeaters; $i++ ) {
 			$child_id       = 900010 + $i;
 			$parent_fields .= $this->get_field_xml(
 				900100 + $i,
-				900010,
+				$parent_id,
 				'trial_rows' . chr( 96 + $i ),
 				'divider',
 				$i * 2,
@@ -553,16 +633,16 @@ class test_FrmXMLHelper extends FrmUnitTest {
 					'form_select' => $child_id,
 				)
 			);
-			$parent_fields .= $this->get_field_xml( 900200 + $i, 900010, 'trial_rows_end' . chr( 96 + $i ), 'end_divider', $i * 2 + 1 );
+			$parent_fields .= $this->get_field_xml( 900200 + $i, $parent_id, 'trial_rows_end' . chr( 96 + $i ), 'end_divider', $i * 2 + 1 );
 			$children      .= $this->get_form_xml(
 				$child_id,
 				'trial_child' . chr( 96 + $i ),
-				900010,
+				$parent_id,
 				$this->get_field_xml( 900300 + $i, $child_id, 'trial_name' . chr( 96 + $i ), 'text', 1 )
 			);
 		}
 
-		$xml = '<?xml version="1.0" encoding="UTF-8"?><channel>' . $this->get_form_xml( 900010, $parent_key, 0, $parent_fields . $extra_fields ) . $children . '</channel>';
+		$xml = '<?xml version="1.0" encoding="UTF-8"?><channel>' . $this->get_form_xml( $parent_id, $parent_key, 0, $parent_fields . $extra_fields ) . $children . '</channel>';
 
 		return FrmXMLHelper::import_xml_now( simplexml_load_string( $xml ) );
 	}
