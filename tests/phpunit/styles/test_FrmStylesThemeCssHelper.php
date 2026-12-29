@@ -327,4 +327,12 @@ class test_FrmStylesThemeCssHelper extends FrmUnitTest {
 		$this->assertStringContainsString( ':scope{font-size:10px;' . FrmStylesThemeCssHelper::REM_PROPERTY . ':10px}', $scoped );
 		$this->assertStringContainsString( ':scope{margin:0 calc(1 * var(' . FrmStylesThemeCssHelper::REM_PROPERTY . '))}', $scoped, 'The page background is removed.' );
 	}
+
+	public function test_scope_css_resolves_root_font_size_only_on_the_root() {
+		$css    = 'html,body,p,li{font-size:100%;margin:0}';
+		$scoped = $this->run_private_method( array( 'FrmStylesThemeCssHelper', 'scope_css' ), array( $css, '#preview' ) );
+
+		$this->assertStringContainsString( ':scope{font-size:16px;' . FrmStylesThemeCssHelper::REM_PROPERTY . ':16px;margin:0}', $scoped );
+		$this->assertStringContainsString( 'p, li{font-size:100%;margin:0}', $scoped, 'A paragraph must keep the size of its parent, like the description size of an HTML field.' );
+	}
 }

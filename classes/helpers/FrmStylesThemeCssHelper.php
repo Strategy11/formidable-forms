@@ -586,10 +586,6 @@ class FrmStylesThemeCssHelper {
 				continue;
 			}//end if
 
-			if ( self::targets_document_root( $chunk['prelude'] ) ) {
-				$chunk['block'] = self::normalize_root_font_size( $chunk['block'] );
-			}
-
 			$selectors = self::rewrite_selector_list( $chunk['prelude'] );
 
 			if ( '' === $selectors ) {
@@ -598,6 +594,20 @@ class FrmStylesThemeCssHelper {
 			}
 
 			$declarations = self::convert_rems( $chunk['block'] );
+
+			if ( self::targets_document_root( $chunk['prelude'] ) ) {
+				// In a reset like `html, p { font-size: 100% }`, a paragraph keeps the size of its parent.
+				$list    = array_map( 'trim', self::split_selector_list( $selectors ) );
+				$others  = array_diff( $list, array( ':scope' ) );
+				$output .= $others ? implode( ', ', $others ) . '{' . $declarations . '}' . "\n" : '';
+
+				if ( count( $others ) === count( $list ) ) {
+					continue;
+				}
+
+				$selectors    = ':scope';
+				$declarations = self::convert_rems( self::normalize_root_font_size( $chunk['block'] ) );
+			}
 
 			// The theme's page background belongs to the page, not to a preview panel sitting in
 			// wp-admin. Backgrounds on anything inside the preview are left alone.
