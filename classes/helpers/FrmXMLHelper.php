@@ -248,9 +248,10 @@ class FrmXMLHelper {
 
 			self::update_custom_style_setting_on_import( $form );
 
-			$this_form   = self::maybe_get_form( $form );
-			$old_id      = false;
-			$form_fields = false;
+			$file_parent_id = $form['parent_form_id'];
+			$this_form      = self::maybe_get_form( $form, $forms, $imported );
+			$old_id         = false;
+			$form_fields    = false;
 
 			if ( $this_form ) {
 				$form_id = $this_form->id;
@@ -272,13 +273,14 @@ class FrmXMLHelper {
 				}
 			}
 
-			if ( $form_id ) {
+			// A matched child form that stays with its current parent is not moved to the parent in the file.
+			if ( $form_id && $file_parent_id === $form['parent_form_id'] ) {
 				self::track_imported_child_forms( (int) $form_id, $form['parent_form_id'], $child_forms );
 			}
 
 			self::import_xml_fields( $item->field, $form_id, $this_form, $form_fields, $imported );
 
-			self::delete_removed_fields( $form_fields );
+			self::delete_removed_fields( $form_fields, $imported );
 
 			// Update field ids/keys to new ones.
 			do_action( 'frm_after_duplicate_form', $form_id, $form, array( 'old_id' => $old_id ) );
@@ -348,11 +350,38 @@ class FrmXMLHelper {
 	}
 
 	/**
+	 * Get the form on this site to update with a form from the file.
+	 *
+	 * @param array                   $form     Form data from the file. The form key and parent form ID are changed to
+	 *                                          the current values when the matched form needs to keep them.
+	 * @param array<SimpleXMLElement> $forms    All forms in the file.
+	 * @param array                   $imported
+	 *
+	 * @return false|object
+	 */
+	private static function maybe_get_form( &$form, $forms, &$imported ) {
+		$this_form = self::find_matching_form( $form );
+
+		if ( $form['parent_form_id'] ) {
+			$this_form = self::maybe_switch_child_form_match( $this_form, $form, $forms, $imported );
+		}
+
+		if ( is_object( $this_form ) && $this_form->status === 'trash' ) {
+			FrmForm::destroy( $this_form->id );
+			return false;
+		}
+
+		return $this_form;
+	}
+
+	/**
+	 * @since x.x
+	 *
 	 * @param array $form
 	 *
 	 * @return false|object
 	 */
-	private static function maybe_get_form( $form ) {
+	private static function find_matching_form( $form ) {
 		// If template, allow to edit if form keys match, otherwise, creation date must also match
 		$edit_query = array(
 			'form_key'    => $form['form_key'],
@@ -364,14 +393,193 @@ class FrmXMLHelper {
 		}
 
 		$edit_query = apply_filters( 'frm_match_xml_form', $edit_query, $form );
-		$form       = FrmForm::getAll( $edit_query, '', 1 );
+		$this_form  = FrmForm::getAll( $edit_query, '', 1 );
 
-		if ( is_object( $form ) && $form->status === 'trash' ) {
-			FrmForm::destroy( $form->id );
-			return false;
+		return is_object( $this_form ) ? $this_form : false;
+	}
+
+	/**
+	 * Make sure a child form is only updated when it can be used by its parent in the file.
+	 *
+	 * A child form is matched without looking at its parent. When the key of the parent form was changed in the file,
+	 * the child form still matches the one in the original parent. Moving it would take the entries away from the
+	 * original parent, so the parent in the file gets its own child form instead.
+	 *
+	 * @since x.x
+	 *
+	 * @param false|object            $this_form Child form on this site with the same key and creation date.
+	 * @param array                   $form      Form data from the file.
+	 * @param array<SimpleXMLElement> $forms     All forms in the file.
+	 * @param array                   $imported
+	 *
+	 * @return false|object
+	 */
+	private static function maybe_switch_child_form_match( $this_form, &$form, $forms, &$imported ) {
+		$parent_in_file = false;
+		$file_keys      = array();
+
+		foreach ( $forms as $item ) {
+			$file_keys[] = (string) $item->form_key;
+
+			if ( (int) $item->id === $form['parent_form_id'] ) {
+				$parent_in_file = $item;
+			}
 		}
 
-		return $form;
+		$current_parent = $this_form && $this_form->parent_form_id ? FrmForm::getOne( $this_form->parent_form_id ) : false;
+
+		if ( ! $parent_in_file ) {
+			if ( $current_parent ) {
+				$form['parent_form_id'] = (int) $current_parent->id;
+			}
+
+			return $this_form;
+		}
+
+		$parent = self::find_matching_form( self::fill_form( $parent_in_file ) );
+
+		if ( $this_form ) {
+			if ( $parent && $current_parent && (int) $parent->id === (int) $current_parent->id ) {
+				return $this_form;
+			}
+
+			if ( $parent && self::form_has_repeater_for_child_form( $parent->id, $this_form->id ) ) {
+				if ( $current_parent ) {
+					// Another form was given this child form in an earlier import. Both forms use it, so leave it there.
+					$form['parent_form_id'] = (int) $current_parent->id;
+				}
+
+				return $this_form;
+			}
+
+			if ( ! $current_parent && ! FrmDb::get_count( 'frm_items', array( 'form_id' => $this_form->id ) ) ) {
+				return $this_form;
+			}
+		}
+
+		if ( $parent ) {
+			$copy = self::find_child_form_copy( $form, $parent->id, $file_keys, $imported );
+
+			if ( $copy ) {
+				$form['form_key'] = $copy->form_key;
+				return $copy;
+			}
+		}
+
+		if ( $this_form ) {
+			$imported['notices'][] = $current_parent ? sprintf(
+				/* translators: %1$s: Repeater form name, %2$s: Parent form name */
+				__( 'The repeater form "%1$s" is already used in the form "%2$s". It was not changed, and a separate copy was imported.', 'formidable' ),
+				$this_form->name,
+				$current_parent->name
+			) : sprintf(
+				/* translators: %s: Repeater form name */
+				__( 'The repeater form "%s" already has entries. It was not changed, and a separate copy was imported.', 'formidable' ),
+				$this_form->name
+			);
+		}
+
+		return false;
+	}
+
+	/**
+	 * Find the child form that was created for a parent form in an earlier import.
+	 * Its key has a suffix because the key in the file belongs to another form.
+	 *
+	 * @since x.x
+	 *
+	 * @param array         $form      Form data from the file.
+	 * @param int|string    $parent_id
+	 * @param array<string> $file_keys Keys of all forms in the file.
+	 * @param array         $imported
+	 *
+	 * @return false|object
+	 */
+	private static function find_child_form_copy( $form, $parent_id, $file_keys, $imported ) {
+		$child_forms  = FrmForm::getAll(
+			array(
+				'parent_form_id' => $parent_id,
+				'created_at'     => $form['created_at'],
+			),
+			'id'
+		);
+		$imported_ids = array_flip( array_filter( $imported['forms'] ) );
+		$candidates   = array();
+
+		foreach ( (array) $child_forms as $child_form ) {
+			if ( ! isset( $imported_ids[ $child_form->id ] ) && ! in_array( $child_form->form_key, $file_keys, true ) ) {
+				$candidates[] = $child_form;
+			}
+		}
+
+		return self::find_item_with_key_suffix( $candidates, 'form_key', $form );
+	}
+
+	/**
+	 * Find an item with a key that FrmAppHelper::get_unique_key() made from the key in the file.
+	 *
+	 * @since x.x
+	 *
+	 * @param array<object> $items
+	 * @param string        $column Either form_key or field_key.
+	 * @param array         $values Form or field data from the file.
+	 *
+	 * @return false|object
+	 */
+	private static function find_item_with_key_suffix( $items, $column, $values ) {
+		// Long keys are cut to 60 characters before a suffix is added.
+		$key       = substr( sanitize_key( $values[ $column ] ), 0, 60 );
+		$separator = apply_filters( 'frm_unique_' . $column . '_separator', '', $key );
+		$pattern   = '/^' . preg_quote( $key . $separator, '/' ) . '(\d+)$/';
+		$match     = false;
+		$best_rank = array();
+
+		foreach ( $items as $item ) {
+			if ( ! preg_match( $pattern, $item->{$column}, $suffix ) ) {
+				continue;
+			}
+
+			// The keys "text" and "text1" could both become "text12", so an item with the same name is preferred.
+			$rank = array( $item->name === $values['name'] ? 0 : 1, (int) $suffix[1] );
+
+			if ( $match && $rank >= $best_rank ) {
+				continue;
+			}
+
+			$match     = $item;
+			$best_rank = $rank;
+		}
+
+		return $match;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param int|string $form_id
+	 * @param int|string $child_form_id
+	 *
+	 * @return bool
+	 */
+	private static function form_has_repeater_for_child_form( $form_id, $child_form_id ) {
+		foreach ( FrmField::get_all_types_in_form( $form_id, 'divider' ) as $field ) {
+			if ( self::get_repeater_form_id( $field ) === (int) $child_form_id ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @since x.x
+	 *
+	 * @param array|object $field
+	 *
+	 * @return int The ID of the child form of a repeater. 0 if the field is not a repeater.
+	 */
+	private static function get_repeater_form_id( $field ) {
+		return FrmField::is_repeating_field( $field ) ? (int) FrmField::get_option( $field, 'form_select' ) : 0;
 	}
 
 	/**
@@ -413,22 +621,117 @@ class FrmXMLHelper {
 	}
 
 	/**
-	 * Delete any fields attached to this form that were not included in the template
+	 * Delete any fields attached to this form that were not included in the template.
+	 * Repeaters are kept because their child form and its entries would be deleted too.
 	 *
-	 * @param array $form_fields
+	 * @param array|false $form_fields
+	 * @param array       $imported
 	 *
 	 * @return void
 	 */
-	private static function delete_removed_fields( $form_fields ) {
+	private static function delete_removed_fields( $form_fields, &$imported ) {
 		if ( ! $form_fields ) {
 			return;
 		}
 
+		$form_fields = array_filter( $form_fields, 'is_object' );
+		$kept_fields = self::get_repeater_fields_to_keep( $form_fields );
+
 		foreach ( $form_fields as $field ) {
-			if ( is_object( $field ) ) {
+			if ( ! isset( $kept_fields[ $field->id ] ) ) {
 				FrmField::destroy( $field->id );
 			}
-			unset( $field );
+		}
+
+		if ( ! $kept_fields ) {
+			return;
+		}
+
+		self::move_fields_to_end_of_form( $kept_fields );
+
+		foreach ( $kept_fields as $field ) {
+			if ( 'divider' !== $field->type ) {
+				continue;
+			}
+
+			$imported['notices'][] = sprintf(
+				/* translators: %s: Repeater field name */
+				__( 'The repeater "%s" is not in the imported file. It was kept because deleting it would also delete its form and entries. If you no longer need it, delete it in the form builder.', 'formidable' ), // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+				$field->name
+			);
+		}
+	}
+
+	/**
+	 * Get the repeaters with an existing child form, along with the fields that end them.
+	 *
+	 * @since x.x
+	 *
+	 * @param array<object> $fields Fields that were not included in the file.
+	 *
+	 * @return array<object> Fields in the order they are used in the form, indexed by field ID.
+	 */
+	private static function get_repeater_fields_to_keep( $fields ) {
+		$kept_fields = array();
+		$in_repeater = false;
+
+		usort(
+			$fields,
+			function ( $a, $b ) {
+				return (int) $a->field_order - (int) $b->field_order;
+			}
+		);
+
+		foreach ( $fields as $field ) {
+			if ( 'divider' === $field->type ) {
+				$child_form_id = self::get_repeater_form_id( $field );
+				$in_repeater   = $child_form_id && FrmForm::getOne( $child_form_id );
+
+				if ( $in_repeater ) {
+					$kept_fields[ $field->id ] = $field;
+				}
+			} elseif ( 'end_divider' === $field->type && $in_repeater ) {
+				$kept_fields[ $field->id ] = $field;
+				$in_repeater               = false;
+			}
+		}
+
+		return $kept_fields;
+	}
+
+	/**
+	 * Fields that are not in the file still have their old order, which may be in the middle of the imported fields.
+	 *
+	 * @since x.x
+	 *
+	 * @param array<object> $fields
+	 *
+	 * @return void
+	 */
+	private static function move_fields_to_end_of_form( $fields ) {
+		$last_order    = 0;
+		$submit_fields = array();
+
+		foreach ( FrmField::get_all_for_form( reset( $fields )->form_id, '', 'exclude', 'exclude' ) as $field ) {
+			if ( FrmSubmitHelper::FIELD_TYPE === $field->type ) {
+				$submit_fields[] = $field;
+			} elseif ( ! isset( $fields[ $field->id ] ) ) {
+				$last_order = max( $last_order, (int) $field->field_order );
+			}
+		}
+
+		foreach ( $fields as $field ) {
+			++$last_order;
+			FrmField::update( $field->id, array( 'field_order' => $last_order ) );
+		}
+
+		foreach ( $submit_fields as $field ) {
+			if ( (int) $field->field_order > $last_order ) {
+				continue;
+			}
+
+			++$last_order;
+			FrmField::update( $field->id, array( 'field_order' => $last_order ) );
 		}
 	}
 
@@ -517,6 +820,13 @@ class FrmXMLHelper {
 	private static function import_xml_fields( $xml_fields, $form_id, $this_form, &$form_fields, &$imported ) {
 		$in_section                = 0;
 		$keys_by_original_field_id = array();
+		$file_keys                 = array();
+
+		if ( $this_form ) {
+			foreach ( $xml_fields as $field ) {
+				$file_keys[] = (string) $field->field_key;
+			}
+		}
 
 		foreach ( $xml_fields as $field ) {
 			$f = self::fill_field( $field, $form_id );
@@ -529,6 +839,8 @@ class FrmXMLHelper {
 			self::migrate_placeholders( $f );
 
 			if ( $this_form ) {
+				self::maybe_use_existing_field_key( $f, $form_fields, $file_keys );
+
 				// Check for field to edit by field id
 				if ( isset( $form_fields[ $f['id'] ] ) ) {
 					FrmField::update( $f['id'], $f );
@@ -565,6 +877,54 @@ class FrmXMLHelper {
 
 		if ( $keys_by_original_field_id ) {
 			self::maybe_update_field_ids( $form_id, $keys_by_original_field_id );
+		}
+	}
+
+	/**
+	 * Match a field that was imported before with a different key.
+	 *
+	 * Field keys are unique across all forms. When the key in the file belongs to a field in another form, the field is
+	 * created with a suffix. Without this, the field would be deleted with its entry values and created again every time
+	 * the same file is imported.
+	 *
+	 * @since x.x
+	 *
+	 * @param array         $f           Field data from the file. The key is changed when a match is found.
+	 * @param array         $form_fields Fields in the form that have not been matched yet.
+	 * @param array<string> $file_keys   Keys of all of this form's fields in the file.
+	 *
+	 * @return void
+	 */
+	private static function maybe_use_existing_field_key( &$f, $form_fields, $file_keys ) {
+		if ( isset( $form_fields[ $f['id'] ] ) || isset( $form_fields[ $f['field_key'] ] ) ) {
+			return;
+		}
+
+		$repeater_form_id = self::get_repeater_form_id( $f );
+		$candidates       = array();
+
+		foreach ( $form_fields as $form_field ) {
+			if ( ! is_object( $form_field ) || $form_field->type !== $f['type'] || in_array( $form_field->field_key, $file_keys, true ) ) {
+				continue;
+			}
+
+			if ( $repeater_form_id && self::get_repeater_form_id( $form_field ) === $repeater_form_id ) {
+				$f['field_key'] = $form_field->field_key;
+				return;
+			}
+
+			$candidates[] = $form_field;
+		}
+
+		if ( ! $candidates || ! FrmField::get_id_by_key( $f['field_key'] ) ) {
+			// The key is available, so this is a new field.
+			return;
+		}
+
+		$existing_field = self::find_item_with_key_suffix( $candidates, 'field_key', $f );
+
+		if ( $existing_field ) {
+			$f['field_key'] = $existing_field->field_key;
 		}
 	}
 
@@ -1714,6 +2074,10 @@ class FrmXMLHelper {
 			$errors[] = __( 'Nothing was imported or updated', 'formidable' );
 
 			return;
+		}
+
+		foreach ( $result['notices'] ?? array() as $notice ) {
+			$message .= '<li>' . esc_html( $notice ) . '</li>';
 		}
 
 		self::add_form_link_to_message( $result, $message );
