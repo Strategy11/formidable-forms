@@ -327,7 +327,7 @@ module.exports = function createFieldEditor( {
 		const sep = document.getElementById( `separate_value_${ fieldId }` );
 
 		if ( ! sep ) {
-			// Lite, and product fields, have no separate values box.
+			// Lite has no separate values box with an ID.
 			changeDefaultRadioValue( input );
 		} else if ( sep.checked === false ) {
 			// If separate values are not turned on.
