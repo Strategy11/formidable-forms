@@ -15,6 +15,69 @@ class test_FrmEntry extends FrmUnitTest {
 		self::frm_install();
 	}
 
+	public function test_entry_order_validation() {
+		$method = new ReflectionMethod( FrmEntry::class, 'sanitize_entry_order' );
+		$method->setAccessible( true );
+
+		$orders = array(
+			'it.created_at desc, it.id desc',
+			'parent_item_id desc, id asc',
+			'meta_42+0 asc',
+			'field(it.id,9,5,3)',
+			'it.id=9 desc, it.id=5 desc',
+			'rand()',
+		);
+
+		foreach ( $orders as $order ) {
+			$this->assertSame( ' ORDER BY ' . $order, $method->invoke( null, 'ORDER BY ' . strtoupper( $order ) ), 'Preserve ' . $order . '.' );
+		}
+
+		$invalid = array(
+			'id desc extra',
+			'id, unknown',
+			'field(it.id,1,x)',
+			'meta_4+2',
+			'id asc,',
+			'it.id, (SELECT SLEEP(1))',
+			'it.id /* comment */ desc',
+			'it.id desc; DROP TABLE wp_frm_items',
+		);
+
+		foreach ( $invalid as $order ) {
+			$this->assertSame( '', $method->invoke( null, ' ORDER BY ' . $order ), 'Discard the entire invalid sort.' );
+		}
+	}
+
+	public function test_getAll_discards_invalid_order() {
+		$form       = $this->factory->form->get_object_by_id( $this->contact_form_key );
+		$entry_data = $this->factory->field->generate_entry_array( $form );
+		$this->factory->entry->create_many( 3, $entry_data );
+
+		$where   = array( 'it.form_id' => $form->id );
+		$queries = array();
+		$capture = static function ( $query ) use ( &$queries ) {
+			if ( str_contains( $query, 'frm_items it' ) ) {
+				$queries[] = $query;
+			}
+			return $query;
+		};
+
+		add_filter( 'query', $capture );
+
+		wp_cache_flush();
+		FrmEntry::getAll( $where, ' ORDER BY it.id, (SELECT SLEEP(1))' );
+
+		wp_cache_flush();
+		FrmEntry::getAll( $where, ' ORDER BY it.created_at DESC, it.id DESC' );
+
+		remove_filter( 'query', $capture );
+
+		$this->assertCount( 2, $queries, 'Each getAll() call should run one entries query.' );
+		$this->assertStringNotContainsString( 'SLEEP', $queries[0], 'An injected sort must not reach the query.' );
+		$this->assertStringNotContainsString( 'ORDER BY', $queries[0], 'An invalid sort is dropped entirely.' );
+		$this->assertStringContainsString( 'ORDER BY it.created_at desc, it.id desc', $queries[1], 'A valid compound sort is kept.' );
+	}
+
 	public function test_is_duplicate() {
 		$form = $this->factory->form->get_object_by_id( $this->contact_form_key );
 		$this->assertNotEmpty( $form, 'Form not found with id ' . $this->contact_form_key );
@@ -101,5 +164,42 @@ class test_FrmEntry extends FrmUnitTest {
 		$checkbox_value = $item->metas[ $checkbox_field_id ];
 		$this->assertIsArray( $checkbox_value );
 		$this->assertSame( array( 'Option 1', 'Option 2' ), $checkbox_value );
+	}
+
+	/**
+	 * @covers FrmEntry::update
+	 */
+	public function test_update_keeps_columns_that_are_not_passed() {
+		$form_id  = $this->factory->form->create();
+		$entry_id = $this->factory->entry->create(
+			array(
+				'form_id' => $form_id,
+				'name'    => 'Original',
+			)
+		);
+
+		$this->update_in_new_request( $entry_id, array( 'name' => 'Renamed' ) );
+		$entry = FrmEntry::getOne( $entry_id );
+		$this->assertSame( $form_id, (int) $entry->form_id );
+		$this->assertSame( 'Renamed', $entry->name );
+
+		$this->update_in_new_request( $entry_id, array( 'form_id' => $form_id ) );
+		$this->assertSame( 'Renamed', FrmEntry::getOne( $entry_id )->name );
+
+		$this->update_in_new_request( $entry_id, array( 'item_name' => '' ) );
+		$this->assertSame( '', FrmEntry::getOne( $entry_id )->name, 'A blank name that is passed should be saved.' );
+	}
+
+	/**
+	 * Updates are skipped for entries already saved in the same request.
+	 *
+	 * @param int   $entry_id
+	 * @param array $values
+	 */
+	private function update_in_new_request( $entry_id, $values ) {
+		global $frm_vars;
+		$frm_vars['saved_entries'] = array();
+
+		$this->assertNotFalse( FrmEntry::update( $entry_id, $values ) );
 	}
 }

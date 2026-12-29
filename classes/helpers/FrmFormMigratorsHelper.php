@@ -183,6 +183,9 @@ class FrmFormMigratorsHelper {
 	 * @return void
 	 */
 	public static function dismiss_migrator() {
+		// The importer notices are shown only to users who can activate plugins (import_links()),
+		// and frm_dismissed is a site-wide option.
+		FrmAppHelper::permission_check( 'activate_plugins' );
 		check_ajax_referer( 'frm_ajax', 'nonce' );
 		$dismissed = get_option( 'frm_dismissed' );
 

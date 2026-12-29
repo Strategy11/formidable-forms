@@ -138,6 +138,11 @@ class FrmStrpLiteAppController {
 			return $errors;
 		}
 
+		if ( in_array( $payment->status, array( 'complete', 'authorized', 'refunded' ), true ) ) {
+			// A payment that went through keeps its entry.
+			return $errors;
+		}
+
 		$cc_field_id = FrmDb::get_var(
 			'frm_fields',
 			array(

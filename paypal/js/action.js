@@ -32,7 +32,8 @@
 	 * Hide the PayPal button settings only when no PayPal buttons will render.
 	 *
 	 * Subscriptions always render PayPal buttons, so a saved Card only layout
-	 * does not hide the button settings for a recurring payment.
+	 * does not hide the button settings for a recurring payment. Nothing changes
+	 * while another gateway is selected.
 	 *
 	 * @since 7.2
 	 *
@@ -41,7 +42,7 @@
 	 */
 	function toggleButtonSettings( settings ) {
 		const buttonSettings = settings.querySelector( '.frm_paypal_button_settings' );
-		if ( ! buttonSettings ) {
+		if ( ! buttonSettings || ! settings.querySelector( 'input[name*="[post_content][gateway]"][value="paypal"]:checked' ) ) {
 			return;
 		}
 

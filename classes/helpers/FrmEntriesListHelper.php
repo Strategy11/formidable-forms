@@ -110,7 +110,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 	/**
 	 * Get the effective entries list sort before leaving the current admin screen.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return array
 	 */
@@ -129,7 +129,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 	/**
 	 * Build the same sort clause for the entries list and its CSV export.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $orderby Entry column or field meta alias.
 	 * @param string $order   Sort direction.
@@ -462,7 +462,7 @@ class FrmEntriesListHelper extends FrmListHelper {
 	 * A link nested inside the row title link (like a field or custom column value with its own link) is invalid markup,
 	 * and browsers close the row title link before it, leaving the row title link with no text.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param mixed    $val  The column value.
 	 * @param stdClass $item The entry.

@@ -11,10 +11,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-test:
+  build-wordpress:
+    name: Build WordPress trunk
     if: >-
       (contains(github.event.pull_request.labels.*.name, 'run tests') || contains(github.event.pull_request.labels.*.name, 'full automated qa'))
       && (github.event.action != 'labeled' || github.event.label.name == 'run tests' || github.event.label.name == 'full automated qa')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cloning WordPress
+        run: git clone --depth=1 --branch=trunk https://github.com/WordPress/wordpress-develop.git /tmp/wordpress
+
+      - name: Read WP core's required Node version
+        id: wp-node
+        run: echo "version=$(cat /tmp/wordpress/.nvmrc)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js for WP core assets
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ steps.wp-node.outputs.version }}
+
+      - name: Building WP core assets
+        # Core's dist JS/CSS isn't checked into git; missing it fails wp_head()'s
+        # wp_maybe_inline_styles() check (test_front_head).
+        run: |
+          cd /tmp/wordpress
+          npm ci
+          npm run build:dev
+
+      - name: Packing WordPress
+        run: tar -czf /tmp/wordpress.tar.gz --exclude=wordpress/node_modules --exclude=wordpress/.git -C /tmp wordpress
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wordpress-trunk
+          path: /tmp/wordpress.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+
+  build-test:
+    needs: build-wordpress
     runs-on: ubuntu-latest
     env:
       WP_DEVELOP_DIR: /tmp/wordpress/
@@ -41,22 +78,26 @@ jobs:
             config: phpunit9.xml
             wordpress: trunk
             multisite: 0
+            coverage: none
           - php: '8.0'
             phpunit: '9.6'
             config: phpunit9.xml
             wordpress: trunk
             multisite: 0
+            coverage: none
 
           - php: '8.2'
             phpunit: '11.5'
             config: phpunit.xml
             wordpress: trunk
             multisite: 0
+            coverage: none
           - php: '8.4'
             phpunit: '12.5'
             config: phpunit.xml
             wordpress: trunk
             multisite: 0
+            coverage: xdebug
 
     name: PHP ${{ matrix.php }} / PHPUnit ${{ matrix.phpunit }} tests in WP ${{ matrix.wordpress }}
     steps:
@@ -67,17 +108,22 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           tools: composer:v2
-          coverage: xdebug
+          coverage: ${{ matrix.coverage }}
 
       - name: Installing test dependencies
         run: |
           jq -n --arg phpunit '${{ matrix.phpunit }}.*' '{"require-dev": {"phpunit/phpunit": $phpunit, "yoast/phpunit-polyfills": "^4.0"}}' > composer.tests.json
           COMPOSER=composer.tests.json composer install --no-interaction --prefer-dist
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: wordpress-${{ matrix.wordpress }}
+          path: /tmp/
+
       - name: Installing WordPress
         run: |
           export WP_DEVELOP_DIR=/tmp/wordpress/
-          git clone --depth=1 --branch="${{ matrix.wordpress }}" https://github.com/WordPress/wordpress-develop.git /tmp/wordpress
+          tar -xzf /tmp/wordpress.tar.gz -C /tmp
           cd ..
           cp -r "${GITHUB_REPOSITORY#*/}" "/tmp/wordpress/src/wp-content/plugins/formidable"
           cd /tmp/wordpress/
@@ -88,28 +134,13 @@ jobs:
           sed -i "s/yourpasswordhere/root/" wp-tests-config.php
           sed -i "s/'localhost'/'127.0.0.1'/" wp-tests-config.php
 
-      - name: Read WP core's required Node version
-        id: wp-node
-        run: echo "version=$(cat /tmp/wordpress/.nvmrc)" >> "$GITHUB_OUTPUT"
-
-      - name: Set up Node.js for WP core assets
-        uses: actions/setup-node@v5
-        with:
-          node-version: ${{ steps.wp-node.outputs.version }}
-
-      - name: Building WP core assets
-        # Core's dist JS/CSS isn't checked into git; missing it fails wp_head()'s
-        # wp_maybe_inline_styles() check (test_front_head).
-        run: |
-          cd /tmp/wordpress
-          npm ci
-          npm run build:dev
       - name: PhpUnit tests
         run: |
           cd "/tmp/wordpress/src/wp-content/plugins/formidable"
           pwd
-          ./vendor/bin/phpunit -c "${{ matrix.config }}" --coverage-clover=coverage.xml
+          ./vendor/bin/phpunit -c "${{ matrix.config }}" ${{ matrix.coverage == 'xdebug' && '--coverage-clover=coverage.xml' || '' }}
       - name: Send code coverage report to Codecov.io
+        if: matrix.coverage == 'xdebug'
         uses: codecov/codecov-action@v2
         with:
           files: /tmp/wordpress/src/wp-content/plugins/formidable/coverage.xml

@@ -20,7 +20,7 @@ function initAutocomplete( container ) {
  * before copying it does not open it. A click inside the header, or Enter or Space on it, toggles it.
  * Clicks on the duplicate and delete icons and on the on/off toggle do not.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {Event}       event  The click or keydown event.
  * @param {HTMLElement} header The form action's .widget-top element.
@@ -236,7 +236,7 @@ function createWidgets( { confirmLinkClick, fieldUpdated, initiateMultiselect, p
 	/**
 	 * Opens a closed form action, or closes an open one.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {jQuery} $action The form action's .widget element.
 	 * @return {void}

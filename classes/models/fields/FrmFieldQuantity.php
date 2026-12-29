@@ -66,6 +66,11 @@ class FrmFieldQuantity extends FrmFieldNumber {
 		$value = trim( $args['value'] );
 		$value = is_numeric( $value ) ? $value : 0;
 
+		// Imported fields may have no minimum configured.
+		if ( (float) $value < 0 ) {
+			return array( 'field' . $args['id'] => __( 'Please select a higher number', 'formidable' ) );
+		}
+
 		$product_fields = FrmField::get_option( $this->field, 'product_field' );
 
 		if ( $product_fields ) {

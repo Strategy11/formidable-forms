@@ -1213,21 +1213,9 @@ class FrmXMLHelper {
 		);
 		$forms = FrmDb::get_results( 'frm_forms', $where );
 
-		foreach ( $forms as $form ) {
-			FrmAppHelper::unserialize_or_decode( $form->options );
-
-			if ( ! $form->options ) {
-				continue;
-			}
-
-			$where = array(
-				'post_name' => $form->options['old_style'],
-				'post_type' => FrmStylesController::$post_type,
-			);
-
-			$select    = 'ID';
-			$cache_key = FrmDb::generate_cache_key( $where, array( 'limit' => 1 ), $select, 'var' );
-			FrmDb::delete_cache_and_transient( $cache_key, 'post' );
+		if ( $forms ) {
+			// Style ID lookups by old style name are cached in this group.
+			FrmDb::cache_delete_group( 'post' );
 		}
 	}
 

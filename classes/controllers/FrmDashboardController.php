@@ -178,7 +178,7 @@ class FrmDashboardController {
 	/**
 	 * The dashboard links to the latest form so the user can add their first entry.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param int $entry_count Total entries across all forms.
 	 *
@@ -340,6 +340,10 @@ class FrmDashboardController {
 	 * @return void
 	 */
 	public static function ajax_requests() {
+		// The dashboard is shown only to users with frm_view_forms (see the menu page above); its AJAX
+		// requests write site-wide options, so they need the same capability.
+		FrmAppHelper::permission_check( 'frm_view_forms' );
+
 		$dashboard_action = FrmAppHelper::get_post_param( 'dashboard_action', '', 'sanitize_text_field' );
 
 		switch ( $dashboard_action ) {

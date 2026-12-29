@@ -1643,7 +1643,7 @@ function frmFrontFormJS() {
 	/**
 	 * Open the collapsed section a field is in, so its error can show.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLElement} fieldCont The field container.
 	 * @return {void}
@@ -1923,7 +1923,7 @@ function frmFrontFormJS() {
 	 * stripe/js/frmstrp.js has a copy of this function, since this one is not part of the frmFrontForm API.
 	 * Keep the two the same.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLElement} element The element to check.
 	 * @return {boolean} True when the element has a width, a height or a client rect.
@@ -1938,7 +1938,7 @@ function frmFrontFormJS() {
 	 * A select skips a selected option that is disabled, or that is in a disabled optgroup.
 	 * A multiple select returns an array of values. Carriage returns are removed from other values.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLElement} field The input, select or textarea.
 	 * @return {string|string[]|null} The value. Null for a single select with no usable selected option.
@@ -1959,7 +1959,7 @@ function frmFrontFormJS() {
 	/**
 	 * Get the value of a select, like jQuery's .val().
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLSelectElement} select The select element.
 	 * @return {string|string[]|null} The selected value, or an array of values for a multiple select.
@@ -1996,7 +1996,7 @@ function frmFrontFormJS() {
 	/**
 	 * Get the distance from the top of the document to an element, like jQuery's .offset().top.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param {HTMLElement} element The element to measure.
 	 * @return {number} The top offset. 0 when the element is not rendered.

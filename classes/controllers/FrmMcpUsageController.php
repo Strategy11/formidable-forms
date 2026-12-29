@@ -175,7 +175,7 @@ class FrmMcpUsageController {
 	}
 
 	/**
-	 * Get the flow value for the client in an initialize handshake.
+	 * Get the flow value for the client in the request that starts a connection.
 	 *
 	 * Every other request returns an empty string, so a client is recorded once
 	 * per connection rather than once per request. The name is the one the
@@ -189,11 +189,16 @@ class FrmMcpUsageController {
 	 * @return string
 	 */
 	private static function client_flow_value( $body ) {
-		if ( ! is_array( $body ) || ! isset( $body['method'] ) || 'initialize' !== $body['method'] ) {
+		$method = is_array( $body ) && isset( $body['method'] ) ? $body['method'] : '';
+
+		// Count once per client start: initialize, or server/discover for a 2026-07-28 client.
+		if ( 'initialize' === $method ) {
+			$client_info = $body['params']['clientInfo'] ?? null;
+		} elseif ( 'server/discover' === $method ) {
+			$client_info = $body['params']['_meta']['io.modelcontextprotocol/clientInfo'] ?? null;
+		} else {
 			return '';
 		}
-
-		$client_info = isset( $body['params']['clientInfo'] ) && is_array( $body['params']['clientInfo'] ) ? $body['params']['clientInfo'] : array();
 
 		if ( ! isset( $client_info['name'] ) || ! is_string( $client_info['name'] ) ) {
 			return '';

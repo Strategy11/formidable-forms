@@ -117,7 +117,7 @@ function remapMarkup( element, fromId, toId, references ) {
 /**
  * Point a copied dropdown's options at the duplicate's boxes instead of the original's.
  *
- * @since x.x
+ * @since 7.3
  * @param {HTMLElement} select The detached copy of the source dropdown.
  * @param {string}      fromId The source field ID.
  * @param {string}      toId   The duplicate field ID.

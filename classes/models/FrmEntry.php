@@ -613,6 +613,39 @@ class FrmEntry {
 	}
 
 	/**
+	 * Keep compound entry sorts and the explicit entry ordering used by Views.
+	 *
+	 * @since 7.3
+	 *
+	 * @param string $order_by Entry sort clause.
+	 *
+	 * @return string
+	 */
+	private static function sanitize_entry_order( $order_by ) {
+		if ( ! is_string( $order_by ) || ! preg_match( '/^\s*ORDER\s+BY\s+(.+)$/is', $order_by, $matches ) ) {
+			return '';
+		}
+
+		$order = strtolower( trim( $matches[1] ) );
+
+		if ( preg_match( '/^field\(it\.id,\s*\d++(?:\s*,\s*\d++)*+\)$/D', $order ) ) {
+			return ' ORDER BY ' . $order;
+		}
+
+		$columns = 'id|item_key|name|ip|form_id|post_id|user_id|parent_item_id|updated_by|created_at|updated_at|is_draft|description';
+		$pattern = '/^(?:(?:it\.)?(?:' . $columns . ')|meta_\d+(?:\+0)?|it\.id=\d+|rand\(\)|fr\.(?:name|form_key)|form_name|form_key)(?:\s+(?:asc|desc))?$/D';
+		$parts   = array_map( 'trim', explode( ',', $order ) );
+
+		foreach ( $parts as $part ) {
+			if ( ! preg_match( $pattern, $part ) ) {
+				return '';
+			}
+		}
+
+		return ' ORDER BY ' . implode( ', ', $parts );
+	}
+
+	/**
 	 * @param array|string $where
 	 * @param string       $order_by
 	 * @param string       $limit
@@ -625,6 +658,7 @@ class FrmEntry {
 		global $wpdb;
 
 		$where     = FrmSpamEntriesHelper::exclude_spam( $where );
+		$order_by  = self::sanitize_entry_order( $order_by );
 		$limit     = FrmDb::esc_limit( $limit );
 		$cache_key = FrmAppHelper::maybe_json_encode( $where ) . $order_by . $limit . $inc_form;
 		$entries   = wp_cache_get( $cache_key, 'frm_entry' );
@@ -712,7 +746,7 @@ class FrmEntry {
 	/**
 	 * Fetch entry IDs in list order without loading every entry and its values.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array|string $where    Entry query conditions.
 	 * @param string       $order_by Sort clause for an entry column or field meta alias.
@@ -1375,9 +1409,10 @@ class FrmEntry {
 		global $wpdb;
 
 		$values     = self::remove_posted_columns( $values, $update_type, array( 'frm_edit_entries' ) );
+		$stored     = FrmDb::get_row( 'frm_items', array( 'id' => $id ), 'name, form_id' );
 		$new_values = array(
-			'name'       => FrmAppHelper::truncate( self::get_new_entry_name( $values ), 255, 1, '', true ),
-			'form_id'    => (int) self::get_entry_value( $values, 'form_id', null ),
+			'name'       => FrmAppHelper::truncate( self::get_new_entry_name( $values, $stored->name ?? '' ), 255, 1, '', true ),
+			'form_id'    => (int) self::get_entry_value( $values, 'form_id', $stored->form_id ?? 0 ),
 			'is_draft'   => self::get_is_draft_value_for_update( $id, $values, $update_type ),
 			'updated_at' => current_time( 'mysql', 1 ),
 			'updated_by' => self::get_updated_by( $values, $update_type, get_current_user_id() ),

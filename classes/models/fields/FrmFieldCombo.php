@@ -486,7 +486,7 @@ class FrmFieldCombo extends FrmFieldType {
 	/**
 	 * Check if Pro skips the required check for this field, such as when conditional logic hides it.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return bool
 	 */

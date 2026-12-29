@@ -438,4 +438,20 @@ class test_FrmFieldsHelper extends FrmUnitTest {
 		$error_message = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
 		$this->assertSame( 'Please fix Comment', $error_message );
 	}
+
+	/**
+	 * Entries keep the creator in user_id.
+	 */
+	public function test_created_by_shortcode() {
+		$user_id        = $this->factory->user->create( array( 'display_name' => 'Entry Creator' ) );
+		$form_id        = $this->factory->form->create();
+		$entry          = FrmEntry::getOne( $this->factory->entry->create( array( 'form_id' => $form_id ) ) );
+		$entry->user_id = $user_id;
+
+		$content    = '[created_by]|[created-by]';
+		$shortcodes = FrmFieldsHelper::get_shortcodes( $content, $form_id );
+		$content    = FrmFieldsHelper::replace_content_shortcodes( $content, $entry, $shortcodes );
+
+		$this->assertSame( 'Entry Creator|Entry Creator', $content );
+	}
 }

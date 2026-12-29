@@ -84,6 +84,25 @@ class test_FrmCaptchaFallback extends FrmUnitTest {
 		$this->assertFalse( FrmFieldCaptcha::should_show_captcha() );
 	}
 
+	public function test_unsaved_selection_falls_back_without_a_deprecation_notice() {
+		$notices = array();
+		set_error_handler(
+			function ( $errno, $message ) use ( &$notices ) {
+				$notices[] = $message;
+				return true;
+			},
+			E_DEPRECATED
+		);
+
+		$without_keys = $this->load_settings( null, array(), false )->active_captcha;
+		$with_keys    = $this->load_settings( null, array( 'turnstile' ), false )->active_captcha;
+		restore_error_handler();
+
+		$this->assertSame( 'altcha', $without_keys );
+		$this->assertSame( 'turnstile', $with_keys );
+		$this->assertSame( array(), $notices );
+	}
+
 	public function test_saved_altcha_selection_is_supported() {
 		$settings = $this->load_settings( 'altcha', array( 'recaptcha', 'hcaptcha', 'turnstile' ) );
 		$this->assertSame( 'altcha', $settings->active_captcha );

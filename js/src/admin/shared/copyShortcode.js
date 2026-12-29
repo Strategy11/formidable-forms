@@ -8,7 +8,7 @@
  * One delegated listener handles every button, including buttons added after the page
  * loads. The button is a real `<button>`, so Enter and Space reach the same click handler.
  *
- * @since x.x
+ * @since 7.3
  */
 
 const COPY_BUTTON_SELECTOR = '.frm-copy-shortcode, .frm_gc_copy_shortcode';
@@ -27,7 +27,7 @@ let isListening = false;
 /**
  * Copies text with the textarea and execCommand fallback, for browsers that block the Clipboard API.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {string}      text   The text to copy.
  * @param {HTMLElement} button The copy button, used to place the temporary textarea.
@@ -58,7 +58,7 @@ function copyWithFallback( text, button ) {
 /**
  * Copies text to the clipboard.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {string}      text   The text to copy.
  * @param {HTMLElement} button The copy button.
@@ -83,7 +83,7 @@ async function copyText( text, button ) {
  * Adds `.is-copied` so the CSS swaps the copy icon for a check mark, and swaps the
  * accessible name, which the tooltip reads, to the copied label.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {HTMLElement} button The copy button.
  * @return {void}
@@ -121,7 +121,7 @@ function showCopied( button ) {
 /**
  * Copies the `data-frm-copy` text of the button that was clicked, if any.
  *
- * @since x.x
+ * @since 7.3
  *
  * @param {Event} event The click event.
  * @return {Promise<void>}
@@ -142,7 +142,7 @@ async function handleCopyClick( event ) {
 /**
  * Starts listening for clicks on copy buttons. Safe to call more than once.
  *
- * @since x.x
+ * @since 7.3
  *
  * @return {void}
  */

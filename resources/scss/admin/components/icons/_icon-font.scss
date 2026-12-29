@@ -15,16 +15,6 @@
 	margin: 0;
 }
 
-.frmfont.frm_add_tag::before,
-.frm_icon_font.frm_add_tag::before {
-	content: "\e602";
-}
-
-.frmfont.frm_remove_tag::before,
-.frm_icon_font.frm_remove_tag::before {
-	content: "\e600";
-}
-
 .frm_logic_row .frm1 > .frm_remove_tag {
 	padding: 0;
 }

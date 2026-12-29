@@ -42,7 +42,7 @@ describe( 'Fields in the form builder', () => {
 			// fieldsInFormBuilder-validation.cy.js. .scrollIntoView() first reliably clears it.
 			cy.get( `li[data-ftype="${ fieldId }"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons`, { timeout: 10000 } )
 				.revealFieldActions()
-				.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+				.find( '.dropdown > .frm-dropdown-toggle' )
 				.first()
 				.scrollIntoView()
 				.should( 'be.visible' )
@@ -151,7 +151,7 @@ describe( 'Fields in the form builder', () => {
 			// See the .frm-show-hover opacity note on the field-row "more options" toggle above.
 			cy.get( `li[data-ftype="${ fieldId }"] [id^="field_"][id$="_inner_container"] > .frm-field-action-icons`, { timeout: 10000 } )
 				.revealFieldActions()
-				.find( '.dropdown > .frm_bstooltip > .frmsvg > use' )
+				.find( '.dropdown > .frm-dropdown-toggle' )
 				.first()
 				.should( 'be.visible' )
 				.click();

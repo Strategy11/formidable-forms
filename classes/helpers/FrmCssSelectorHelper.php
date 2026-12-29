@@ -172,7 +172,7 @@ class FrmCssSelectorHelper {
 	 * numbers. Units and functions are kept. A later declaration with the same form is supported by
 	 * the same browsers, so it replaces the earlier one wherever the earlier one would apply.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string $body The declarations of a rule.
 	 *
@@ -206,7 +206,7 @@ class FrmCssSelectorHelper {
 	 * style, and only the last copy takes effect. The earlier copies would keep later style rules
 	 * from being combined with the styles printed before them.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array<int, array<string, array>> $sequences Rules keyed by rule key, in order. Updated.
 	 *
@@ -253,7 +253,7 @@ class FrmCssSelectorHelper {
 	 * same as :is() with the style classes. The `with_frm_style` class has no underscore after
 	 * `frm_style`, so a wrapper without a style class still doesn't match.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param string        $selector    The selector, with the placeholder standing in for the style class.
 	 * @param array<string> $classes     Style classes with the leading dot.
