@@ -726,7 +726,7 @@ class FrmEntryValidate {
 		$pattern = preg_replace( '/\d/', '\d', $pattern );
 		$pattern = str_replace( 'A', '[A-Z]', $pattern );
 		$pattern = str_replace( 'a', '[a-zA-Z]', $pattern );
-		$pattern = str_replace( '*', 'w', $pattern );
+		$pattern = str_replace( '\*', '[a-zA-Z0-9]', $pattern );
 
 		if ( str_contains( $pattern, '\?' ) ) {
 			$parts   = explode( '\?', $pattern );

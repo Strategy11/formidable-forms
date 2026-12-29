@@ -550,7 +550,7 @@ class test_FrmFieldValidate extends FrmUnitTest {
 		$formats = array(
 			'(999)999-2323' => '^\(\d\d\d\)\d\d\d-\d\d\d\d$',
 			'a9aa2328'      => '^[a-zA-Z]\d[a-zA-Z][a-zA-Z]\d\d\d\d$',
-			'****'          => '^\w\w\w\w$',
+			'****'          => '^[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9]$',
 			'99/23'         => '^\d\d\/\d\d$',
 			'99?99'         => '^\d\d(\d\d)?$',
 		);
@@ -558,6 +558,25 @@ class test_FrmFieldValidate extends FrmUnitTest {
 		foreach ( $formats as $start => $expected ) {
 			$new_format = $this->run_private_method( array( 'FrmEntryValidate', 'create_regular_expression_from_format' ), array( $start ) );
 			$this->assertSame( $expected, $new_format );
+		}
+	}
+
+	/**
+	 * The input mask fills an empty slot with an underscore.
+	 */
+	public function test_custom_format_star_slot() {
+		$values = array(
+			array( 'aaaa*', 'abcd_', 0 ),
+			array( 'aaaa**', 'abcd__', 0 ),
+			array( 'aaaa**', 'abcd5_', 0 ),
+			array( 'aaaa*', 'abcd5', 1 ),
+			array( 'aaaa**', 'abcd56', 1 ),
+			array( 'aaaa?*', 'abcd', 1 ),
+		);
+
+		foreach ( $values as list( $format, $value, $matches ) ) {
+			$pattern = $this->run_private_method( array( 'FrmEntryValidate', 'create_regular_expression_from_format' ), array( $format ) );
+			$this->assertSame( $matches, preg_match( '/' . $pattern . '/', $value ), $format . ' with ' . $value );
 		}
 	}
 
