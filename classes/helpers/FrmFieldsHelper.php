@@ -1166,6 +1166,7 @@ class FrmFieldsHelper {
 			'post[-|_]id',
 			'created[-|_]at',
 			'updated[-|_]at',
+			'created[-|_]by',
 			'updated[-|_]by',
 			'parent[-|_]id',
 			'form_name',
@@ -1322,7 +1323,9 @@ class FrmFieldsHelper {
 			$atts['tag']  = $clean_tag;
 			$replace_with = self::get_entry_timestamp( $atts );
 		} elseif ( $clean_tag === 'created_by' || $clean_tag === 'updated_by' ) {
-			$replace_with = self::get_display_value( $atts['entry']->{$clean_tag}, (object) array( 'type' => 'user_id' ), $atts );
+			// Entries keep the creator in user_id.
+			$user_id      = 'created_by' === $clean_tag ? $atts['entry']->user_id : $atts['entry']->updated_by;
+			$replace_with = self::get_display_value( $user_id, (object) array( 'type' => 'user_id' ), $atts );
 		} else {
 			$replace_with = self::get_field_shortcode_value( $atts );
 		}
