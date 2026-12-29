@@ -440,7 +440,7 @@ class FrmMigrate {
 			return;
 		}
 
-		$migrations = array( 16, 11, 16, 17, 23, 25, 86, 90, 97, 98, 101, 104, 105, 107, 108 );
+		$migrations = array( 16, 11, 16, 17, 23, 25, 86, 90, 97, 98, 101, 104, 105, 107, 108, 109 );
 
 		foreach ( $migrations as $migration ) {
 			if ( FrmAppHelper::$db_version < $migration || $old_db_version >= $migration ) {
@@ -477,6 +477,7 @@ class FrmMigrate {
 		delete_option( 'frm_inbox' );
 		delete_option( 'frmpro_css' );
 		delete_option( 'frm_saved_css_hash' );
+		FrmAddonsController::delete_connect_token();
 		delete_option( FrmOnboardingWizardController::REDIRECT_STATUS_OPTION );
 		delete_option( FrmEmailSummaryHelper::$option_name );
 		delete_option( FrmAltchaChallengeHelper::SECRET_OPTION );
@@ -538,6 +539,17 @@ class FrmMigrate {
 		if ( FrmSquareLiteConnectHelper::get_merchant_id( 'live' ) ) {
 			FrmSquareLiteConnectHelper::get_location_id( true, 'live' );
 		}
+	}
+
+	/**
+	 * Delete the saved Connect token. It had no expiry, so a new one is made when needed.
+	 *
+	 * @since 7.3
+	 *
+	 * @return void
+	 */
+	private function migrate_to_109() {
+		FrmAddonsController::delete_connect_token();
 	}
 
 	/**

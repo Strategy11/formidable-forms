@@ -68,7 +68,9 @@ class FrmXMLController {
 		}
 
 		// The user can choose to import anyway when an add-on is not available to them.
-		$skip_addon_check = FrmAppHelper::get_param( 'skip_addon_check', '', 'post', 'absint' );
+		// Applications install through Pro's own flow, which can't show the missing add-ons, so they skip the check.
+		$is_application   = FrmAppHelper::get_param( 'application_name', '', 'post', 'sanitize_text_field' ) !== '';
+		$skip_addon_check = $is_application || FrmAppHelper::get_param( 'skip_addon_check', '', 'post', 'absint' );
 		$missing_addons   = $skip_addon_check ? array() : FrmTemplateDependenciesHelper::get_missing_addons( $url );
 
 		if ( $missing_addons ) {

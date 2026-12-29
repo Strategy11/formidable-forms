@@ -3,7 +3,7 @@
 	"description": "Autoloading for the Formidable Forms lib dependencies",
 	"type": "library",
 	"require": {
-		"wordpress/mcp-adapter": "0.6.1"
+		"wordpress/mcp-adapter": "0.7.4"
 	},
 	"config": {
 		"platform": {

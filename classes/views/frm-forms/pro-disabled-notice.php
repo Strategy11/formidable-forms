@@ -3,7 +3,7 @@
  * Notice above a form whose Pro fields are turned off because Pro is not authorized.
  * Only users who can manage the license see it.
  *
- * @since x.x
+ * @since 7.3
  *
  * @package Formidable
  *

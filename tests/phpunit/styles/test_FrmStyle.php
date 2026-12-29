@@ -419,6 +419,33 @@ class test_FrmStyle extends FrmUnitTest {
 	/**
 	 * @covers FrmStyle::get_all
 	 */
+	public function test_get_all_queries_again_when_every_cached_id_is_stale() {
+		wp_cache_flush();
+
+		$frm_style = new FrmStyle();
+		$style_ids = array_keys( $frm_style->get_all() );
+		$new_id    = $this->factory->post->create(
+			array(
+				'post_type'   => FrmStylesController::$post_type,
+				'post_status' => 'publish',
+				'post_title'  => 'Remaining style',
+			)
+		);
+
+		foreach ( $style_ids as $style_id ) {
+			// Bypasses FrmStyle, so every cached ID goes stale.
+			wp_delete_post( $style_id, true );
+		}
+
+		$styles = $frm_style->get_all();
+
+		$this->assertSame( array( $new_id ), array_keys( $styles ), 'The first call after the cached IDs went stale should already return the remaining style.' );
+		$this->assertSame( 1, (int) $styles[ $new_id ]->menu_order, 'The only style should be the default one.' );
+	}
+
+	/**
+	 * @covers FrmStyle::get_all
+	 */
 	public function test_get_all_excludes_unpublished_styles_from_a_warm_cache() {
 		$frm_style = new FrmStyle();
 		$styles    = $frm_style->get_all();

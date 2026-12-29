@@ -845,10 +845,13 @@ class FrmStrpLiteAuth {
 		$url = self::get_referer_url( $atts['entry_id'], false );
 
 		if ( false === $url ) {
-			// Only follow the referer to this site. Other hosts of the same site, like a per-language
-			// domain, are allowed through the allowed_redirect_hosts filter.
-			$url = wp_validate_redirect( FrmAppHelper::get_server_value( 'HTTP_REFERER' ), home_url() );
+			$url = FrmAppHelper::get_server_value( 'HTTP_REFERER' );
 		}
+
+		// Only follow the referer to this site, including the one saved with the entry, as it comes from a
+		// request header. Other hosts of the same site, like a per-language domain, are allowed through the
+		// allowed_redirect_hosts filter.
+		$url = wp_validate_redirect( $url, home_url() );
 
 		return add_query_arg( array( 'frmstrp' => $atts['entry_id'] ), $url );
 	}

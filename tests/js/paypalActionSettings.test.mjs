@@ -9,6 +9,7 @@ const source = readFileSync( new URL( '../../paypal/js/action.js', import.meta.u
 
 const LAYOUT_SELECTOR = 'select[name*="[post_content][paypal_layout]"]';
 const TYPE_SELECTOR = 'select.frm_trans_type';
+const PAYPAL_CHECKED_SELECTOR = 'input[name*="[post_content][gateway]"][value="paypal"]:checked';
 
 /**
  * Build a fake element with a class list.
@@ -35,13 +36,14 @@ function fakeElement( classes = [] ) {
 /**
  * Run the real PayPal action settings script against a fake action.
  *
- * @param {Object} values        The starting setting values.
- * @param {string} values.layout The PayPal layout value.
- * @param {string} values.type   The payment type value.
+ * @param {Object} values           The starting setting values.
+ * @param {string} values.layout    The PayPal layout value.
+ * @param {string} values.type      The payment type value.
+ * @param {string} [values.gateway] The selected gateway.
  * @return {Object} The fake elements and a change trigger.
  */
-function setUp( { layout, type } ) {
-	const buttonSettings = fakeElement( 'card_only' === layout ? [ 'frm_hidden' ] : [] );
+function setUp( { layout, type, gateway = 'paypal' } ) {
+	const buttonSettings = fakeElement( 'card_only' === layout || 'paypal' !== gateway ? [ 'frm_hidden' ] : [] );
 	const layoutSetting = fakeElement( 'recurring' === type ? [ 'frm_hidden' ] : [] );
 	const elements = {
 		'.frm_paypal_button_settings': buttonSettings,
@@ -52,6 +54,7 @@ function setUp( { layout, type } ) {
 	const typeSelect = { value: type, closest: () => settings };
 	elements[ LAYOUT_SELECTOR ] = layoutSelect;
 	elements[ TYPE_SELECTOR ] = typeSelect;
+	elements[ PAYPAL_CHECKED_SELECTOR ] = 'paypal' === gateway ? {} : null;
 
 	const handlers = {};
 	const jQuery = () => ( {
@@ -100,4 +103,16 @@ test( 'switching a Card only action to a subscription shows the PayPal button se
 	change( 'type', 'single' );
 	assert.equal( layoutSetting.classList.contains( 'frm_hidden' ), false );
 	assert.equal( buttonSettings.classList.contains( 'frm_hidden' ), true );
+} );
+
+[ 'square', 'stripe' ].forEach( gateway => {
+	test( `changing the payment type keeps the PayPal button settings hidden for ${ gateway }`, () => {
+		const { buttonSettings, change } = setUp( { layout: 'card_and_checkout', type: 'single', gateway } );
+
+		change( 'type', 'recurring' );
+		assert.equal( buttonSettings.classList.contains( 'frm_hidden' ), true );
+
+		change( 'type', 'single' );
+		assert.equal( buttonSettings.classList.contains( 'frm_hidden' ), true );
+	} );
 } );

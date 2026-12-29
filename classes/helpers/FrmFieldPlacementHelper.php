@@ -93,7 +93,7 @@ class FrmFieldPlacementHelper {
 	 * checks that this method exists before it changes how sections are grouped,
 	 * so a mismatched Lite and Pro both keep the earlier behavior.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @return bool
 	 */
@@ -108,7 +108,7 @@ class FrmFieldPlacementHelper {
 	 * through the frm_ability_new_field_placement filter. With a Pro version
 	 * that does not, the earlier repeater placement is kept.
 	 *
-	 * @since x.x
+	 * @since 7.3
 	 *
 	 * @param array    $prepared Prepared field data.
 	 * @param array    $field    Raw field input.
@@ -128,7 +128,7 @@ class FrmFieldPlacementHelper {
 		 * A callback may change form_id, field_order and field_options.in_section,
 		 * or return a WP_Error to reject the field.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param array $prepared Prepared field data.
 		 * @param array $args     Contains `field`, the input as sent, `form`, the form the field is created on,

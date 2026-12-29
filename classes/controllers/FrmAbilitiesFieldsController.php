@@ -432,7 +432,7 @@ class FrmAbilitiesFieldsController {
 		/**
 		 * Filters update-field data before it is saved. Pro moves the field when its section changes. Return an array, or a WP_Error to stop. Anything else is ignored.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param array $field_data Field data to save, with field_options merged over the stored options.
 		 * @param array $args       Contains `field`, the stored field, and `input`, the update as sent.
@@ -517,7 +517,7 @@ class FrmAbilitiesFieldsController {
 		/**
 		 * Fires before a delete-field ability call deletes a field, while its section is still intact.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param stdClass $field The field about to be deleted.
 		 */
@@ -534,7 +534,7 @@ class FrmAbilitiesFieldsController {
 		/**
 		 * Fires after a delete-field ability call deletes a field, so Pro can remove what a section leaves behind.
 		 *
-		 * @since x.x
+		 * @since 7.3
 		 *
 		 * @param stdClass $field The deleted field.
 		 */

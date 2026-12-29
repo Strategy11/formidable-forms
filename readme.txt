@@ -4,7 +4,7 @@ Tags: form builder, contact form, contact form plugin, ai form builder, forms
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 7.2
+Stable tag: 7.3
 
 The drag and drop AI form builder for contact forms, multi-step forms, payment forms, quizzes, polls, surveys, calculators, and web apps.
 
@@ -366,6 +366,33 @@ Using our Zapier integration, you can easily connect your website with over 5,00
 See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/integrations).
 
 == Changelog ==
+= 7.3 =
+* Security: Additional checks have been added to payment processing.
+* Security: Permissions and input validation have been tightened.
+* New: List Settings now replaces Screen Options on the Forms page and includes a Description Excerpt toggle.
+* New: You can now adjust color opacity in the style editor with Lite.
+* New: You can now install and activate required add-ons before importing a template.
+* New: Gated Content shortcodes now have a Copy shortcode button.
+* New: Screen readers no longer repeat the form title for every input.
+* New: The frm_load_command_palette filter can be used to load the WordPress command palette on Formidable admin pages.
+* Performance: The Forms page now loads style choices only when needed.
+* Performance: Generated stylesheets are smaller and use fewer CSS variables.
+* Performance: Formidable admin pages now load fewer scripts and styles.
+* Fix: Payment amounts could be cut short when decimal and thousands separators differed from the currency settings.
+* Fix: Stripe Link could fail to load in Firefox when using large custom fonts.
+* Fix: Square buyer verification could fail with translated country names.
+* Fix: Negative quantities could be accepted when no minimum was set.
+* Fix: CSV exports would not always follow the sort order on the Entries page.
+* Fix: Custom CSS saved through the update-style ability could affect other styles.
+* Fix: An unchecked GDPR checkbox could show the default error instead of the custom message when Required was off.
+* Fix: Notices could appear twice on the Manage Styles tab.
+* Fix: Some checkboxes and toggles had no accessible label.
+* Fix: The Form and Post columns on the Entries page could include empty or nested links.
+* Breaking: Deprecated code has been removed, including the FrmDefHrsAction class and the FrmFormsController::create and FrmStylesController::save_css methods.
+* Breaking: The frm_form_is_visible filter now also applies when entries are submitted.
+* Breaking: FrmEntry::getAll now ignores unsupported order clauses.
+* Breaking: Admin pages now use built-in replacements for Bootstrap, Popper and jQuery UI Dialog.
+
 = 7.2 =
 * Security: Stripe payment amounts are now checked against the amount Stripe collected before a payment gets marked as complete.
 * Security: More checks have been added when handling Stripe Link and 3D Secure return URLs.
@@ -431,69 +458,8 @@ See all [Formidable Zapier Integrations](https://zapier.com/apps/formidable/inte
 * Fix: A str_replace(): Passing null to parameter #2 ($replace) of type array|string is deprecated message has been fixed.
 * The s11-fp icon font has been reduced to the four icons still used by add-ons, helping to reduce the file size of this plugin.
 
-= 7.1.1 =
-* Fix: Invisible reCAPTCHA v2 no longer blocks form submission when "Allow multiple reCAPTCHAs" is off.
-* Fix: Clicking "Click here to set up progress indicator" in the form builder no longer causes an error, and the Rootline settings now open.
-
-= 7.1 =
-* Security: Additional protection has been added to prevent unauthenticated shortcode execution.
-* Security: Additional validation has been added to PayPal Commerce orders and subscriptions to help prevent payment tampering.
-* New: The form builder now loads long forms with AJAX automatically. The "Load and save form builder page with AJAX" setting has been removed.
-* New: Large forms now load previews and field settings in smaller batches. Previews below the screen wait until you scroll near them.
-* New: The builder now blocks fields that don't work in a Repeater or Section, such as CAPTCHA, Submit, GDPR, Summary, Page Break, and embedded forms.
-* New: The style editor now uses a new color picker. Colors save in the format you pick: RGB, HSL, or Hex.
-* New: Style changes in the visual styler now show in the preview right away, without waiting for the server.
-* New: Phone fields now have an Autocomplete setting.
-* New: A new CAPTCHA service unavailable spam setting saves a submission as a spam entry when the CAPTCHA can't be verified because the service is down or its response can't be read.
-* New: Boosts now show in their own section on the Add-Ons page.
-* New: Stripe Link elements now share additional form styling to closer match other inputs.
-* New: Formidable AI has a new get-ai-status ability so AI tools can see how to turn on access, and a new mark-entry-spam ability.
-* New: Forms created with the create-form ability now start with anti-spam on and an email action, like forms made in the builder.
-* New: The list-entries ability can now list spam entries, and the update-form ability can turn entry editing on or off.
-* New: New frm_no_save_fields, frm_embed_modal_options, frm_field_created, frm_field_updated, frm_field_destroyed, and frm_field_order_updated hooks, plus a new hook that runs before a form is destroyed.
-* New: The frm_add_entry_meta filter now receives the original value as a second argument.
-* Performance: Moving a field in a large form now saves only the new field order. The builder uses fewer database queries when creating, updating, or reordering many fields.
-* Performance: Form dropdowns, the next-field-order lookup, and form field cache clearing now use faster queries.
-* Performance: The Stripe Link check no longer runs a query on admin pages.
-* Fix: PayPal Commerce now checks the capture status before marking an order as paid. Declined cards no longer create a payment, and pending captures create a pending payment.
-* Fix: PayPal Commerce card fields could stay empty on multi-page forms when the script loaded late.
-* Fix: PayPal Commerce validation failed for products inside repeaters.
-* Fix: PayPal Commerce Apple Pay failed when the page title had a non-ASCII character.
-* Fix: PayPal Commerce rejected cards when the Address field was on an earlier page, because the billing country code was missing.
-* Fix: Going to the previous page on a multi-page PayPal Commerce form no longer tries to submit the empty card.
-* Fix: Square rejected a different card entered after a declined card.
-* Fix: Deleting a multisite site now also removes the payments, subscriptions, and gated tokens tables.
-* Fix: The Denylist check no longer marks accented text, like "Máster", as spam.
-* Fix: The submit button could ignore the first click after fixing a field error.
-* Fix: The "Disable submit button styling" toggle always loaded as off.
-* Fix: A form lost its styling when the style it used was deleted. It now falls back to the default style.
-* Fix: The inline Submit button sat below the inputs when using the default submit HTML.
-* Fix: Primary labels did not line up with inputs in themes that set a label line height, like Hello Elementor.
-* Fix: Long style names could push the dropdown out of the style card.
-* Fix: Test mode controls now look the same in any theme.
-* Fix: Admin dropdowns and tooltips broke when another plugin loaded Popper 1.
-* Fix: Field Size now shows in the builder preview.
-* Fix: Builder previews kept the field label markup and the required indicator when drawn in the browser.
-* Fix: Errors with deferred field settings panels in the builder. A dropdown posted the wrong type, and a failed load could silently drop settings on save.
-* Fix: Duplicating a field no longer fails on forms saved with the older field placement format.
-* Fix: Dragging a Repeater into a Section was allowed in the builder.
-* Fix: Form and field keys longer than 60 characters could collide when duplicated.
-* Fix: An empty Number Step rendered step="any" instead of step="1" and rejected decimals.
-* Fix: Dropdown, radio, and checkbox fields filled by setup hooks could reject valid values.
-* Fix: Hex colors like #ffffff caused a PHP deprecation notice when brightness was calculated.
-* Fix: Style Reset and the live preview now keep the # on hex colors, and an invalid typed hex no longer becomes #000000.
-* Fix: The Entry Key typed on an earlier page was lost on multi-page Entries > Add New forms.
-* Fix: Form Templates > Create Template opened a copy of the new template instead of the template itself.
-* Fix: Inserting Default HTML in the Message editor's Code tab added escaped markup.
-* Fix: JS-built search boxes, like Applications > Search Templates, showed no magnifier icon.
-* Fix: Payment status hooks ran on the wrong payment because trigger_payment_status_change ignored the payment passed in.
-* Fix: Duplicate-entry errors now show in the error summary when submitting with AJAX.
-* Fix: The Square script no longer shows a Missing Dependencies warning in the visual styler.
-* Fix: The list-entries, list-forms, list-fields, list-payments, and list-subscriptions abilities now return correct defaults and no longer error on star rating or scale fields, spam entries, or a missing payments table.
-* Fix: The create-field and update-field abilities skipped the settings clean-up that the builder runs.
-
 [See changelog for all versions](https://raw.githubusercontent.com/Strategy11/formidable-forms/master/changelog.txt)
 
 == Upgrade Notice ==
-= 7.2 =
-This version fixes a security-related bug. Upgrade immediately. Sites with no saved CAPTCHA keys now use ALTCHA by default, so existing CAPTCHAs will show ALTCHA and require it before submitting.
+= 7.3 =
+This version includes security fixes. Upgrade immediately.
