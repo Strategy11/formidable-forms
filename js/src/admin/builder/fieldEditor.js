@@ -306,7 +306,8 @@ module.exports = function createFieldEditor( {
 		const parentLi = getOptionParent( input );
 		const key = parentLi.getAttribute( 'data-optkey' );
 		const fieldId = getOptionFieldId( parentLi, key );
-		const defaultRadio = parentLi.querySelector( `input[name="default_value_${ fieldId }"]` );
+		// Checkbox inputs are named default_value_{id}[{key}].
+		const defaultRadio = parentLi.querySelector( `input[name="default_value_${ fieldId }"], input[name^="default_value_${ fieldId }["]` );
 
 		if ( defaultRadio !== null ) {
 			defaultRadio.value = input.value;
@@ -325,7 +326,10 @@ module.exports = function createFieldEditor( {
 		const fieldId = getOptionFieldId( parentLi, key );
 		const sep = document.getElementById( `separate_value_${ fieldId }` );
 
-		if ( sep && sep.checked === false ) {
+		if ( ! sep ) {
+			// Lite, and product fields, have no separate values box.
+			changeDefaultRadioValue( input );
+		} else if ( sep.checked === false ) {
 			// If separate values are not turned on.
 			savedVal = document.getElementById( `field_key_${ fieldId }-${ key }` );
 			savedVal.value = input.value;
