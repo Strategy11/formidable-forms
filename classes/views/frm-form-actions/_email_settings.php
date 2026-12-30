@@ -7,7 +7,7 @@ $email_styles  = FrmEmailStylesController::get_email_styles();
 $default_style = FrmEmailStylesController::get_default_email_style();
 
 // Saved actions with no style keep sending as Classic.
-$fallback_style = empty( $form_action->ID ) ? $default_style : 'classic';
+$fallback_style = ! empty( $form_action->ID ) ? 'classic' : $default_style;
 $selected_style = ! empty( $form_action->post_content['email_style'] ) ? $form_action->post_content['email_style'] : $fallback_style;
 
 if ( ! empty( $form_action->post_content['plain_text'] ) ) {
