@@ -61,6 +61,7 @@ export default [
 			'js/formidable_dashboard.js',
 			'js/onboarding-wizard.js',
 			'js/addons-page.js',
+			'js/plugin-feedback.js',
 			'js/formidable_styles.js',
 			'js/formidable-bootstrap.js',
 			'js/formidable-color-picker.js',
