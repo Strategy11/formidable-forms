@@ -57,6 +57,15 @@ rather than reverted. That is why box-sizing and the fieldset label alignment ar
 		list-style: revert;
 	}
 
+	ol {
+		margin-left: revert;
+	}
+
+	ol,
+	ul {
+		padding: revert;
+	}
+
 	li {
 		margin-bottom: revert;
 	}
