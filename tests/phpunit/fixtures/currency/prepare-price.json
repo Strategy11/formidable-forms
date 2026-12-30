@@ -189,6 +189,34 @@
         "expected": "12.50"
     },
     {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": "0.125",
+        "expected": "0.125"
+    },
+    {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": ".125",
+        "expected": ".125"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "0.125",
+        "expected": "0.125"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": ".125",
+        "expected": ".125"
+    },
+    {
         "currency": "ZAR",
         "thousand_separator": " ",
         "decimal_separator": ".",

@@ -185,6 +185,13 @@ class FrmCurrencyHelper {
 			return false;
 		}
 
+		// A thousands group never follows a lone zero or nothing, so "0.125" and ".125" are decimals.
+		$integer_part = substr( $amount, 0, $position );
+
+		if ( '0' === ltrim( $integer_part, '-' ) || ( '' === $integer_part && $present !== $currency['thousand_separator'] ) ) {
+			return $position;
+		}
+
 		// Otherwise a single separator is ambiguous: a 1-2 digit tail reads as a decimal point
 		// ("20.00" on a EUR form, "12.50" on a JPY form, "12,50" on a ZAR form), while a longer
 		// tail reads as thousands grouping ("1.234" on a EUR form is 1234).

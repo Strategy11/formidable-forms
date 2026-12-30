@@ -3131,6 +3131,13 @@ function frmFrontFormJS() {
 			return false;
 		}
 
+		// A thousands group never follows a lone zero or nothing, so "0.125" and ".125" are decimals.
+		const integerPart = price.substring( 0, position );
+
+		if ( /^-?0$/.test( integerPart ) || ( '' === integerPart && present !== currency.thousand_separator ) ) {
+			return position;
+		}
+
 		// Otherwise a 1-2 digit tail reads as a decimal point, a longer tail as thousands grouping.
 		const tailLength = price.length - position - 1;
 
