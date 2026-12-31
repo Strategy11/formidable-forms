@@ -518,6 +518,43 @@ class test_FrmAddonLicense extends FrmUnitTest {
 		$this->assertCount( 0, $this->store_requests, 'Nothing should be checked without a license.' );
 	}
 
+	/**
+	 * Pro checks its own license, so an add-on that uses it sends nothing. Before,
+	 * every add-on the Pro license covers sent its own request in the same page load.
+	 *
+	 * @see FrmAddon::is_license_revoked
+	 * @see FrmAddon::get_license
+	 */
+	public function test_is_license_revoked_skips_license_from_pro() {
+		$this->store_response = self::json_response( array( 'error' => 'revoked' ) );
+		$addon                = $this->get_addon( '', array( 'maybe_get_pro_license' ) );
+		$addon->method( 'maybe_get_pro_license' )->willReturn( 'PRO-LICENSE-KEY' );
+		$addon->license = $addon->get_license();
+
+		$this->run_private_method( array( $addon, 'is_license_revoked' ) );
+
+		$this->assertSame( 'PRO-LICENSE-KEY', $addon->license, 'The add-on should use the Pro license.' );
+		$this->assertCount( 0, $this->store_requests, 'A license from Pro should not be checked by the add-on.' );
+	}
+
+	/**
+	 * An add-on the Pro license stops covering falls back to its own key, and checks it.
+	 *
+	 * @see FrmAddon::is_license_revoked
+	 * @see FrmAddon::get_license
+	 */
+	public function test_is_license_revoked_checks_saved_key_once_pro_license_is_gone() {
+		$addon = $this->get_addon( 'SAVED-LICENSE-KEY', array( 'maybe_get_pro_license' ) );
+		$addon->method( 'maybe_get_pro_license' )->willReturnOnConsecutiveCalls( 'PRO-LICENSE-KEY', false );
+		$addon->get_license();
+		$addon->license = $addon->get_license();
+
+		$this->run_private_method( array( $addon, 'is_license_revoked' ) );
+
+		$this->assertSame( 'SAVED-LICENSE-KEY', $addon->license, 'The add-on should fall back to its saved key.' );
+		$this->assertCount( 1, $this->store_requests, 'A saved add-on key should still be checked.' );
+	}
+
 	public function test_activate_license_valid_saves_license() {
 		$addon = $this->get_addon( '' );
 		$addon->expects( $this->once() )->method( 'set_active' )->with( 'valid' );

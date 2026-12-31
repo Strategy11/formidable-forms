@@ -82,6 +82,15 @@ class FrmAddon {
 	public $license;
 
 	/**
+	 * Whether the license came from Pro rather than a key saved for this add-on.
+	 *
+	 * @since x.x
+	 *
+	 * @var bool
+	 */
+	private $uses_pro_license = false;
+
+	/**
 	 * @var bool
 	 */
 	protected $get_beta = false;
@@ -553,7 +562,8 @@ class FrmAddon {
 	 * @return string
 	 */
 	public function get_license() {
-		$license = $this->maybe_get_pro_license();
+		$license                = $this->maybe_get_pro_license();
+		$this->uses_pro_license = (bool) $license;
 
 		if ( $license ) {
 			return $license;
@@ -1030,6 +1040,11 @@ class FrmAddon {
 
 		if ( $this->get_defined_license() ) {
 			// Don't check if the license is defined in wp-config.php since we can't remove it.
+			return;
+		}
+
+		if ( $this->uses_pro_license ) {
+			// Pro checks its own license, and clearing this add-on would not remove it.
 			return;
 		}
 
