@@ -22,6 +22,8 @@ excludes = [
     "node_modules",
     # Each fixture redefines a Pro or Views class for an isolated compatibility test.
     "tests/phpunit/fixtures/spam-compatibility",
+    # Redefines the Akismet class from stubs.php to stand in for an active Akismet plugin.
+    "tests/phpunit/fixtures/akismet",
 ]
 extensions = ["php"]
 
