@@ -26,6 +26,11 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 		$this->user_id = $this->factory->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $this->user_id );
 		FrmAppHelper::maybe_add_permissions();
+		// maybe_add_permissions() grants the cap via a separate WP_User
+		// instance, which doesn't refresh the cached current user - add it
+		// directly so current_user_can() (used by import_options()'s own
+		// is_admin()/current_user_can() gate) sees it.
+		wp_get_current_user()->add_cap( 'frm_edit_forms' );
 
 		$form = $this->factory->form->create_and_get();
 		$this->assertNotEmpty( $form );
@@ -218,6 +223,227 @@ class test_FrmFieldsAjax extends FrmAjaxUnitTest {
 		$response = $this->trigger_action( 'frm_insert_field' );
 		$this->assertStringContainsString( 'frm_help', $response );
 		$this->assertStringNotContainsString( 'data-tip-key', $response );
+	}
+
+	public function test_import_options_drops_blanks_without_disturbing_other_key() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'checkbox',
+				'field_options' => array( 'other' => '1' ),
+				'options'       => array(
+					array(
+						'label' => 'Existing',
+						'value' => 'existing-value',
+					),
+					'other_2' => 'Other',
+				),
+			)
+		);
+
+		$_POST = array(
+			'action'   => 'frm_import_options',
+			'nonce'    => wp_create_nonce( 'frm_ajax' ),
+			'field_id' => $field->id,
+			'opts'     => "One\n\nTwo",
+			'separate' => 'false',
+		);
+
+		$response = $this->trigger_action( 'frm_import_options' );
+
+		// The merged-back "other_2" option renders via a Pro-only view
+		// (FrmProAppHelper's other-option.php), a no-op with Pro inactive
+		// here, so it never appears as its own row - but if blank-line
+		// filtering reindexed it into a plain integer key, it would leak
+		// through as a normal option labeled "Other" instead. Asserting
+		// its exact absence from a normal render is what proves the
+		// "other_" key survived the filtering intact.
+		preg_match_all( '/\[label\]" value="([^"]*)"/', $response, $matches );
+		// First match is always the hidden "New Option" template row
+		// (FrmFieldsHelper::hidden_field_option()), not a real option.
+		$this->assertSame( array( 'One', 'Two' ), array_slice( $matches[1], 1 ) );
+	}
+
+	public function test_import_options_separate_value_drops_blank_value_but_keeps_blank_label() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'radio',
+				'field_options' => array( 'other' => '1' ),
+				'options'       => array(
+					array(
+						'label' => 'Existing',
+						'value' => 'existing-value',
+					),
+					'other_2' => 'Other',
+				),
+			)
+		);
+
+		$_POST = array(
+			'action'   => 'frm_import_options',
+			'nonce'    => wp_create_nonce( 'frm_ajax' ),
+			'field_id' => $field->id,
+			// "Blank|" (blank value) drops; "|no-label" (blank label, real
+			// value) survives - it's a legitimate option, not a collision.
+			'opts'     => "One|1\nBlank|\n|no-label\nTwo|2",
+			'separate' => 'true',
+		);
+
+		$response = $this->trigger_action( 'frm_import_options' );
+
+		preg_match_all( '/\[label\]" value="([^"]*)"/', $response, $matches );
+		$this->assertSame( array( 'One', '', 'Two' ), array_slice( $matches[1], 1 ) );
+	}
+
+	public function test_import_options_keeps_leading_blank_for_select_with_or_without_placeholder() {
+		foreach ( array( array(), array( 'placeholder' => 'Choose one' ) ) as $field_options ) {
+			$field = $this->factory->field->create_and_get(
+				array(
+					'form_id'       => $this->form_id,
+					'type'          => 'select',
+					'field_options' => $field_options,
+				)
+			);
+
+			$this->assertSame( array( '', 'One', 'Two' ), $this->import_options_labels( $field->id, "\nOne\n\nTwo", 'false' ) );
+		}
+	}
+
+	public function test_import_options_drops_leading_blank_for_multiple_select_and_radio() {
+		$multiple = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'select',
+				'field_options' => array( 'multiple' => '1' ),
+			)
+		);
+		$radio    = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
+			)
+		);
+
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $multiple->id, "\nOne\nTwo", 'false' ) );
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $radio->id, "\nOne\nTwo", 'false' ) );
+	}
+
+	public function test_import_options_keeps_leading_label_only_row_for_separate_value_select() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'select',
+			)
+		);
+
+		$this->assertSame( array( 'Select', 'One', 'Two' ), $this->import_options_labels( $field->id, "Select|\nOne|1\nTwo|2", 'true' ) );
+		$this->assertSame( array( '', 'Yes', 'No' ), $this->import_options_labels( $field->id, "|\nYes|1\nNo|0", 'true' ) );
+		// A blank-value row anywhere but first is the pre-selected collision.
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $field->id, "One|1\nMaybe|\nTwo|2", 'true' ) );
+	}
+
+	public function test_import_options_drops_leading_label_only_row_for_separate_value_radio() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
+			)
+		);
+
+		$this->assertSame( array( 'One', 'Two' ), $this->import_options_labels( $field->id, "Select|\nOne|1\nTwo|2", 'true' ) );
+	}
+
+	public function test_import_options_all_blank_textarea_keeps_saved_options() {
+		$saved = array(
+			array(
+				'label' => 'Alpha',
+				'value' => 'a',
+			),
+			array(
+				'label' => 'Beta',
+				'value' => 'b',
+			),
+		);
+
+		foreach ( array( 'radio', 'checkbox', 'select' ) as $type ) {
+			$field = $this->factory->field->create_and_get(
+				array(
+					'form_id' => $this->form_id,
+					'type'    => $type,
+					'options' => $saved,
+				)
+			);
+
+			foreach ( array( '', "\n", "\n \n" ) as $opts ) {
+				$this->assertSame( array( 'Alpha', 'Beta' ), $this->import_options_labels( $field->id, $opts, 'false' ), $type );
+			}
+
+			// Separate values with no value on any row, including a lone "Select|" first row on a dropdown.
+			foreach ( array( '|', "Select|\nMaybe|", "\n|\n" ) as $opts ) {
+				$this->assertSame( array( 'Alpha', 'Beta' ), $this->import_options_labels( $field->id, $opts, 'true' ), $type );
+			}
+		}
+	}
+
+	public function test_import_options_all_blank_textarea_keeps_saved_options_and_other_option() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id'       => $this->form_id,
+				'type'          => 'checkbox',
+				'field_options' => array( 'other' => '1' ),
+				'options'       => array(
+					array(
+						'label' => 'Existing',
+						'value' => 'existing-value',
+					),
+					'other_1' => 'Other',
+				),
+			)
+		);
+
+		// The "Other" option renders through a Pro-only view, so only "Existing" is listed here, and not twice.
+		$this->assertSame( array( 'Existing' ), $this->import_options_labels( $field->id, "\n", 'false' ) );
+	}
+
+	public function test_import_options_all_blank_textarea_without_saved_options_keeps_one_blank_option() {
+		$field = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $this->form_id,
+				'type'    => 'radio',
+				'options' => array(),
+			)
+		);
+
+		$this->assertSame( array( '' ), $this->import_options_labels( $field->id, "\n \n", 'false' ) );
+	}
+
+	/**
+	 * Runs frm_import_options for a field and returns the rendered option
+	 * labels, dropping the hidden "New Option" template row.
+	 *
+	 * @param int    $field_id
+	 * @param string $opts
+	 * @param string $separate
+	 *
+	 * @return array
+	 */
+	private function import_options_labels( $field_id, $opts, $separate ) {
+		$_POST = array(
+			'action'   => 'frm_import_options',
+			'nonce'    => wp_create_nonce( 'frm_ajax' ),
+			'field_id' => $field_id,
+			'opts'     => $opts,
+			'separate' => $separate,
+		);
+
+		// The AJAX harness appends to the last response across calls.
+		$this->_last_response = '';
+		$response             = $this->trigger_action( 'frm_import_options' );
+
+		preg_match_all( '/\[label\]" value="([^"]*)"/', $response, $matches );
+
+		return array_slice( $matches[1], 1 );
 	}
 
 	/**
