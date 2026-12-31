@@ -203,6 +203,13 @@
         "expected": ".125"
     },
     {
+        "currency": "CZK",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "price": "-.125",
+        "expected": "-.125"
+    },
+    {
         "currency": "JPY",
         "thousand_separator": ",",
         "decimal_separator": "",
@@ -215,6 +222,13 @@
         "decimal_separator": "",
         "price": ".125",
         "expected": ".125"
+    },
+    {
+        "currency": "JPY",
+        "thousand_separator": ",",
+        "decimal_separator": "",
+        "price": "-.125",
+        "expected": "-.125"
     },
     {
         "currency": "ZAR",
@@ -299,5 +313,77 @@
         "decimal_separator": ",",
         "price": "-1.234,5",
         "expected": "-1234.5"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 3,
+        "price": "1.125",
+        "expected": "1.125"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 3,
+        "price": "12.5",
+        "expected": "12.5"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 3,
+        "price": "1.2345",
+        "expected": "12345"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 4,
+        "price": "1.125",
+        "expected": "1.125"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 2,
+        "price": "1.125",
+        "expected": "1125"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": ".",
+        "decimal_separator": ",",
+        "decimals": 3,
+        "price": "1.125",
+        "expected": "1125"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ".",
+        "decimals": 3,
+        "price": "1,125",
+        "expected": "1125"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": " ",
+        "decimal_separator": ",",
+        "decimals": 2,
+        "price": "à5",
+        "expected": "5"
+    },
+    {
+        "currency": "custom",
+        "thousand_separator": "’",
+        "decimal_separator": ".",
+        "decimals": 2,
+        "price": "1’234.50",
+        "expected": "1234.50"
     }
 ]

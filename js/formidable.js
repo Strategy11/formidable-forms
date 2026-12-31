@@ -3132,16 +3132,19 @@ function frmFrontFormJS() {
 		}
 
 		// A thousands group never follows a lone zero or nothing, so "0.125" and ".125" are decimals.
-		const integerPart = price.substring( 0, position );
+		const integerPart = price.substring( 0, position ).replace( /^-+/, '' );
 
-		if ( /^-?0$/.test( integerPart ) || ( '' === integerPart && present !== currency.thousand_separator ) ) {
+		if ( '0' === integerPart || ( '' === integerPart && present !== currency.thousand_separator ) ) {
 			return position;
 		}
 
 		// Otherwise a 1-2 digit tail reads as a decimal point, a longer tail as thousands grouping.
 		const tailLength = price.length - position - 1;
 
-		return 1 === tailLength || 2 === tailLength ? position : false;
+		// A calculated value or a posted Total uses a dot, so with 3 decimals "1.125" is a decimal too.
+		const maxLength = '.' === present && '.' !== currency.thousand_separator ? Math.max( 2, Number( currency.decimals ) || 0 ) : 2;
+
+		return tailLength <= maxLength ? position : false;
 	}
 
 	/**

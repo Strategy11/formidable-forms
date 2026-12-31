@@ -103,7 +103,11 @@ class FrmCurrencyHelper {
 		// (a space or an apostrophe) is part of the number, not a break between two numbers.
 		$extra_separator = in_array( $currency['thousand_separator'], array( '.', ',' ), true ) ? '' : preg_quote( $currency['thousand_separator'], '/' );
 
-		preg_match_all( '/[\-]*[0-9,.' . $extra_separator . ']*\.?\,?[0-9]+/', $price, $matches );
+		// The u flag keeps a multibyte separator (a non-breaking space, a curly apostrophe) in one
+		// piece. It fails on invalid UTF-8, so that text is matched byte by byte instead.
+		$flags = 1 === preg_match( '//u', $price . ' ' . $extra_separator ) ? 'u' : '';
+
+		preg_match_all( '/[\-]*[0-9,.' . $extra_separator . ']*\.?\,?[0-9]+/' . $flags, $price, $matches );
 		$price = $matches[0] ? trim( end( $matches[0] ) ) : 0;
 
 		if ( '' !== $extra_separator ) {
@@ -186,19 +190,21 @@ class FrmCurrencyHelper {
 		}
 
 		// A thousands group never follows a lone zero or nothing, so "0.125" and ".125" are decimals.
-		$integer_part = substr( $amount, 0, $position );
+		$integer_part = ltrim( substr( $amount, 0, $position ), '-' );
 
-		if ( '0' === ltrim( $integer_part, '-' ) || ( '' === $integer_part && $present !== $currency['thousand_separator'] ) ) {
+		if ( '0' === $integer_part || ( '' === $integer_part && $present !== $currency['thousand_separator'] ) ) {
 			return $position;
 		}
 
 		// Otherwise a single separator is ambiguous: a 1-2 digit tail reads as a decimal point
 		// ("20.00" on a EUR form, "12.50" on a JPY form, "12,50" on a ZAR form), while a longer
 		// tail reads as thousands grouping ("1.234" on a EUR form is 1234).
-
 		$tail_length = strlen( $amount ) - $position - 1;
 
-		return in_array( $tail_length, array( 1, 2 ), true ) ? $position : false;
+		// A calculated value or a posted Total uses a dot, so with 3 decimals "1.125" is a decimal too.
+		$max_length = '.' === $present && '.' !== $currency['thousand_separator'] ? max( 2, (int) ( $currency['decimals'] ?? 0 ) ) : 2;
+
+		return $tail_length <= $max_length ? $position : false;
 	}
 
 	/**

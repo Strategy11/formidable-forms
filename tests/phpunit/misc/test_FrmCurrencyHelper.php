@@ -78,7 +78,15 @@ class test_FrmCurrencyHelper extends FrmUnitTest {
 	 */
 	public function test_prepare_price_matches_shared_fixture() {
 		foreach ( self::get_prepare_price_fixture() as $row ) {
-			$currency = FrmCurrencyHelper::get_currency( $row['currency'] );
+			$is_custom = 'custom' === $row['currency'];
+			$currency  = FrmCurrencyHelper::get_currency( $is_custom ? 'USD' : $row['currency'] );
+
+			if ( $is_custom ) {
+				// A format that only custom code (the frm_currencies filter) can set up in Lite.
+				$currency['thousand_separator'] = $row['thousand_separator'];
+				$currency['decimal_separator']  = $row['decimal_separator'];
+				$currency['decimals']           = $row['decimals'];
+			}
 
 			// Keep the fixture honest: its separators must be the real currency configuration.
 			$this->assertSame( $currency['thousand_separator'], $row['thousand_separator'], $row['currency'] . ' thousand separator' );
@@ -114,6 +122,19 @@ class test_FrmCurrencyHelper extends FrmUnitTest {
 
 		// A float from a calculation is read as a plain number.
 		$this->assertSame( '12.5', FrmCurrencyHelper::prepare_price( 12.5, $eur ) );
+	}
+
+	/**
+	 * A multibyte separator is matched as one character, which fails on invalid UTF-8. That text
+	 * must still be parsed instead of reading as 0.
+	 *
+	 * @covers FrmCurrencyHelper::prepare_price
+	 */
+	public function test_prepare_price_reads_invalid_utf8() {
+		$currency                       = FrmCurrencyHelper::get_currency( 'CZK' );
+		$currency['thousand_separator'] = "\u{00A0}";
+
+		$this->assertSame( '12.50', FrmCurrencyHelper::prepare_price( "\xE9 12,50", $currency ) );
 	}
 
 	/**

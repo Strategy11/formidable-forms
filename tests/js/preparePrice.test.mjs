@@ -29,7 +29,8 @@ test( 'preparePrice matches FrmCurrencyHelper::prepare_price for every shared fi
 	for ( const row of fixture ) {
 		const currency = {
 			thousand_separator: row.thousand_separator,
-			decimal_separator: row.decimal_separator
+			decimal_separator: row.decimal_separator,
+			decimals: row.decimals
 		};
 
 		assert.equal(

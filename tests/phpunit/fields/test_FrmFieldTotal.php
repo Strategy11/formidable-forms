@@ -20,6 +20,7 @@ class test_FrmFieldTotal extends FrmUnitTest {
 
 		FrmAppHelper::get_settings()->currency = $this->original_currency;
 		remove_all_filters( 'frm_entries_before_create' );
+		remove_filter( 'frm_currencies', array( $this, 'filter_czk_decimals' ) );
 		parent::tearDown();
 	}
 
@@ -40,6 +41,26 @@ class test_FrmFieldTotal extends FrmUnitTest {
 
 		// JPY has no decimal separator, so validate_total() falls back to '.' and rounds up.
 		$this->assertTotalIsValid( 'JPY', array( '1,500', '12.50' ), '1513' );
+	}
+
+	/**
+	 * The posted total has a dot, so with 3 decimals "1.125" must not be read as 1125.
+	 *
+	 * @covers FrmFieldTotal::validate_total
+	 */
+	public function test_validate_total_accepts_a_three_decimal_total() {
+		add_filter( 'frm_currencies', array( $this, 'filter_czk_decimals' ) );
+		$this->assertTotalIsValid( 'CZK', array( '1,125' ), '1.125' );
+	}
+
+	/**
+	 * @param array $currencies
+	 *
+	 * @return array
+	 */
+	public function filter_czk_decimals( $currencies ) {
+		$currencies['CZK']['decimals'] = 3;
+		return $currencies;
 	}
 
 	/**
