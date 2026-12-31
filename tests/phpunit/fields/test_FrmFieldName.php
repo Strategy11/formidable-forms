@@ -24,7 +24,12 @@ class test_FrmFieldName extends FrmUnitTest {
 		);
 		$html = FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) );
 
-		foreach ( array( 'first' => 'Name First Name', 'last' => 'Name Last Name' ) as $part => $label ) {
+		$labels = array(
+			'first' => 'Name First Name',
+			'last'  => 'Name Last Name',
+		);
+
+		foreach ( $labels as $part => $label ) {
 			$this->assertMatchesRegularExpression( '/_' . $part . '" class="frm_screen_reader frm_hidden">\s*' . $label . '\s*<\/label>/', $html );
 		}
 	}

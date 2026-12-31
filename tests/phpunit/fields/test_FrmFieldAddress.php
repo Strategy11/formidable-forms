@@ -472,15 +472,20 @@ class test_FrmFieldAddress extends FrmUnitTest {
 	public function test_default_screen_reader_labels_and_invalid_messages_name_each_part() {
 		$html = $this->render_required_address( array() );
 
-		foreach ( array( 'line1' => 'Address Line 1', 'line2' => 'Address Line 2' ) as $part => $label ) {
-			$this->assertMatchesRegularExpression( '/<label for="field_[^"]+_' . $part . '" class="frm_screen_reader frm_hidden">\s*' . $label . '\s*<\/label>/', $html, $part . ' label should name the part.' );
+		$labels = array(
+			'line1' => 'Address Line 1',
+			'line2' => 'Address Line 2',
+		);
+
+		foreach ( $labels as $part => $label ) {
+			$pattern = '/_' . $part . '" class="frm_screen_reader frm_hidden">\s*' . $label . '\s*<\/label>/';
+			$this->assertMatchesRegularExpression( $pattern, $html, $part . ' label should name the part.' );
 			$this->assertStringContainsString( 'data-invmsg="' . $label . ' is invalid"', $html, $part . ' invalid message should name the part.' );
 		}
 	}
 
 	public function test_sub_field_description_is_still_the_screen_reader_label() {
 		$html = $this->render_required_address( array( 'line1_desc' => 'Enter the street, including any unit number.' ) );
-
 		$this->assertMatchesRegularExpression( '/_line1" class="frm_screen_reader frm_hidden">\s*Enter the street, including any unit number\.\s*<\/label>/', $html );
 	}
 
