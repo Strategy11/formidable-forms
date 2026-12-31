@@ -30,6 +30,25 @@ class FrmEmailAction extends FrmFormAction {
 	}
 
 	/**
+	 * Creates the email action that a new form gets, in the default Email Style.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $form_id
+	 *
+	 * @return int|WP_Error
+	 */
+	public function create( $form_id ) {
+		$this->form_id = $form_id;
+
+		$action = $this->prepare_new();
+
+		$action->post_content['email_style'] = FrmEmailStylesController::get_default_email_style();
+
+		return $this->save_settings( $action );
+	}
+
+	/**
 	 * @return array
 	 */
 	public function get_defaults() {
