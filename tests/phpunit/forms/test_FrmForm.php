@@ -50,6 +50,39 @@ class test_FrmForm extends FrmUnitTest {
 		$this->assertSame( $before->field_options, $after->field_options );
 	}
 
+	/**
+	 * @covers FrmForm::update_fields
+	 */
+	public function test_builder_save_keeps_backslashes_in_field_options() {
+		$form_id = $this->factory->form->create();
+		$field   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'radio',
+			)
+		);
+		$label   = 'a' . str_repeat( '\\', 4 ) . 'b';
+		$values  = array(
+			'item_meta'     => array( $field->id => '' ),
+			'field_options' => array(
+				'options_' . $field->id => array(
+					1 => array(
+						'label' => $label,
+						'value' => $label,
+					),
+				),
+			),
+		);
+
+		FrmForm::update_fields( $form_id, $values );
+		$this->assertSame( $label, FrmField::getOne( $field->id )->options[1]['label'] );
+		$this->assertSame( $label, FrmField::getOne( $field->id )->options[1]['value'] );
+
+		// A save that doesn't post the options re-saves the stored ones.
+		FrmForm::update_fields( $form_id, array( 'item_meta' => array( $field->id => '' ) ) );
+		$this->assertSame( $label, FrmField::getOne( $field->id )->options[1]['label'] );
+	}
+
 	public function test_settings_save_only_updates_fields_with_changed_custom_html() {
 		$this->set_current_user_to_1();
 
@@ -158,6 +191,55 @@ class test_FrmForm extends FrmUnitTest {
 		$original_actions = FrmFormAction::get_action_for_form( $form->id );
 		$new_actions      = FrmFormAction::get_action_for_form( $id );
 		$this->assertCount( count( $original_actions ), $new_actions );
+	}
+
+	/**
+	 * @covers FrmField::duplicate
+	 * @covers FrmFieldsHelper::fill_field
+	 */
+	public function test_duplicate_keeps_backslashes_in_field_options() {
+		$form_id = $this->factory->form->create();
+		$field   = $this->factory->field->create_and_get(
+			array(
+				'form_id' => $form_id,
+				'type'    => 'radio',
+			)
+		);
+		$options = array(
+			1 => array(
+				'label' => 'a' . str_repeat( '\\', 4 ) . 'b',
+				'value' => 'a\\b',
+			),
+			2 => array(
+				'label' => 'C:\\temp\\new',
+				'value' => 'C:\\temp\\new',
+			),
+		);
+
+		FrmForm::update_fields(
+			$form_id,
+			array(
+				'item_meta'     => array( $field->id => '' ),
+				'field_options' => array( 'options_' . $field->id => $options ),
+			)
+		);
+		$this->assertSame( $options, FrmField::getOne( $field->id )->options );
+
+		$new_form_id = FrmForm::duplicate( $form_id );
+		$copy_id     = FrmDb::get_var(
+			'frm_fields',
+			array(
+				'form_id' => $new_form_id,
+				'type'    => 'radio',
+			)
+		);
+
+		$this->assertNotEmpty( $copy_id );
+		$this->assertSame( $options, FrmField::getOne( $copy_id )->options );
+
+		// A single field copied in the builder goes through the same path.
+		$single = FrmField::duplicate_single_field( $field->id, $form_id );
+		$this->assertSame( $options, FrmField::getOne( $single['field_id'] )->options );
 	}
 
 	protected function _check_if_child_fields_duplicate( $old_child_forms, $new_child_forms ) {
