@@ -53,7 +53,7 @@ $inputs_attrs = $this->get_inputs_container_attrs();
 				data-sub-field-name="<?php echo esc_attr( $name ); ?>"
 			>
 				<label for="<?php echo esc_attr( $html_id . '_' . $name ); ?>" class="frm_screen_reader frm_hidden">
-					<?php echo esc_html( $sub_field_desc ? $sub_field_desc : $field_label ); ?>
+					<?php echo esc_html( $sub_field_desc ? $sub_field_desc : $this->get_sub_field_label( $name ) ); ?>
 				</label>
 
 				<?php
