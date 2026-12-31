@@ -132,12 +132,11 @@ class FrmGatedToken {
 	/**
 	 * Validate this token against a specific content item.
 	 *
-	 * Returns false immediately if the token is expired (and clears its cache).
+	 * Returns false immediately if the token is expired.
 	 * When $item->id is empty the item check is skipped — used by types (e.g.
 	 * frm_pdf) that are identified by shortcode rather than a fixed item ID.
-	 * Successful item lookups are cached in a transient to avoid re-fetching
-	 * action settings on subsequent requests. Only the structural item check is
-	 * cached — the `frm_gated_content_is_valid` filter still fires every time.
+	 * The action must be turned on and still list the item. The
+	 * `frm_gated_content_is_valid` filter has the final say.
 	 *
 	 * @param FrmGatedItem $item Content item (type slug + ID).
 	 *
@@ -148,7 +147,7 @@ class FrmGatedToken {
 			return false;
 		}
 
-		$is_valid = FrmGatedTokenHelper::action_contains_item( $this->action_id, $item, $this->expired_at );
+		$is_valid = FrmGatedTokenHelper::action_contains_item( $this->action_id, $item );
 
 		/**
 		 * Filters whether a resolved token grants access to a content item.

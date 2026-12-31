@@ -139,8 +139,8 @@ class FrmHooksController {
 		add_action( 'pre_get_posts', 'FrmGatedContentController::maybe_include_private_posts' );
 		// 'wp' fires after WP::query_posts() so get_queried_object_id() is available.
 		add_action( 'wp', 'FrmGatedContentController::maybe_unlock_post' );
-		add_action( 'save_post_frm_form_actions', 'FrmGatedContentController::on_action_updated', 10, 3 );
 		add_action( 'before_delete_post', 'FrmGatedContentController::on_action_deleted', 10, 2 );
+		add_action( 'frm_after_destroy_entry', 'FrmGatedContentController::on_entry_deleted', 10, 2 );
 		add_shortcode( 'frm_gated_content', 'FrmGatedContentShortcodeController::shortcode' );
 		add_filter( 'frm_helper_shortcodes', 'FrmGatedContentController::add_shortcode_helper', 10, 3 );
 
