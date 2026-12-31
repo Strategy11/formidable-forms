@@ -146,7 +146,8 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * @return string
 	 */
 	public function front_field_input( $args, $shortcode_atts ) {
-		if ( ! self::should_show_captcha() ) {
+		// should_validate() skips wp-admin, so a widget there would only block the submit.
+		if ( FrmAppHelper::is_admin() || ! self::should_show_captcha() ) {
 			return '';
 		}
 
@@ -200,6 +201,11 @@ class FrmFieldCaptcha extends FrmFieldType {
 	 * @return void
 	 */
 	protected function load_field_scripts( $args ) {
+		// Pro's upload CAPTCHA calls this for a file field, and still needs the script in wp-admin.
+		if ( FrmAppHelper::is_admin() && 'file' !== $this->get_field_column( 'type' ) ) {
+			return;
+		}
+
 		wp_register_script( 'captcha-api', $this->api_url(), array( 'formidable' ), '3', true );
 		wp_enqueue_script( 'captcha-api' );
 	}
