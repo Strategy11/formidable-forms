@@ -132,6 +132,7 @@ class FrmAppHelper {
 			$page = 'https://formidableforms.com/lite-upgrade/';
 		}
 
+		$page = self::maybe_localize_site_url( $page );
 		$args = is_array( $args ) ? self::adjust_legacy_utm_args( $args ) : array( 'campaign' => $args );
 
 		$query_args = array(
@@ -163,6 +164,73 @@ class FrmAppHelper {
 		}
 
 		return self::make_affiliate_url( $link );
+	}
+
+	/**
+	 * Point a formidableforms.com link at the translated page for the admin's language, when one exists.
+	 *
+	 * @since x.x
+	 *
+	 * @param string $url A formidableforms.com URL, with or without a query string and anchor.
+	 *
+	 * @return string
+	 */
+	private static function maybe_localize_site_url( $url ) {
+		if ( ! is_string( $url ) || ! preg_match( '#^(https?://(?:www\.)?formidableforms\.com/)([^?\#]*)(.*)$#', $url, $parts ) ) {
+			return $url;
+		}
+
+		$locale = determine_locale();
+
+		/**
+		 * Lists the formidableforms.com pages that are translated, so links in the plugin can point at them.
+		 *
+		 * Each key is a WordPress locale (pt_BR) or a language code (de) that covers every locale of that language.
+		 * A locale key is used before its language key.
+		 * Each value has the base URL of the translated site, which must be on formidableforms.com, and the English
+		 * page paths that are translated there. The translated page must keep the English path after the base URL,
+		 * for example https://formidableforms.com/de/pricing/. The home page is never changed.
+		 * Example: array( 'de' => array( 'url' => 'https://formidableforms.com/de/', 'pages' => array( 'lite-upgrade', 'pricing' ) ) )
+		 * This runs once for every link the plugin builds, so callbacks should not read options or remote data.
+		 *
+		 * @since x.x
+		 *
+		 * @param array<string, array{url: string, pages: string[]}> $sites  Translated pages, keyed by locale or language code.
+		 * @param string                                             $locale The locale the links are made for.
+		 */
+		$sites = apply_filters( 'frm_localized_site_pages', array(), $locale );
+
+		if ( ! is_array( $sites ) ) {
+			return $url;
+		}
+
+		$language = explode( '_', $locale )[0];
+		$site     = isset( $sites[ $locale ] ) && is_array( $sites[ $locale ] ) ? $sites[ $locale ] : ( $sites[ $language ] ?? null );
+
+		if ( ! is_array( $site ) || empty( $site['url'] ) || ! is_string( $site['url'] ) || empty( $site['pages'] ) || ! is_array( $site['pages'] ) ) {
+			return $url;
+		}
+
+		$base = trim( $site['url'] );
+
+		if ( ! preg_match( '#^https://(?:www\.)?formidableforms\.com/#', $base ) ) {
+			return $url;
+		}
+
+		$path  = trim( $parts[2], '/' );
+		$pages = array();
+
+		foreach ( $site['pages'] as $page ) {
+			if ( is_string( $page ) ) {
+				$pages[] = trim( $page, '/' );
+			}
+		}
+
+		if ( '' === $path || ! in_array( $path, $pages, true ) ) {
+			return $url;
+		}
+
+		return trailingslashit( $base ) . ltrim( $parts[2], '/' ) . $parts[3];
 	}
 
 	/**
@@ -244,6 +312,7 @@ class FrmAppHelper {
 	 * @return string
 	 */
 	public static function maybe_add_missing_utm( $cta_link, $utm ) {
+		$cta_link   = self::maybe_localize_site_url( $cta_link );
 		$utm        = self::adjust_legacy_utm_args( $utm );
 		$query_args = array();
 
