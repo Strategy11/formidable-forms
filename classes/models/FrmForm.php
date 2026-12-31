@@ -703,8 +703,8 @@ class FrmForm {
 	}
 
 	/**
-	 * @param array|int $id
-	 * @param string    $status
+	 * @param array|int|string $id     Form ID or key, or an array of them.
+	 * @param string           $status
 	 *
 	 * @return bool|int
 	 */
@@ -720,6 +720,21 @@ class FrmForm {
 		}
 
 		global $wpdb;
+
+		// A key used as an ID is read as 0, which matches every top-level form.
+		$ids = array();
+
+		foreach ( (array) $id as $form_id ) {
+			$ids[] = is_numeric( $form_id ) ? (int) $form_id : (int) FrmDb::get_var( 'frm_forms', array( 'form_key' => $form_id ) );
+		}
+
+		$ids = array_filter( $ids );
+
+		if ( ! $ids ) {
+			return false;
+		}
+
+		$id = is_array( $id ) ? $ids : reset( $ids );
 
 		if ( is_array( $id ) ) {
 			$where = array(
@@ -763,6 +778,7 @@ class FrmForm {
 			return false;
 		}
 
+		$id                    = (int) $form->id;
 		$options               = $form->options;
 		$options['trash_time'] = time();
 
@@ -778,22 +794,46 @@ class FrmForm {
 			)
 		);
 
-		$wpdb->update(
-			$wpdb->prefix . 'frm_forms',
-			array(
-				'status'  => 'trash',
-				'options' => serialize( $options ),
-			),
-			array(
-				'parent_form_id' => $id,
-			)
-		);
+		self::trash_child_forms( $id, $options['trash_time'] );
 
 		if ( $query_results ) {
 			self::clear_form_cache();
 		}
 
 		return $query_results;
+	}
+
+	/**
+	 * Trash the child forms of a form. Each one keeps its own options, and needs
+	 * its own trash_time so scheduled_delete() does not treat it as expired.
+	 *
+	 * @since x.x
+	 *
+	 * @param int $parent_id  Parent form ID.
+	 * @param int $trash_time Time the parent was trashed.
+	 *
+	 * @return void
+	 */
+	private static function trash_child_forms( $parent_id, $trash_time ) {
+		global $wpdb;
+
+		$children = FrmDb::get_results( 'frm_forms', array( 'parent_form_id' => $parent_id ), 'id, options' );
+
+		foreach ( $children as $child ) {
+			FrmAppHelper::unserialize_or_decode( $child->options );
+
+			$options               = (array) $child->options;
+			$options['trash_time'] = $trash_time;
+
+			$wpdb->update(
+				$wpdb->prefix . 'frm_forms',
+				array(
+					'status'  => 'trash',
+					'options' => serialize( $options ),
+				),
+				array( 'id' => $child->id )
+			);
+		}
 	}
 
 	/**
