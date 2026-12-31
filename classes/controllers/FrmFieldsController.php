@@ -1186,7 +1186,12 @@ class FrmFieldsController {
 		}
 
 		if ( ! FrmField::is_option_empty( $field, 'invalid' ) && ! empty( $field_validation_messages_status['data-invmsg'] ) ) {
-			$invalid_message         = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
+			if ( empty( $field['subfield_label'] ) ) {
+				$invalid_message = FrmFieldsHelper::get_error_msg( $field, 'invalid' );
+			} else {
+				$invalid_message = FrmFieldsHelper::get_error_msg_for_name( $field, 'invalid', $field['subfield_label'] );
+			}
+
 			$add_html['data-invmsg'] = 'data-invmsg="' . esc_attr( $invalid_message ) . '"';
 		}
 

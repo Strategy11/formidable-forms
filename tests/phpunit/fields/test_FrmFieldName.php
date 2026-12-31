@@ -7,6 +7,29 @@
 class test_FrmFieldName extends FrmUnitTest {
 
 	/**
+	 * A sub field with a cleared description is labelled by its own name, not the whole field's.
+	 */
+	public function test_screen_reader_labels_without_descriptions_name_each_part() {
+		$form_id = $this->factory->form->create();
+		$this->factory->field->create(
+			array(
+				'type'          => 'name',
+				'form_id'       => $form_id,
+				'name'          => 'Name',
+				'field_options' => array(
+					'first_desc' => '',
+					'last_desc'  => '',
+				),
+			)
+		);
+		$html = FrmFormsController::get_form_shortcode( array( 'id' => $form_id ) );
+
+		foreach ( array( 'first' => 'Name First Name', 'last' => 'Name Last Name' ) as $part => $label ) {
+			$this->assertMatchesRegularExpression( '/_' . $part . '" class="frm_screen_reader frm_hidden">\s*' . $label . '\s*<\/label>/', $html );
+		}
+	}
+
+	/**
 	 * Rendered compound inputs keep their descriptions and reference only their own errors.
 	 */
 	public function test_sub_field_error_descriptions() {

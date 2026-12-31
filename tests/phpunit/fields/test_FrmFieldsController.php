@@ -458,6 +458,13 @@ class test_FrmFieldsController extends FrmUnitTest {
 		$this->run_private_method( array( 'FrmFieldsController', 'add_validation_messages' ), array( $field, &$add_html ) );
 		$this->assertArrayHasKey( 'data-reqmsg', $add_html );
 
+		$field['subfield_label'] = 'Address Line 1';
+		$field['invalid']        = '[field_name] is invalid';
+		$add_html                = array();
+		$this->run_private_method( array( 'FrmFieldsController', 'add_validation_messages' ), array( $field, &$add_html ) );
+		$this->assertSame( 'data-invmsg="Address Line 1 is invalid"', $add_html['data-invmsg'] );
+		unset( $field['subfield_label'] );
+
 		$field['type'] = 'hidden';
 		$add_html      = array();
 		$this->run_private_method( array( 'FrmFieldsController', 'add_validation_messages' ), array( $field, &$add_html ) );
