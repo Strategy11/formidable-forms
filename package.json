@@ -65,7 +65,7 @@
 		"eslint-plugin-sonarjs": "^4.2.1",
 		"eslint-plugin-unicorn": "^63.0.0",
 		"globals": "^15.14.0",
-		"html-validate": "^8.20.0",
+		"html-validate": "^11.30.0",
 		"jquery": "3.7.1",
 		"jquery-ui": "1.14.2",
 		"jsdom": "^26.1.0",
