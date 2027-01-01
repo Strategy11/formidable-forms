@@ -652,7 +652,7 @@ class FrmStyle {
 
 		if ( ! $style_ids ) {
 			global $wpdb;
-			$query     = $wpdb->prepare( 'SELECT ID FROM ' . $wpdb->posts . ' WHERE post_type=%s AND post_status=%s ORDER BY post_title ASC LIMIT 99', FrmStylesController::$post_type, 'publish' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
+			$query     = $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type=%s AND post_status=%s ORDER BY post_title ASC LIMIT 99', $wpdb->posts, FrmStylesController::$post_type, 'publish' ); // phpcs:ignore SlevomatCodingStandard.Files.LineLength.LineTooLong
 			$style_ids = FrmDb::check_cache( 'frm_backup_style_ids', 'frm_styles', $query, 'get_col' );
 
 			if ( ! $style_ids ) {
