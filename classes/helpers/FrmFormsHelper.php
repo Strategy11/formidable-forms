@@ -1302,6 +1302,16 @@ BEFORE_HTML;
 	}
 
 	/**
+	 * Get the entry key used by form and field shortcodes.
+	 *
+	 * @return string
+	 */
+	public static function get_entry_key_from_query() {
+		$entry_key = FrmAppHelper::simple_get( 'entry', 'sanitize_title' );
+		return is_string( $entry_key ) ? $entry_key : '';
+	}
+
+	/**
 	 * Hide the screen reader only form legend from assistive technology.
 	 *
 	 * The form wide fieldset has role="none", so the legend no longer names a group.
@@ -1366,7 +1376,7 @@ BEFORE_HTML;
 			} elseif ( $code === 'form_description' ) {
 				$replace_with = FrmAppHelper::use_wpautop( $form->description );
 			} elseif ( $code === 'entry_key' && ! empty( $_GET ) && isset( $_GET['entry'] ) ) {
-				$replace_with = FrmAppHelper::simple_get( 'entry', 'sanitize_title' );
+				$replace_with = self::get_entry_key_from_query();
 			} else {
 				$replace_with = '';
 			}

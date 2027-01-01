@@ -528,7 +528,7 @@ class FrmStylesController {
 			return;
 		}
 
-		$form_id = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id = FrmAppHelper::get_posted_form_id();
 
 		if ( ! $form_id ) {
 			wp_die( esc_html__( 'No form specified', 'formidable' ), esc_html__( 'No form specified', 'formidable' ), 400 );

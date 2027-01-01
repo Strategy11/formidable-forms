@@ -46,6 +46,21 @@ class test_FrmEntriesAJAXSubmitController extends FrmUnitTest {
 			$this->markTestSkipped( 'Pro classes are not available.' );
 		}
 
+		$this->assert_ajax_create_rejected();
+	}
+
+	public function test_ajax_create_rejects_array_form_id() {
+		$previous_post    = $_POST;
+		$_POST['form_id'] = array( '123' );
+
+		try {
+			$this->assert_ajax_create_rejected();
+		} finally {
+			$_POST = $previous_post;
+		}
+	}
+
+	private function assert_ajax_create_rejected() {
 		add_filter( 'frm_pro_installed', '__return_false' );
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		add_filter( 'wp_die_ajax_handler', array( $this, 'get_wp_die_handler' ) );

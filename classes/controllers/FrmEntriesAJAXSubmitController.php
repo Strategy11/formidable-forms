@@ -41,7 +41,7 @@ class FrmEntriesAJAXSubmitController {
 			'pass'    => false,
 		);
 
-		$form_id = FrmAppHelper::get_post_param( 'form_id', 0, 'absint' );
+		$form_id = FrmAppHelper::get_posted_form_id();
 
 		if ( ! $form_id ) {
 			echo json_encode( $response );

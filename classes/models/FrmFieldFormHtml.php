@@ -591,7 +591,7 @@ class FrmFieldFormHtml {
 	 * @return void
 	 */
 	private function replace_entry_key() {
-		$entry_key  = FrmAppHelper::simple_get( 'entry', 'sanitize_title' );
+		$entry_key  = FrmFormsHelper::get_entry_key_from_query();
 		$this->html = str_replace( '[entry_key]', $entry_key, $this->html );
 	}
 
