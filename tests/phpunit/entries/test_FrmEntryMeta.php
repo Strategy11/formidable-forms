@@ -509,6 +509,135 @@ class test_FrmEntryMeta extends FrmUnitTest {
 		$this->assertNull( FrmEntryMeta::get_entry_meta_by_field( $entry_id, $field_id ) );
 	}
 
+	public function test_delete_entry_meta_with_field_key() {
+		list( $entry_id, $field_id, $field_key ) = $this->create_entry_with_note();
+
+		$this->assertSame( 1, FrmEntryMeta::delete_entry_meta( $entry_id, $field_key ) );
+		$this->assertSame( array( '0' => 'A note' ), $this->get_stored_metas( $entry_id ) );
+	}
+
+	public function test_update_entry_meta_with_field_key() {
+		list( $entry_id, $field_id, $field_key ) = $this->create_entry_with_note();
+
+		$this->assertSame( 1, FrmEntryMeta::update_entry_meta( $entry_id, $field_key, '', 'green' ) );
+		$this->assertSame(
+			array(
+				0         => 'A note',
+				$field_id => 'green',
+			),
+			$this->get_stored_metas( $entry_id )
+		);
+	}
+
+	/**
+	 * A key that starts with a field ID must not be cast to that ID.
+	 */
+	public function test_change_entry_meta_with_unknown_field_key() {
+		list( $entry_id, $field_id ) = $this->create_entry_with_note();
+
+		$metas   = $this->get_stored_metas( $entry_id );
+		$changes = did_action( 'frm_before_entry_meta_change' );
+
+		$this->assertFalse( FrmEntryMeta::delete_entry_meta( $entry_id, $field_id . 'abc' ) );
+		$this->assertFalse( FrmEntryMeta::update_entry_meta( $entry_id, $field_id . 'abc', '', 'green' ) );
+		$this->assertSame( $metas, $this->get_stored_metas( $entry_id ) );
+		$this->assertSame( $changes, did_action( 'frm_before_entry_meta_change' ) );
+	}
+
+	public function test_change_entry_meta_with_look_alike_field_keys() {
+		$form_id  = $this->factory->form->create();
+		$other_id = (int) $this->factory->field->create(
+			array(
+				'form_id'   => $form_id,
+				'field_key' => 'my-field',
+			)
+		);
+		$field_id = (int) $this->factory->field->create(
+			array(
+				'form_id'   => $form_id,
+				'field_key' => 'my--field',
+			)
+		);
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+
+		FrmEntryMeta::delete_entry_meta( $entry_id, $other_id );
+		FrmEntryMeta::delete_entry_meta( $entry_id, $field_id );
+		FrmEntryMeta::add_entry_meta( $entry_id, 'my-field', '', 'first' );
+		FrmEntryMeta::add_entry_meta( $entry_id, 'my--field', '', 'second' );
+		FrmEntryMeta::update_entry_meta( $entry_id, 'my--field', '', 'new' );
+
+		$this->assertSame(
+			array(
+				$other_id => 'first',
+				$field_id => 'new',
+			),
+			$this->get_stored_metas( $entry_id )
+		);
+
+		$this->assertSame( 1, FrmEntryMeta::delete_entry_meta( $entry_id, 'my--field' ) );
+		$this->assertSame( array( $other_id => 'first' ), $this->get_stored_metas( $entry_id ) );
+		$this->assertSame( 0, FrmEntryMeta::add_entry_meta( $entry_id, 'no-such-key', '', 'lost' ) );
+		$this->assertSame( array( $other_id => 'first' ), $this->get_stored_metas( $entry_id ) );
+	}
+
+	public function test_delete_entry_meta_with_field_id_zero() {
+		list( $entry_id, $field_id ) = $this->create_entry_with_note();
+
+		$this->assertSame( 1, FrmEntryMeta::delete_entry_meta( $entry_id, 0 ) );
+		$this->assertSame( array( $field_id => 'blue' ), $this->get_stored_metas( $entry_id ) );
+	}
+
+	public function test_delete_entry_meta_clears_the_cached_entry() {
+		list( $entry_id, $field_id ) = $this->create_entry_with_note();
+
+		$this->assertSame( 'blue', FrmEntry::getOne( $entry_id, true )->metas[ $field_id ] );
+
+		FrmEntryMeta::delete_entry_meta( $entry_id, $field_id );
+
+		$this->assertArrayNotHasKey( $field_id, FrmEntry::getOne( $entry_id, true )->metas );
+	}
+
+	public function test_update_entry_metas_clears_the_cached_entry_when_dropping_a_field() {
+		list( $entry_id, $field_id ) = $this->create_entry_with_note();
+
+		$cached = FrmEntry::getOne( $entry_id, true );
+		$this->assertSame( 'blue', $cached->metas[ $field_id ] );
+
+		FrmEntryMeta::update_entry_metas( $entry_id, array() );
+
+		$this->assertArrayNotHasKey( $field_id, FrmEntry::getOne( $entry_id, true )->metas );
+	}
+
+	/**
+	 * Create an entry with one field value and one field-0 row, like an entry comment.
+	 *
+	 * @return array The entry ID, field ID and field key.
+	 */
+	private function create_entry_with_note() {
+		$form_id  = $this->factory->form->create();
+		$field    = $this->factory->field->create_and_get( array( 'form_id' => $form_id ) );
+		$entry_id = $this->factory->entry->create( array( 'form_id' => $form_id ) );
+
+		FrmEntryMeta::delete_entry_meta( $entry_id, $field->id );
+		FrmEntryMeta::add_entry_meta( $entry_id, $field->id, '', 'blue' );
+		FrmEntryMeta::add_entry_meta( $entry_id, 0, '', 'A note' );
+
+		return array( $entry_id, (int) $field->id, $field->field_key );
+	}
+
+	/**
+	 * @param int $entry_id
+	 *
+	 * @return array Stored values indexed by field ID, read without the cache.
+	 */
+	private function get_stored_metas( $entry_id ) {
+		global $wpdb;
+
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT field_id, meta_value FROM %i WHERE item_id = %d ORDER BY field_id', $wpdb->prefix . 'frm_item_metas', $entry_id ) );
+
+		return wp_list_pluck( $rows, 'meta_value', 'field_id' );
+	}
+
 	public function test_get_entry_metas_for_field() {
 		$form     = $this->factory->form->create_and_get();
 		$field_id = $this->factory->field->create(

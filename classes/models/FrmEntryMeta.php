@@ -50,6 +50,12 @@ class FrmEntryMeta {
 			return 0;
 		}
 
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
+			return 0;
+		}
+
 		$new_values = array(
 			'meta_value' => is_array( $meta_value ) ? serialize( array_filter( $meta_value, 'FrmAppHelper::is_not_empty_value' ) ) : trim( $meta_value ),
 			'item_id'    => $entry_id,
@@ -96,7 +102,7 @@ class FrmEntryMeta {
 	 * @since 6.35 Added the $field parameter.
 	 *
 	 * @param int           $entry_id
-	 * @param int           $field_id
+	 * @param int|string    $field_id   Field ID or key.
 	 * @param string        $meta_key   Deprecated.
 	 * @param array|string  $meta_value
 	 * @param stdClass|null $field      The field $field_id belongs to, when the caller already has
@@ -106,6 +112,12 @@ class FrmEntryMeta {
 	 */
 	public static function update_entry_meta( $entry_id, $field_id, $meta_key, $meta_value, $field = null ) {
 		if ( ! $field_id ) {
+			return false;
+		}
+
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
 			return false;
 		}
 
@@ -326,6 +338,7 @@ class FrmEntryMeta {
 		// Delete any leftovers
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . $wpdb->prefix . 'frm_item_metas ' . $where['where'], $where['values'] ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, SlevomatCodingStandard.Files.LineLength.LineTooLong
 		self::clear_cache();
+		wp_cache_delete( $entry_id, 'frm_entry' );
 
 		foreach ( $field_ids_to_remove as $field_id ) {
 			do_action( 'frm_after_entry_meta_change', $entry_id, $field_id );
@@ -391,14 +404,22 @@ class FrmEntryMeta {
 	}
 
 	/**
-	 * @param int $entry_id
-	 * @param int $field_id
+	 * @param int        $entry_id
+	 * @param int|string $field_id Field ID or key.
 	 *
 	 * @return false|int
 	 */
 	public static function delete_entry_meta( $entry_id, $field_id ) {
 		global $wpdb;
+
+		$field_id = self::get_field_id_for_change( $field_id );
+
+		if ( false === $field_id ) {
+			return false;
+		}
+
 		self::clear_cache();
+		wp_cache_delete( $entry_id, 'frm_entry' );
 
 		self::before_meta_change( $entry_id, $field_id );
 		$result = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE field_id = %d AND item_id = %d', $wpdb->prefix . 'frm_item_metas', $field_id, $entry_id ) );
@@ -410,6 +431,26 @@ class FrmEntryMeta {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Get the field ID for a meta change. A key used as an ID is cast to another field's ID.
+	 *
+	 * @since x.x
+	 *
+	 * @param int|string $field_id Field ID or key.
+	 *
+	 * @return false|int|string False when no field has the key.
+	 */
+	private static function get_field_id_for_change( $field_id ) {
+		if ( is_numeric( $field_id ) ) {
+			return $field_id;
+		}
+
+		// getOne() matches the saved key as is. get_id_by_key() would sanitize it first.
+		$field = FrmField::getOne( $field_id );
+
+		return $field ? $field->id : false;
 	}
 
 	/**
