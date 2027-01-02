@@ -63,6 +63,7 @@ class FrmHooksController {
 		add_action( 'init', 'FrmAppController::load_lang', 0 );
 
 		add_action( 'rest_api_init', 'FrmAppController::create_rest_routes', 0 );
+		add_action( FrmWhatsNew::CRON_HOOK, 'FrmWhatsNew::fetch' );
 		add_filter( 'widget_text', 'do_shortcode' );
 
 		add_action( 'frm_enqueue_form_scripts', 'FrmAltchaController::maybe_enqueue_for_form' );
@@ -262,6 +263,7 @@ class FrmHooksController {
 		add_action( 'frm_email_styles_extra_settings', 'FrmEmailStylesController::show_upsell_settings' );
 
 		add_action( 'admin_init', 'FrmWelcomeTourController::admin_init' );
+		add_action( 'admin_init', 'FrmHelpLauncherController::admin_init' );
 
 		FrmDashboardController::load_admin_hooks();
 		FrmTransLiteHooksController::load_admin_hooks();
@@ -378,6 +380,7 @@ class FrmHooksController {
 		// Welcome Tour.
 		add_action( 'wp_ajax_frm_mark_checklist_step_as_completed', 'FrmWelcomeTourController::ajax_mark_checklist_step_as_completed' );
 		add_action( 'wp_ajax_frm_dismiss_welcome_tour', 'FrmWelcomeTourController::ajax_dismiss_welcome_tour' );
+		add_action( 'wp_ajax_frm_whats_new_seen', 'FrmHelpLauncherController::ajax_whats_new_seen' );
 	}
 
 	/**

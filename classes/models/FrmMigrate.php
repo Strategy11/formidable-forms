@@ -482,6 +482,8 @@ class FrmMigrate {
 		delete_option( FrmEmailSummaryHelper::$option_name );
 		delete_option( FrmAltchaChallengeHelper::SECRET_OPTION );
 		delete_option( FrmAltchaHelper::SETTINGS_OPTION );
+		delete_option( FrmWhatsNew::CACHE_OPTION );
+		delete_option( FrmHelpLauncherController::VERSION_OPTION );
 
 		// Delete roles.
 		$frm_roles = FrmAppHelper::frm_capabilities();
