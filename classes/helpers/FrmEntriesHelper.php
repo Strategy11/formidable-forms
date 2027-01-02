@@ -210,6 +210,11 @@ class FrmEntriesHelper {
 			$this_atts = array_merge( $atts, $add_atts, array( 'esc_shortcodes' => $escape ) );
 			$default   = FrmEntriesController::show_entry_shortcode( $this_atts );
 
+			// The array format returns an array, which can't go in a message as it is.
+			if ( is_array( $default ) ) {
+				$default = wp_json_encode( $default );
+			}
+
 			// Add the default message.
 			$message = str_replace( $shortcodes[0][ $short_key ], $default, $message );
 		}
