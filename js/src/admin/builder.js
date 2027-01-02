@@ -68,6 +68,7 @@ function createBuilder( shared ) {
 	builder.conditionalLogic = require( './builder/conditionalLogic' )( shared, builder );
 	builder.fieldPreview = require( './builder/fieldPreview' )( shared, builder );
 	builder.fieldEditor = require( './builder/fieldEditor' )( shared, builder );
+	builder.fieldMove = require( './builder/fieldMove' )( shared, builder );
 
 	if ( builder.state.thisFormId && builder.state.browserPreviewFieldIds.length ) {
 		queueFieldSettings( {
@@ -179,6 +180,9 @@ function createBuilder( shared ) {
 
 			jQuery( document.getElementById( 'frm-insert-fields' ) ).on( 'click', '.frm_add_field', builder.fieldActions.addFieldClick );
 			$newFields.on( 'click', '.frm_clone_field', builder.fieldActions.duplicateField );
+			$newFields.on( 'click', '.frm-move', builder.fieldMove.clickMoveIcon );
+			$newFields.on( 'click', '.frm_move_up_field, .frm_move_down_field, .frm_move_to_field', builder.fieldMove.clickMenuItem );
+			jQuery( document ).on( 'click', '.frm_move_up_field_group, .frm_move_down_field_group, .frm_move_to_field_group', builder.fieldMove.clickMenuItem );
 			$builderForm.on( 'blur', 'input[id^="frm_calc"]', builder.fieldOptions.checkCalculationCreatedByUser );
 			$builderForm.on( 'change', 'input.frm_format_opt, input.frm_max_length_opt', builder.fieldOptions.toggleInvalidMsg );
 			$builderForm.on( 'change click', '[data-changeme]', builder.fieldOptions.liveChanges );

@@ -35,6 +35,35 @@ const getFieldText = field => {
 };
 
 /**
+ * Name a field in the builder the way the outline lists it.
+ *
+ * @since x.x
+ * @param {HTMLElement} field The field's list item.
+ * @return {{heading: string, text: string, label: string}} The heading, the name, and the label to show.
+ */
+export function describeFieldName( field ) {
+	if ( field.classList.contains( 'frm_field_load_failed' ) ) {
+		// The placeholder never got a name, so keep the field listed under its ID.
+		const label = sprintf(
+			/* translators: %s: Field ID. */
+			__( 'Unable to load field (%s)', 'formidable' ),
+			field.dataset.fid
+		);
+		return { heading: '', text: '', label };
+	}
+	const pendingPreview = field.classList.contains( 'frm_field_preview_pending' );
+	const { heading, text } = pendingPreview
+		? { heading: '', text: field.querySelector( '.frm-deferred-settings-meta input[id^="frm_name_"]' )?.value.trim() || '' }
+		: getFieldNaming( field.dataset.type, getHeadingText( field ), getFieldText( field ) );
+	const label = text || sprintf(
+		/* translators: %s: Field ID. */
+		__( 'Untitled field (%s)', 'formidable' ),
+		field.dataset.fid
+	);
+	return { heading, text, label };
+}
+
+/**
  * Add a form outline to the builder: the Outline tab in the side panel lists the form's pages,
  * sections and fields in order, and jumps to any of them.
  *
@@ -101,26 +130,7 @@ export function initFormOutline() {
 
 	const getFieldDetails = field => {
 		if ( ! fieldDetails.has( field ) ) {
-			if ( field.classList.contains( 'frm_field_load_failed' ) ) {
-				// The placeholder never got a name, so keep the field listed under its ID.
-				const label = sprintf(
-					/* translators: %s: Field ID. */
-					__( 'Unable to load field (%s)', 'formidable' ),
-					field.dataset.fid
-				);
-				fieldDetails.set( field, { heading: '', text: '', label } );
-				return fieldDetails.get( field );
-			}
-			const pendingPreview = field.classList.contains( 'frm_field_preview_pending' );
-			const { heading, text } = pendingPreview
-				? { heading: '', text: field.querySelector( '.frm-deferred-settings-meta input[id^="frm_name_"]' )?.value.trim() || '' }
-				: getFieldNaming( field.dataset.type, getHeadingText( field ), getFieldText( field ) );
-			const label = text || sprintf(
-				/* translators: %s: Field ID. */
-				__( 'Untitled field (%s)', 'formidable' ),
-				field.dataset.fid
-			);
-			fieldDetails.set( field, { heading, text, label } );
+			fieldDetails.set( field, describeFieldName( field ) );
 		}
 		return fieldDetails.get( field );
 	};
