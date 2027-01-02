@@ -31,6 +31,8 @@ function submitForm( widgetClass, widgetId, getResponse, proForm ) {
 		window: {},
 		document: { body: { classList: { contains: () => false } } },
 		jQuery,
+		// The stalled check fallback is not under test here.
+		setTimeout() {},
 		grecaptcha: getResponse && {
 			getResponse: id => {
 				calls.push( [ 'getResponse', id ] );
