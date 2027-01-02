@@ -685,6 +685,14 @@ module.exports = function createFieldActions( {
 			maybeHideQuantityProductFieldOption();
 		}
 
+		if ( 'product' === type ) {
+			// Attach the product to a quantity field that was added first.
+			$newFields[ 0 ].querySelectorAll( 'li[data-type="quantity"]' ).forEach( quantity => {
+				ensureFieldSettings( quantity.dataset.fid );
+				builder.fieldOptions.maybeSetProductField( quantity );
+			} );
+		}
+
 		if ( $thisSection.length ) {
 			$thisSection.parent( '.frm_field_box' ).children( '.frm_no_section_fields' ).addClass( 'frm_block' );
 		} else {
