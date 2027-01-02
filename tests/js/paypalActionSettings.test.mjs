@@ -64,7 +64,7 @@ function setUp( { layout, type, gateway = 'paypal' } ) {
 	} );
 
 	runInNewContext( source, {
-		document: { getElementById: () => ( {} ) },
+		document: { getElementById: () => new EventTarget() },
 		jQuery
 	} );
 
